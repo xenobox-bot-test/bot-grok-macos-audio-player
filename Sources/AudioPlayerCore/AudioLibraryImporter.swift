@@ -87,6 +87,23 @@ public enum AudioLibraryImporter {
         await scan([folder], existing: existing, recursive: recursive)
     }
 
+    private static func collectFiles(in folder: URL, recursive: Bool, into files: inout [URL]) {
+        let options: FileManager.DirectoryEnumerationOptions = recursive ? [.skipsHiddenFiles] : [.skipsHiddenFiles, .skipsSubdirectoryDescendants]
+        guard let enumerator = FileManager.default.enumerator(
+            at: folder,
+            includingPropertiesForKeys: [.isDirectoryKey, .isRegularFileKey],
+            options: options
+        ) else {
+            return
+        }
+        for case let file as URL in enumerator {
+            let values = try? file.resourceValues(forKeys: [.isDirectoryKey])
+            if values?.isDirectory == true { continue }
+            if file.lastPathComponent.hasPrefix(".") { continue }
+            files.append(file)
+        }
+    }
+
     static func normalizedPath(_ url: URL) -> String {
         url.standardizedFileURL.resolvingSymlinksInPath().path
     }
@@ -105,22 +122,8 @@ public enum AudioLibraryImporter {
     }
 
     private static func importFolder(_ folder: URL, recursive: Bool, seen: inout Set<String>, into result: inout ImportResult) async {
-        let options: FileManager.DirectoryEnumerationOptions = recursive ? [.skipsHiddenFiles] : [.skipsHiddenFiles, .skipsSubdirectoryDescendants]
-        guard let enumerator = FileManager.default.enumerator(
-            at: folder,
-            includingPropertiesForKeys: [.isDirectoryKey, .isRegularFileKey],
-            options: options
-        ) else {
-            result.rejections.append(ImportRejection(url: folder, reason: .unreadableFolder))
-            return
-        }
         var files: [URL] = []
-        for case let file as URL in enumerator {
-            let values = try? file.resourceValues(forKeys: [.isDirectoryKey])
-            if values?.isDirectory == true { continue }
-            if file.lastPathComponent.hasPrefix(".") { continue }
-            files.append(file)
-        }
+        collectFiles(in: folder, recursive: recursive, into: &files)
         files.sort { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
         for file in files {
             await importFile(file, seen: &seen, into: &result)

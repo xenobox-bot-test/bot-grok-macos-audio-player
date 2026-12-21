@@ -90,7 +90,8 @@ final class AudioLibraryImporterTests: XCTestCase {
         let result = await AudioLibraryImporter.scan([zero, truncatedURL])
         XCTAssertTrue(result.tracks.isEmpty)
         XCTAssertEqual(result.rejections.map(\.reason), [.corruptedFile, .corruptedFile])
-        XCTAssertNil(await AudioLibraryImporter.readMetadata(at: zero))
+        let zeroMetadata = await AudioLibraryImporter.readMetadata(at: zero)
+        XCTAssertNil(zeroMetadata)
     }
 
     func testDuplicatesAreCountedOnceAcrossInputsAndExistingLibrary() async throws {
