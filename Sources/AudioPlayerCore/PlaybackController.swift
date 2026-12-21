@@ -14,10 +14,102 @@ public final class PlaybackController {
     public var wrapsAtBoundaries = false
 
     private let engine: any AudioEngine
+    public let resumeStore: (any ResumePositionStore)?
+    public private(set) var isSilenceSkippingEnabled = false
+    public private(set) var silenceRanges: [SilenceRange] = []
+    public private(set) var sleepTimer = SleepTimer()
+    public var analyzesSilenceOnLoad = true
+    public var silenceSettings = SilenceDetectionSettings()
 
-    public init(playlist: Playlist = Playlist(), engine: any AudioEngine) {
+    public init(
+        playlist: Playlist = Playlist(),
+        engine: any AudioEngine,
+        resumeStore: (any ResumePositionStore)? = nil
+    ) {
         self.playlist = playlist
         self.engine = engine
+        self.resumeStore = resumeStore
+    }
+
+    public func saveCurrentPosition() {
+        guard let resumeStore, let track = stateMachine.currentTrackID, engine.isLoaded else { return }
+        resumeStore.save(position: engine.currentTime, duration: engine.duration, for: track)
+    }
+
+    public func setSilenceSkipping(enabled: Bool) {
+        isSilenceSkippingEnabled = enabled
+        if enabled {
+            skipSilenceIfNeeded()
+        }
+    }
+
+    public func setSilenceRanges(_ ranges: [SilenceRange]) {
+        silenceRanges = SilenceSkipper.merged(ranges)
+    }
+
+    @discardableResult
+    public func skipSilenceIfNeeded() -> Bool {
+        guard isSilenceSkippingEnabled, stateMachine.isPlaying else { return false }
+        guard let target = SilenceSkipper.skipTarget(at: engine.currentTime, ranges: silenceRanges) else { return false }
+        if target >= engine.duration {
+            trackDidFinish()
+            return true
+        }
+        engine.currentTime = target
+        return true
+    }
+
+    public func startSleepTimer(duration: TimeInterval) {
+        sleepTimer.start(duration: duration)
+    }
+
+    public func startSleepTimer(minutes: Double) {
+        sleepTimer.start(minutes: minutes)
+    }
+
+    public func startSleepTimerAtEndOfTrack() {
+        sleepTimer.startAtEndOfTrack()
+    }
+
+    @discardableResult
+    public func extendSleepTimer(by seconds: TimeInterval) -> Bool {
+        sleepTimer.extend(by: seconds)
+    }
+
+    public func cancelSleepTimer() {
+        sleepTimer.cancel()
+    }
+
+    @discardableResult
+    public func advanceSleepTimer(by seconds: TimeInterval) -> Bool {
+        let expired = sleepTimer.advance(by: seconds)
+        if expired {
+            pauseForSleepTimer()
+        }
+        return expired
+    }
+
+    @discardableResult
+    public func tick(elapsed: TimeInterval) -> Bool {
+        skipSilenceIfNeeded()
+        return advanceSleepTimer(by: elapsed)
+    }
+
+    private func pauseForSleepTimer() {
+        if stateMachine.canHandle(.pause), stateMachine.isPlaying {
+            engine.pause()
+            _ = try? stateMachine.handle(.pause)
+        }
+        saveCurrentPosition()
+    }
+
+    private func analyzeSilence(for track: AudioTrack) {
+        guard analyzesSilenceOnLoad else {
+            silenceRanges = []
+            return
+        }
+        let detected = (try? SilenceDetector.detectSilence(inFileAt: track.url, settings: silenceSettings)) ?? []
+        silenceRanges = SilenceSkipper.merged(detected)
     }
 
     public var state: PlaybackState { stateMachine.state }
@@ -31,7 +123,9 @@ public final class PlaybackController {
     public var isPlaying: Bool { stateMachine.isPlaying }
 
     public func setPlaylist(_ newPlaylist: Playlist) {
+        saveCurrentPosition()
         playlist = newPlaylist
+        silenceRanges = []
         engine.stop()
         _ = try? stateMachine.handle(.reset)
     }
@@ -54,7 +148,9 @@ public final class PlaybackController {
         let wasPlaying = stateMachine.isPlaying
         guard playlist.remove(id: id) != nil else { return false }
         guard wasCurrent else { return true }
+        resumeStore?.remove(trackID: id)
         engine.stop()
+        silenceRanges = []
         _ = try? stateMachine.handle(.reset)
         if wasPlaying, playlist.currentTrack != nil {
             play()
@@ -69,6 +165,10 @@ public final class PlaybackController {
 
     @discardableResult
     public func load(trackID: UUID) -> Bool {
+        guard playlist.contains(trackID) else { return false }
+        if playlist.currentTrackID != trackID {
+            saveCurrentPosition()
+        }
         guard playlist.select(id: trackID), let track = playlist.currentTrack else { return false }
         return loadTrack(track)
     }
@@ -95,6 +195,7 @@ public final class PlaybackController {
         guard stateMachine.canHandle(.pause) else { return false }
         engine.pause()
         _ = try? stateMachine.handle(.pause)
+        saveCurrentPosition()
         return true
     }
 
@@ -106,6 +207,7 @@ public final class PlaybackController {
     @discardableResult
     public func stop() -> Bool {
         guard stateMachine.canHandle(.stop) else { return false }
+        saveCurrentPosition()
         engine.stop()
         _ = try? stateMachine.handle(.stop)
         return true
@@ -117,6 +219,7 @@ public final class PlaybackController {
         switch stateMachine.state {
         case .paused, .playing, .stopped:
             engine.currentTime = PlaybackTime.clamped(time, duration: engine.duration)
+            saveCurrentPosition()
             return true
         case .idle, .loading, .failed:
             return false
@@ -136,8 +239,14 @@ public final class PlaybackController {
 
     public func trackDidFinish() {
         guard stateMachine.canHandle(.finished) else { return }
+        if let track = stateMachine.currentTrackID {
+            resumeStore?.remove(trackID: track)
+        }
         _ = try? stateMachine.handle(.finished)
         engine.stop()
+        if sleepTimer.trackDidFinish() {
+            sleepTimer.acknowledgeExpiration()
+        }
     }
 
     @discardableResult
@@ -154,6 +263,7 @@ public final class PlaybackController {
         let wasPlaying = stateMachine.isPlaying
         var candidate = playlist
         guard let track = move(&candidate) else { return .reachedBoundary }
+        saveCurrentPosition()
         playlist = candidate
         guard loadTrack(track) else {
             if case .failed(let failure) = stateMachine.state {
@@ -181,6 +291,10 @@ public final class PlaybackController {
         }
         engine.rate = rate.value
         _ = try? stateMachine.handle(.loaded)
+        if let resume = resumeStore?.position(for: track.id), resume < engine.duration {
+            engine.currentTime = PlaybackTime.clamped(resume, duration: engine.duration)
+        }
+        analyzeSilence(for: track)
         return true
     }
 
