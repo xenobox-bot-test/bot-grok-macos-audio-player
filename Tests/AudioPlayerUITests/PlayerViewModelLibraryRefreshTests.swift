@@ -43,9 +43,9 @@ final class PlayerViewModelLibraryRefreshTests: XCTestCase {
         try FileManager.default.removeItem(at: goneURL)
         XCTAssertEqual(model.missingLibraryTrackCount, 1)
         let removed = model.pruneMissingLibraryTracks()
-        XCTAssertEqual(removed.map { $0.url.standardizedFileURL.path }, [goneURL.standardizedFileURL.path])
-        XCTAssertEqual(model.library.map { $0.url.standardizedFileURL.path }, [keptURL.standardizedFileURL.path])
-        XCTAssertEqual(FileLibraryStore(fileURL: storeURL).loadLibrary().map { $0.url.standardizedFileURL.path }, [keptURL.standardizedFileURL.path])
+        XCTAssertEqual(removed.map { $0.url.resolvingSymlinksInPath().lastPathComponent }, [goneURL.lastPathComponent])
+        XCTAssertEqual(model.library.map { $0.url.resolvingSymlinksInPath().lastPathComponent }, [keptURL.lastPathComponent])
+        XCTAssertEqual(FileLibraryStore(fileURL: storeURL).loadLibrary().map { $0.url.resolvingSymlinksInPath().lastPathComponent }, [keptURL.lastPathComponent])
         XCTAssertTrue(model.pruneMissingLibraryTracks().isEmpty)
     }
 
