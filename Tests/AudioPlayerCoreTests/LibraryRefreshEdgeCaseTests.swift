@@ -72,12 +72,12 @@ final class LibraryRefreshEdgeCaseTests: XCTestCase {
         XCTAssertTrue(result.added.isEmpty)
     }
 
-    func testRefreshWithDanglingSymlinkInSourceFolderReportsMissingFile() async throws {
+    func testRefreshWithDanglingSymlinkInsideSourceFolderReportsCorruptedFile() async throws {
         let dangling = directory.appendingPathComponent("dangling.wav")
         try FileManager.default.createSymbolicLink(at: dangling, withDestinationURL: directory.appendingPathComponent("nowhere.wav"))
         let result = await LibraryRefresh.refresh(library: [], sourceFolders: [directory])
         XCTAssertTrue(result.library.isEmpty)
-        XCTAssertEqual(result.rejections.map(\.reason), [.missingFile])
+        XCTAssertEqual(result.rejections.map(\.reason), [.corruptedFile])
     }
 
     func testRefreshWithSameFolderListedTwiceAddsEachFileOnce() async throws {
