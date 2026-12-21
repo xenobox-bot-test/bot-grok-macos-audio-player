@@ -3,9 +3,17 @@ import AudioPlayerCore
 
 public struct AudioPlayerRootView: View {
     @ObservedObject private var model: PlayerViewModel
+    private let onRequestImportFolder: (() -> Void)?
+    private let onRequestImportFiles: (() -> Void)?
 
-    public init(model: PlayerViewModel) {
+    public init(
+        model: PlayerViewModel,
+        onRequestImportFolder: (() -> Void)? = nil,
+        onRequestImportFiles: (() -> Void)? = nil
+    ) {
         self.model = model
+        self.onRequestImportFolder = onRequestImportFolder
+        self.onRequestImportFiles = onRequestImportFiles
     }
 
     public var body: some View {
@@ -19,9 +27,54 @@ public struct AudioPlayerRootView: View {
                 ChaptersAndBookmarksView(model: model)
             }
         }
+        .safeAreaInset(edge: .top) {
+            if let summary = model.importSummaryText {
+                ImportSummaryBanner(model: model, summary: summary)
+            }
+        }
         .safeAreaInset(edge: .bottom) {
             PlayerControlBar(model: model)
         }
+        .toolbar {
+            ToolbarItemGroup {
+                Button { onRequestImportFolder?() } label: { Label("Import Folder", systemImage: "folder.badge.plus") }
+                    .disabled(onRequestImportFolder == nil)
+                Button { onRequestImportFiles?() } label: { Label("Import Files", systemImage: "doc.badge.plus") }
+                    .disabled(onRequestImportFiles == nil)
+            }
+        }
+    }
+}
+
+public struct ImportSummaryBanner: View {
+    @ObservedObject private var model: PlayerViewModel
+    private let summary: String
+
+    public init(model: PlayerViewModel, summary: String) {
+        self.model = model
+        self.summary = summary
+    }
+
+    public var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "tray.and.arrow.down")
+            Text(summary)
+                .font(.callout)
+            if let rejected = model.lastImportResult?.rejections, !rejected.isEmpty {
+                Text(rejected.map { $0.url.lastPathComponent }.joined(separator: ", "))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer()
+            Button("Add to Queue") { model.enqueueImportedTracks() }
+                .disabled(model.lastImportResult?.tracks.isEmpty ?? true)
+            Button { model.clearImportSummary() } label: { Image(systemName: "xmark") }
+                .buttonStyle(.borderless)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(.bar)
     }
 }
 

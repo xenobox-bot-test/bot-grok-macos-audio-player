@@ -109,13 +109,14 @@ public enum AudioLibraryImporter {
     }
 
     private static func importURL(_ url: URL, recursive: Bool, seen: inout Set<String>, into result: inout ImportResult) async {
+        let resolved = url.resolvingSymlinksInPath()
         var isDirectory: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) else {
+        guard FileManager.default.fileExists(atPath: resolved.path, isDirectory: &isDirectory) else {
             result.rejections.append(ImportRejection(url: url, reason: .missingFile))
             return
         }
         if isDirectory.boolValue {
-            await importFolder(url, recursive: recursive, seen: &seen, into: &result)
+            await importFolder(resolved, recursive: recursive, seen: &seen, into: &result)
             return
         }
         await importFile(url, seen: &seen, into: &result)
