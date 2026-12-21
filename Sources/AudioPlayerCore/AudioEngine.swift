@@ -1,0 +1,29 @@
+import Foundation
+
+public enum AudioEngineError: Error, Equatable, Sendable {
+    case fileNotFound
+    case unsupportedFormat
+    case cannotDecode
+    case nothingLoaded
+}
+
+@MainActor
+public protocol AudioEngine: AnyObject {
+    var isLoaded: Bool { get }
+    var isPlaying: Bool { get }
+    var duration: TimeInterval { get }
+    var currentTime: TimeInterval { get set }
+    var rate: Float { get set }
+
+    func load(url: URL) throws
+    @discardableResult func play() -> Bool
+    func pause()
+    func stop()
+}
+
+public enum PlaybackTime {
+    public static func clamped(_ time: TimeInterval, duration: TimeInterval) -> TimeInterval {
+        guard time.isFinite else { return time > 0 ? max(0, duration) : 0 }
+        return min(max(0, time), max(0, duration))
+    }
+}
