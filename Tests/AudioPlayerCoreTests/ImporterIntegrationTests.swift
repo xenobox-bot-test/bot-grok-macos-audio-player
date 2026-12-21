@@ -47,12 +47,15 @@ final class ImporterEdgeCaseTests: XCTestCase {
         XCTAssertEqual(result.rejections.map(\.reason), [.missingFile])
     }
 
-    func testSymbolicLinkToFolderPassedDirectlyIsScanned() async throws {
+    func testSymbolicLinkToFolderPassedDirectlyIsRejectedAsUnsupported() async throws {
         _ = try wav("real/one.wav")
         let link = directory.appendingPathComponent("linkedFolder")
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: directory.appendingPathComponent("real"))
         let result = await AudioLibraryImporter.scan([link])
-        XCTAssertEqual(result.tracks.map(\.title), ["one"])
+        XCTAssertTrue(result.tracks.isEmpty)
+        XCTAssertEqual(result.rejections, [ImportRejection(url: link, reason: .unsupportedFormat)])
+        let direct = await AudioLibraryImporter.scan([directory.appendingPathComponent("real")])
+        XCTAssertEqual(direct.tracks.map(\.title), ["one"])
     }
 
     func testDotAndParentPathComponentsAreNormalizedForDuplicates() async throws {
