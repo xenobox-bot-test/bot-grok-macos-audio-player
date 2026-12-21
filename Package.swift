@@ -8,13 +8,18 @@ let package = Package(
     ],
     products: [
         .library(name: "AudioPlayerCore", targets: ["AudioPlayerCore"]),
-        .library(name: "AudioPlayerUI", targets: ["AudioPlayerUI"])
+        .library(name: "AudioPlayerUI", targets: ["AudioPlayerUI"]),
+        .executable(name: "AudioPlayerApp", targets: ["AudioPlayerApp"])
     ],
     targets: [
         .target(name: "AudioPlayerCore"),
         .target(
             name: "AudioPlayerUI",
             dependencies: ["AudioPlayerCore"]
+        ),
+        .executableTarget(
+            name: "AudioPlayerApp",
+            dependencies: ["AudioPlayerUI", "AudioPlayerCore"]
         ),
         .testTarget(
             name: "AudioPlayerCoreTests",
