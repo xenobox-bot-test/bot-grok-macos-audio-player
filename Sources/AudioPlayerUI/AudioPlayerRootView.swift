@@ -35,6 +35,9 @@ public struct PlayerControlBar: View {
 
     public var body: some View {
         VStack(spacing: 6) {
+            if let message = model.errorBannerMessage {
+                PlaybackErrorBanner(model: model, message: message)
+            }
             HStack {
                 Text(TimeFormatting.clock(model.currentTime))
                 Slider(
@@ -83,6 +86,26 @@ public struct PlayerControlBar: View {
                 .frame(width: 90)
                 Button { model.addBookmarkAtCurrentTime() } label: { Image(systemName: "bookmark") }
                     .disabled(model.currentTrack == nil)
+                Toggle(isOn: Binding(get: { model.isSilenceSkippingEnabled }, set: { model.setSilenceSkipping(enabled: $0) })) {
+                    Image(systemName: "waveform.badge.minus")
+                }
+                .toggleStyle(.button)
+                .help("Skip silence")
+                Menu {
+                    Button("15 minutes") { model.startSleepTimer(minutes: 15) }
+                    Button("30 minutes") { model.startSleepTimer(minutes: 30) }
+                    Button("End of track") { model.startSleepTimerAtEndOfTrack() }
+                    Button("Cancel timer") { model.cancelSleepTimer() }
+                        .disabled(!model.sleepTimer.isActive)
+                } label: {
+                    Image(systemName: model.sleepTimer.isActive ? "moon.fill" : "moon")
+                }
+                .frame(width: 60)
+                if let remaining = model.sleepTimerRemainingText {
+                    Text(remaining)
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
             }
             .buttonStyle(.borderless)
         }
@@ -92,4 +115,34 @@ public struct PlayerControlBar: View {
     }
 
     static let rateOptions: [Float] = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0]
+}
+
+public struct PlaybackErrorBanner: View {
+    @ObservedObject private var model: PlayerViewModel
+    private let message: String
+
+    public init(model: PlayerViewModel, message: String) {
+        self.model = model
+        self.message = message
+    }
+
+    public var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.orange)
+            Text(message)
+                .font(.callout)
+                .lineLimit(2)
+            Spacer()
+            Button("Retry") { model.retryCurrentTrack() }
+                .disabled(!model.canRetryCurrentTrack)
+            Button("Skip") { model.skipFailedTrack() }
+                .disabled(!model.canSkipFailedTrack)
+            Button { model.dismissErrorBanner() } label: { Image(systemName: "xmark") }
+                .buttonStyle(.borderless)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+    }
 }

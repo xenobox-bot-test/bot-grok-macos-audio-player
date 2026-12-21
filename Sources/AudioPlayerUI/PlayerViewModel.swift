@@ -280,6 +280,83 @@ public final class PlayerViewModel: ObservableObject {
         controller.saveCurrentPosition()
     }
 
+    public var errorHistory: [PlaybackErrorRecord] { controller.errorHistory }
+
+    public var lastRecoveryOutcome: RecoveryOutcome { controller.lastRecoveryOutcome }
+
+    public var currentError: PlaybackErrorRecord? { controller.visibleError }
+
+    public var errorBannerMessage: String? {
+        guard let error = controller.visibleError else { return nil }
+        let prefix = "\(error.trackTitle) is \(error.kind.displayName)"
+        switch error.result {
+        case .pending:
+            return prefix
+        case .skippedToNextTrack:
+            return "\(prefix), skipped to the next track"
+        case .retriedSuccessfully:
+            return nil
+        case .stoppedNoPlayableTrack:
+            return "\(prefix), no playable track remains"
+        case .stoppedAtFailureLimit:
+            return "\(prefix), stopped after repeated failures"
+        case .stoppedByPolicy:
+            return prefix
+        }
+    }
+
+    public var isShowingErrorBanner: Bool { errorBannerMessage != nil }
+
+    public var canRetryCurrentTrack: Bool {
+        guard controller.currentTrack != nil else { return false }
+        if case .failed = controller.state { return true }
+        return controller.currentError?.kind == .failedToStart
+    }
+
+    public var canSkipFailedTrack: Bool {
+        guard case .failed = controller.state,
+              let index = controller.playlist.currentIndex else { return false }
+        return index + 1 < controller.queue.count
+    }
+
+    @discardableResult
+    public func playWithRecovery() -> RecoveryOutcome {
+        let outcome = controller.playWithRecovery()
+        touch()
+        return outcome
+    }
+
+    @discardableResult
+    public func recoverFromCurrentError() -> RecoveryOutcome {
+        let outcome = controller.recoverFromCurrentError()
+        touch()
+        return outcome
+    }
+
+    @discardableResult
+    public func retryCurrentTrack() -> RecoveryOutcome {
+        let outcome = controller.retryCurrentTrack()
+        touch()
+        return outcome
+    }
+
+    @discardableResult
+    public func skipFailedTrack() -> RecoveryOutcome {
+        let outcome = controller.skipFailedTrack()
+        touch()
+        return outcome
+    }
+
+    public func dismissErrorBanner() {
+        controller.dismissErrorBanner()
+        touch()
+    }
+
+    public func setErrorRecoveryPolicy(_ policy: ErrorRecoveryPolicy) {
+        controller.errorRecoveryPolicy = policy
+        touch()
+    }
+
     public func refresh() {
         touch()
     }
