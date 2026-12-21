@@ -122,7 +122,7 @@ final class AudioLibraryImporterTests: XCTestCase {
     func testMergeCombinesResults() async throws {
         let a = try wav("a")
         var left = await AudioLibraryImporter.scan([a])
-        let right = await AudioLibraryImporter.scan([directory.appendingPathComponent("missing.wav"), a])
+        let right = await AudioLibraryImporter.scan([directory.appendingPathComponent("missing.wav"), a], existing: left.tracks)
         left.merge(right)
         XCTAssertEqual(left.tracks.count, 1)
         XCTAssertEqual(left.rejections.count, 1)
