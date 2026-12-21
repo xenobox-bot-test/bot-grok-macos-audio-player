@@ -15,6 +15,7 @@ public final class PlayerViewModel: ObservableObject {
     public let libraryStore: (any LibraryStore)?
     public private(set) var librarySourceFolders: [URL] = []
     public private(set) var lastRefreshResult: LibraryRefreshResult?
+    @Published public private(set) var isLibraryRecoveryWarningDismissed = false
 
     public init(
         library: [AudioTrack] = [],
@@ -490,6 +491,20 @@ public final class PlayerViewModel: ObservableObject {
         var isDirectory: ObjCBool = false
         let exists = FileManager.default.fileExists(atPath: folder.path, isDirectory: &isDirectory)
         return exists && isDirectory.boolValue
+    }
+
+    public var libraryCorruptionBackupURL: URL? {
+        libraryStore?.corruptionBackupURL
+    }
+
+    public func dismissLibraryRecoveryWarning() {
+        isLibraryRecoveryWarningDismissed = true
+        touch()
+    }
+
+    public var libraryRecoveryWarningText: String? {
+        guard let backup = libraryCorruptionBackupURL else { return nil }
+        return "Library file was damaged and backed up as \(backup.lastPathComponent)"
     }
 
     public var refreshSummaryText: String? {
