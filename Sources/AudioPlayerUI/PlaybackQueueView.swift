@@ -1,0 +1,40 @@
+import SwiftUI
+import AudioPlayerCore
+
+public struct PlaybackQueueView: View {
+    @ObservedObject private var model: PlayerViewModel
+
+    public init(model: PlayerViewModel) {
+        self.model = model
+    }
+
+    public var body: some View {
+        List {
+            ForEach(model.queue) { track in
+                TrackRowView(track: track, isCurrent: track.id == model.currentTrack?.id)
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        model.selectQueueTrack(id: track.id)
+                    }
+            }
+            .onMove { offsets, destination in
+                model.moveInQueue(fromOffsets: offsets, toOffset: destination)
+            }
+            .onDelete { offsets in
+                let ids = offsets.compactMap { index in
+                    model.queue.indices.contains(index) ? model.queue[index].id : nil
+                }
+                for id in ids {
+                    model.removeFromQueue(trackID: id)
+                }
+            }
+        }
+        .overlay {
+            if model.queue.isEmpty {
+                Text("Queue is empty")
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle("Playback Queue")
+    }
+}

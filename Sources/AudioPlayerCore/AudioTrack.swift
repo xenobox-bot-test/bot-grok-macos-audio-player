@@ -1,5 +1,10 @@
 import Foundation
 
+public enum MediaKind: String, Equatable, Hashable, Sendable, CaseIterable {
+    case music
+    case podcast
+}
+
 public struct AudioTrack: Identifiable, Equatable, Hashable, Sendable {
     public let id: UUID
     public let url: URL
@@ -7,6 +12,7 @@ public struct AudioTrack: Identifiable, Equatable, Hashable, Sendable {
     public let artist: String?
     public let album: String?
     public let duration: TimeInterval
+    public let kind: MediaKind
 
     public init(
         id: UUID = UUID(),
@@ -14,7 +20,8 @@ public struct AudioTrack: Identifiable, Equatable, Hashable, Sendable {
         title: String? = nil,
         artist: String? = nil,
         album: String? = nil,
-        duration: TimeInterval = 0
+        duration: TimeInterval = 0,
+        kind: MediaKind = .music
     ) {
         self.id = id
         self.url = url
@@ -22,6 +29,7 @@ public struct AudioTrack: Identifiable, Equatable, Hashable, Sendable {
         self.artist = AudioTrack.cleaned(artist)
         self.album = AudioTrack.cleaned(album)
         self.duration = duration.isFinite ? max(0, duration) : 0
+        self.kind = kind
     }
 
     public var displayArtist: String {

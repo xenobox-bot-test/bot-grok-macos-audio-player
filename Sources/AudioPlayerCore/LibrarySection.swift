@@ -1,0 +1,57 @@
+import Foundation
+
+public enum LibrarySection: String, CaseIterable, Identifiable, Equatable, Hashable, Sendable {
+    case allTracks
+    case podcasts
+    case music
+    case queue
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .allTracks: return "All Tracks"
+        case .podcasts: return "Podcasts"
+        case .music: return "Music"
+        case .queue: return "Up Next"
+        }
+    }
+
+    public var systemImage: String {
+        switch self {
+        case .allTracks: return "music.note.list"
+        case .podcasts: return "mic"
+        case .music: return "music.note"
+        case .queue: return "list.bullet"
+        }
+    }
+
+    public func tracks(library: [AudioTrack], queue: [AudioTrack], search: String) -> [AudioTrack] {
+        let source: [AudioTrack]
+        switch self {
+        case .allTracks:
+            source = library
+        case .podcasts:
+            source = library.filter { $0.kind == .podcast }
+        case .music:
+            source = library.filter { $0.kind == .music }
+        case .queue:
+            source = queue
+        }
+        return LibrarySection.filter(source, search: search)
+    }
+
+    public static func filter(_ tracks: [AudioTrack], search: String) -> [AudioTrack] {
+        let query = search
+            .replacingOccurrences(of: "\u{200B}", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .precomposedStringWithCanonicalMapping
+            .lowercased()
+        guard !query.isEmpty else { return tracks }
+        return tracks.filter { track in
+            [track.title, track.artist ?? "", track.album ?? ""].contains { field in
+                field.precomposedStringWithCanonicalMapping.lowercased().contains(query)
+            }
+        }
+    }
+}

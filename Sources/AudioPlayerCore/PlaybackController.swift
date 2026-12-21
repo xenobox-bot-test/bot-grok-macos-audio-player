@@ -41,6 +41,32 @@ public final class PlaybackController {
         playlist.append(track)
     }
 
+    public var queue: [AudioTrack] { playlist.tracks }
+
+    @discardableResult
+    public func enqueue(_ track: AudioTrack) -> Bool {
+        playlist.append(track)
+    }
+
+    @discardableResult
+    public func removeFromQueue(id: UUID) -> Bool {
+        let wasCurrent = playlist.currentTrackID == id
+        let wasPlaying = stateMachine.isPlaying
+        guard playlist.remove(id: id) != nil else { return false }
+        guard wasCurrent else { return true }
+        engine.stop()
+        _ = try? stateMachine.handle(.reset)
+        if wasPlaying, playlist.currentTrack != nil {
+            play()
+        }
+        return true
+    }
+
+    @discardableResult
+    public func moveInQueue(from source: Int, to destination: Int) -> Bool {
+        playlist.move(from: source, to: destination)
+    }
+
     @discardableResult
     public func load(trackID: UUID) -> Bool {
         guard playlist.select(id: trackID), let track = playlist.currentTrack else { return false }
