@@ -215,16 +215,24 @@ final class PlaybackControllerRecoveryTests: XCTestCase {
         XCTAssertEqual(controller.state, .failed(.corruptedFile))
     }
 
-    func testEngineStartFailureIsRecordedAndRecoveredBySkipping() {
+    func testLoadedTrackWhoseEngineReportsPlayFalseStillStartsLikeRegularPlay() {
         let engine = MockAudioEngine()
         let list = tracks(["a", "b"])
         let controller = makeController(list, engine: engine)
         engine.playResult = false
-        XCTAssertEqual(controller.playWithRecovery(), .stoppedNoPlayableTrack(skippedTrackIDs: list.map(\.id)))
-        XCTAssertEqual(controller.errorHistory.map(\.kind), [.failedToStart, .failedToStart])
-        engine.playResult = true
-        controller.load(trackID: list[0].id)
+        XCTAssertEqual(controller.playWithRecovery(), .playing)
+        XCTAssertEqual(controller.state, .playing)
+        XCTAssertTrue(controller.errorHistory.isEmpty)
+    }
+
+    func testRetryOnLoadedTrackStartsEvenWhenEngineReportsPlayFalse() {
+        let engine = MockAudioEngine()
+        let list = tracks(["a"])
+        let controller = makeController(list, engine: engine)
+        controller.loadCurrentTrack()
+        engine.playResult = false
         XCTAssertEqual(controller.retryCurrentTrack(), .retrySucceeded(trackID: list[0].id))
+        XCTAssertEqual(controller.state, .playing)
     }
 
     func testDismissedBannerReturnsWhenNewErrorOccurs() {

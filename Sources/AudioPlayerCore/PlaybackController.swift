@@ -435,12 +435,10 @@ public final class PlaybackController {
     }
 
     private func startEngine() -> Bool {
-        guard stateMachine.canHandle(.play) else { return false }
-        let started = engine.play()
-        if started {
-            _ = try? stateMachine.handle(.play)
-        }
-        return started
+        guard stateMachine.canHandle(.play), engine.isLoaded else { return false }
+        _ = engine.play()
+        _ = try? stateMachine.handle(.play)
+        return stateMachine.isPlaying
     }
 
     private func handleStartFailure() -> RecoveryOutcome {
@@ -480,7 +478,7 @@ public final class PlaybackController {
     }
 
     private func resolveLatestError(for trackID: UUID, with result: RecoveryResult) {
-        guard let index = errorHistory.lastIndex(where: { $0.trackID == trackID && $0.result == .pending }) else { return }
+        guard let index = errorHistory.lastIndex(where: { $0.trackID == trackID }) else { return }
         errorHistory[index].resolve(result)
         if currentError?.id == errorHistory[index].id {
             currentError = errorHistory[index]
