@@ -42,10 +42,13 @@ final class PlayerViewModelSourceFolderEdgeTests: XCTestCase {
 
         let restarted = makeModel(store: FileLibraryStore(fileURL: storeURL))
         XCTAssertEqual(folderNames(restarted.librarySourceFolders), ["music"])
-        XCTAssertTrue(restarted.library.isEmpty)
+        XCTAssertEqual(restarted.library.map(\.title), ["one"])
+        XCTAssertEqual(restarted.missingLibraryTrackCount, 1)
         let result = await restarted.refreshLibrary()
         XCTAssertEqual(result.rejections.map(\.reason), [.missingFile])
+        XCTAssertEqual(result.removed.map(\.title), ["one"])
         XCTAssertTrue(result.added.isEmpty)
+        XCTAssertTrue(restarted.library.isEmpty)
         XCTAssertEqual(folderNames(FileLibraryStore(fileURL: storeURL).loadSourceFolders()), ["music"])
     }
 
