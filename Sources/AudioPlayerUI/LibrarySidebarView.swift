@@ -1,0 +1,90 @@
+import SwiftUI
+import AudioPlayerCore
+
+public struct LibrarySidebarView: View {
+    @ObservedObject private var model: PlayerViewModel
+
+    public init(model: PlayerViewModel) {
+        self.model = model
+    }
+
+    public var body: some View {
+        List(selection: sectionSelection) {
+            Section("Library") {
+                ForEach(LibrarySection.allCases) { section in
+                    Label(section.title, systemImage: section.systemImage)
+                        .tag(section)
+                }
+            }
+        }
+        .listStyle(.sidebar)
+        .navigationTitle("Library")
+    }
+
+    private var sectionSelection: Binding<LibrarySection?> {
+        Binding(
+            get: { model.selectedSection },
+            set: { newValue in
+                if let newValue {
+                    model.select(section: newValue)
+                }
+            }
+        )
+    }
+}
+
+public struct LibraryTrackListView: View {
+    @ObservedObject private var model: PlayerViewModel
+
+    public init(model: PlayerViewModel) {
+        self.model = model
+    }
+
+    public var body: some View {
+        List(model.visibleTracks) { track in
+            TrackRowView(track: track, isCurrent: track.id == model.currentTrack?.id)
+                .contentShape(Rectangle())
+                .onTapGesture(count: 2) {
+                    model.playFromLibrary(trackID: track.id)
+                }
+                .contextMenu {
+                    Button("Play") { model.playFromLibrary(trackID: track.id) }
+                    Button("Add to Queue") { model.enqueueFromLibrary(trackID: track.id) }
+                }
+        }
+        .searchable(text: $model.searchText, prompt: "Search tracks")
+        .overlay {
+            if model.visibleTracks.isEmpty {
+                Text(model.searchText.isEmpty ? "No tracks" : "No matches")
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle(model.selectedSection.title)
+    }
+}
+
+struct TrackRowView: View {
+    let track: AudioTrack
+    let isCurrent: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: isCurrent ? "speaker.wave.2.fill" : (track.kind == .podcast ? "mic" : "music.note"))
+                .foregroundStyle(isCurrent ? Color.accentColor : Color.secondary)
+                .frame(width: 18)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(track.title)
+                    .lineLimit(1)
+                Text(track.displayArtist)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer()
+            Text(TimeFormatting.clock(track.duration))
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 2)
+    }
+}

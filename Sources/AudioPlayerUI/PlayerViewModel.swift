@@ -1,0 +1,264 @@
+import Combine
+import Foundation
+import AudioPlayerCore
+
+@MainActor
+public final class PlayerViewModel: ObservableObject {
+    @Published public var selectedSection: LibrarySection = .allTracks
+    @Published public var searchText = ""
+    @Published public private(set) var library: [AudioTrack]
+    @Published public private(set) var chapters: [Chapter]
+    @Published public private(set) var bookmarkStore: BookmarkStore
+    @Published public private(set) var revision = 0
+
+    public let controller: PlaybackController
+
+    public init(
+        library: [AudioTrack] = [],
+        controller: PlaybackController,
+        chapters: [Chapter] = [],
+        bookmarks: [Bookmark] = []
+    ) {
+        self.library = library
+        self.controller = controller
+        self.chapters = chapters
+        self.bookmarkStore = BookmarkStore(bookmarks: bookmarks)
+    }
+
+    public var queue: [AudioTrack] { controller.queue }
+
+    public var visibleTracks: [AudioTrack] {
+        selectedSection.tracks(library: library, queue: controller.queue, search: searchText)
+    }
+
+    public var currentTrack: AudioTrack? { controller.currentTrack }
+
+    public var state: PlaybackState { controller.state }
+
+    public var isPlaying: Bool { controller.isPlaying }
+
+    public var currentTime: TimeInterval { controller.currentTime }
+
+    public var duration: TimeInterval { controller.duration }
+
+    public var rate: PlaybackRate { controller.rate }
+
+    public var progress: Double {
+        guard controller.duration > 0 else { return 0 }
+        return min(max(controller.currentTime / controller.duration, 0), 1)
+    }
+
+    public var currentTrackChapters: [Chapter] {
+        guard let track = currentTrack else { return [] }
+        return ChapterIndex.chapters(chapters, for: track.id)
+    }
+
+    public var activeChapter: Chapter? {
+        guard let track = currentTrack else { return nil }
+        return ChapterIndex.activeChapter(in: chapters, trackID: track.id, at: controller.currentTime)
+    }
+
+    public var currentTrackBookmarks: [Bookmark] {
+        guard let track = currentTrack else { return [] }
+        return bookmarkStore.bookmarks(for: track.id)
+    }
+
+    public func select(section: LibrarySection) {
+        selectedSection = section
+        touch()
+    }
+
+    public func addToLibrary(_ track: AudioTrack) {
+        guard !library.contains(where: { $0.id == track.id }) else { return }
+        library.append(track)
+        touch()
+    }
+
+    @discardableResult
+    public func enqueue(_ track: AudioTrack) -> Bool {
+        let added = controller.enqueue(track)
+        touch()
+        return added
+    }
+
+    @discardableResult
+    public func enqueueFromLibrary(trackID: UUID) -> Bool {
+        guard let track = library.first(where: { $0.id == trackID }) else { return false }
+        return enqueue(track)
+    }
+
+    @discardableResult
+    public func removeFromQueue(trackID: UUID) -> Bool {
+        let removed = controller.removeFromQueue(id: trackID)
+        touch()
+        return removed
+    }
+
+    @discardableResult
+    public func moveInQueue(fromOffsets offsets: IndexSet, toOffset destination: Int) -> Bool {
+        guard offsets.count == 1, let source = offsets.first else { return false }
+        let target = destination > source ? destination - 1 : destination
+        let moved = controller.moveInQueue(from: source, to: target)
+        touch()
+        return moved
+    }
+
+    @discardableResult
+    public func moveInQueue(from source: Int, to destination: Int) -> Bool {
+        let moved = controller.moveInQueue(from: source, to: destination)
+        touch()
+        return moved
+    }
+
+    @discardableResult
+    public func selectQueueTrack(id: UUID) -> Bool {
+        let loaded = controller.load(trackID: id)
+        touch()
+        return loaded
+    }
+
+    @discardableResult
+    public func playFromLibrary(trackID: UUID) -> Bool {
+        guard let track = library.first(where: { $0.id == trackID }) ?? controller.queue.first(where: { $0.id == trackID }) else {
+            return false
+        }
+        if !controller.queue.contains(where: { $0.id == track.id }) {
+            controller.enqueue(track)
+        }
+        guard controller.load(trackID: track.id) else {
+            touch()
+            return false
+        }
+        controller.play()
+        touch()
+        return controller.isPlaying
+    }
+
+    @discardableResult
+    public func togglePlayPause() -> Bool {
+        let result = controller.togglePlayPause()
+        touch()
+        return result
+    }
+
+    @discardableResult
+    public func stop() -> Bool {
+        let result = controller.stop()
+        touch()
+        return result
+    }
+
+    @discardableResult
+    public func seek(to time: TimeInterval) -> Bool {
+        let result = controller.seek(to: time)
+        touch()
+        return result
+    }
+
+    @discardableResult
+    public func seek(toProgress fraction: Double) -> Bool {
+        guard fraction.isFinite, controller.duration > 0 else { return false }
+        return seek(to: min(max(fraction, 0), 1) * controller.duration)
+    }
+
+    @discardableResult
+    public func skip(by offset: TimeInterval) -> Bool {
+        let result = controller.skip(by: offset)
+        touch()
+        return result
+    }
+
+    public func setRate(_ value: Float) {
+        controller.setRate(value)
+        touch()
+    }
+
+    @discardableResult
+    public func next() -> TrackNavigationResult {
+        let result = controller.next()
+        touch()
+        return result
+    }
+
+    @discardableResult
+    public func previous() -> TrackNavigationResult {
+        let result = controller.previous()
+        touch()
+        return result
+    }
+
+    @discardableResult
+    public func jump(toChapter chapter: Chapter) -> Bool {
+        guard chapter.trackID == currentTrack?.id else { return false }
+        return seek(to: chapter.startTime)
+    }
+
+    @discardableResult
+    public func jumpToNextChapter() -> Bool {
+        guard let track = currentTrack,
+              let chapter = ChapterIndex.nextChapter(in: chapters, trackID: track.id, after: controller.currentTime) else {
+            return false
+        }
+        return seek(to: chapter.startTime)
+    }
+
+    @discardableResult
+    public func jumpToPreviousChapter() -> Bool {
+        guard let track = currentTrack,
+              let chapter = ChapterIndex.previousChapter(in: chapters, trackID: track.id, before: controller.currentTime) else {
+            return false
+        }
+        return seek(to: chapter.startTime)
+    }
+
+    @discardableResult
+    public func addBookmarkAtCurrentTime(title: String? = nil) -> Bookmark? {
+        guard let track = currentTrack else { return nil }
+        let bookmark = bookmarkStore.addBookmark(trackID: track.id, at: controller.currentTime, title: title)
+        touch()
+        return bookmark
+    }
+
+    @discardableResult
+    public func removeBookmark(id: UUID) -> Bool {
+        let removed = bookmarkStore.remove(id: id) != nil
+        touch()
+        return removed
+    }
+
+    @discardableResult
+    public func jump(toBookmark bookmark: Bookmark) -> Bool {
+        guard bookmark.trackID == currentTrack?.id else { return false }
+        return seek(to: bookmark.time)
+    }
+
+    public func refresh() {
+        touch()
+    }
+
+    private func touch() {
+        revision += 1
+    }
+}
+
+public enum TimeFormatting {
+    public static func clock(_ time: TimeInterval) -> String {
+        guard time.isFinite, time > 0 else { return "0:00" }
+        let total = Int(time.rounded(.down))
+        let hours = total / 3600
+        let minutes = (total % 3600) / 60
+        let seconds = total % 60
+        if hours > 0 {
+            return String(format: "%d:%02d:%02d", hours, minutes, seconds)
+        }
+        return String(format: "%d:%02d", minutes, seconds)
+    }
+
+    public static func rateLabel(_ rate: PlaybackRate) -> String {
+        let value = rate.value
+        if value == value.rounded() {
+            return String(format: "%.1fx", value)
+        }
+        return String(format: "%gx", value)
+    }
+}
