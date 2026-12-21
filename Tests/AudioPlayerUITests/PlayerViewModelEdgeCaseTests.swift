@@ -71,12 +71,13 @@ final class PlayerViewModelEdgeCaseTests: XCTestCase {
         XCTAssertEqual(model.state, .idle)
     }
 
-    func testRemovingCurrentLastTrackWhilePlayingSelectsPreviousAndStopsPlayback() {
+    func testRemovingCurrentLastTrackWhilePlayingContinuesWithPreviousTrack() {
         model.selectQueueTrack(id: news.id)
         model.togglePlayPause()
         XCTAssertTrue(model.removeFromQueue(trackID: news.id))
         XCTAssertEqual(model.currentTrack, episode)
-        XCTAssertFalse(model.isPlaying)
+        XCTAssertTrue(model.isPlaying)
+        XCTAssertEqual(model.state, .playing)
     }
 
     func testRemovingEveryTrackClearsChapterAndBookmarkViews() {
