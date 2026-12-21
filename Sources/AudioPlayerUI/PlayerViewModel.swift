@@ -451,6 +451,47 @@ public final class PlayerViewModel: ObservableObject {
         return result
     }
 
+    public var sourceFolderItems: [SourceFolderItem] {
+        librarySourceFolders.map { SourceFolderItem(url: $0, isPresent: Self.sourceFolderIsPresent($0)) }
+    }
+
+    public var missingSourceFolders: [URL] {
+        librarySourceFolders.filter { !Self.sourceFolderIsPresent($0) }
+    }
+
+    public var missingSourceFolderCount: Int {
+        missingSourceFolders.count
+    }
+
+    public var sourceFoldersSectionTitle: String {
+        let missing = missingSourceFolderCount
+        if missing == 0 {
+            return "Source Folders"
+        }
+        return "Source Folders (\(missing) missing)"
+    }
+
+    public func isSourceFolderPresent(_ folder: URL) -> Bool {
+        Self.sourceFolderIsPresent(folder)
+    }
+
+    @discardableResult
+    public func removeMissingSourceFolders() -> [URL] {
+        let missing = missingSourceFolders
+        guard !missing.isEmpty else { return [] }
+        let missingKeys = Set(missing.map { LibrarySourceFolders.normalizedKey($0) })
+        librarySourceFolders.removeAll { missingKeys.contains(LibrarySourceFolders.normalizedKey($0)) }
+        persistSourceFolders()
+        touch()
+        return missing
+    }
+
+    private static func sourceFolderIsPresent(_ folder: URL) -> Bool {
+        var isDirectory: ObjCBool = false
+        let exists = FileManager.default.fileExists(atPath: folder.path, isDirectory: &isDirectory)
+        return exists && isDirectory.boolValue
+    }
+
     public var refreshSummaryText: String? {
         guard let result = lastRefreshResult else { return nil }
         return "Removed \(result.removed.count), added \(result.added.count)"

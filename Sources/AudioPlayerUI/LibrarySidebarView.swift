@@ -3,9 +3,11 @@ import AudioPlayerCore
 
 public struct LibrarySidebarView: View {
     @ObservedObject private var model: PlayerViewModel
+    private let onRequestAddFolder: (() -> Void)?
 
-    public init(model: PlayerViewModel) {
+    public init(model: PlayerViewModel, onRequestAddFolder: (() -> Void)? = nil) {
         self.model = model
+        self.onRequestAddFolder = onRequestAddFolder
     }
 
     public var body: some View {
@@ -16,6 +18,7 @@ public struct LibrarySidebarView: View {
                         .tag(section)
                 }
             }
+            SourceFoldersSidebarSection(model: model, onRequestAddFolder: onRequestAddFolder)
         }
         .listStyle(.sidebar)
         .navigationTitle("Library")

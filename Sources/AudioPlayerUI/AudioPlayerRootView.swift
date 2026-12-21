@@ -18,7 +18,7 @@ public struct AudioPlayerRootView: View {
 
     public var body: some View {
         NavigationSplitView {
-            LibrarySidebarView(model: model)
+            LibrarySidebarView(model: model, onRequestAddFolder: onRequestImportFolder)
         } content: {
             LibraryTrackListView(model: model)
         } detail: {
