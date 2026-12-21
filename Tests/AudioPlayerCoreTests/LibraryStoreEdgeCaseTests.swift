@@ -86,13 +86,13 @@ final class LibraryStoreEdgeCaseTests: XCTestCase {
         XCTAssertNotNil(store.lastError)
     }
 
-    func testFileStoreWithDirectoryAsFileURLLoadsEmptyAndDoesNotRecover() throws {
+    func testFileStoreWithDirectoryAsFileURLLoadsEmptyAndReportsUnreadable() throws {
         let folder = directory.appendingPathComponent("existing-folder")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let store = FileLibraryStore(fileURL: folder)
         XCTAssertTrue(store.loadLibrary().isEmpty)
         XCTAssertFalse(store.recoveredFromCorruption)
-        XCTAssertNil(store.lastError)
+        XCTAssertEqual(store.lastError, "unreadable")
     }
 
     func testFileStoreWithUnreadablePathRecoversSafely() throws {
