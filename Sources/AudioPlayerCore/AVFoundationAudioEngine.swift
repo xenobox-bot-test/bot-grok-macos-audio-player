@@ -50,9 +50,10 @@ public final class AVFoundationAudioEngine: NSObject, AudioEngine, AVAudioPlayer
             throw AudioEngineError.cannotDecode
         }
         loaded.enableRate = true
-        guard loaded.prepareToPlay(), loaded.duration > 0 else {
+        guard loaded.duration > 0, loaded.duration.isFinite else {
             throw AudioEngineError.cannotDecode
         }
+        loaded.prepareToPlay()
         loaded.delegate = self
         loaded.rate = selectedRate.value
         player?.stop()

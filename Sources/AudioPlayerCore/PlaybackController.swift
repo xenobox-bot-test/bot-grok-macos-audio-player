@@ -33,7 +33,7 @@ public final class PlaybackController {
     public func setPlaylist(_ newPlaylist: Playlist) {
         playlist = newPlaylist
         engine.stop()
-        try? stateMachine.handle(.reset)
+        _ = try? stateMachine.handle(.reset)
     }
 
     @discardableResult
@@ -60,7 +60,7 @@ public final class PlaybackController {
         }
         guard stateMachine.canHandle(.play) else { return false }
         let started = engine.play()
-        try? stateMachine.handle(.play)
+        _ = try? stateMachine.handle(.play)
         return started
     }
 
@@ -68,7 +68,7 @@ public final class PlaybackController {
     public func pause() -> Bool {
         guard stateMachine.canHandle(.pause) else { return false }
         engine.pause()
-        try? stateMachine.handle(.pause)
+        _ = try? stateMachine.handle(.pause)
         return true
     }
 
@@ -81,7 +81,7 @@ public final class PlaybackController {
     public func stop() -> Bool {
         guard stateMachine.canHandle(.stop) else { return false }
         engine.stop()
-        try? stateMachine.handle(.stop)
+        _ = try? stateMachine.handle(.stop)
         return true
     }
 
@@ -110,7 +110,7 @@ public final class PlaybackController {
 
     public func trackDidFinish() {
         guard stateMachine.canHandle(.finished) else { return }
-        try? stateMachine.handle(.finished)
+        _ = try? stateMachine.handle(.finished)
         engine.stop()
     }
 
@@ -150,11 +150,11 @@ public final class PlaybackController {
         do {
             try engine.load(url: track.url)
         } catch {
-            try? stateMachine.handle(.fail(PlaybackController.failure(for: error)))
+            _ = try? stateMachine.handle(.fail(PlaybackController.failure(for: error)))
             return false
         }
         engine.rate = rate.value
-        try? stateMachine.handle(.loaded)
+        _ = try? stateMachine.handle(.loaded)
         return true
     }
 
