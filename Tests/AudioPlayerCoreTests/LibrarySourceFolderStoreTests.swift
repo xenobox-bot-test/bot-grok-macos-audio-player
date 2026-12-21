@@ -4,10 +4,15 @@ import XCTest
 @MainActor
 final class LibrarySourceFolderStoreTests: XCTestCase {
     private var directory: URL!
+    private var sampleTracks: [AudioTrack] = []
 
     override func setUp() async throws {
         directory = FileManager.default.temporaryDirectory.appendingPathComponent("source-folder-store-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        sampleTracks = [
+            AudioTrack(url: directory.appendingPathComponent("a.wav"), title: "a", duration: 10),
+            AudioTrack(url: directory.appendingPathComponent("b.mp3"), title: "b", artist: "Artist", duration: 20, kind: .podcast)
+        ]
     }
 
     override func tearDown() async throws {
@@ -16,13 +21,6 @@ final class LibrarySourceFolderStoreTests: XCTestCase {
 
     private var storeURL: URL {
         directory.appendingPathComponent("library.json")
-    }
-
-    private var sampleTracks: [AudioTrack] {
-        [
-            AudioTrack(url: directory.appendingPathComponent("a.wav"), title: "a", duration: 10),
-            AudioTrack(url: directory.appendingPathComponent("b.mp3"), title: "b", artist: "Artist", duration: 20, kind: .podcast)
-        ]
     }
 
     private func folderNames(_ folders: [URL]) -> [String] {
