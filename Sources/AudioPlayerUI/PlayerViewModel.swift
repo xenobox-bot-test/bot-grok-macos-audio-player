@@ -13,6 +13,8 @@ public final class PlayerViewModel: ObservableObject {
 
     public let controller: PlaybackController
     public let libraryStore: (any LibraryStore)?
+    public private(set) var librarySourceFolders: [URL] = []
+    public private(set) var lastRefreshResult: LibraryRefreshResult?
 
     public init(
         library: [AudioTrack] = [],
@@ -404,7 +406,54 @@ public final class PlayerViewModel: ObservableObject {
 
     @discardableResult
     public func importFolder(_ folder: URL, recursive: Bool = true) async -> ImportResult {
-        await importAudio(from: [folder], recursive: recursive)
+        rememberSourceFolder(folder)
+        return await importAudio(from: [folder], recursive: recursive)
+    }
+
+    public var missingLibraryTracks: [AudioTrack] {
+        LibraryRefresh.missingTracks(in: library)
+    }
+
+    public var missingLibraryTrackCount: Int {
+        missingLibraryTracks.count
+    }
+
+    @discardableResult
+    public func pruneMissingLibraryTracks() -> [AudioTrack] {
+        let removed = missingLibraryTracks
+        guard !removed.isEmpty else { return [] }
+        let removedIDs = Set(removed.map(\.id))
+        library.removeAll { removedIDs.contains($0.id) }
+        persistLibrary()
+        touch()
+        return removed
+    }
+
+    @discardableResult
+    public func refreshLibrary(recursive: Bool = true) async -> LibraryRefreshResult {
+        let result = await LibraryRefresh.refresh(
+            library: library,
+            sourceFolders: librarySourceFolders,
+            recursive: recursive
+        )
+        library = result.library
+        lastRefreshResult = result
+        if !result.removed.isEmpty || !result.added.isEmpty {
+            persistLibrary()
+        }
+        touch()
+        return result
+    }
+
+    public var refreshSummaryText: String? {
+        guard let result = lastRefreshResult else { return nil }
+        return "Removed \(result.removed.count), added \(result.added.count)"
+    }
+
+    private func rememberSourceFolder(_ folder: URL) {
+        let path = folder.standardizedFileURL.path
+        guard !librarySourceFolders.contains(where: { $0.standardizedFileURL.path == path }) else { return }
+        librarySourceFolders.append(folder)
     }
 
     public var importSummaryText: String? {

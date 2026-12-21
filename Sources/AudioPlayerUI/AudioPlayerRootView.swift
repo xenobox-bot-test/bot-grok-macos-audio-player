@@ -41,6 +41,11 @@ public struct AudioPlayerRootView: View {
                     .disabled(onRequestImportFolder == nil)
                 Button { onRequestImportFiles?() } label: { Label("Import Files", systemImage: "doc.badge.plus") }
                     .disabled(onRequestImportFiles == nil)
+                Button { model.pruneMissingLibraryTracks() } label: { Label("Remove Missing", systemImage: "trash") }
+                    .disabled(model.missingLibraryTrackCount == 0)
+                Button {
+                    Task { await model.refreshLibrary() }
+                } label: { Label("Refresh Library", systemImage: "arrow.clockwise") }
             }
         }
     }
