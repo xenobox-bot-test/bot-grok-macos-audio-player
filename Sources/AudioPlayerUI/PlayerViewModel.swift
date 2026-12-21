@@ -360,8 +360,8 @@ public final class PlayerViewModel: ObservableObject {
     @Published public private(set) var lastImportResult: ImportResult?
 
     @discardableResult
-    public func importAudio(from urls: [URL], recursive: Bool = true) -> ImportResult {
-        let result = AudioLibraryImporter.scan(urls, existing: library, recursive: recursive)
+    public func importAudio(from urls: [URL], recursive: Bool = true) async -> ImportResult {
+        let result = await AudioLibraryImporter.scan(urls, existing: library, recursive: recursive)
         for track in result.tracks where !library.contains(where: { $0.id == track.id }) {
             library.append(track)
         }
@@ -371,8 +371,8 @@ public final class PlayerViewModel: ObservableObject {
     }
 
     @discardableResult
-    public func importFolder(_ folder: URL, recursive: Bool = true) -> ImportResult {
-        importAudio(from: [folder], recursive: recursive)
+    public func importFolder(_ folder: URL, recursive: Bool = true) async -> ImportResult {
+        await importAudio(from: [folder], recursive: recursive)
     }
 
     public var importSummaryText: String? {

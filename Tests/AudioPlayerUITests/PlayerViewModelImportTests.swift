@@ -23,62 +23,62 @@ final class PlayerViewModelImportTests: XCTestCase {
         return url
     }
 
-    func testImportFolderAddsTracksToLibraryAndSummarizes() throws {
+    func testImportFolderAddsTracksToLibraryAndSummarizes() async throws {
         _ = try wav("one")
         _ = try wav("two")
         try Data("x".utf8).write(to: directory.appendingPathComponent("notes.txt"))
         let model = PlayerViewModel(controller: PlaybackController(engine: StubAudioEngine()))
         XCTAssertNil(model.importSummaryText)
-        let result = model.importFolder(directory)
+        let result = await model.importFolder(directory)
         XCTAssertEqual(result.tracks.count, 2)
         XCTAssertEqual(model.library.map(\.title), ["one", "two"])
         XCTAssertEqual(model.importSummaryText, "Imported 2, rejected 1")
         XCTAssertEqual(model.visibleTracks.count, 2)
     }
 
-    func testReimportingSameFolderCountsDuplicates() throws {
+    func testReimportingSameFolderCountsDuplicates() async throws {
         _ = try wav("one")
         let model = PlayerViewModel(controller: PlaybackController(engine: StubAudioEngine()))
-        model.importFolder(directory)
-        model.importFolder(directory)
+        await model.importFolder(directory)
+        await model.importFolder(directory)
         XCTAssertEqual(model.library.count, 1)
         XCTAssertEqual(model.importSummaryText, "Imported 0, duplicates skipped 1")
     }
 
-    func testEnqueueImportedTracksAddsThemToQueueOnce() throws {
+    func testEnqueueImportedTracksAddsThemToQueueOnce() async throws {
         _ = try wav("one")
         _ = try wav("two")
         let model = PlayerViewModel(controller: PlaybackController(engine: StubAudioEngine()))
         XCTAssertEqual(model.enqueueImportedTracks(), 0)
-        model.importFolder(directory)
+        await model.importFolder(directory)
         XCTAssertEqual(model.enqueueImportedTracks(), 2)
         XCTAssertEqual(model.enqueueImportedTracks(), 0)
         XCTAssertEqual(model.queue.count, 2)
     }
 
-    func testClearImportSummary() throws {
+    func testClearImportSummary() async throws {
         _ = try wav("one")
         let model = PlayerViewModel(controller: PlaybackController(engine: StubAudioEngine()))
-        model.importFolder(directory)
+        await model.importFolder(directory)
         model.clearImportSummary()
         XCTAssertNil(model.lastImportResult)
         XCTAssertNil(model.importSummaryText)
     }
 
-    func testImportedLibraryRendersInRootView() throws {
+    func testImportedLibraryRendersInRootView() async throws {
         _ = try wav("one")
         let model = PlayerViewModel(controller: PlaybackController(engine: StubAudioEngine()))
-        model.importFolder(directory)
+        await model.importFolder(directory)
         let host = NSHostingView(rootView: AudioPlayerRootView(model: model))
         host.frame = NSRect(x: 0, y: 0, width: 1100, height: 720)
         host.layoutSubtreeIfNeeded()
         XCTAssertEqual(host.frame.width, 1100)
     }
 
-    func testImportedTrackCanStartPlaybackThroughViewModel() throws {
+    func testImportedTrackCanStartPlaybackThroughViewModel() async throws {
         let url = try wav("playme")
         let model = PlayerViewModel(controller: PlaybackController(engine: AVFoundationAudioEngine()))
-        model.importAudio(from: [url])
+        await model.importAudio(from: [url])
         let track = try XCTUnwrap(model.library.first)
         model.playFromLibrary(trackID: track.id)
         XCTAssertEqual(model.currentTrack?.id, track.id)

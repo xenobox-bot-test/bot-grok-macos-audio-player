@@ -68,43 +68,43 @@ public struct AudioFileMetadata: Equatable, Sendable {
 }
 
 public enum AudioLibraryImporter {
-    public static var supportedExtensions: Set<String> { AVFoundationAudioEngine.supportedExtensions }
+    public static let supportedExtensions: Set<String> = ["wav", "mp3", "m4a", "aac", "aif", "aiff", "caf", "flac"]
 
     public static func isSupportedAudioFile(_ url: URL) -> Bool {
         supportedExtensions.contains(url.pathExtension.lowercased())
     }
 
-    public static func scan(_ urls: [URL], existing: [AudioTrack] = [], recursive: Bool = true) -> ImportResult {
+    public static func scan(_ urls: [URL], existing: [AudioTrack] = [], recursive: Bool = true) async -> ImportResult {
         var result = ImportResult()
         var seen = Set(existing.map { normalizedPath($0.url) })
         for url in urls {
-            importURL(url, recursive: recursive, seen: &seen, into: &result)
+            await importURL(url, recursive: recursive, seen: &seen, into: &result)
         }
         return result
     }
 
-    public static func scanFolder(_ folder: URL, existing: [AudioTrack] = [], recursive: Bool = true) -> ImportResult {
-        scan([folder], existing: existing, recursive: recursive)
+    public static func scanFolder(_ folder: URL, existing: [AudioTrack] = [], recursive: Bool = true) async -> ImportResult {
+        await scan([folder], existing: existing, recursive: recursive)
     }
 
     static func normalizedPath(_ url: URL) -> String {
         url.standardizedFileURL.resolvingSymlinksInPath().path
     }
 
-    private static func importURL(_ url: URL, recursive: Bool, seen: inout Set<String>, into result: inout ImportResult) {
+    private static func importURL(_ url: URL, recursive: Bool, seen: inout Set<String>, into result: inout ImportResult) async {
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) else {
             result.rejections.append(ImportRejection(url: url, reason: .missingFile))
             return
         }
         if isDirectory.boolValue {
-            importFolder(url, recursive: recursive, seen: &seen, into: &result)
+            await importFolder(url, recursive: recursive, seen: &seen, into: &result)
             return
         }
-        importFile(url, seen: &seen, into: &result)
+        await importFile(url, seen: &seen, into: &result)
     }
 
-    private static func importFolder(_ folder: URL, recursive: Bool, seen: inout Set<String>, into result: inout ImportResult) {
+    private static func importFolder(_ folder: URL, recursive: Bool, seen: inout Set<String>, into result: inout ImportResult) async {
         let options: FileManager.DirectoryEnumerationOptions = recursive ? [.skipsHiddenFiles] : [.skipsHiddenFiles, .skipsSubdirectoryDescendants]
         guard let enumerator = FileManager.default.enumerator(
             at: folder,
@@ -123,14 +123,11 @@ public enum AudioLibraryImporter {
         }
         files.sort { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
         for file in files {
-            if !isSupportedAudioFile(file), !recursive, file.deletingLastPathComponent().standardizedFileURL.path != folder.standardizedFileURL.path {
-                continue
-            }
-            importFile(file, seen: &seen, into: &result)
+            await importFile(file, seen: &seen, into: &result)
         }
     }
 
-    private static func importFile(_ url: URL, seen: inout Set<String>, into result: inout ImportResult) {
+    private static func importFile(_ url: URL, seen: inout Set<String>, into result: inout ImportResult) async {
         guard isSupportedAudioFile(url) else {
             result.rejections.append(ImportRejection(url: url, reason: .unsupportedFormat))
             return
@@ -140,7 +137,7 @@ public enum AudioLibraryImporter {
             result.duplicateCount += 1
             return
         }
-        guard let metadata = readMetadata(at: url) else {
+        guard let metadata = await readMetadata(at: url) else {
             result.rejections.append(ImportRejection(url: url, reason: .corruptedFile))
             return
         }
@@ -154,7 +151,7 @@ public enum AudioLibraryImporter {
         ))
     }
 
-    public static func readMetadata(at url: URL) -> AudioFileMetadata? {
+    public static func readMetadata(at url: URL) async -> AudioFileMetadata? {
         guard let file = try? AVAudioFile(forReading: url) else { return nil }
         let sampleRate = file.fileFormat.sampleRate
         guard file.length > 0, sampleRate > 0 else { return nil }
@@ -162,8 +159,11 @@ public enum AudioLibraryImporter {
         guard duration.isFinite, duration > 0 else { return nil }
         var metadata = AudioFileMetadata(duration: duration)
         let asset = AVURLAsset(url: url)
-        for item in asset.commonMetadata {
-            guard let value = item.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else { continue }
+        let items = (try? await asset.load(.commonMetadata)) ?? []
+        for item in items {
+            guard let loaded = try? await item.load(.stringValue) else { continue }
+            let value = loaded.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !value.isEmpty else { continue }
             switch item.commonKey {
             case .commonKeyTitle?:
                 metadata.title = value
