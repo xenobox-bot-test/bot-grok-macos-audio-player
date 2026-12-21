@@ -12,14 +12,21 @@ public final class PlayerViewModel: ObservableObject {
     @Published public private(set) var revision = 0
 
     public let controller: PlaybackController
+    public let libraryStore: (any LibraryStore)?
 
     public init(
         library: [AudioTrack] = [],
         controller: PlaybackController,
         chapters: [Chapter] = [],
-        bookmarks: [Bookmark] = []
+        bookmarks: [Bookmark] = [],
+        libraryStore: (any LibraryStore)? = nil
     ) {
-        self.library = library
+        self.libraryStore = libraryStore
+        if library.isEmpty, let stored = libraryStore?.loadLibrary(), !stored.isEmpty {
+            self.library = stored
+        } else {
+            self.library = library
+        }
         self.controller = controller
         self.chapters = chapters
         self.bookmarkStore = BookmarkStore(bookmarks: bookmarks)
@@ -71,7 +78,29 @@ public final class PlayerViewModel: ObservableObject {
     public func addToLibrary(_ track: AudioTrack) {
         guard !library.contains(where: { $0.id == track.id }) else { return }
         library.append(track)
+        persistLibrary()
         touch()
+    }
+
+    @discardableResult
+    public func removeFromLibrary(trackID: UUID) -> Bool {
+        guard let index = library.firstIndex(where: { $0.id == trackID }) else { return false }
+        library.remove(at: index)
+        persistLibrary()
+        touch()
+        return true
+    }
+
+    public func persistLibrary() {
+        libraryStore?.saveLibrary(library)
+    }
+
+    @discardableResult
+    public func reloadLibraryFromStore() -> Bool {
+        guard let libraryStore else { return false }
+        library = libraryStore.loadLibrary()
+        touch()
+        return true
     }
 
     @discardableResult
@@ -366,6 +395,9 @@ public final class PlayerViewModel: ObservableObject {
             library.append(track)
         }
         lastImportResult = result
+        if !result.tracks.isEmpty {
+            persistLibrary()
+        }
         touch()
         return result
     }
