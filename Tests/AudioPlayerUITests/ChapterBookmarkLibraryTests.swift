@@ -107,8 +107,9 @@ final class ChapterBookmarkLibraryTests: XCTestCase {
     }
 
     func testQueueSectionShowsQueueOrder() {
-        let queue = [library[2], library[0]]
-        XCTAssertEqual(LibrarySection.queue.tracks(library: library, queue: queue, search: "").map(\.id), [library[2].id, library[0].id])
+        let tracks = library
+        let queue = [tracks[2], tracks[0]]
+        XCTAssertEqual(LibrarySection.queue.tracks(library: library, queue: queue, search: "").map(\.id), [tracks[2].id, tracks[0].id])
     }
 
     func testSearchMatchesTitleArtistAndAlbumCaseInsensitively() {

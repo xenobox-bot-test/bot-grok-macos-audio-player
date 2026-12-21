@@ -226,10 +226,11 @@ final class PlayerViewModelTests: XCTestCase {
     }
 
     func testChapterNavigationWithoutLoadedTrackFails() {
-        XCTAssertFalse(model.jumpToNextChapter())
-        XCTAssertFalse(model.jumpToPreviousChapter())
-        XCTAssertNil(model.activeChapter)
-        XCTAssertTrue(model.currentTrackChapters.isEmpty)
+        let empty = PlayerViewModel(controller: PlaybackController(engine: engine), chapters: model.chapters)
+        XCTAssertFalse(empty.jumpToNextChapter())
+        XCTAssertFalse(empty.jumpToPreviousChapter())
+        XCTAssertNil(empty.activeChapter)
+        XCTAssertTrue(empty.currentTrackChapters.isEmpty)
     }
 
     func testAddBookmarkAtCurrentTimeAndRejectDuplicate() {
@@ -243,7 +244,13 @@ final class PlayerViewModelTests: XCTestCase {
     }
 
     func testAddBookmarkWithoutTrackReturnsNil() {
-        XCTAssertNil(model.addBookmarkAtCurrentTime())
+        let empty = PlayerViewModel(controller: PlaybackController(engine: engine))
+        XCTAssertNil(empty.addBookmarkAtCurrentTime())
+    }
+
+    func testSelectedButUnloadedTrackCanReceiveBookmarkAtStart() {
+        XCTAssertEqual(model.currentTrack, song)
+        XCTAssertEqual(model.addBookmarkAtCurrentTime()?.time, 0)
     }
 
     func testJumpToBookmarkSeeksAndRemoveDeletes() {
