@@ -32,6 +32,9 @@ public final class PlayerViewModel: ObservableObject {
         self.controller = controller
         self.chapters = chapters
         self.bookmarkStore = BookmarkStore(bookmarks: bookmarks)
+        if let storedFolders = libraryStore?.loadSourceFolders() {
+            self.librarySourceFolders = LibrarySourceFolders.deduplicated(storedFolders)
+        }
     }
 
     public var queue: [AudioTrack] { controller.queue }
@@ -406,7 +409,9 @@ public final class PlayerViewModel: ObservableObject {
 
     @discardableResult
     public func importFolder(_ folder: URL, recursive: Bool = true) async -> ImportResult {
-        rememberSourceFolder(folder)
+        if rememberSourceFolder(folder) {
+            persistSourceFolders()
+        }
         return await importAudio(from: [folder], recursive: recursive)
     }
 
@@ -441,6 +446,7 @@ public final class PlayerViewModel: ObservableObject {
         if !result.removed.isEmpty || !result.added.isEmpty {
             persistLibrary()
         }
+        persistSourceFolders()
         touch()
         return result
     }
@@ -450,10 +456,34 @@ public final class PlayerViewModel: ObservableObject {
         return "Removed \(result.removed.count), added \(result.added.count)"
     }
 
-    private func rememberSourceFolder(_ folder: URL) {
-        let path = folder.standardizedFileURL.path
-        guard !librarySourceFolders.contains(where: { $0.standardizedFileURL.path == path }) else { return }
+    public func persistSourceFolders() {
+        libraryStore?.saveSourceFolders(librarySourceFolders)
+    }
+
+    @discardableResult
+    public func addLibrarySourceFolder(_ folder: URL) -> Bool {
+        guard rememberSourceFolder(folder) else { return false }
+        persistSourceFolders()
+        touch()
+        return true
+    }
+
+    @discardableResult
+    public func removeLibrarySourceFolder(_ folder: URL) -> Bool {
+        let key = LibrarySourceFolders.normalizedKey(folder)
+        let before = librarySourceFolders.count
+        librarySourceFolders.removeAll { LibrarySourceFolders.normalizedKey($0) == key }
+        guard librarySourceFolders.count != before else { return false }
+        persistSourceFolders()
+        touch()
+        return true
+    }
+
+    @discardableResult
+    private func rememberSourceFolder(_ folder: URL) -> Bool {
+        guard !LibrarySourceFolders.contains(librarySourceFolders, folder) else { return false }
         librarySourceFolders.append(folder)
+        return true
     }
 
     public var importSummaryText: String? {
