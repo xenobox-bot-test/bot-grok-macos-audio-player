@@ -92,11 +92,13 @@ public protocol LibraryStore: AnyObject {
     func saveLibrary(_ tracks: [AudioTrack])
     func loadSourceFolders() -> [URL]
     func saveSourceFolders(_ folders: [URL])
+    var corruptionBackupURL: URL? { get }
 }
 
 public extension LibraryStore {
     func loadSourceFolders() -> [URL] { [] }
     func saveSourceFolders(_ folders: [URL]) {}
+    var corruptionBackupURL: URL? { nil }
 }
 
 @MainActor
@@ -134,6 +136,7 @@ public final class FileLibraryStore: LibraryStore {
     public let fileURL: URL
     public private(set) var lastError: String?
     public private(set) var recoveredFromCorruption = false
+    public private(set) var corruptionBackupURL: URL?
 
     public init(fileURL: URL) {
         self.fileURL = fileURL
@@ -190,6 +193,7 @@ public final class FileLibraryStore: LibraryStore {
         case .corrupted(let message):
             lastError = message
             recoveredFromCorruption = true
+            corruptionBackupURL = CorruptStoreBackup.preserveCorruptedFile(at: fileURL) ?? corruptionBackupURL
             return []
         case .decoded(let snapshot):
             lastError = nil

@@ -79,16 +79,22 @@ public final class FileResumePositionStore: ResumePositionStore {
     public let fileURL: URL
     private let memory: InMemoryResumePositionStore
     public private(set) var lastError: String?
+    public private(set) var recoveredFromCorruption = false
+    public private(set) var corruptionBackupURL: URL?
 
     public init(fileURL: URL, minimumPosition: TimeInterval = 5, completionThreshold: TimeInterval = 10) {
         self.fileURL = fileURL
         var loaded: [UUID: TimeInterval] = [:]
-        if let data = try? Data(contentsOf: fileURL),
-           let decoded = try? JSONDecoder().decode([String: TimeInterval].self, from: data) {
-            for (key, value) in decoded {
-                if let id = UUID(uuidString: key), value.isFinite, value >= 0 {
-                    loaded[id] = value
+        if let data = try? Data(contentsOf: fileURL) {
+            if let decoded = try? JSONDecoder().decode([String: TimeInterval].self, from: data) {
+                for (key, value) in decoded {
+                    if let id = UUID(uuidString: key), value.isFinite, value >= 0 {
+                        loaded[id] = value
+                    }
                 }
+            } else {
+                recoveredFromCorruption = true
+                corruptionBackupURL = CorruptStoreBackup.preserveCorruptedFile(at: fileURL)
             }
         }
         memory = InMemoryResumePositionStore(
