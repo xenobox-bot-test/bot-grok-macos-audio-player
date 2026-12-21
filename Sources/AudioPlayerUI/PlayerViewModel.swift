@@ -357,6 +357,52 @@ public final class PlayerViewModel: ObservableObject {
         touch()
     }
 
+    @Published public private(set) var lastImportResult: ImportResult?
+
+    @discardableResult
+    public func importAudio(from urls: [URL], recursive: Bool = true) -> ImportResult {
+        let result = AudioLibraryImporter.scan(urls, existing: library, recursive: recursive)
+        for track in result.tracks where !library.contains(where: { $0.id == track.id }) {
+            library.append(track)
+        }
+        lastImportResult = result
+        touch()
+        return result
+    }
+
+    @discardableResult
+    public func importFolder(_ folder: URL, recursive: Bool = true) -> ImportResult {
+        importAudio(from: [folder], recursive: recursive)
+    }
+
+    public var importSummaryText: String? {
+        guard let result = lastImportResult else { return nil }
+        var parts = ["Imported \(result.tracks.count)"]
+        if result.duplicateCount > 0 {
+            parts.append("duplicates skipped \(result.duplicateCount)")
+        }
+        if !result.rejections.isEmpty {
+            parts.append("rejected \(result.rejections.count)")
+        }
+        return parts.joined(separator: ", ")
+    }
+
+    public func clearImportSummary() {
+        lastImportResult = nil
+        touch()
+    }
+
+    @discardableResult
+    public func enqueueImportedTracks() -> Int {
+        guard let result = lastImportResult else { return 0 }
+        var added = 0
+        for track in result.tracks where controller.enqueue(track) {
+            added += 1
+        }
+        touch()
+        return added
+    }
+
     public func refresh() {
         touch()
     }
