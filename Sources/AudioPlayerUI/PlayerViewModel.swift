@@ -232,6 +232,54 @@ public final class PlayerViewModel: ObservableObject {
         return seek(to: bookmark.time)
     }
 
+    public var isSilenceSkippingEnabled: Bool { controller.isSilenceSkippingEnabled }
+
+    public var sleepTimer: SleepTimer { controller.sleepTimer }
+
+    public var sleepTimerRemainingText: String? {
+        guard controller.sleepTimer.isActive else { return nil }
+        if controller.sleepTimer.mode == .endOfTrack { return "End of track" }
+        return TimeFormatting.clock(controller.sleepTimer.remaining.rounded(.up))
+    }
+
+    public func setSilenceSkipping(enabled: Bool) {
+        controller.setSilenceSkipping(enabled: enabled)
+        touch()
+    }
+
+    public func startSleepTimer(minutes: Double) {
+        controller.startSleepTimer(minutes: minutes)
+        touch()
+    }
+
+    public func startSleepTimerAtEndOfTrack() {
+        controller.startSleepTimerAtEndOfTrack()
+        touch()
+    }
+
+    @discardableResult
+    public func extendSleepTimer(byMinutes minutes: Double) -> Bool {
+        let extended = controller.extendSleepTimer(by: minutes * 60)
+        touch()
+        return extended
+    }
+
+    public func cancelSleepTimer() {
+        controller.cancelSleepTimer()
+        touch()
+    }
+
+    @discardableResult
+    public func synchronizePlayback(elapsed: TimeInterval) -> Bool {
+        let expired = controller.tick(elapsed: elapsed)
+        touch()
+        return expired
+    }
+
+    public func saveResumePosition() {
+        controller.saveCurrentPosition()
+    }
+
     public func refresh() {
         touch()
     }
