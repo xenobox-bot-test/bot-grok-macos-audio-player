@@ -14,12 +14,18 @@ public final class PlaybackController {
     public var wrapsAtBoundaries = false
 
     private let engine: any AudioEngine
+    private var loadedTrackID: UUID?
     public let resumeStore: (any ResumePositionStore)?
     public private(set) var isSilenceSkippingEnabled = false
     public private(set) var silenceRanges: [SilenceRange] = []
     public private(set) var sleepTimer = SleepTimer()
     public var analyzesSilenceOnLoad = true
     public var silenceSettings = SilenceDetectionSettings()
+    public var errorRecoveryPolicy = ErrorRecoveryPolicy.automatic
+    public private(set) var errorHistory: [PlaybackErrorRecord] = []
+    public private(set) var lastRecoveryOutcome: RecoveryOutcome = .noError
+    public private(set) var currentError: PlaybackErrorRecord?
+    public private(set) var isErrorBannerDismissed = false
 
     public init(
         playlist: Playlist = Playlist(),
@@ -33,6 +39,8 @@ public final class PlaybackController {
 
     public func saveCurrentPosition() {
         guard let resumeStore, let track = stateMachine.currentTrackID, engine.isLoaded else { return }
+        if case .failed = stateMachine.state { return }
+        guard loadedTrackID == track else { return }
         resumeStore.save(position: engine.currentTime, duration: engine.duration, for: track)
     }
 
@@ -286,16 +294,202 @@ public final class PlaybackController {
         do {
             try engine.load(url: track.url)
         } catch {
-            _ = try? stateMachine.handle(.fail(PlaybackController.failure(for: error)))
+            let failure = PlaybackController.failure(for: error)
+            _ = try? stateMachine.handle(.fail(failure))
+            recordError(for: track, kind: PlaybackErrorKind(failure))
             return false
         }
+        loadedTrackID = track.id
         engine.rate = rate.value
         _ = try? stateMachine.handle(.loaded)
+        clearCurrentError()
         if let resume = resumeStore?.position(for: track.id), resume < engine.duration {
             engine.currentTime = PlaybackTime.clamped(resume, duration: engine.duration)
         }
         analyzeSilence(for: track)
         return true
+    }
+
+
+    public var failedTrackIDs: Set<UUID> {
+        Set(errorHistory.map(\.trackID))
+    }
+
+    public var visibleError: PlaybackErrorRecord? {
+        isErrorBannerDismissed ? nil : currentError
+    }
+
+    public func dismissErrorBanner() {
+        isErrorBannerDismissed = true
+    }
+
+    public func clearErrorHistory() {
+        errorHistory.removeAll()
+    }
+
+    @discardableResult
+    public func playWithRecovery() -> RecoveryOutcome {
+        if case .failed = stateMachine.state {
+            return recoverFromCurrentError()
+        }
+        if stateMachine.state == .idle {
+            guard let track = playlist.currentTrack else {
+                lastRecoveryOutcome = .noError
+                return .noError
+            }
+            if !loadTrack(track) {
+                return recoverFromCurrentError()
+            }
+        }
+        guard stateMachine.canHandle(.play) else {
+            lastRecoveryOutcome = .noError
+            return .noError
+        }
+        if startEngine() {
+            clearCurrentError()
+            lastRecoveryOutcome = .playing
+            return .playing
+        }
+        return handleStartFailure()
+    }
+
+    @discardableResult
+    public func recoverFromCurrentError() -> RecoveryOutcome {
+        guard case .failed(let failure) = stateMachine.state, let failedTrack = currentFailedTrack() else {
+            lastRecoveryOutcome = .noError
+            return .noError
+        }
+        if currentError == nil {
+            recordError(for: failedTrack, kind: PlaybackErrorKind(failure))
+        }
+        guard errorRecoveryPolicy.automaticallySkipsToNextPlayableTrack else {
+            resolveLatestError(for: failedTrack.id, with: .stoppedByPolicy)
+            lastRecoveryOutcome = .stoppedByPolicy(trackID: failedTrack.id)
+            return lastRecoveryOutcome
+        }
+        return skipUntilPlayable(startingFailures: 1, skipped: [failedTrack.id])
+    }
+
+    @discardableResult
+    public func retryCurrentTrack() -> RecoveryOutcome {
+        guard let track = playlist.currentTrack else {
+            lastRecoveryOutcome = .noError
+            return .noError
+        }
+        guard loadTrack(track) else {
+            lastRecoveryOutcome = .stoppedByPolicy(trackID: track.id)
+            return lastRecoveryOutcome
+        }
+        if startEngine() {
+            resolveLatestError(for: track.id, with: .retriedSuccessfully)
+            clearCurrentError()
+            lastRecoveryOutcome = .retrySucceeded(trackID: track.id)
+            return lastRecoveryOutcome
+        }
+        return handleStartFailure()
+    }
+
+    @discardableResult
+    public func skipFailedTrack() -> RecoveryOutcome {
+        guard case .failed = stateMachine.state, let failedTrack = currentFailedTrack() else {
+            lastRecoveryOutcome = .noError
+            return .noError
+        }
+        if currentError == nil {
+            recordError(for: failedTrack, kind: .unknown("skipped"))
+        }
+        return skipUntilPlayable(startingFailures: 1, skipped: [failedTrack.id])
+    }
+
+    private func skipUntilPlayable(startingFailures: Int, skipped: [UUID]) -> RecoveryOutcome {
+        var failures = startingFailures
+        var skippedIDs = skipped
+        var candidate = playlist
+        while true {
+            if errorRecoveryPolicy.reachedLimit(consecutiveFailures: failures) {
+                finishSkipping(skippedIDs, result: .stoppedAtFailureLimit)
+                lastRecoveryOutcome = .stoppedAtFailureLimit(skippedTrackIDs: skippedIDs)
+                return lastRecoveryOutcome
+            }
+            guard let next = candidate.selectNext(wraps: false) else {
+                finishSkipping(skippedIDs, result: .stoppedNoPlayableTrack)
+                lastRecoveryOutcome = .stoppedNoPlayableTrack(skippedTrackIDs: skippedIDs)
+                return lastRecoveryOutcome
+            }
+            playlist = candidate
+            if loadTrack(next) {
+                if startEngine() {
+                    finishSkipping(skippedIDs, result: .skippedToNextTrack)
+                    lastRecoveryOutcome = .recovered(trackID: next.id, skippedTrackIDs: skippedIDs)
+                    return lastRecoveryOutcome
+                }
+                recordStartFailure(for: next)
+            }
+            failures += 1
+            skippedIDs.append(next.id)
+        }
+    }
+
+    private func finishSkipping(_ ids: [UUID], result: RecoveryResult) {
+        for id in ids { resolveLatestError(for: id, with: result) }
+    }
+
+    private func startEngine() -> Bool {
+        guard stateMachine.canHandle(.play) else { return false }
+        let started = engine.play()
+        if started {
+            _ = try? stateMachine.handle(.play)
+        }
+        return started
+    }
+
+    private func handleStartFailure() -> RecoveryOutcome {
+        guard let track = playlist.currentTrack else {
+            lastRecoveryOutcome = .noError
+            return .noError
+        }
+        recordStartFailure(for: track)
+        guard errorRecoveryPolicy.automaticallySkipsToNextPlayableTrack else {
+            resolveLatestError(for: track.id, with: .stoppedByPolicy)
+            lastRecoveryOutcome = .stoppedByPolicy(trackID: track.id)
+            return lastRecoveryOutcome
+        }
+        return skipUntilPlayable(startingFailures: 1, skipped: [track.id])
+    }
+
+    private func recordStartFailure(for track: AudioTrack) {
+        engine.pause()
+        if stateMachine.canHandle(.pause) {
+            _ = try? stateMachine.handle(.pause)
+        }
+        recordError(for: track, kind: .failedToStart)
+    }
+
+    private func currentFailedTrack() -> AudioTrack? {
+        if let id = stateMachine.currentTrackID, let track = playlist.tracks.first(where: { $0.id == id }) {
+            return track
+        }
+        return playlist.currentTrack
+    }
+
+    private func recordError(for track: AudioTrack, kind: PlaybackErrorKind) {
+        let record = PlaybackErrorRecord(trackID: track.id, trackTitle: track.title, kind: kind)
+        errorHistory.append(record)
+        currentError = record
+        isErrorBannerDismissed = false
+    }
+
+    private func resolveLatestError(for trackID: UUID, with result: RecoveryResult) {
+        guard let index = errorHistory.lastIndex(where: { $0.trackID == trackID && $0.result == .pending }) else { return }
+        errorHistory[index].resolve(result)
+        if currentError?.id == errorHistory[index].id {
+            currentError = errorHistory[index]
+        }
+    }
+
+    private func clearCurrentError() {
+        currentError = nil
+        isErrorBannerDismissed = false
     }
 
     static func failure(for error: Error) -> PlaybackFailure {
