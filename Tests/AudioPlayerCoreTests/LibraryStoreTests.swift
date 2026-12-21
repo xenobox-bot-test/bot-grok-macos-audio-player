@@ -14,10 +14,9 @@ final class LibraryStoreTests: XCTestCase {
     }
 
     private let sampleTracks: [AudioTrack] = [
-        [
             AudioTrack(url: URL(fileURLWithPath: "/lib/song.mp3"), title: "Song", artist: "Artist", album: "Album", duration: 120),
             AudioTrack(url: URL(fileURLWithPath: "/lib/episode.m4a"), title: "Episode", duration: 1800, kind: .podcast)
-        ]
+    ]
 
 
     func testInMemoryStoreSavesAndLoads() {
