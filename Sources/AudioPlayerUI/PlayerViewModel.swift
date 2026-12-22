@@ -327,6 +327,33 @@ public final class PlayerViewModel: ObservableObject {
         touch()
     }
 
+    @Published public private(set) var sleepTimerInputError: String?
+
+    public var canExtendSleepTimer: Bool {
+        controller.sleepTimer.isActive && controller.sleepTimer.mode == .countdown
+    }
+
+    @discardableResult
+    public func startCustomSleepTimer(minutesText: String) -> Bool {
+        switch SleepTimerInput.validate(minutesText) {
+        case .valid(let minutes):
+            sleepTimerInputError = nil
+            controller.startSleepTimer(minutes: minutes)
+            touch()
+            return true
+        case .invalid(let message):
+            sleepTimerInputError = message
+            touch()
+            return false
+        }
+    }
+
+    public func clearSleepTimerInputError() {
+        guard sleepTimerInputError != nil else { return }
+        sleepTimerInputError = nil
+        touch()
+    }
+
     public func startSleepTimerAtEndOfTrack() {
         controller.startSleepTimerAtEndOfTrack()
         touch()
@@ -683,5 +710,25 @@ public enum SilenceThresholdOption {
     public static func options(including current: Double) -> [Double] {
         guard current.isFinite, !presets.contains(current) else { return presets }
         return (presets + [current]).sorted()
+    }
+}
+
+public enum SleepTimerInputResult: Equatable, Sendable {
+    case valid(Double)
+    case invalid(String)
+}
+
+public enum SleepTimerInput {
+    public static let minimumMinutes = 1.0
+    public static let maximumMinutes = 720.0
+    public static let extensionMinutes: [Double] = [5, 15]
+    public static let rangeMessage = "Enter minutes from 1 to 720"
+
+    public static func validate(_ text: String) -> SleepTimerInputResult {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return .invalid("Enter minutes") }
+        guard let minutes = Double(trimmed), minutes.isFinite else { return .invalid("Enter a number of minutes") }
+        guard minutes >= minimumMinutes, minutes <= maximumMinutes else { return .invalid(rangeMessage) }
+        return .valid(minutes)
     }
 }
