@@ -296,9 +296,16 @@ public final class PlayerViewModel: ObservableObject {
 
     public var silenceThresholdDBFS: Double { controller.silenceSettings.thresholdDBFS }
 
+    public var silenceThresholdLabel: String { SilenceThresholdOption.label(for: controller.silenceSettings.thresholdDBFS) }
+
+    public var silenceRangeCount: Int { controller.silenceRanges.count }
+
+    public var silenceThresholdMenuOptions: [Double] {
+        SilenceThresholdOption.options(including: controller.silenceSettings.thresholdDBFS)
+    }
+
     public func setSilenceThreshold(dBFS: Double) {
-        guard dBFS.isFinite else { return }
-        controller.silenceSettings.thresholdDBFS = min(dBFS, 0)
+        guard controller.setSilenceThreshold(dBFS: dBFS) else { return }
         persistPlaybackPreferences()
         touch()
     }
@@ -659,5 +666,22 @@ public enum TimeFormatting {
             return String(format: "%.1fx", value)
         }
         return String(format: "%gx", value)
+    }
+}
+
+public enum SilenceThresholdOption {
+    public static let presets: [Double] = [-60, -50, -45, -40, -35, -30, -25, -20]
+
+    public static func label(for dBFS: Double) -> String {
+        let rounded = (dBFS * 10).rounded() / 10
+        if rounded == rounded.rounded() {
+            return "\(Int(rounded)) dB"
+        }
+        return String(format: "%.1f dB", rounded)
+    }
+
+    public static func options(including current: Double) -> [Double] {
+        guard current.isFinite, !presets.contains(current) else { return presets }
+        return (presets + [current]).sorted()
     }
 }

@@ -56,6 +56,20 @@ public final class PlaybackController {
     }
 
     @discardableResult
+    public func setSilenceThreshold(dBFS: Double) -> Bool {
+        guard dBFS.isFinite else { return false }
+        silenceSettings.thresholdDBFS = min(dBFS, 0)
+        refreshSilenceAnalysis()
+        return true
+    }
+
+    public func refreshSilenceAnalysis() {
+        guard analyzesSilenceOnLoad else { return }
+        guard let track = playlist.currentTrack, loadedTrackID == track.id else { return }
+        analyzeSilence(for: track)
+    }
+
+    @discardableResult
     public func skipSilenceIfNeeded() -> Bool {
         guard isSilenceSkippingEnabled, stateMachine.isPlaying else { return false }
         guard let target = SilenceSkipper.skipTarget(at: engine.currentTime, ranges: silenceRanges) else { return false }
