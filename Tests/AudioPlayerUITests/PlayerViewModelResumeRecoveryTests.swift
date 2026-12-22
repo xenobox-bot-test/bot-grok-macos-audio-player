@@ -122,7 +122,6 @@ final class PlayerViewModelResumeRecoveryTests: XCTestCase {
         let libraryURL = directory.appendingPathComponent("library.json")
         try Data("{broken library".utf8).write(to: libraryURL)
         let model = PlayerViewModel(
-            library: tracks,
             controller: PlaybackController(
                 engine: StubAudioEngine(),
                 resumeStore: FileResumePositionStore(fileURL: resumeURL)
