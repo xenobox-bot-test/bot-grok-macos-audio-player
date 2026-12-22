@@ -84,13 +84,13 @@ final class PlaybackPreferencesStoreEdgeCaseTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: backupURL), array)
     }
 
-    func testNullRequiredValueTypeIsBackedUp() throws {
-        let nullRate = Data(#"{"rate": null, "silenceSkippingEnabled": true}"#.utf8)
-        try nullRate.write(to: preferencesURL)
+    func testNullValueIsTreatedAsMissingKeyAndUsesDefault() throws {
+        try Data(#"{"rate": null, "silenceSkippingEnabled": true}"#.utf8).write(to: preferencesURL)
         let store = FilePlaybackPreferencesStore(fileURL: preferencesURL)
-        XCTAssertEqual(store.loadPreferences(), .defaults)
-        XCTAssertTrue(store.recoveredFromCorruption)
-        XCTAssertEqual(try Data(contentsOf: backupURL), nullRate)
+        XCTAssertEqual(store.loadPreferences(), PlaybackPreferences(rate: 1.0, silenceSkippingEnabled: true))
+        XCTAssertFalse(store.recoveredFromCorruption)
+        XCTAssertNil(store.corruptionBackupURL)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: backupURL.path))
     }
 
     func testBinaryGarbageIsBackedUpByteForByte() throws {
