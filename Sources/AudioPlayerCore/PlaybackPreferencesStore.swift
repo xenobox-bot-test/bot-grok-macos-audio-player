@@ -1,0 +1,117 @@
+import Foundation
+
+public struct PlaybackPreferences: Codable, Equatable, Sendable {
+    public static let defaults = PlaybackPreferences()
+
+    public var rate: Float
+    public var silenceSkippingEnabled: Bool
+    public var silenceThresholdDBFS: Double
+
+    public init(rate: Float = 1.0, silenceSkippingEnabled: Bool = false, silenceThresholdDBFS: Double = -40) {
+        self.rate = PlaybackRate(rate).value
+        self.silenceSkippingEnabled = silenceSkippingEnabled
+        self.silenceThresholdDBFS = silenceThresholdDBFS.isFinite ? min(silenceThresholdDBFS, 0) : -40
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case rate
+        case silenceSkippingEnabled
+        case silenceThresholdDBFS
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let rate = try container.decodeIfPresent(Float.self, forKey: .rate) ?? 1.0
+        let silenceSkippingEnabled = try container.decodeIfPresent(Bool.self, forKey: .silenceSkippingEnabled) ?? false
+        let silenceThresholdDBFS = try container.decodeIfPresent(Double.self, forKey: .silenceThresholdDBFS) ?? -40
+        self.init(
+            rate: rate,
+            silenceSkippingEnabled: silenceSkippingEnabled,
+            silenceThresholdDBFS: silenceThresholdDBFS
+        )
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(rate, forKey: .rate)
+        try container.encode(silenceSkippingEnabled, forKey: .silenceSkippingEnabled)
+        try container.encode(silenceThresholdDBFS, forKey: .silenceThresholdDBFS)
+    }
+}
+
+@MainActor
+public protocol PlaybackPreferencesStore: AnyObject {
+    func loadPreferences() -> PlaybackPreferences
+    func savePreferences(_ preferences: PlaybackPreferences)
+    var corruptionBackupURL: URL? { get }
+}
+
+public extension PlaybackPreferencesStore {
+    var corruptionBackupURL: URL? { nil }
+}
+
+@MainActor
+public final class InMemoryPlaybackPreferencesStore: PlaybackPreferencesStore {
+    private var preferences: PlaybackPreferences
+    public private(set) var saveCount = 0
+
+    public init(preferences: PlaybackPreferences = .defaults) {
+        self.preferences = preferences
+    }
+
+    public func loadPreferences() -> PlaybackPreferences {
+        preferences
+    }
+
+    public func savePreferences(_ preferences: PlaybackPreferences) {
+        self.preferences = preferences
+        saveCount += 1
+    }
+}
+
+@MainActor
+public final class FilePlaybackPreferencesStore: PlaybackPreferencesStore {
+    public let fileURL: URL
+    public private(set) var lastError: String?
+    public private(set) var recoveredFromCorruption = false
+    public private(set) var corruptionBackupURL: URL?
+
+    public init(fileURL: URL) {
+        self.fileURL = fileURL
+    }
+
+    public func loadPreferences() -> PlaybackPreferences {
+        recoveredFromCorruption = false
+        guard FileManager.default.fileExists(atPath: fileURL.path) else { return .defaults }
+        guard let data = try? Data(contentsOf: fileURL) else {
+            lastError = "unreadable"
+            return .defaults
+        }
+        do {
+            let decoded = try JSONDecoder().decode(PlaybackPreferences.self, from: data)
+            lastError = nil
+            return decoded
+        } catch {
+            lastError = String(describing: error)
+            recoveredFromCorruption = true
+            corruptionBackupURL = CorruptStoreBackup.preserveCorruptedFile(at: fileURL) ?? corruptionBackupURL
+            return .defaults
+        }
+    }
+
+    public func savePreferences(_ preferences: PlaybackPreferences) {
+        do {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys]
+            let data = try encoder.encode(preferences)
+            try FileManager.default.createDirectory(
+                at: fileURL.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
+            try data.write(to: fileURL, options: .atomic)
+            lastError = nil
+        } catch {
+            lastError = String(describing: error)
+        }
+    }
+}

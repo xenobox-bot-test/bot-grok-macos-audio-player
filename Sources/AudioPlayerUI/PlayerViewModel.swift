@@ -13,19 +13,23 @@ public final class PlayerViewModel: ObservableObject {
 
     public let controller: PlaybackController
     public let libraryStore: (any LibraryStore)?
+    public let preferencesStore: (any PlaybackPreferencesStore)?
     public private(set) var librarySourceFolders: [URL] = []
     public private(set) var lastRefreshResult: LibraryRefreshResult?
     @Published public private(set) var isLibraryRecoveryWarningDismissed = false
     @Published public private(set) var isResumeRecoveryWarningDismissed = false
+    @Published public private(set) var isPreferencesRecoveryWarningDismissed = false
 
     public init(
         library: [AudioTrack] = [],
         controller: PlaybackController,
         chapters: [Chapter] = [],
         bookmarks: [Bookmark] = [],
-        libraryStore: (any LibraryStore)? = nil
+        libraryStore: (any LibraryStore)? = nil,
+        preferencesStore: (any PlaybackPreferencesStore)? = nil
     ) {
         self.libraryStore = libraryStore
+        self.preferencesStore = preferencesStore
         if library.isEmpty, let stored = libraryStore?.loadLibrary(), !stored.isEmpty {
             self.library = stored
         } else {
@@ -36,6 +40,11 @@ public final class PlayerViewModel: ObservableObject {
         self.bookmarkStore = BookmarkStore(bookmarks: bookmarks)
         if let storedFolders = libraryStore?.loadSourceFolders() {
             self.librarySourceFolders = LibrarySourceFolders.deduplicated(storedFolders)
+        }
+        if let storedPreferences = preferencesStore?.loadPreferences() {
+            controller.setRate(storedPreferences.rate)
+            controller.setSilenceSkipping(enabled: storedPreferences.silenceSkippingEnabled)
+            controller.silenceSettings.thresholdDBFS = storedPreferences.silenceThresholdDBFS
         }
     }
 
@@ -206,6 +215,7 @@ public final class PlayerViewModel: ObservableObject {
 
     public func setRate(_ value: Float) {
         controller.setRate(value)
+        persistPlaybackPreferences()
         touch()
     }
 
@@ -280,7 +290,29 @@ public final class PlayerViewModel: ObservableObject {
 
     public func setSilenceSkipping(enabled: Bool) {
         controller.setSilenceSkipping(enabled: enabled)
+        persistPlaybackPreferences()
         touch()
+    }
+
+    public var silenceThresholdDBFS: Double { controller.silenceSettings.thresholdDBFS }
+
+    public func setSilenceThreshold(dBFS: Double) {
+        guard dBFS.isFinite else { return }
+        controller.silenceSettings.thresholdDBFS = min(dBFS, 0)
+        persistPlaybackPreferences()
+        touch()
+    }
+
+    public var playbackPreferences: PlaybackPreferences {
+        PlaybackPreferences(
+            rate: controller.rate.value,
+            silenceSkippingEnabled: controller.isSilenceSkippingEnabled,
+            silenceThresholdDBFS: controller.silenceSettings.thresholdDBFS
+        )
+    }
+
+    public func persistPlaybackPreferences() {
+        preferencesStore?.savePreferences(playbackPreferences)
     }
 
     public func startSleepTimer(minutes: Double) {
@@ -519,6 +551,20 @@ public final class PlayerViewModel: ObservableObject {
 
     public func dismissResumeRecoveryWarning() {
         isResumeRecoveryWarningDismissed = true
+        touch()
+    }
+
+    public var preferencesCorruptionBackupURL: URL? {
+        preferencesStore?.corruptionBackupURL
+    }
+
+    public var preferencesRecoveryWarningText: String? {
+        guard let backup = preferencesCorruptionBackupURL else { return nil }
+        return "Playback preferences file was damaged and backed up as \(backup.lastPathComponent)"
+    }
+
+    public func dismissPreferencesRecoveryWarning() {
+        isPreferencesRecoveryWarningDismissed = true
         touch()
     }
 
