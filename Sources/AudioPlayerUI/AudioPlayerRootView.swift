@@ -161,6 +161,26 @@ public struct PlayerControlBar: View {
                 .toggleStyle(.button)
                 .help("Skip silence")
                 Menu {
+                    ForEach(model.silenceThresholdMenuOptions, id: \.self) { value in
+                        Button {
+                            model.setSilenceThreshold(dBFS: value)
+                        } label: {
+                            if value == model.silenceThresholdDBFS {
+                                Label(SilenceThresholdOption.label(for: value), systemImage: "checkmark")
+                            } else {
+                                Text(SilenceThresholdOption.label(for: value))
+                            }
+                        }
+                    }
+                } label: {
+                    Text(model.silenceThresholdLabel)
+                        .font(.caption.monospacedDigit())
+                }
+                .frame(width: 64)
+                .disabled(!model.isSilenceSkippingEnabled)
+                .help("Silence threshold")
+                .accessibilityIdentifier("silenceThresholdMenu")
+                Menu {
                     Button("15 minutes") { model.startSleepTimer(minutes: 15) }
                     Button("30 minutes") { model.startSleepTimer(minutes: 30) }
                     Button("End of track") { model.startSleepTimerAtEndOfTrack() }
