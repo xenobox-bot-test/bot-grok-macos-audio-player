@@ -16,6 +16,7 @@ public final class PlayerViewModel: ObservableObject {
     public private(set) var librarySourceFolders: [URL] = []
     public private(set) var lastRefreshResult: LibraryRefreshResult?
     @Published public private(set) var isLibraryRecoveryWarningDismissed = false
+    @Published public private(set) var isResumeRecoveryWarningDismissed = false
 
     public init(
         library: [AudioTrack] = [],
@@ -505,6 +506,20 @@ public final class PlayerViewModel: ObservableObject {
     public var libraryRecoveryWarningText: String? {
         guard let backup = libraryCorruptionBackupURL else { return nil }
         return "Library file was damaged and backed up as \(backup.lastPathComponent)"
+    }
+
+    public var resumeCorruptionBackupURL: URL? {
+        controller.resumeStore?.corruptionBackupURL
+    }
+
+    public var resumeRecoveryWarningText: String? {
+        guard let backup = resumeCorruptionBackupURL else { return nil }
+        return "Resume positions file was damaged and backed up as \(backup.lastPathComponent)"
+    }
+
+    public func dismissResumeRecoveryWarning() {
+        isResumeRecoveryWarningDismissed = true
+        touch()
     }
 
     public var refreshSummaryText: String? {
