@@ -7,6 +7,11 @@ public protocol ResumePositionStore: AnyObject {
     func remove(trackID: UUID)
     func removeAll()
     var savedTrackIDs: [UUID] { get }
+    var corruptionBackupURL: URL? { get }
+}
+
+public extension ResumePositionStore {
+    var corruptionBackupURL: URL? { nil }
 }
 
 public enum ResumePolicy {

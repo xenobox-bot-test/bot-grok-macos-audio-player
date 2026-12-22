@@ -32,6 +32,9 @@ public struct AudioPlayerRootView: View {
                 if let warning = model.libraryRecoveryWarningText, !model.isLibraryRecoveryWarningDismissed {
                     LibraryRecoveryWarningBanner(model: model, warning: warning)
                 }
+                if let warning = model.resumeRecoveryWarningText, !model.isResumeRecoveryWarningDismissed {
+                    ResumeRecoveryWarningBanner(model: model, warning: warning)
+                }
                 if let summary = model.importSummaryText {
                     ImportSummaryBanner(model: model, summary: summary)
                 }
@@ -228,6 +231,32 @@ public struct LibraryRecoveryWarningBanner: View {
                 .lineLimit(2)
             Spacer()
             Button { model.dismissLibraryRecoveryWarning() } label: { Image(systemName: "xmark") }
+                .buttonStyle(.borderless)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(.bar)
+    }
+}
+
+public struct ResumeRecoveryWarningBanner: View {
+    @ObservedObject private var model: PlayerViewModel
+    private let warning: String
+
+    public init(model: PlayerViewModel, warning: String) {
+        self.model = model
+        self.warning = warning
+    }
+
+    public var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.yellow)
+            Text(warning)
+                .font(.callout)
+                .lineLimit(2)
+            Spacer()
+            Button { model.dismissResumeRecoveryWarning() } label: { Image(systemName: "xmark") }
                 .buttonStyle(.borderless)
         }
         .padding(.horizontal, 12)

@@ -10,11 +10,14 @@ struct AudioPlayerApp: App {
     init() {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
-        let storeURL = support
-            .appendingPathComponent("AudioPlayer", isDirectory: true)
-            .appendingPathComponent("library.json")
+        let directory = support.appendingPathComponent("AudioPlayer", isDirectory: true)
+        let storeURL = directory.appendingPathComponent("library.json")
+        let resumeURL = directory.appendingPathComponent("resume.json")
         let viewModel = PlayerViewModel(
-            controller: PlaybackController(engine: AVFoundationAudioEngine()),
+            controller: PlaybackController(
+                engine: AVFoundationAudioEngine(),
+                resumeStore: FileResumePositionStore(fileURL: resumeURL)
+            ),
             libraryStore: FileLibraryStore(fileURL: storeURL)
         )
         _model = StateObject(wrappedValue: viewModel)
