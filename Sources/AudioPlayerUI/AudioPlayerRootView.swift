@@ -97,6 +97,8 @@ public struct ImportSummaryBanner: View {
 public struct PlayerControlBar: View {
     @ObservedObject private var model: PlayerViewModel
     @State private var scrubProgress: Double?
+    @State private var isShowingCustomSleepTimer = false
+    @State private var customSleepMinutesText = ""
 
     public init(model: PlayerViewModel) {
         self.model = model
@@ -183,7 +185,13 @@ public struct PlayerControlBar: View {
                 Menu {
                     Button("15 minutes") { model.startSleepTimer(minutes: 15) }
                     Button("30 minutes") { model.startSleepTimer(minutes: 30) }
+                    Button("Custom minutes...") { isShowingCustomSleepTimer = true }
                     Button("End of track") { model.startSleepTimerAtEndOfTrack() }
+                    Divider()
+                    ForEach(SleepTimerInput.extensionMinutes, id: \.self) { minutes in
+                        Button("Add \(Int(minutes)) minutes") { model.extendSleepTimer(byMinutes: minutes) }
+                            .disabled(!model.canExtendSleepTimer)
+                    }
                     Button("Cancel timer") { model.cancelSleepTimer() }
                         .disabled(!model.sleepTimer.isActive)
                 } label: {
@@ -197,6 +205,13 @@ public struct PlayerControlBar: View {
                 }
             }
             .buttonStyle(.borderless)
+            .popover(isPresented: $isShowingCustomSleepTimer) {
+                CustomSleepTimerForm(
+                    model: model,
+                    minutesText: $customSleepMinutesText,
+                    onStarted: { isShowingCustomSleepTimer = false }
+                )
+            }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
@@ -204,6 +219,52 @@ public struct PlayerControlBar: View {
     }
 
     static let rateOptions: [Float] = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0]
+}
+
+public struct CustomSleepTimerForm: View {
+    @ObservedObject private var model: PlayerViewModel
+    @Binding private var minutesText: String
+    private let onStarted: () -> Void
+
+    public init(model: PlayerViewModel, minutesText: Binding<String>, onStarted: @escaping () -> Void) {
+        self.model = model
+        self._minutesText = minutesText
+        self.onStarted = onStarted
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Sleep timer")
+                .font(.headline)
+            HStack {
+                TextField("Minutes", text: $minutesText)
+                    .frame(width: 90)
+                    .onSubmit(start)
+                    .accessibilityIdentifier("customSleepMinutesField")
+                Text("minutes")
+                    .foregroundStyle(.secondary)
+            }
+            if let error = model.sleepTimerInputError {
+                Text(error)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
+            HStack {
+                Spacer()
+                Button("Start", action: start)
+                    .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(12)
+        .frame(width: 220)
+    }
+
+    private func start() {
+        if model.startCustomSleepTimer(minutesText: minutesText) {
+            minutesText = ""
+            onStarted()
+        }
+    }
 }
 
 public struct PlaybackErrorBanner: View {
