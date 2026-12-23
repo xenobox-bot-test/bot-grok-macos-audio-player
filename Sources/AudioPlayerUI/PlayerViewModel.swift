@@ -58,6 +58,24 @@ public final class PlayerViewModel: ObservableObject {
         return String(minutes)
     }
 
+    public var canStartLastCustomSleepTimer: Bool {
+        lastCustomSleepMinutes != nil
+    }
+
+    public var lastCustomSleepTimerMenuTitle: String {
+        guard lastCustomSleepMinutes != nil else { return "Last custom" }
+        return "Last custom: \(lastCustomSleepMinutesText) minutes"
+    }
+
+    @discardableResult
+    public func startLastCustomSleepTimer() -> Bool {
+        guard let minutes = lastCustomSleepMinutes else { return false }
+        sleepTimerInputError = nil
+        controller.startSleepTimer(minutes: minutes)
+        touch()
+        return true
+    }
+
     public var queue: [AudioTrack] { controller.queue }
 
     public var visibleTracks: [AudioTrack] {
