@@ -98,6 +98,7 @@ public struct PlayerControlBar: View {
     @ObservedObject private var model: PlayerViewModel
     @State private var scrubProgress: Double?
     @State private var isShowingCustomSleepTimer = false
+    @State private var isShowingErrorHistory = false
     @State private var customSleepMinutesText = ""
 
     public init(model: PlayerViewModel) {
@@ -219,6 +220,10 @@ public struct PlayerControlBar: View {
                 }
                 .help("Failed track recovery")
                 .accessibilityIdentifier("errorRecoveryPolicyMenu")
+                Button(model.errorHistoryButtonTitle) { isShowingErrorHistory = true }
+                    .disabled(!model.hasErrorHistory)
+                    .help("Playback error history")
+                    .accessibilityIdentifier("errorHistoryButton")
                 Menu {
                     Button("15 minutes") { model.startSleepTimer(minutes: 15) }
                     Button("30 minutes") { model.startSleepTimer(minutes: 30) }
@@ -251,6 +256,9 @@ public struct PlayerControlBar: View {
                 }
             }
             .buttonStyle(.borderless)
+            .popover(isPresented: $isShowingErrorHistory) {
+                PlaybackErrorHistoryList(model: model)
+            }
             .popover(isPresented: $isShowingCustomSleepTimer) {
                 CustomSleepTimerForm(
                     model: model,
@@ -418,5 +426,38 @@ public struct PreferencesRecoveryWarningBanner: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
         .background(.bar)
+    }
+}
+
+public struct PlaybackErrorHistoryList: View {
+    @ObservedObject private var model: PlayerViewModel
+
+    public init(model: PlayerViewModel) {
+        self.model = model
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Playback errors")
+                .font(.headline)
+            if model.errorHistory.isEmpty {
+                Text("No playback errors")
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(model.errorHistory) { record in
+                    Text(model.errorHistoryLine(for: record))
+                        .font(.callout)
+                        .lineLimit(2)
+                }
+            }
+            HStack {
+                Spacer()
+                Button("Clear") { model.clearErrorHistory() }
+                    .disabled(!model.hasErrorHistory)
+            }
+        }
+        .padding(12)
+        .frame(minWidth: 320, alignment: .leading)
+        .accessibilityIdentifier("errorHistoryList")
     }
 }

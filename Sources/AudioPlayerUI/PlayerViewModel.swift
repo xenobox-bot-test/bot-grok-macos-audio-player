@@ -491,6 +491,26 @@ public final class PlayerViewModel: ObservableObject {
         touch()
     }
 
+    public var hasErrorHistory: Bool { !controller.errorHistory.isEmpty }
+
+    public var errorHistoryButtonTitle: String {
+        let count = controller.errorHistory.count
+        return count == 0 ? "Errors" : "Errors (\(count))"
+    }
+
+    public func errorHistoryLine(for record: PlaybackErrorRecord) -> String {
+        "\(record.trackTitle) is \(record.kind.displayName), \(record.result.displayName)"
+    }
+
+    public var errorHistoryLines: [String] {
+        controller.errorHistory.map(errorHistoryLine(for:))
+    }
+
+    public func clearErrorHistory() {
+        controller.clearErrorHistory()
+        touch()
+    }
+
     public var automaticallySkipsFailedTracks: Bool {
         controller.errorRecoveryPolicy.automaticallySkipsToNextPlayableTrack
     }
