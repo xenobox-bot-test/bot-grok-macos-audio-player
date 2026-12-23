@@ -8,19 +8,26 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
     public var silenceThresholdDBFS: Double
     public var lastCustomSleepMinutes: Double?
     public var automaticallySkipsFailedTracks: Bool
+    public var consecutiveFailureLimit: Int
 
     public init(
         rate: Float = 1.0,
         silenceSkippingEnabled: Bool = false,
         silenceThresholdDBFS: Double = -40,
         lastCustomSleepMinutes: Double? = nil,
-        automaticallySkipsFailedTracks: Bool = true
+        automaticallySkipsFailedTracks: Bool = true,
+        consecutiveFailureLimit: Int = 5
     ) {
         self.rate = PlaybackRate(rate).value
         self.silenceSkippingEnabled = silenceSkippingEnabled
         self.silenceThresholdDBFS = silenceThresholdDBFS.isFinite ? min(silenceThresholdDBFS, 0) : -40
         self.lastCustomSleepMinutes = Self.normalizedCustomSleepMinutes(lastCustomSleepMinutes)
         self.automaticallySkipsFailedTracks = automaticallySkipsFailedTracks
+        self.consecutiveFailureLimit = Self.normalizedConsecutiveFailureLimit(consecutiveFailureLimit)
+    }
+
+    public static func normalizedConsecutiveFailureLimit(_ limit: Int) -> Int {
+        min(max(limit, 1), 20)
     }
 
     public static func normalizedCustomSleepMinutes(_ minutes: Double?) -> Double? {
@@ -34,6 +41,7 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         case silenceThresholdDBFS
         case lastCustomSleepMinutes
         case automaticallySkipsFailedTracks
+        case consecutiveFailureLimit
     }
 
     public init(from decoder: Decoder) throws {
@@ -43,12 +51,14 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         let silenceThresholdDBFS = try container.decodeIfPresent(Double.self, forKey: .silenceThresholdDBFS) ?? -40
         let lastCustomSleepMinutes = try container.decodeIfPresent(Double.self, forKey: .lastCustomSleepMinutes)
         let automaticallySkipsFailedTracks = try container.decodeIfPresent(Bool.self, forKey: .automaticallySkipsFailedTracks) ?? true
+        let consecutiveFailureLimit = try container.decodeIfPresent(Int.self, forKey: .consecutiveFailureLimit) ?? 5
         self.init(
             rate: rate,
             silenceSkippingEnabled: silenceSkippingEnabled,
             silenceThresholdDBFS: silenceThresholdDBFS,
             lastCustomSleepMinutes: lastCustomSleepMinutes,
-            automaticallySkipsFailedTracks: automaticallySkipsFailedTracks
+            automaticallySkipsFailedTracks: automaticallySkipsFailedTracks,
+            consecutiveFailureLimit: consecutiveFailureLimit
         )
     }
 
@@ -59,6 +69,7 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         try container.encode(silenceThresholdDBFS, forKey: .silenceThresholdDBFS)
         try container.encodeIfPresent(lastCustomSleepMinutes, forKey: .lastCustomSleepMinutes)
         try container.encode(automaticallySkipsFailedTracks, forKey: .automaticallySkipsFailedTracks)
+        try container.encode(consecutiveFailureLimit, forKey: .consecutiveFailureLimit)
     }
 }
 

@@ -201,6 +201,18 @@ public struct PlayerControlBar: View {
                             Text("Stop on failed track")
                         }
                     }
+                    Divider()
+                    ForEach(model.consecutiveFailureLimitMenuOptions, id: \.self) { limit in
+                        Button {
+                            model.setConsecutiveFailureLimit(limit)
+                        } label: {
+                            if limit == model.consecutiveFailureLimit {
+                                Label("Stop after \(limit) failures", systemImage: "checkmark")
+                            } else {
+                                Text("Stop after \(limit) failures")
+                            }
+                        }
+                    }
                 } label: {
                     Text(model.errorRecoveryPolicyMenuTitle)
                         .font(.caption)

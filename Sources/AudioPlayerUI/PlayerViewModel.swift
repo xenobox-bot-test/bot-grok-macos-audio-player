@@ -49,7 +49,7 @@ public final class PlayerViewModel: ObservableObject {
             lastCustomSleepMinutes = storedPreferences.lastCustomSleepMinutes
             controller.errorRecoveryPolicy = ErrorRecoveryPolicy(
                 automaticallySkipsToNextPlayableTrack: storedPreferences.automaticallySkipsFailedTracks,
-                consecutiveFailureLimit: controller.errorRecoveryPolicy.consecutiveFailureLimit
+                consecutiveFailureLimit: storedPreferences.consecutiveFailureLimit
             )
         }
     }
@@ -348,7 +348,8 @@ public final class PlayerViewModel: ObservableObject {
             silenceSkippingEnabled: controller.isSilenceSkippingEnabled,
             silenceThresholdDBFS: controller.silenceSettings.thresholdDBFS,
             lastCustomSleepMinutes: lastCustomSleepMinutes,
-            automaticallySkipsFailedTracks: controller.errorRecoveryPolicy.automaticallySkipsToNextPlayableTrack
+            automaticallySkipsFailedTracks: controller.errorRecoveryPolicy.automaticallySkipsToNextPlayableTrack,
+            consecutiveFailureLimit: controller.errorRecoveryPolicy.consecutiveFailureLimit
         )
     }
 
@@ -507,8 +508,35 @@ public final class PlayerViewModel: ObservableObject {
         )
     }
 
+    public var consecutiveFailureLimit: Int {
+        controller.errorRecoveryPolicy.consecutiveFailureLimit
+    }
+
+    public static let consecutiveFailureLimitOptions = [1, 2, 3, 5, 10]
+
+    public var consecutiveFailureLimitMenuOptions: [Int] {
+        var options = Self.consecutiveFailureLimitOptions
+        if !options.contains(consecutiveFailureLimit) {
+            options.append(consecutiveFailureLimit)
+            options.sort()
+        }
+        return options
+    }
+
+    public func setConsecutiveFailureLimit(_ limit: Int) {
+        setErrorRecoveryPolicy(
+            ErrorRecoveryPolicy(
+                automaticallySkipsToNextPlayableTrack: controller.errorRecoveryPolicy.automaticallySkipsToNextPlayableTrack,
+                consecutiveFailureLimit: PlaybackPreferences.normalizedConsecutiveFailureLimit(limit)
+            )
+        )
+    }
+
     public func setErrorRecoveryPolicy(_ policy: ErrorRecoveryPolicy) {
-        controller.errorRecoveryPolicy = policy
+        controller.errorRecoveryPolicy = ErrorRecoveryPolicy(
+            automaticallySkipsToNextPlayableTrack: policy.automaticallySkipsToNextPlayableTrack,
+            consecutiveFailureLimit: PlaybackPreferences.normalizedConsecutiveFailureLimit(policy.consecutiveFailureLimit)
+        )
         persistPlaybackPreferences()
         touch()
     }
