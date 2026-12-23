@@ -21,7 +21,7 @@ final class PlayerViewModelLastCustomSleepTimerTests: XCTestCase {
         try? FileManager.default.removeItem(at: directory)
     }
 
-    private func makeModel(store: (any PlaybackPreferencesStore)? = InMemoryPlaybackPreferencesStore()) -> PlayerViewModel {
+    private func makeModel(store: (any PlaybackPreferencesStore)?) -> PlayerViewModel {
         PlayerViewModel(
             library: [track],
             controller: PlaybackController(engine: StubAudioEngine()),
@@ -37,7 +37,7 @@ final class PlayerViewModelLastCustomSleepTimerTests: XCTestCase {
     }
 
     func testLastCustomSleepTimerIsUnavailableBeforeAnyCustomStart() {
-        let model = makeModel()
+        let model = makeModel(store: InMemoryPlaybackPreferencesStore())
         XCTAssertFalse(model.canStartLastCustomSleepTimer)
         XCTAssertEqual(model.lastCustomSleepTimerMenuTitle, "Last custom")
         XCTAssertFalse(model.startLastCustomSleepTimer())
@@ -45,7 +45,7 @@ final class PlayerViewModelLastCustomSleepTimerTests: XCTestCase {
     }
 
     func testLastCustomSleepTimerStartsRememberedCountdown() {
-        let model = makeModel()
+        let model = makeModel(store: InMemoryPlaybackPreferencesStore())
         XCTAssertTrue(model.startCustomSleepTimer(minutesText: "45"))
         model.cancelSleepTimer()
         XCTAssertTrue(model.canStartLastCustomSleepTimer)
@@ -58,7 +58,7 @@ final class PlayerViewModelLastCustomSleepTimerTests: XCTestCase {
     }
 
     func testFractionalRememberedMinutesAppearInMenuTitle() {
-        let model = makeModel()
+        let model = makeModel(store: InMemoryPlaybackPreferencesStore())
         XCTAssertTrue(model.startCustomSleepTimer(minutesText: "12.5"))
         XCTAssertEqual(model.lastCustomSleepTimerMenuTitle, "Last custom: 12.5 minutes")
         model.cancelSleepTimer()
@@ -67,7 +67,7 @@ final class PlayerViewModelLastCustomSleepTimerTests: XCTestCase {
     }
 
     func testPresetSleepTimerDoesNotEnableLastCustomAction() {
-        let model = makeModel()
+        let model = makeModel(store: InMemoryPlaybackPreferencesStore())
         model.startSleepTimer(minutes: 15)
         XCTAssertFalse(model.canStartLastCustomSleepTimer)
         XCTAssertFalse(model.startLastCustomSleepTimer())
@@ -86,7 +86,7 @@ final class PlayerViewModelLastCustomSleepTimerTests: XCTestCase {
     }
 
     func testStartingLastCustomTimerClearsPreviousInputError() {
-        let model = makeModel()
+        let model = makeModel(store: InMemoryPlaybackPreferencesStore())
         XCTAssertTrue(model.startCustomSleepTimer(minutesText: "18"))
         XCTAssertFalse(model.startCustomSleepTimer(minutesText: "soon"))
         XCTAssertNotNil(model.sleepTimerInputError)
@@ -96,7 +96,7 @@ final class PlayerViewModelLastCustomSleepTimerTests: XCTestCase {
     }
 
     func testLastCustomSleepTimerMenuRenders() {
-        let model = makeModel()
+        let model = makeModel(store: InMemoryPlaybackPreferencesStore())
         XCTAssertTrue(model.startCustomSleepTimer(minutesText: "33"))
         render(PlayerControlBar(model: model))
         render(AudioPlayerRootView(model: model), width: 420, height: 360)
