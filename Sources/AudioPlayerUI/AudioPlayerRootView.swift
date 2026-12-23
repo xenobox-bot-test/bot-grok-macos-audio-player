@@ -185,7 +185,12 @@ public struct PlayerControlBar: View {
                 Menu {
                     Button("15 minutes") { model.startSleepTimer(minutes: 15) }
                     Button("30 minutes") { model.startSleepTimer(minutes: 30) }
-                    Button("Custom minutes...") { isShowingCustomSleepTimer = true }
+                    Button("Custom minutes...") {
+                        if customSleepMinutesText.isEmpty {
+                            customSleepMinutesText = model.lastCustomSleepMinutesText
+                        }
+                        isShowingCustomSleepTimer = true
+                    }
                     Button("End of track") { model.startSleepTimerAtEndOfTrack() }
                     Divider()
                     ForEach(SleepTimerInput.extensionMinutes, id: \.self) { minutes in

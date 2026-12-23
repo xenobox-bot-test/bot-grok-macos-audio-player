@@ -19,6 +19,7 @@ public final class PlayerViewModel: ObservableObject {
     @Published public private(set) var isLibraryRecoveryWarningDismissed = false
     @Published public private(set) var isResumeRecoveryWarningDismissed = false
     @Published public private(set) var isPreferencesRecoveryWarningDismissed = false
+    @Published public private(set) var lastCustomSleepMinutes: Double?
 
     public init(
         library: [AudioTrack] = [],
@@ -45,7 +46,16 @@ public final class PlayerViewModel: ObservableObject {
             controller.setRate(storedPreferences.rate)
             controller.setSilenceSkipping(enabled: storedPreferences.silenceSkippingEnabled)
             controller.silenceSettings.thresholdDBFS = storedPreferences.silenceThresholdDBFS
+            lastCustomSleepMinutes = storedPreferences.lastCustomSleepMinutes
         }
+    }
+
+    public var lastCustomSleepMinutesText: String {
+        guard let minutes = lastCustomSleepMinutes else { return "" }
+        if minutes.rounded() == minutes {
+            return String(Int(minutes))
+        }
+        return String(minutes)
     }
 
     public var queue: [AudioTrack] { controller.queue }
@@ -314,7 +324,8 @@ public final class PlayerViewModel: ObservableObject {
         PlaybackPreferences(
             rate: controller.rate.value,
             silenceSkippingEnabled: controller.isSilenceSkippingEnabled,
-            silenceThresholdDBFS: controller.silenceSettings.thresholdDBFS
+            silenceThresholdDBFS: controller.silenceSettings.thresholdDBFS,
+            lastCustomSleepMinutes: lastCustomSleepMinutes
         )
     }
 
@@ -339,6 +350,8 @@ public final class PlayerViewModel: ObservableObject {
         case .valid(let minutes):
             sleepTimerInputError = nil
             controller.startSleepTimer(minutes: minutes)
+            lastCustomSleepMinutes = minutes
+            persistPlaybackPreferences()
             touch()
             return true
         case .invalid(let message):
