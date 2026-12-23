@@ -1,6 +1,7 @@
 import XCTest
 @testable import AudioPlayerCore
 
+@MainActor
 final class PlaybackPreferencesSleepMinutesEdgeTests: XCTestCase {
     private var directory: URL!
 
