@@ -191,6 +191,10 @@ public struct PlayerControlBar: View {
                         }
                         isShowingCustomSleepTimer = true
                     }
+                    Button(model.lastCustomSleepTimerMenuTitle) {
+                        model.startLastCustomSleepTimer()
+                    }
+                    .disabled(!model.canStartLastCustomSleepTimer)
                     Button("End of track") { model.startSleepTimerAtEndOfTrack() }
                     Divider()
                     ForEach(SleepTimerInput.extensionMinutes, id: \.self) { minutes in
