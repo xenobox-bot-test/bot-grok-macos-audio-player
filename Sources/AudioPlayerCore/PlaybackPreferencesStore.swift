@@ -6,17 +6,30 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
     public var rate: Float
     public var silenceSkippingEnabled: Bool
     public var silenceThresholdDBFS: Double
+    public var lastCustomSleepMinutes: Double?
 
-    public init(rate: Float = 1.0, silenceSkippingEnabled: Bool = false, silenceThresholdDBFS: Double = -40) {
+    public init(
+        rate: Float = 1.0,
+        silenceSkippingEnabled: Bool = false,
+        silenceThresholdDBFS: Double = -40,
+        lastCustomSleepMinutes: Double? = nil
+    ) {
         self.rate = PlaybackRate(rate).value
         self.silenceSkippingEnabled = silenceSkippingEnabled
         self.silenceThresholdDBFS = silenceThresholdDBFS.isFinite ? min(silenceThresholdDBFS, 0) : -40
+        self.lastCustomSleepMinutes = Self.normalizedCustomSleepMinutes(lastCustomSleepMinutes)
+    }
+
+    public static func normalizedCustomSleepMinutes(_ minutes: Double?) -> Double? {
+        guard let minutes, minutes.isFinite, minutes >= 1, minutes <= 720 else { return nil }
+        return minutes
     }
 
     private enum CodingKeys: String, CodingKey {
         case rate
         case silenceSkippingEnabled
         case silenceThresholdDBFS
+        case lastCustomSleepMinutes
     }
 
     public init(from decoder: Decoder) throws {
@@ -24,10 +37,12 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         let rate = try container.decodeIfPresent(Float.self, forKey: .rate) ?? 1.0
         let silenceSkippingEnabled = try container.decodeIfPresent(Bool.self, forKey: .silenceSkippingEnabled) ?? false
         let silenceThresholdDBFS = try container.decodeIfPresent(Double.self, forKey: .silenceThresholdDBFS) ?? -40
+        let lastCustomSleepMinutes = try container.decodeIfPresent(Double.self, forKey: .lastCustomSleepMinutes)
         self.init(
             rate: rate,
             silenceSkippingEnabled: silenceSkippingEnabled,
-            silenceThresholdDBFS: silenceThresholdDBFS
+            silenceThresholdDBFS: silenceThresholdDBFS,
+            lastCustomSleepMinutes: lastCustomSleepMinutes
         )
     }
 
@@ -36,6 +51,7 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         try container.encode(rate, forKey: .rate)
         try container.encode(silenceSkippingEnabled, forKey: .silenceSkippingEnabled)
         try container.encode(silenceThresholdDBFS, forKey: .silenceThresholdDBFS)
+        try container.encodeIfPresent(lastCustomSleepMinutes, forKey: .lastCustomSleepMinutes)
     }
 }
 
