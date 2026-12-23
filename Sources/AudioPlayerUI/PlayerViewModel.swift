@@ -47,6 +47,10 @@ public final class PlayerViewModel: ObservableObject {
             controller.setSilenceSkipping(enabled: storedPreferences.silenceSkippingEnabled)
             controller.silenceSettings.thresholdDBFS = storedPreferences.silenceThresholdDBFS
             lastCustomSleepMinutes = storedPreferences.lastCustomSleepMinutes
+            controller.errorRecoveryPolicy = ErrorRecoveryPolicy(
+                automaticallySkipsToNextPlayableTrack: storedPreferences.automaticallySkipsFailedTracks,
+                consecutiveFailureLimit: controller.errorRecoveryPolicy.consecutiveFailureLimit
+            )
         }
     }
 
@@ -343,7 +347,8 @@ public final class PlayerViewModel: ObservableObject {
             rate: controller.rate.value,
             silenceSkippingEnabled: controller.isSilenceSkippingEnabled,
             silenceThresholdDBFS: controller.silenceSettings.thresholdDBFS,
-            lastCustomSleepMinutes: lastCustomSleepMinutes
+            lastCustomSleepMinutes: lastCustomSleepMinutes,
+            automaticallySkipsFailedTracks: controller.errorRecoveryPolicy.automaticallySkipsToNextPlayableTrack
         )
     }
 
@@ -485,8 +490,26 @@ public final class PlayerViewModel: ObservableObject {
         touch()
     }
 
+    public var automaticallySkipsFailedTracks: Bool {
+        controller.errorRecoveryPolicy.automaticallySkipsToNextPlayableTrack
+    }
+
+    public var errorRecoveryPolicyMenuTitle: String {
+        automaticallySkipsFailedTracks ? "Skip failed tracks" : "Stop on failed track"
+    }
+
+    public func setAutomaticallySkipsFailedTracks(_ enabled: Bool) {
+        setErrorRecoveryPolicy(
+            ErrorRecoveryPolicy(
+                automaticallySkipsToNextPlayableTrack: enabled,
+                consecutiveFailureLimit: controller.errorRecoveryPolicy.consecutiveFailureLimit
+            )
+        )
+    }
+
     public func setErrorRecoveryPolicy(_ policy: ErrorRecoveryPolicy) {
         controller.errorRecoveryPolicy = policy
+        persistPlaybackPreferences()
         touch()
     }
 

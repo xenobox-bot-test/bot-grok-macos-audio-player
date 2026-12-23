@@ -183,6 +183,31 @@ public struct PlayerControlBar: View {
                 .help("Silence threshold")
                 .accessibilityIdentifier("silenceThresholdMenu")
                 Menu {
+                    Button {
+                        model.setAutomaticallySkipsFailedTracks(true)
+                    } label: {
+                        if model.automaticallySkipsFailedTracks {
+                            Label("Skip failed tracks", systemImage: "checkmark")
+                        } else {
+                            Text("Skip failed tracks")
+                        }
+                    }
+                    Button {
+                        model.setAutomaticallySkipsFailedTracks(false)
+                    } label: {
+                        if !model.automaticallySkipsFailedTracks {
+                            Label("Stop on failed track", systemImage: "checkmark")
+                        } else {
+                            Text("Stop on failed track")
+                        }
+                    }
+                } label: {
+                    Text(model.errorRecoveryPolicyMenuTitle)
+                        .font(.caption)
+                }
+                .help("Failed track recovery")
+                .accessibilityIdentifier("errorRecoveryPolicyMenu")
+                Menu {
                     Button("15 minutes") { model.startSleepTimer(minutes: 15) }
                     Button("30 minutes") { model.startSleepTimer(minutes: 30) }
                     Button("Custom minutes...") {
