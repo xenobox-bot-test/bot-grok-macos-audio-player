@@ -45,6 +45,25 @@ public enum RecoveryResult: Equatable, Hashable, Sendable {
     case stoppedByPolicy
 }
 
+extension RecoveryResult {
+    public var displayName: String {
+        switch self {
+        case .pending:
+            return "waiting for recovery"
+        case .skippedToNextTrack:
+            return "skipped to the next track"
+        case .retriedSuccessfully:
+            return "retried successfully"
+        case .stoppedNoPlayableTrack:
+            return "no playable track remains"
+        case .stoppedAtFailureLimit:
+            return "stopped after repeated failures"
+        case .stoppedByPolicy:
+            return "stopped on the failed track"
+        }
+    }
+}
+
 public struct PlaybackErrorRecord: Identifiable, Equatable, Hashable, Sendable {
     public let id: UUID
     public let trackID: UUID
