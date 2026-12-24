@@ -505,6 +505,14 @@ public final class PlayerViewModel: ObservableObject {
         return outcome
     }
 
+    @discardableResult
+    public func removeFailedTrack(id: UUID) -> Bool {
+        guard isFailedTrack(id) else { return false }
+        let removedFromLibrary = removeFromLibrary(trackID: id)
+        let removedFromQueue = removeFromQueue(trackID: id)
+        return removedFromLibrary || removedFromQueue
+    }
+
     public func dismissErrorBanner() {
         controller.dismissErrorBanner()
         touch()
