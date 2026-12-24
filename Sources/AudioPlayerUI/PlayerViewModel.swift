@@ -1135,6 +1135,9 @@ public final class PlayerViewModel: ObservableObject {
     public func clearAllFailedMarks() -> Int {
         guard canClearAllFailedMarks else { return 0 }
         let cleared = controller.clearFailedErrorHistory()
+        if cleared > 0 {
+            errorHistoryCopyStatusText = nil
+        }
         touch()
         return cleared
     }
@@ -1143,6 +1146,9 @@ public final class PlayerViewModel: ObservableObject {
     public func clearFailedMark(id: UUID) -> Bool {
         guard isFailedTrack(id) else { return false }
         let cleared = controller.clearErrorHistory(for: id)
+        if cleared {
+            errorHistoryCopyStatusText = nil
+        }
         touch()
         return cleared
     }
