@@ -603,6 +603,22 @@ public final class PlayerViewModel: ObservableObject {
         return cleared
     }
 
+    public func failedTrackCount(matching filter: FailedTrackFilter) -> Int {
+        var seen = Set<UUID>()
+        let present = (library + controller.queue).filter { seen.insert($0.id).inserted }
+        return present.filter { track in
+            guard isFailedTrack(track.id) else { return false }
+            guard filter != .all else { return true }
+            guard let kind = failedTrackKind(for: track.id) else { return false }
+            return filter.matches(kind)
+        }.count
+    }
+
+    public func failedTrackFilterTitle(_ filter: FailedTrackFilter) -> String {
+        let count = failedTrackCount(matching: filter)
+        return count == 0 ? filter.title : "\(filter.title) (\(count))"
+    }
+
     public func dismissErrorBanner() {
         controller.dismissErrorBanner()
         touch()
