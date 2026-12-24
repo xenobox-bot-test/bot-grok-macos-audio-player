@@ -12,7 +12,7 @@ public struct ChaptersAndBookmarksView: View {
 
     public var body: some View {
         List {
-            Section("Chapters") {
+            Section {
                 if model.currentTrackChapters.isEmpty {
                     Text("No chapters")
                         .foregroundStyle(.secondary)
@@ -33,6 +33,29 @@ public struct ChaptersAndBookmarksView: View {
                         }
                     }
                     .buttonStyle(.plain)
+                }
+            } header: {
+                HStack(spacing: 8) {
+                    Text("Chapters")
+                    Spacer()
+                    Button {
+                        model.jumpToPreviousChapter()
+                    } label: {
+                        Image(systemName: "chevron.backward")
+                    }
+                    .buttonStyle(.borderless)
+                    .disabled(!model.canJumpToPreviousChapter)
+                    .help("Previous chapter")
+                    .accessibilityIdentifier("previousChapterButton")
+                    Button {
+                        model.jumpToNextChapter()
+                    } label: {
+                        Image(systemName: "chevron.forward")
+                    }
+                    .buttonStyle(.borderless)
+                    .disabled(!model.canJumpToNextChapter)
+                    .help("Next chapter")
+                    .accessibilityIdentifier("nextChapterButton")
                 }
             }
             Section {
@@ -65,9 +88,18 @@ public struct ChaptersAndBookmarksView: View {
                     }
                 }
             } header: {
-                HStack {
+                HStack(spacing: 8) {
                     Text("Bookmarks")
                     Spacer()
+                    Button {
+                        model.copyCurrentTrackBookmarks()
+                    } label: {
+                        Image(systemName: "doc.on.doc")
+                    }
+                    .buttonStyle(.borderless)
+                    .disabled(!model.canCopyCurrentTrackBookmarks)
+                    .help("Copy bookmarks")
+                    .accessibilityIdentifier("copyBookmarksButton")
                     Button {
                         model.addBookmarkAtCurrentTime()
                     } label: {
