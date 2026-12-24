@@ -74,24 +74,24 @@ public enum ListeningHistory {
 
 public enum ListeningHistoryFormatting {
     public static func playCountText(_ count: Int) -> String {
-        count == 1 ? "1 play" : "(max(count, 0)) plays"
+        count == 1 ? "1 play" : "\(max(count, 0)) plays"
     }
 
     public static func relativeTimeText(from date: Date, to now: Date) -> String {
         let seconds = now.timeIntervalSince(date)
         guard seconds.isFinite, seconds >= 60 else { return "Just now" }
         if seconds < 3600 {
-            return "(Int(seconds / 60)) min ago"
+            return "\(Int(seconds / 60)) min ago"
         }
         if seconds < 86400 {
             let hours = Int(seconds / 3600)
-            return hours == 1 ? "1 hour ago" : "(hours) hours ago"
+            return hours == 1 ? "1 hour ago" : "\(hours) hours ago"
         }
         let days = Int(seconds / 86400)
-        return days == 1 ? "Yesterday" : "(days) days ago"
+        return days == 1 ? "Yesterday" : "\(days) days ago"
     }
 
     public static func detailText(playCount: Int, lastPlayedAt: Date, now: Date) -> String {
-        "(playCountText(playCount)), (relativeTimeText(from: lastPlayedAt, to: now))"
+        "\(playCountText(playCount)), \(relativeTimeText(from: lastPlayedAt, to: now))"
     }
 }
