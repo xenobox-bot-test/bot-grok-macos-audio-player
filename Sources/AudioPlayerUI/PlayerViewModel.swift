@@ -389,6 +389,16 @@ public final class PlayerViewModel: ObservableObject {
         return count
     }
 
+    public var canPresentClearCurrentTrackBookmarksConfirmation: Bool {
+        !currentTrackBookmarks.isEmpty
+    }
+
+    @discardableResult
+    public func clearBookmarksConfirmed(forTrackID trackID: UUID?) -> Int {
+        guard let trackID, trackID == currentTrack?.id else { return 0 }
+        return clearCurrentTrackBookmarks()
+    }
+
     @discardableResult
     public func jump(toBookmark bookmark: Bookmark) -> Bool {
         guard bookmark.trackID == currentTrack?.id else { return false }

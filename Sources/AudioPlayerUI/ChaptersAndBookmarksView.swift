@@ -6,6 +6,7 @@ public struct ChaptersAndBookmarksView: View {
     @State private var editingBookmark: Bookmark?
     @State private var draftBookmarkTitle = ""
     @State private var isConfirmingClearBookmarks = false
+    @State private var clearBookmarksConfirmationTrackID: UUID?
 
     public init(model: PlayerViewModel) {
         self.model = model
@@ -108,7 +109,8 @@ public struct ChaptersAndBookmarksView: View {
                     .help("Copy bookmarks")
                     .accessibilityIdentifier("copyBookmarksButton")
                     Button {
-                        isConfirmingClearBookmarks = true
+                        clearBookmarksConfirmationTrackID = model.currentTrack?.id
+                        isConfirmingClearBookmarks = model.canPresentClearCurrentTrackBookmarksConfirmation
                     } label: {
                         Image(systemName: "trash")
                     }
@@ -132,6 +134,14 @@ public struct ChaptersAndBookmarksView: View {
                 editingBookmark = nil
                 draftBookmarkTitle = ""
             }
+            if isConfirmingClearBookmarks, !model.canPresentClearCurrentTrackBookmarksConfirmation {
+                dismissClearBookmarksConfirmation()
+            }
+        }
+        .onChange(of: model.currentTrack?.id) { trackID in
+            if isConfirmingClearBookmarks, trackID != clearBookmarksConfirmationTrackID {
+                dismissClearBookmarksConfirmation()
+            }
         }
         .confirmationDialog(
             "Clear all bookmarks for this track?",
@@ -139,7 +149,8 @@ public struct ChaptersAndBookmarksView: View {
             titleVisibility: .visible
         ) {
             Button("Clear Bookmarks", role: .destructive) {
-                model.clearCurrentTrackBookmarks()
+                model.clearBookmarksConfirmed(forTrackID: clearBookmarksConfirmationTrackID)
+                clearBookmarksConfirmationTrackID = nil
             }
             Button("Cancel", role: .cancel) {}
         }
@@ -151,6 +162,11 @@ public struct ChaptersAndBookmarksView: View {
                 onFinished: { editingBookmark = nil }
             )
         }
+    }
+
+    private func dismissClearBookmarksConfirmation() {
+        isConfirmingClearBookmarks = false
+        clearBookmarksConfirmationTrackID = nil
     }
 }
 
