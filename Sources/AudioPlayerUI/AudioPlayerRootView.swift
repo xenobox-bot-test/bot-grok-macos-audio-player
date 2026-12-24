@@ -342,6 +342,8 @@ public struct PlaybackErrorBanner: View {
                 .disabled(!model.canRetryCurrentTrack)
             Button("Skip") { model.skipFailedTrack() }
                 .disabled(!model.canSkipFailedTrack)
+            Button("Remove", role: .destructive) { model.removeBannerFailedTrack() }
+                .disabled(!model.canRemoveBannerFailedTrack)
             Button { model.dismissErrorBanner() } label: { Image(systemName: "xmark") }
                 .buttonStyle(.borderless)
         }
