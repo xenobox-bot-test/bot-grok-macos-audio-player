@@ -70,6 +70,8 @@ public struct LibraryTrackListView: View {
             if model.selectedSection == .failed {
                 HStack {
                     Spacer()
+                    Button("Clear") { model.clearErrorHistoryFromFailedSection() }
+                        .disabled(!model.canClearErrorHistoryFromFailedSection)
                     Button("Retry All Failed") { model.retryAllFailedTracks() }
                         .disabled(model.presentFailedTrackCount == 0)
                     Button("Remove All Failed", role: .destructive) { model.removeAllFailedTracks() }
