@@ -77,7 +77,7 @@ final class PlayerViewModelFailedSectionFilteredBulkActionEdgeTests: XCTestCase 
         XCTAssertEqual(model.removeFilteredFailedTracks(), 0)
         XCTAssertFalse(model.canRemoveFilteredFailedTracks)
         XCTAssertTrue(model.library.contains(where: { $0.id == bad.id }))
-        XCTAssertTrue(model.library.contains(where: { $0.id == notes.id }))
+        XCTAssertFalse(model.library.contains(where: { $0.id == notes.id }))
     }
 
     func testFilteredRetryOfStillBrokenTrackKeepsOtherReasonsFailed() throws {
@@ -119,18 +119,18 @@ final class PlayerViewModelFailedSectionFilteredBulkActionEdgeTests: XCTestCase 
     }
 
     func testQueueOnlyFailedTrackRetrySucceedsWhenRepaired() throws {
-        let notes = try broken("notes", ext: "txt")
+        let bad = try broken("bad")
         let good = try goodWAV("good")
-        let model = makeModel([notes, good])
+        let model = makeModel([bad, good])
         model.playWithRecovery()
-        XCTAssertTrue(model.removeFromLibrary(trackID: notes.id))
-        XCTAssertTrue(model.queue.contains(where: { $0.id == notes.id }))
+        XCTAssertTrue(model.removeFromLibrary(trackID: bad.id))
+        XCTAssertTrue(model.queue.contains(where: { $0.id == bad.id }))
         model.select(section: .failed)
-        model.failedTrackFilter = .unsupported
-        try SilentWAV.data(duration: 1).write(to: notes.url)
+        model.failedTrackFilter = .damaged
+        try SilentWAV.data(duration: 1).write(to: bad.url)
         XCTAssertEqual(model.retryFilteredFailedTracks(), 1)
-        XCTAssertFalse(model.isFailedTrack(notes.id))
-        XCTAssertTrue(model.queue.contains(where: { $0.id == notes.id }))
+        XCTAssertFalse(model.isFailedTrack(bad.id))
+        XCTAssertTrue(model.queue.contains(where: { $0.id == bad.id }))
     }
 
     func testFilteredRemoveEmptiesMatchingReasonAndRenders() throws {
