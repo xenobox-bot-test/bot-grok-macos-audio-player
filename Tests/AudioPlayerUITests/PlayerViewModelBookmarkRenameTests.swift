@@ -77,4 +77,14 @@ final class PlayerViewModelBookmarkRenameTests: XCTestCase {
         listHost.layoutSubtreeIfNeeded()
         XCTAssertEqual(listHost.frame.width, 320)
     }
+
+    func testRenameBookmarkNormalizesMultilinePastedTitle() throws {
+        let (model, _) = makeModel()
+        _ = model.seek(to: 110)
+        let bookmark = try XCTUnwrap(model.addBookmarkAtCurrentTime(title: "Note"))
+
+        let updated = try XCTUnwrap(model.renameBookmark(id: bookmark.id, title: "Line one\n\tLine two\r\nLine three"))
+        XCTAssertEqual(updated.title, "Line one Line two Line three")
+        XCTAssertEqual(model.currentTrackBookmarks.first?.title, "Line one Line two Line three")
+    }
 }
