@@ -72,6 +72,8 @@ final class PlayerViewModelFailedSectionEdgeTests: XCTestCase {
         model.select(section: .failed)
         XCTAssertEqual(model.visibleTracks.map(\.id), [bad.id])
         XCTAssertTrue(model.removeFromLibrary(trackID: bad.id))
+        XCTAssertEqual(model.visibleTracks.map(\.id), [bad.id])
+        XCTAssertTrue(model.removeFromQueue(trackID: bad.id))
         XCTAssertTrue(model.visibleTracks.isEmpty)
     }
 
@@ -83,6 +85,8 @@ final class PlayerViewModelFailedSectionEdgeTests: XCTestCase {
         model.select(section: .failed)
         XCTAssertEqual(model.visibleTracks.map(\.id), [gone.id])
         XCTAssertEqual(model.pruneMissingLibraryTracks().map(\.id), [gone.id])
+        XCTAssertEqual(model.visibleTracks.map(\.id), [gone.id])
+        XCTAssertTrue(model.removeFromQueue(trackID: gone.id))
         XCTAssertTrue(model.visibleTracks.isEmpty)
     }
 

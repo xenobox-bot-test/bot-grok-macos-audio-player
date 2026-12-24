@@ -83,9 +83,14 @@ public final class PlayerViewModel: ObservableObject {
     public var queue: [AudioTrack] { controller.queue }
 
     public var visibleTracks: [AudioTrack] {
-        let tracks = selectedSection.tracks(library: library, queue: controller.queue, search: searchText)
-        guard selectedSection == .failed else { return tracks }
-        return tracks.filter { isFailedTrack($0.id) }
+        guard selectedSection == .failed else {
+            return selectedSection.tracks(library: library, queue: controller.queue, search: searchText)
+        }
+        let libraryIDs = Set(library.map(\.id))
+        var seen = libraryIDs
+        let queueOnly = controller.queue.filter { seen.insert($0.id).inserted }
+        let failed = LibrarySection.filter(library + queueOnly, search: searchText)
+        return failed.filter { isFailedTrack($0.id) }
     }
 
     public var currentTrack: AudioTrack? { controller.currentTrack }
