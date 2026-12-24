@@ -445,9 +445,16 @@ public struct PlaybackErrorHistoryList: View {
                     .foregroundStyle(.secondary)
             } else {
                 ForEach(model.errorHistory) { record in
-                    Text(model.errorHistoryLine(for: record))
-                        .font(.callout)
-                        .lineLimit(2)
+                    HStack(spacing: 8) {
+                        Text(model.errorHistoryLine(for: record))
+                            .font(.callout)
+                            .lineLimit(2)
+                        Spacer()
+                        if model.isFailedTrack(record.trackID) {
+                            Button("Retry") { model.retryFailedTrack(id: record.trackID) }
+                            Button("Remove", role: .destructive) { model.removeFailedTrack(id: record.trackID) }
+                        }
+                    }
                 }
             }
             HStack {
