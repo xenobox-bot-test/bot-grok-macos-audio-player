@@ -574,6 +574,15 @@ public final class PlayerViewModel: ObservableObject {
         Set(controller.errorHistory.map(\.trackID)).filter(isFailedTrack).count
     }
 
+    public var presentFailedTrackCount: Int {
+        Set(library.map(\.id) + controller.queue.map(\.id)).filter(isFailedTrack).count
+    }
+
+    public var failedSectionTitle: String {
+        let count = presentFailedTrackCount
+        return count == 0 ? LibrarySection.failed.title : "Failed (\(count))"
+    }
+
     public var automaticallySkipsFailedTracks: Bool {
         controller.errorRecoveryPolicy.automaticallySkipsToNextPlayableTrack
     }
