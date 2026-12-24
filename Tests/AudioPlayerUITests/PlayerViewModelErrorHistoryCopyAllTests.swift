@@ -99,8 +99,9 @@ final class PlayerViewModelErrorHistoryCopyAllTests: XCTestCase {
 
     func testCopyAllIgnoresResultFilter() throws {
         let model = try failMixedTracks()
-        model.errorHistoryResultFilter = .skipped
-        XCTAssertLessThan(model.visibleErrorHistory.count, model.errorHistoryLines.count)
+        model.errorHistoryResultFilter = .retried
+        XCTAssertTrue(model.visibleErrorHistory.isEmpty)
+        XCTAssertFalse(model.canCopyVisibleErrorHistory)
         XCTAssertTrue(model.copyAllErrorHistory(to: pasteboard))
         XCTAssertEqual(pasteboard.string(forType: .string), model.errorHistoryLines.joined(separator: "\n"))
     }
