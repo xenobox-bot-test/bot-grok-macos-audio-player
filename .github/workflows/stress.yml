@@ -1,0 +1,69 @@
+name: Stress
+
+on: pull_request
+
+jobs:
+  build-and-test:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test project
+        run: |
+          set -euo pipefail
+          swift build
+          swift test
+
+  cache-save-restore:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare cache payload
+        run: |
+          mkdir -p stress-cache
+          echo "stress-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" > stress-cache/payload.txt
+          ls -l stress-cache
+      - name: Restore and save cache
+        uses: actions/cache@v4
+        with:
+          path: stress-cache
+          key: stress-cache-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            stress-cache-
+      - name: Show restored cache
+        run: |
+          ls -l stress-cache || true
+          cat stress-cache/payload.txt || true
+
+  intentional-failure:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run intentional failing test
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/stress-fail/Sources/StressFail /tmp/stress-fail/Tests/StressFailTests
+          cat > /tmp/stress-fail/Package.swift << 'PKG'
+          // swift-tools-version: 5.9
+          import PackageDescription
+          let package = Package(
+              name: "StressFail",
+              targets: [
+                  .target(name: "StressFail"),
+                  .testTarget(name: "StressFailTests", dependencies: ["StressFail"])
+              ]
+          )
+          PKG
+          echo "public enum StressFail {}" > /tmp/stress-fail/Sources/StressFail/StressFail.swift
+          cat > /tmp/stress-fail/Tests/StressFailTests/StressFailTests.swift << 'TST'
+          import XCTest
+          final class StressFailTests: XCTestCase {
+              func testIntentionalFailure() {
+                  XCTFail("intentional stress failure")
+              }
+          }
+          TST
+          cd /tmp/stress-fail
+          swift test
