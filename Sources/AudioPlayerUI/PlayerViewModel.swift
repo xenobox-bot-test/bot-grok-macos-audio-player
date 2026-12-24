@@ -646,6 +646,18 @@ public final class PlayerViewModel: ObservableObject {
         errorHistoryFilter != .all
     }
 
+    public var canResetErrorHistoryFilter: Bool {
+        errorHistoryFilter != .all
+    }
+
+    @discardableResult
+    public func resetErrorHistoryFilter() -> Bool {
+        guard canResetErrorHistoryFilter else { return false }
+        errorHistoryFilter = .all
+        touch()
+        return true
+    }
+
     public func dismissErrorBanner() {
         controller.dismissErrorBanner()
         touch()

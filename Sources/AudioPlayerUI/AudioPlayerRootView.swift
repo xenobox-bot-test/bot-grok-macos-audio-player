@@ -492,6 +492,8 @@ public struct PlaybackErrorHistoryList: View {
                     .disabled(model.failedTrackCount == 0)
                 Button("Remove All Failed", role: .destructive) { model.removeAllFailedTracks() }
                     .disabled(model.failedTrackCount == 0)
+                Button("Show All Failures") { model.resetErrorHistoryFilter() }
+                    .disabled(!model.canResetErrorHistoryFilter)
             }
         }
         .padding(12)
