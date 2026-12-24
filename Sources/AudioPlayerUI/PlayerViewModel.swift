@@ -619,6 +619,18 @@ public final class PlayerViewModel: ObservableObject {
         return count == 0 ? filter.title : "\(filter.title) (\(count))"
     }
 
+    public var canResetFailedTrackFilter: Bool {
+        selectedSection == .failed && failedTrackFilter != .all
+    }
+
+    @discardableResult
+    public func resetFailedTrackFilter() -> Bool {
+        guard canResetFailedTrackFilter else { return false }
+        failedTrackFilter = .all
+        touch()
+        return true
+    }
+
     public func dismissErrorBanner() {
         controller.dismissErrorBanner()
         touch()

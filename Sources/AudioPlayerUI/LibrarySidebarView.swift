@@ -92,6 +92,8 @@ public struct LibraryTrackListView: View {
                         .disabled(!model.canRemoveFilteredFailedTracks)
                     Button("Clear Filtered") { model.clearFilteredFailedMarks() }
                         .disabled(!model.canClearFilteredFailedMarks)
+                    Button("Show All Failures") { model.resetFailedTrackFilter() }
+                        .disabled(!model.canResetFailedTrackFilter)
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
