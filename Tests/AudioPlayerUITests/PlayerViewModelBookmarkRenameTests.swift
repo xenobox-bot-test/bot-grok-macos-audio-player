@@ -59,12 +59,14 @@ final class PlayerViewModelBookmarkRenameTests: XCTestCase {
         _ = model.seek(to: 60)
         let bookmark = try XCTUnwrap(model.addBookmarkAtCurrentTime(title: "Highlight"))
         var draft = bookmark.title
+        var draftNote = ""
 
         let formHost = NSHostingView(
             rootView: RenameBookmarkForm(
                 model: model,
                 bookmark: bookmark,
                 titleText: Binding(get: { draft }, set: { draft = $0 }),
+                noteText: Binding(get: { draftNote }, set: { draftNote = $0 }),
                 onFinished: {}
             )
         )

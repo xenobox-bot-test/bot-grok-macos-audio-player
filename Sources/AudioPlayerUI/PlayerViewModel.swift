@@ -162,10 +162,14 @@ public final class PlayerViewModel: ObservableObject {
         return true
     }
 
-    private func matchesChapterBookmarkSearch(title: String, time: TimeInterval) -> Bool {
+    private func matchesChapterBookmarkSearch(title: String, time: TimeInterval, note: String? = nil) -> Bool {
         let query = normalizedChapterBookmarkSearch
         guard !query.isEmpty else { return true }
-        return [title, TimeFormatting.clock(time)].contains { field in
+        var fields = [title, TimeFormatting.clock(time)]
+        if let note {
+            fields.append(note)
+        }
+        return fields.contains { field in
             field.precomposedStringWithCanonicalMapping.lowercased().contains(query)
         }
     }
@@ -175,7 +179,7 @@ public final class PlayerViewModel: ObservableObject {
     }
 
     public var visibleCurrentTrackBookmarks: [Bookmark] {
-        currentTrackBookmarks.filter { matchesChapterBookmarkSearch(title: $0.title, time: $0.time) }
+        currentTrackBookmarks.filter { matchesChapterBookmarkSearch(title: $0.title, time: $0.time, note: $0.note) }
     }
 
     public var hasNoChapterBookmarkSearchMatches: Bool {
@@ -395,7 +399,11 @@ public final class PlayerViewModel: ObservableObject {
 
     public var currentTrackBookmarksExportText: String {
         currentTrackBookmarks
-            .map { "\(TimeFormatting.clock($0.time)) \($0.title)" }
+            .map { bookmark in
+                let line = "\(TimeFormatting.clock(bookmark.time)) \(bookmark.title)"
+                guard let note = bookmark.note else { return line }
+                return "\(line) - \(note)"
+            }
             .joined(separator: "\n")
     }
 
@@ -416,14 +424,42 @@ public final class PlayerViewModel: ObservableObject {
     }
 
     @discardableResult
-    public func addBookmarkAtCurrentTime(title: String? = nil) -> Bookmark? {
+    public func addBookmarkAtCurrentTime(title: String? = nil, note: String? = nil) -> Bookmark? {
         guard let track = currentTrack else { return nil }
-        let bookmark = bookmarkStore.addBookmark(trackID: track.id, at: controller.currentTime, title: title)
+        return addBookmark(forTrackID: track.id, at: controller.currentTime, title: title, note: note)
+    }
+
+    @discardableResult
+    public func addBookmark(forTrackID trackID: UUID, at time: TimeInterval, title: String? = nil, note: String? = nil) -> Bookmark? {
+        guard trackID == currentTrack?.id else { return nil }
+        let bookmark = bookmarkStore.addBookmark(trackID: trackID, at: time, title: title, note: note)
         if bookmark != nil {
             bookmarkCopyStatus = nil
         }
         touch()
         return bookmark
+    }
+
+    @discardableResult
+    public func updateBookmarkNote(id: UUID, note: String?) -> Bookmark? {
+        guard let updated = bookmarkStore.updateNote(id: id, note: note) else { return nil }
+        bookmarkCopyStatus = nil
+        touch()
+        return updated
+    }
+
+    @discardableResult
+    public func updateBookmark(id: UUID, title: String, note: String?) -> Bookmark? {
+        guard bookmarkStore.bookmark(id: id) != nil else { return nil }
+        _ = bookmarkStore.rename(id: id, title: title)
+        let updated = bookmarkStore.updateNote(id: id, note: note)
+        bookmarkCopyStatus = nil
+        touch()
+        return updated
+    }
+
+    public func bookmarkNote(id: UUID) -> String {
+        bookmarkStore.bookmark(id: id)?.note ?? ""
     }
 
     @discardableResult

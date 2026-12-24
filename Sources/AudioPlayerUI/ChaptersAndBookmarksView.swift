@@ -6,7 +6,13 @@ public struct ChaptersAndBookmarksView: View {
     @State private var editingBookmark: Bookmark?
     @State private var draftBookmarkTitle = ""
     @State private var isConfirmingClearBookmarks = false
+    @State private var draftBookmarkNote = ""
     @State private var clearBookmarksConfirmationTrackID: UUID?
+    @State private var isAddingBookmark = false
+    @State private var newBookmarkTitle = ""
+    @State private var newBookmarkNote = ""
+    @State private var newBookmarkTrackID: UUID?
+    @State private var newBookmarkTime: TimeInterval = 0
 
     public init(model: PlayerViewModel) {
         self.model = model
@@ -77,11 +83,20 @@ public struct ChaptersAndBookmarksView: View {
                     Button {
                         model.jump(toBookmark: bookmark)
                     } label: {
-                        HStack {
+                        HStack(alignment: .firstTextBaseline) {
                             Image(systemName: "bookmark.fill")
                                 .foregroundStyle(Color.accentColor)
-                            Text(bookmark.title)
-                                .lineLimit(1)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(bookmark.title)
+                                    .lineLimit(1)
+                                if let note = bookmark.note {
+                                    Text(note)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(3)
+                                        .accessibilityIdentifier("bookmarkNoteText")
+                                }
+                            }
                             Spacer()
                             Text(TimeFormatting.clock(bookmark.time))
                                 .font(.caption.monospacedDigit())
@@ -90,8 +105,9 @@ public struct ChaptersAndBookmarksView: View {
                     }
                     .buttonStyle(.plain)
                     .contextMenu {
-                        Button("Rename") {
+                        Button("Edit") {
                             draftBookmarkTitle = bookmark.title
+                            draftBookmarkNote = model.bookmarkNote(id: bookmark.id)
                             editingBookmark = bookmark
                         }
                         Button("Delete", role: .destructive) { model.removeBookmark(id: bookmark.id) }
@@ -121,10 +137,16 @@ public struct ChaptersAndBookmarksView: View {
                     .help("Clear bookmarks")
                     .accessibilityIdentifier("clearBookmarksButton")
                     Button {
-                        model.addBookmarkAtCurrentTime()
+                        newBookmarkTitle = ""
+                        newBookmarkNote = ""
+                        newBookmarkTrackID = model.currentTrack?.id
+                        newBookmarkTime = model.controller.currentTime
+                        isAddingBookmark = model.currentTrack != nil
                     } label: {
                         Image(systemName: "bookmark.badge.plus")
                     }
+                    .help("Add bookmark")
+                    .accessibilityIdentifier("addBookmarkButton")
                     .buttonStyle(.borderless)
                     .disabled(model.currentTrack == nil)
                 }
@@ -138,6 +160,7 @@ public struct ChaptersAndBookmarksView: View {
             if let editing = editingBookmark, !bookmarks.contains(where: { $0.id == editing.id }) {
                 editingBookmark = nil
                 draftBookmarkTitle = ""
+                draftBookmarkNote = ""
             }
             if isConfirmingClearBookmarks, !model.canPresentClearCurrentTrackBookmarksConfirmation {
                 dismissClearBookmarksConfirmation()
@@ -146,6 +169,9 @@ public struct ChaptersAndBookmarksView: View {
         .onChange(of: model.currentTrack?.id) { trackID in
             if isConfirmingClearBookmarks, trackID != clearBookmarksConfirmationTrackID {
                 dismissClearBookmarksConfirmation()
+            }
+            if isAddingBookmark, trackID != newBookmarkTrackID {
+                dismissAddBookmarkForm()
             }
         }
         .confirmationDialog(
@@ -164,9 +190,27 @@ public struct ChaptersAndBookmarksView: View {
                 model: model,
                 bookmark: bookmark,
                 titleText: $draftBookmarkTitle,
+                noteText: $draftBookmarkNote,
                 onFinished: { editingBookmark = nil }
             )
         }
+        .sheet(isPresented: $isAddingBookmark) {
+            AddBookmarkForm(
+                model: model,
+                trackID: newBookmarkTrackID,
+                time: newBookmarkTime,
+                titleText: $newBookmarkTitle,
+                noteText: $newBookmarkNote,
+                onFinished: dismissAddBookmarkForm
+            )
+        }
+    }
+
+    private func dismissAddBookmarkForm() {
+        isAddingBookmark = false
+        newBookmarkTrackID = nil
+        newBookmarkTitle = ""
+        newBookmarkNote = ""
     }
 
     private func dismissClearBookmarksConfirmation() {
@@ -179,28 +223,35 @@ public struct RenameBookmarkForm: View {
     @ObservedObject private var model: PlayerViewModel
     private let bookmark: Bookmark
     @Binding private var titleText: String
+    @Binding private var noteText: String
     private let onFinished: () -> Void
 
     public init(
         model: PlayerViewModel,
         bookmark: Bookmark,
         titleText: Binding<String>,
+        noteText: Binding<String>,
         onFinished: @escaping () -> Void
     ) {
         self.model = model
         self.bookmark = bookmark
         self._titleText = titleText
+        self._noteText = noteText
         self.onFinished = onFinished
     }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Rename bookmark")
+            Text("Edit bookmark")
                 .font(.headline)
             TextField("Bookmark title", text: $titleText)
                 .textFieldStyle(.roundedBorder)
                 .onSubmit(save)
                 .accessibilityIdentifier("renameBookmarkTitleField")
+            TextField("Note (optional)", text: $noteText, axis: .vertical)
+                .textFieldStyle(.roundedBorder)
+                .lineLimit(2...5)
+                .accessibilityIdentifier("editBookmarkNoteField")
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel, action: onFinished)
@@ -213,7 +264,63 @@ public struct RenameBookmarkForm: View {
     }
 
     private func save() {
-        _ = model.renameBookmark(id: bookmark.id, title: titleText)
+        _ = model.updateBookmark(id: bookmark.id, title: titleText, note: noteText)
+        onFinished()
+    }
+}
+
+public struct AddBookmarkForm: View {
+    @ObservedObject private var model: PlayerViewModel
+    private let trackID: UUID?
+    private let time: TimeInterval
+    @Binding private var titleText: String
+    @Binding private var noteText: String
+    private let onFinished: () -> Void
+
+    public init(
+        model: PlayerViewModel,
+        trackID: UUID?,
+        time: TimeInterval,
+        titleText: Binding<String>,
+        noteText: Binding<String>,
+        onFinished: @escaping () -> Void
+    ) {
+        self.model = model
+        self.trackID = trackID
+        self.time = time
+        self._titleText = titleText
+        self._noteText = noteText
+        self.onFinished = onFinished
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Add bookmark at \(TimeFormatting.clock(time))")
+                .font(.headline)
+            TextField("Bookmark title (optional)", text: $titleText)
+                .textFieldStyle(.roundedBorder)
+                .onSubmit(save)
+                .accessibilityIdentifier("addBookmarkTitleField")
+            TextField("Note (optional)", text: $noteText, axis: .vertical)
+                .textFieldStyle(.roundedBorder)
+                .lineLimit(2...5)
+                .accessibilityIdentifier("addBookmarkNoteField")
+            HStack {
+                Spacer()
+                Button("Cancel", role: .cancel, action: onFinished)
+                Button("Add", action: save)
+                    .keyboardShortcut(.defaultAction)
+                    .accessibilityIdentifier("confirmAddBookmarkButton")
+            }
+        }
+        .padding(16)
+        .frame(width: 300)
+    }
+
+    private func save() {
+        if let trackID {
+            _ = model.addBookmark(forTrackID: trackID, at: time, title: titleText, note: noteText)
+        }
         onFinished()
     }
 }
