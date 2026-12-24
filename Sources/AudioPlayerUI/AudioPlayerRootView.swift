@@ -501,8 +501,8 @@ public struct PlaybackErrorHistoryList: View {
                     }
                 }
             }
+            VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Spacer()
                 Button(model.errorHistoryOrderButtonTitle) { model.toggleErrorHistoryOrder() }
                     .disabled(!model.canToggleErrorHistoryOrder)
                     .accessibilityIdentifier("errorHistoryOrderButton")
@@ -515,6 +515,8 @@ public struct PlaybackErrorHistoryList: View {
                 Button("Copy All") { model.copyAllErrorHistory() }
                     .disabled(!model.canCopyAllErrorHistory)
                     .accessibilityIdentifier("copyAllErrorHistoryButton")
+            }
+            HStack {
                 Button("Save Visible") { saveVisibleErrorHistory() }
                     .disabled(!model.canSaveVisibleErrorHistory)
                     .accessibilityIdentifier("saveVisibleErrorHistoryButton")
@@ -527,6 +529,8 @@ public struct PlaybackErrorHistoryList: View {
                 Button("Save All CSV") { saveAllErrorHistoryCSV() }
                     .disabled(!model.canSaveAllErrorHistoryCSV)
                     .accessibilityIdentifier("saveAllErrorHistoryCSVButton")
+            }
+            HStack {
                 Button("Clear") { model.clearErrorHistory() }
                     .disabled(!model.hasErrorHistory)
                 Button("Clear All Failures") { model.clearAllFailedMarks() }
@@ -537,6 +541,8 @@ public struct PlaybackErrorHistoryList: View {
                     .disabled(model.failedTrackCount == 0)
                 Button("Remove All Failed", role: .destructive) { model.removeAllFailedTracks() }
                     .disabled(model.failedTrackCount == 0)
+            }
+            HStack {
                 Button("Show All Failures") { model.resetErrorHistoryFilter() }
                     .disabled(!model.canResetErrorHistoryFilter)
                 Button("Show All Results") { model.resetErrorHistoryResultFilter() }
@@ -545,12 +551,15 @@ public struct PlaybackErrorHistoryList: View {
                     .disabled(!model.canClearErrorHistorySearch)
                 Button("Show All History") { model.resetErrorHistoryView() }
                     .disabled(!model.canResetErrorHistoryView)
+            }
+            HStack {
                 Button("Retry Filtered") { model.retryFilteredErrorHistoryTracks() }
                     .disabled(!model.canRetryFilteredErrorHistoryTracks)
                 Button("Remove Filtered", role: .destructive) { model.removeFilteredErrorHistoryTracks() }
                     .disabled(!model.canRemoveFilteredErrorHistoryTracks)
                 Button("Clear Filtered") { model.clearFilteredErrorHistoryMarks() }
                     .disabled(!model.canClearFilteredErrorHistoryMarks)
+            }
             }
         }
         .padding(12)
