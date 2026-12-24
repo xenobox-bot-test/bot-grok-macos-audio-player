@@ -562,6 +562,18 @@ public final class PlayerViewModel: ObservableObject {
         return true
     }
 
+    public var canShowFailedTracksFromErrorHistory: Bool {
+        presentFailedTrackCount > 0
+    }
+
+    @discardableResult
+    public func showFailedTracksFromErrorHistory() -> Bool {
+        guard canShowFailedTracksFromErrorHistory else { return false }
+        searchText = ""
+        select(section: .failed)
+        return true
+    }
+
     @discardableResult
     public func removeBannerFailedTrack() -> Bool {
         guard let error = controller.visibleError, canRemoveBannerFailedTrack else { return false }
