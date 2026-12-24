@@ -45,12 +45,13 @@ public enum ListeningHistory {
             }
         }
         let unique = order.compactMap { merged[$0] }
-        let sorted = unique.enumerated().sorted { lhs, rhs in
+        let indexed = Array(unique.enumerated())
+        let sorted = indexed.sorted { lhs, rhs in
             if lhs.element.lastPlayedAt != rhs.element.lastPlayedAt {
                 return lhs.element.lastPlayedAt > rhs.element.lastPlayedAt
             }
             return lhs.offset < rhs.offset
-        }.map(.element)
+        }.map { $0.element }
         return Array(sorted.prefix(maximumEntryCount))
     }
 
