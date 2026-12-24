@@ -495,6 +495,9 @@ public struct PlaybackErrorHistoryList: View {
             }
             HStack {
                 Spacer()
+                Button("Copy Visible") { model.copyVisibleErrorHistory() }
+                    .disabled(!model.canCopyVisibleErrorHistory)
+                    .accessibilityIdentifier("copyVisibleErrorHistoryButton")
                 Button("Clear") { model.clearErrorHistory() }
                     .disabled(!model.hasErrorHistory)
                 Button("Clear All Failures") { model.clearAllFailedMarks() }
