@@ -344,6 +344,8 @@ public struct PlaybackErrorBanner: View {
                 .disabled(!model.canSkipFailedTrack)
             Button("Show Failed") { model.showFailedTracksFromBanner() }
                 .disabled(!model.canShowFailedTracksFromBanner)
+            Button("Clear Failure") { model.clearBannerFailedMark() }
+                .disabled(!model.canClearBannerFailedMark)
             Button("Remove", role: .destructive) { model.removeBannerFailedTrack() }
                 .disabled(!model.canRemoveBannerFailedTrack)
             Button { model.dismissErrorBanner() } label: { Image(systemName: "xmark") }

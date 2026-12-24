@@ -585,6 +585,17 @@ public final class PlayerViewModel: ObservableObject {
         return true
     }
 
+    public var canClearBannerFailedMark: Bool {
+        guard let error = controller.visibleError else { return false }
+        return isFailedTrack(error.trackID)
+    }
+
+    @discardableResult
+    public func clearBannerFailedMark() -> Bool {
+        guard let error = controller.visibleError, canClearBannerFailedMark else { return false }
+        return clearFailedMark(id: error.trackID)
+    }
+
     @discardableResult
     public func removeBannerFailedTrack() -> Bool {
         guard let error = controller.visibleError, canRemoveBannerFailedTrack else { return false }
