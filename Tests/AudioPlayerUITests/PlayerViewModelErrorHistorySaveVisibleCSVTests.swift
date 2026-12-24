@@ -106,6 +106,21 @@ final class PlayerViewModelErrorHistorySaveVisibleCSVTests: XCTestCase {
         XCTAssertTrue(saved.contains("\"bad,clip\",damaged or unreadable,"))
     }
 
+
+    func testSaveVisibleCSVQuotesTitleThatContainsCarriageReturn() throws {
+        let url = directory.appendingPathComponent("plain").appendingPathExtension("wav")
+        try Data("broken".utf8).write(to: url)
+        let track = AudioTrack(url: url, title: "bad\rclip")
+        let model = makeModel([track, try goodWAV("good")])
+        model.playWithRecovery()
+        let export = exportURL()
+        XCTAssertEqual(model.visibleErrorHistory.map(\.trackTitle), ["bad\rclip"])
+        XCTAssertTrue(model.saveVisibleErrorHistoryCSV(to: export))
+        let saved = try String(contentsOf: export, encoding: .utf8)
+        XCTAssertTrue(saved.contains("\"bad\rclip\",damaged or unreadable,"))
+        XCTAssertFalse(saved.contains("\nbad\rclip,"))
+    }
+
     func testSaveVisibleCSVDoesNotWriteWhenFilterHidesEveryRecord() throws {
         let model = try failMixedTracks()
         model.errorHistoryFilter = .other
