@@ -1,3 +1,5 @@
+import AppKit
+import UniformTypeIdentifiers
 import SwiftUI
 import AudioPlayerCore
 
@@ -501,6 +503,9 @@ public struct PlaybackErrorHistoryList: View {
                 Button("Copy All") { model.copyAllErrorHistory() }
                     .disabled(!model.canCopyAllErrorHistory)
                     .accessibilityIdentifier("copyAllErrorHistoryButton")
+                Button("Save All") { saveAllErrorHistory() }
+                    .disabled(!model.canSaveAllErrorHistory)
+                    .accessibilityIdentifier("saveAllErrorHistoryButton")
                 Button("Clear") { model.clearErrorHistory() }
                     .disabled(!model.hasErrorHistory)
                 Button("Clear All Failures") { model.clearAllFailedMarks() }
@@ -530,5 +535,14 @@ public struct PlaybackErrorHistoryList: View {
         .padding(12)
         .frame(minWidth: 320, alignment: .leading)
         .accessibilityIdentifier("errorHistoryList")
+    }
+
+    private func saveAllErrorHistory() {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.plainText]
+        panel.nameFieldStringValue = "playback-errors.txt"
+        panel.canCreateDirectories = true
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        model.saveAllErrorHistory(to: url)
     }
 }

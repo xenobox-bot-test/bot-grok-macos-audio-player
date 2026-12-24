@@ -4,7 +4,7 @@ on: [pull_request, push, workflow_dispatch]
 
 jobs:
   build-and-test:
-    runs-on: xenobox
+    runs-on: xenobox-macos-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4

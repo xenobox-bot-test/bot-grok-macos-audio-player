@@ -917,6 +917,21 @@ public final class PlayerViewModel: ObservableObject {
         return pasteboard.setString(errorHistoryExportText, forType: .string)
     }
 
+    public var canSaveAllErrorHistory: Bool {
+        canCopyAllErrorHistory
+    }
+
+    @discardableResult
+    public func saveAllErrorHistory(to url: URL) -> Bool {
+        guard canSaveAllErrorHistory else { return false }
+        do {
+            try errorHistoryExportText.write(to: url, atomically: true, encoding: .utf8)
+            return true
+        } catch {
+            return false
+        }
+    }
+
     public func clearErrorHistory() {
         controller.clearErrorHistory()
         touch()
