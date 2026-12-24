@@ -121,6 +121,11 @@ public struct BookmarkStore: Equatable, Sendable {
         return bookmarks.remove(at: index)
     }
 
+    public func bookmark(for trackID: UUID, at time: TimeInterval) -> Bookmark? {
+        let normalizedTime = time.isFinite ? max(0, time) : 0
+        return bookmarks.first { $0.trackID == trackID && $0.time == normalizedTime }
+    }
+
     public func bookmarks(for trackID: UUID) -> [Bookmark] {
         bookmarks.filter { $0.trackID == trackID }
     }
