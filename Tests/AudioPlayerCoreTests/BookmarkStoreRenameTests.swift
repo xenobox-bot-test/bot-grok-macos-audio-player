@@ -35,4 +35,14 @@ final class BookmarkStoreRenameTests: XCTestCase {
         XCTAssertNil(store.rename(id: UUID(), title: "Other"))
         XCTAssertEqual(store.bookmarks, [bookmark])
     }
+
+    func testRenameCollapsesMultilineAndTabbedTextIntoSingleLine() throws {
+        let trackID = UUID()
+        var store = BookmarkStore()
+        let bookmark = try XCTUnwrap(store.addBookmark(trackID: trackID, at: 75, title: "Draft"))
+
+        let renamed = try XCTUnwrap(store.rename(id: bookmark.id, title: "  First line\n\nSecond\tline\r\nThird  "))
+        XCTAssertEqual(renamed.title, "First line Second line Third")
+        XCTAssertEqual(store.bookmark(id: bookmark.id)?.title, "First line Second line Third")
+    }
 }

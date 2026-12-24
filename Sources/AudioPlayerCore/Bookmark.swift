@@ -10,8 +10,16 @@ public struct Bookmark: Identifiable, Equatable, Hashable, Sendable {
         self.id = id
         self.trackID = trackID
         self.time = time.isFinite ? max(0, time) : 0
-        let trimmed = title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        self.title = trimmed.isEmpty ? Bookmark.defaultTitle(for: self.time) : trimmed
+        self.title = Bookmark.normalizedTitle(title, for: self.time)
+    }
+
+    public static func normalizedTitle(_ title: String?, for time: TimeInterval) -> String {
+        guard let title else { return defaultTitle(for: time) }
+        let collapsed = title
+            .components(separatedBy: .whitespacesAndNewlines)
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+        return collapsed.isEmpty ? defaultTitle(for: time) : collapsed
     }
 
     public static func defaultTitle(for time: TimeInterval) -> String {

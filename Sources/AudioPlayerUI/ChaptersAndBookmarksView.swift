@@ -79,6 +79,12 @@ public struct ChaptersAndBookmarksView: View {
             }
         }
         .navigationTitle("Chapters and Bookmarks")
+        .onChange(of: model.currentTrackBookmarks) { bookmarks in
+            if let editing = editingBookmark, !bookmarks.contains(where: { $0.id == editing.id }) {
+                editingBookmark = nil
+                draftBookmarkTitle = ""
+            }
+        }
         .sheet(item: $editingBookmark) { bookmark in
             RenameBookmarkForm(
                 model: model,
