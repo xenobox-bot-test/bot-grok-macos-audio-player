@@ -137,6 +137,72 @@ public final class PlayerViewModel: ObservableObject {
         return bookmarkStore.bookmarks(for: track.id)
     }
 
+    @Published public var chapterBookmarkSearchText = ""
+
+    private var normalizedChapterBookmarkSearch: String {
+        chapterBookmarkSearchText
+            .replacingOccurrences(of: "\u{200B}", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .precomposedStringWithCanonicalMapping
+            .lowercased()
+    }
+
+    public var isChapterBookmarkSearchActive: Bool {
+        !normalizedChapterBookmarkSearch.isEmpty
+    }
+
+    public var canClearChapterBookmarkSearch: Bool {
+        !chapterBookmarkSearchText.isEmpty
+    }
+
+    @discardableResult
+    public func clearChapterBookmarkSearch() -> Bool {
+        guard canClearChapterBookmarkSearch else { return false }
+        chapterBookmarkSearchText = ""
+        return true
+    }
+
+    private func matchesChapterBookmarkSearch(title: String, time: TimeInterval) -> Bool {
+        let query = normalizedChapterBookmarkSearch
+        guard !query.isEmpty else { return true }
+        return [title, TimeFormatting.clock(time)].contains { field in
+            field.precomposedStringWithCanonicalMapping.lowercased().contains(query)
+        }
+    }
+
+    public var visibleCurrentTrackChapters: [Chapter] {
+        currentTrackChapters.filter { matchesChapterBookmarkSearch(title: $0.title, time: $0.startTime) }
+    }
+
+    public var visibleCurrentTrackBookmarks: [Bookmark] {
+        currentTrackBookmarks.filter { matchesChapterBookmarkSearch(title: $0.title, time: $0.time) }
+    }
+
+    public var hasNoChapterBookmarkSearchMatches: Bool {
+        isChapterBookmarkSearchActive
+            && visibleCurrentTrackChapters.isEmpty
+            && visibleCurrentTrackBookmarks.isEmpty
+    }
+
+    public var chapterBookmarkSearchSummaryText: String? {
+        guard isChapterBookmarkSearchActive else { return nil }
+        let shown = visibleCurrentTrackChapters.count + visibleCurrentTrackBookmarks.count
+        let total = currentTrackChapters.count + currentTrackBookmarks.count
+        return "\(shown) of \(total) shown"
+    }
+
+    public var chaptersSectionEmptyText: String? {
+        if !visibleCurrentTrackChapters.isEmpty { return nil }
+        if isChapterBookmarkSearchActive, !currentTrackChapters.isEmpty { return "No matching chapters" }
+        return "No chapters"
+    }
+
+    public var bookmarksSectionEmptyText: String? {
+        if !visibleCurrentTrackBookmarks.isEmpty { return nil }
+        if isChapterBookmarkSearchActive, !currentTrackBookmarks.isEmpty { return "No matching bookmarks" }
+        return "No bookmarks"
+    }
+
     public func select(section: LibrarySection) {
         selectedSection = section
         touch()
