@@ -546,13 +546,13 @@ public final class PlayerViewModel: ObservableObject {
     }
 
     public var canRemoveBannerFailedTrack: Bool {
-        guard let error = currentError, isFailedTrack(error.trackID) else { return false }
+        guard let error = controller.visibleError, isFailedTrack(error.trackID) else { return false }
         return library.contains(where: { $0.id == error.trackID }) || controller.queue.contains(where: { $0.id == error.trackID })
     }
 
     @discardableResult
     public func removeBannerFailedTrack() -> Bool {
-        guard let error = currentError, canRemoveBannerFailedTrack else { return false }
+        guard let error = controller.visibleError, canRemoveBannerFailedTrack else { return false }
         let removed = removeFailedTrack(id: error.trackID)
         if removed {
             dismissErrorBanner()
