@@ -432,12 +432,28 @@ public final class PlayerViewModel: ObservableObject {
     @discardableResult
     public func addBookmark(forTrackID trackID: UUID, at time: TimeInterval, title: String? = nil, note: String? = nil) -> Bookmark? {
         guard trackID == currentTrack?.id else { return nil }
+        if let existing = bookmarkStore.bookmark(for: trackID, at: time) {
+            return applyEnteredDetails(title: title, note: note, toExisting: existing)
+        }
         let bookmark = bookmarkStore.addBookmark(trackID: trackID, at: time, title: title, note: note)
         if bookmark != nil {
             bookmarkCopyStatus = nil
         }
         touch()
         return bookmark
+    }
+
+    private func applyEnteredDetails(title: String?, note: String?, toExisting existing: Bookmark) -> Bookmark {
+        let enteredTitle = Bookmark.normalizedTitle(title, for: existing.time)
+        let enteredNote = Bookmark.normalizedNote(note)
+        let keepsExistingTitle = title == nil || enteredTitle == Bookmark.defaultTitle(for: existing.time)
+        let mergedTitle = keepsExistingTitle ? existing.title : enteredTitle
+        let mergedNote = enteredNote ?? existing.note
+        guard mergedTitle != existing.title || mergedNote != existing.note else { return existing }
+        _ = bookmarkStore.rename(id: existing.id, title: mergedTitle)
+        let updated = bookmarkStore.updateNote(id: existing.id, note: mergedNote) ?? existing
+        bookmarkCopyStatus = nil
+        return updated
     }
 
     @discardableResult
