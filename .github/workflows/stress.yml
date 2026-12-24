@@ -1,0 +1,48 @@
+name: Stress
+
+on: pull_request
+
+jobs:
+  build-and-test:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test
+        run: |
+          set -euo pipefail
+          sw_vers
+          swift build
+          swift test
+
+  cache-save-restore:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore stress cache
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: .stress-cache
+          key: stress-cache-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            stress-cache-
+      - name: Report cache hit
+        run: |
+          set -euo pipefail
+          echo "cache-hit=${{ steps.cache.outputs.cache-hit }}"
+          ls -la .stress-cache || true
+          mkdir -p .stress-cache
+          echo "run_id=${{ github.run_id }} attempt=${{ github.run_attempt }}" > .stress-cache/stamp
+          cat .stress-cache/stamp
+
+  intentional-failure:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run intentional failing test
+        run: |
+          set -euo pipefail
+          STRESS_INTENTIONAL_FAILURE=1 swift test --filter StressIntentionalFailureTests
