@@ -22,6 +22,9 @@ public final class PlayerViewModel: ObservableObject {
     @Published public private(set) var isPreferencesRecoveryWarningDismissed = false
     @Published public private(set) var lastCustomSleepMinutes: Double?
     @Published public private(set) var favoriteTrackIDs: [UUID] = []
+    @Published public private(set) var listeningHistory: [ListeningHistoryEntry] = []
+    public var currentDate: () -> Date = { Date() }
+    private var activeListeningTrackID: UUID?
 
     public init(
         library: [AudioTrack] = [],
@@ -46,6 +49,9 @@ public final class PlayerViewModel: ObservableObject {
         }
         if let storedFavorites = libraryStore?.loadFavoriteTrackIDs() {
             self.favoriteTrackIDs = FavoriteTrackIDs.deduplicated(storedFavorites)
+        }
+        if let storedHistory = libraryStore?.loadListeningHistory() {
+            self.listeningHistory = ListeningHistory.normalized(storedHistory)
         }
         if let storedPreferences = preferencesStore?.loadPreferences() {
             controller.setRate(storedPreferences.rate)
@@ -99,6 +105,9 @@ public final class PlayerViewModel: ObservableObject {
     public var queue: [AudioTrack] { controller.queue }
 
     public var visibleTracks: [AudioTrack] {
+        if selectedSection == .recentlyPlayed {
+            return LibrarySection.filter(recentlyPlayedTracks, search: searchText)
+        }
         guard selectedSection == .failed else {
             return selectedSection.tracks(
                 library: library,
@@ -234,6 +243,7 @@ public final class PlayerViewModel: ObservableObject {
         library.remove(at: index)
         persistLibrary()
         dropFavoritesForTracksNoLongerPresent()
+        dropListeningHistoryForTracksNoLongerPresent()
         touch()
         return true
     }
@@ -247,6 +257,7 @@ public final class PlayerViewModel: ObservableObject {
         guard let libraryStore else { return false }
         library = libraryStore.loadLibrary()
         favoriteTrackIDs = FavoriteTrackIDs.deduplicated(libraryStore.loadFavoriteTrackIDs())
+        listeningHistory = ListeningHistory.normalized(libraryStore.loadListeningHistory())
         touch()
         return true
     }
@@ -269,6 +280,7 @@ public final class PlayerViewModel: ObservableObject {
         let removed = controller.removeFromQueue(id: trackID)
         if removed {
             dropFavoritesForTracksNoLongerPresent()
+            dropListeningHistoryForTracksNoLongerPresent()
         }
         touch()
         return removed
@@ -310,6 +322,9 @@ public final class PlayerViewModel: ObservableObject {
             return false
         }
         controller.play()
+        if controller.isPlaying {
+            recordListeningPlay(trackID: track.id)
+        }
         touch()
         return controller.isPlaying
     }
@@ -324,6 +339,9 @@ public final class PlayerViewModel: ObservableObject {
     @discardableResult
     public func stop() -> Bool {
         let result = controller.stop()
+        if result {
+            activeListeningTrackID = nil
+        }
         touch()
         return result
     }
@@ -1514,6 +1532,7 @@ public final class PlayerViewModel: ObservableObject {
         library.removeAll { removedIDs.contains($0.id) }
         persistLibrary()
         dropFavoritesForTracksNoLongerPresent()
+        dropListeningHistoryForTracksNoLongerPresent()
         touch()
         return removed
     }
@@ -1532,6 +1551,7 @@ public final class PlayerViewModel: ObservableObject {
         }
         persistSourceFolders()
         dropFavoritesForTracksNoLongerPresent()
+        dropListeningHistoryForTracksNoLongerPresent()
         touch()
         return result
     }
@@ -1769,6 +1789,9 @@ public final class PlayerViewModel: ObservableObject {
         if selectedSection == .favorites {
             return "No favorites yet"
         }
+        if selectedSection == .recentlyPlayed {
+            return "Nothing played yet"
+        }
         return "No tracks"
     }
 
@@ -1788,7 +1811,99 @@ public final class PlayerViewModel: ObservableObject {
         persistFavorites()
     }
 
+    public var recentlyPlayedTracks: [AudioTrack] {
+        var known: [UUID: AudioTrack] = [:]
+        for track in library + controller.queue where known[track.id] == nil {
+            known[track.id] = track
+        }
+        return listeningHistory.compactMap { known[$0.trackID] }
+    }
+
+    public var recentlyPlayedTrackCount: Int {
+        recentlyPlayedTracks.count
+    }
+
+    public var recentlyPlayedSectionTitle: String {
+        let count = recentlyPlayedTrackCount
+        return count == 0 ? LibrarySection.recentlyPlayed.title : "Recently Played (\(count))"
+    }
+
+    public func listeningHistoryEntry(for trackID: UUID) -> ListeningHistoryEntry? {
+        listeningHistory.first { $0.trackID == trackID }
+    }
+
+    public func playCount(for trackID: UUID) -> Int {
+        listeningHistoryEntry(for: trackID)?.playCount ?? 0
+    }
+
+    public func listeningDetailText(for trackID: UUID) -> String? {
+        guard selectedSection == .recentlyPlayed, let entry = listeningHistoryEntry(for: trackID) else { return nil }
+        return ListeningHistoryFormatting.detailText(playCount: entry.playCount, lastPlayedAt: entry.lastPlayedAt, now: currentDate())
+    }
+
+    public var mostRecentlyPlayedTrack: AudioTrack? {
+        recentlyPlayedTracks.first
+    }
+
+    public var canClearListeningHistory: Bool {
+        !listeningHistory.isEmpty
+    }
+
+    public func isInListeningHistory(_ trackID: UUID) -> Bool {
+        listeningHistory.contains { $0.trackID == trackID }
+    }
+
+    @discardableResult
+    public func removeFromListeningHistory(trackID: UUID) -> Bool {
+        guard isInListeningHistory(trackID) else { return false }
+        listeningHistory = ListeningHistory.removing(trackID: trackID, from: listeningHistory)
+        persistListeningHistory()
+        touch()
+        return true
+    }
+
+    @discardableResult
+    public func clearListeningHistory() -> Int {
+        let removed = listeningHistory.count
+        guard removed > 0 else { return 0 }
+        listeningHistory = []
+        persistListeningHistory()
+        touch()
+        return removed
+    }
+
+    @discardableResult
+    public func playMostRecentlyPlayedTrack() -> Bool {
+        guard let track = mostRecentlyPlayedTrack else { return false }
+        return playFromLibrary(trackID: track.id)
+    }
+
+    private func recordListeningPlay(trackID: UUID) {
+        activeListeningTrackID = trackID
+        listeningHistory = ListeningHistory.recordingPlay(of: trackID, at: currentDate(), in: listeningHistory)
+        persistListeningHistory()
+    }
+
+    private func recordListeningStartIfNeeded() {
+        guard controller.isPlaying, let track = controller.currentTrack else { return }
+        guard activeListeningTrackID != track.id else { return }
+        recordListeningPlay(trackID: track.id)
+    }
+
+    private func persistListeningHistory() {
+        libraryStore?.saveListeningHistory(listeningHistory)
+    }
+
+    private func dropListeningHistoryForTracksNoLongerPresent() {
+        let present = Set(library.map(\.id) + controller.queue.map(\.id))
+        let kept = ListeningHistory.keeping(trackIDs: present, in: listeningHistory)
+        guard kept != listeningHistory else { return }
+        listeningHistory = kept
+        persistListeningHistory()
+    }
+
     private func touch() {
+        recordListeningStartIfNeeded()
         revision += 1
     }
 }
