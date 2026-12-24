@@ -962,6 +962,16 @@ public final class PlayerViewModel: ObservableObject {
         return copied
     }
 
+    @Published public private(set) var errorHistorySaveStatusText: String?
+
+    private func recordErrorHistorySave(count: Int, visible: Bool, csv: Bool) {
+        let noun = count == 1 ? "playback error" : "playback errors"
+        let scope = visible ? "visible " : ""
+        let format = csv ? " as CSV" : ""
+        errorHistorySaveStatusText = "Saved \(count) \(scope)\(noun)\(format)"
+        touch()
+    }
+
     @Published public private(set) var errorHistorySaveFailed = false
 
     public var canSaveAllErrorHistory: Bool {
@@ -979,9 +989,11 @@ public final class PlayerViewModel: ObservableObject {
             let text = errorHistoryExportText.hasSuffix("\n") ? errorHistoryExportText : errorHistoryExportText + "\n"
             try text.write(to: url, atomically: true, encoding: .utf8)
             errorHistorySaveFailed = false
+            recordErrorHistorySave(count: errorHistoryLines.count, visible: false, csv: false)
             return true
         } catch {
             errorHistorySaveFailed = true
+            errorHistorySaveStatusText = nil
             return false
         }
     }
@@ -997,9 +1009,11 @@ public final class PlayerViewModel: ObservableObject {
             let text = visibleErrorHistoryExportText.hasSuffix("\n") ? visibleErrorHistoryExportText : visibleErrorHistoryExportText + "\n"
             try text.write(to: url, atomically: true, encoding: .utf8)
             errorHistorySaveFailed = false
+            recordErrorHistorySave(count: visibleErrorHistory.count, visible: true, csv: false)
             return true
         } catch {
             errorHistorySaveFailed = true
+            errorHistorySaveStatusText = nil
             return false
         }
     }
@@ -1022,9 +1036,11 @@ public final class PlayerViewModel: ObservableObject {
         do {
             try errorHistoryCSVText.write(to: url, atomically: true, encoding: .utf8)
             errorHistorySaveFailed = false
+            recordErrorHistorySave(count: orderedErrorHistory.count, visible: false, csv: true)
             return true
         } catch {
             errorHistorySaveFailed = true
+            errorHistorySaveStatusText = nil
             return false
         }
     }
@@ -1075,9 +1091,11 @@ public final class PlayerViewModel: ObservableObject {
         do {
             try visibleErrorHistoryCSVText.write(to: url, atomically: true, encoding: .utf8)
             errorHistorySaveFailed = false
+            recordErrorHistorySave(count: visibleErrorHistory.count, visible: true, csv: true)
             return true
         } catch {
             errorHistorySaveFailed = true
+            errorHistorySaveStatusText = nil
             return false
         }
     }
@@ -1092,6 +1110,7 @@ public final class PlayerViewModel: ObservableObject {
     public func clearErrorHistory() {
         controller.clearErrorHistory()
         errorHistorySaveFailed = false
+        errorHistorySaveStatusText = nil
         errorHistoryCopyStatusText = nil
         showsNewestErrorHistoryFirst = false
         touch()
@@ -1137,6 +1156,7 @@ public final class PlayerViewModel: ObservableObject {
         let cleared = controller.clearFailedErrorHistory()
         if cleared > 0 {
             errorHistoryCopyStatusText = nil
+            errorHistorySaveStatusText = nil
         }
         touch()
         return cleared
@@ -1148,6 +1168,7 @@ public final class PlayerViewModel: ObservableObject {
         let cleared = controller.clearErrorHistory(for: id)
         if cleared {
             errorHistoryCopyStatusText = nil
+            errorHistorySaveStatusText = nil
         }
         touch()
         return cleared
