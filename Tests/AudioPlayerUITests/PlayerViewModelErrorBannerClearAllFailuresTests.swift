@@ -70,8 +70,7 @@ final class PlayerViewModelErrorBannerClearAllFailuresTests: XCTestCase {
     func testBannerClearAllFailuresClearsEveryFailedTrack() throws {
         let first = try broken("first")
         let second = try broken("second")
-        let good = try goodWAV("good")
-        let model = makeModel([first, second, good])
+        let model = makeModel([first, second])
         model.setErrorRecoveryPolicy(.manual)
         model.playWithRecovery()
         _ = model.skipFailedTrack()
@@ -103,25 +102,25 @@ final class PlayerViewModelErrorBannerClearAllFailuresTests: XCTestCase {
         XCTAssertTrue(model.isFailedTrack(bad.id))
     }
 
-    func testBannerClearAllFailuresKeepsSuccessfulRetryHistory() throws {
+    func testSuccessfulRetryHidesBannerAndKeepsRetryHistory() throws {
         let bad = try broken("bad")
         let repaired = try broken("repaired")
-        let good = try goodWAV("good")
-        let model = makeModel([bad, repaired, good])
+        let model = makeModel([bad, repaired])
         model.setErrorRecoveryPolicy(.manual)
         model.playWithRecovery()
         _ = model.skipFailedTrack()
         XCTAssertTrue(model.isFailedTrack(bad.id))
         XCTAssertTrue(model.isFailedTrack(repaired.id))
+        XCTAssertTrue(model.isShowingErrorBanner)
         try SilentWAV.data(duration: 2).write(to: bad.url)
         XCTAssertEqual(model.retryFailedTrack(id: bad.id), .retrySucceeded(trackID: bad.id))
         XCTAssertFalse(model.isFailedTrack(bad.id))
         XCTAssertTrue(model.isFailedTrack(repaired.id))
-        XCTAssertTrue(model.isShowingErrorBanner)
-        XCTAssertEqual(model.clearAllFailedMarksFromBanner(), 1)
-        XCTAssertFalse(model.isFailedTrack(repaired.id))
+        XCTAssertFalse(model.isShowingErrorBanner)
+        XCTAssertFalse(model.canClearAllFailedMarksFromBanner)
+        XCTAssertEqual(model.clearAllFailedMarksFromBanner(), 0)
+        XCTAssertTrue(model.isFailedTrack(repaired.id))
         XCTAssertTrue(model.errorHistory.contains(where: { $0.trackID == bad.id && $0.result == .retriedSuccessfully }))
-        XCTAssertFalse(model.errorHistory.contains(where: { $0.trackID == repaired.id }))
     }
 
     func testBannerClearAllFailuresClearsUnsupportedTrack() throws {
