@@ -21,6 +21,7 @@ public final class PlayerViewModel: ObservableObject {
     @Published public private(set) var isResumeRecoveryWarningDismissed = false
     @Published public private(set) var isPreferencesRecoveryWarningDismissed = false
     @Published public private(set) var lastCustomSleepMinutes: Double?
+    @Published public private(set) var favoriteTrackIDs: [UUID] = []
 
     public init(
         library: [AudioTrack] = [],
@@ -42,6 +43,9 @@ public final class PlayerViewModel: ObservableObject {
         self.bookmarkStore = BookmarkStore(bookmarks: bookmarks)
         if let storedFolders = libraryStore?.loadSourceFolders() {
             self.librarySourceFolders = LibrarySourceFolders.deduplicated(storedFolders)
+        }
+        if let storedFavorites = libraryStore?.loadFavoriteTrackIDs() {
+            self.favoriteTrackIDs = FavoriteTrackIDs.deduplicated(storedFavorites)
         }
         if let storedPreferences = preferencesStore?.loadPreferences() {
             controller.setRate(storedPreferences.rate)
@@ -96,7 +100,12 @@ public final class PlayerViewModel: ObservableObject {
 
     public var visibleTracks: [AudioTrack] {
         guard selectedSection == .failed else {
-            return selectedSection.tracks(library: library, queue: controller.queue, search: searchText)
+            return selectedSection.tracks(
+                library: library,
+                queue: controller.queue,
+                search: searchText,
+                favoriteIDs: Set(favoriteTrackIDs)
+            )
         }
         let libraryIDs = Set(library.map(\.id))
         var seen = libraryIDs
@@ -224,6 +233,7 @@ public final class PlayerViewModel: ObservableObject {
         guard let index = library.firstIndex(where: { $0.id == trackID }) else { return false }
         library.remove(at: index)
         persistLibrary()
+        dropFavoritesForTracksNoLongerPresent()
         touch()
         return true
     }
@@ -236,6 +246,7 @@ public final class PlayerViewModel: ObservableObject {
     public func reloadLibraryFromStore() -> Bool {
         guard let libraryStore else { return false }
         library = libraryStore.loadLibrary()
+        favoriteTrackIDs = FavoriteTrackIDs.deduplicated(libraryStore.loadFavoriteTrackIDs())
         touch()
         return true
     }
@@ -256,6 +267,9 @@ public final class PlayerViewModel: ObservableObject {
     @discardableResult
     public func removeFromQueue(trackID: UUID) -> Bool {
         let removed = controller.removeFromQueue(id: trackID)
+        if removed {
+            dropFavoritesForTracksNoLongerPresent()
+        }
         touch()
         return removed
     }
@@ -1499,6 +1513,7 @@ public final class PlayerViewModel: ObservableObject {
         let removedIDs = Set(removed.map(\.id))
         library.removeAll { removedIDs.contains($0.id) }
         persistLibrary()
+        dropFavoritesForTracksNoLongerPresent()
         touch()
         return removed
     }
@@ -1516,6 +1531,7 @@ public final class PlayerViewModel: ObservableObject {
             persistLibrary()
         }
         persistSourceFolders()
+        dropFavoritesForTracksNoLongerPresent()
         touch()
         return result
     }
@@ -1668,6 +1684,108 @@ public final class PlayerViewModel: ObservableObject {
 
     public func refresh() {
         touch()
+    }
+
+    public func isFavorite(_ trackID: UUID) -> Bool {
+        favoriteTrackIDs.contains(trackID)
+    }
+
+    public var favoriteTracks: [AudioTrack] {
+        LibrarySection.favorites.tracks(
+            library: library,
+            queue: controller.queue,
+            search: "",
+            favoriteIDs: Set(favoriteTrackIDs)
+        )
+    }
+
+    public var favoriteTrackCount: Int {
+        favoriteTracks.count
+    }
+
+    public var favoritesSectionTitle: String {
+        let count = favoriteTrackCount
+        return count == 0 ? LibrarySection.favorites.title : "Favorites (\(count))"
+    }
+
+    public func favoriteToggleTitle(for trackID: UUID) -> String {
+        isFavorite(trackID) ? "Remove from Favorites" : "Add to Favorites"
+    }
+
+    public var isCurrentTrackFavorite: Bool {
+        guard let currentTrack else { return false }
+        return isFavorite(currentTrack.id)
+    }
+
+    public var currentTrackFavoriteHelp: String {
+        guard let currentTrack else { return "Favorite" }
+        return isFavorite(currentTrack.id) ? "Remove current track from Favorites" : "Add current track to Favorites"
+    }
+
+    @discardableResult
+    public func toggleCurrentTrackFavorite() -> Bool {
+        guard let currentTrack else { return false }
+        return toggleFavorite(trackID: currentTrack.id)
+    }
+
+    @discardableResult
+    public func toggleFavorite(trackID: UUID) -> Bool {
+        setFavorite(!isFavorite(trackID), trackID: trackID)
+    }
+
+    @discardableResult
+    public func setFavorite(_ isFavorite: Bool, trackID: UUID) -> Bool {
+        guard isKnownTrack(trackID) else { return false }
+        let alreadyFavorite = favoriteTrackIDs.contains(trackID)
+        guard alreadyFavorite != isFavorite else { return false }
+        if isFavorite {
+            favoriteTrackIDs.append(trackID)
+        } else {
+            favoriteTrackIDs.removeAll { $0 == trackID }
+        }
+        persistFavorites()
+        touch()
+        return true
+    }
+
+    @discardableResult
+    public func clearFavorites() -> Int {
+        let removed = favoriteTrackIDs.count
+        guard removed > 0 else { return 0 }
+        favoriteTrackIDs = []
+        persistFavorites()
+        touch()
+        return removed
+    }
+
+    public var canClearFavorites: Bool {
+        !favoriteTrackIDs.isEmpty
+    }
+
+    public var emptyTrackListText: String {
+        if !searchText.isEmpty || isFailedTrackFilterActive {
+            return "No matches"
+        }
+        if selectedSection == .favorites {
+            return "No favorites yet"
+        }
+        return "No tracks"
+    }
+
+    private func isKnownTrack(_ trackID: UUID) -> Bool {
+        library.contains { $0.id == trackID } || controller.queue.contains { $0.id == trackID }
+    }
+
+    private func persistFavorites() {
+        libraryStore?.saveFavoriteTrackIDs(favoriteTrackIDs)
+    }
+
+    private func dropFavoritesForTracksNoLongerPresent() {
+        let present = Set(library.map(\.id) + controller.queue.map(\.id))
+        let kept = favoriteTrackIDs.filter { present.contains($0) }
+        guard kept.count != favoriteTrackIDs.count else { return }
+        favoriteTrackIDs = kept
+        persistFavorites()
     }
 
     private func touch() {

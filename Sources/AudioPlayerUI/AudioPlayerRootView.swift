@@ -160,6 +160,13 @@ public struct PlayerControlBar: View {
                 .frame(width: 90)
                 Button { model.addBookmarkAtCurrentTime() } label: { Image(systemName: "bookmark") }
                     .disabled(model.currentTrack == nil)
+                Button { model.toggleCurrentTrackFavorite() } label: {
+                    Image(systemName: model.isCurrentTrackFavorite ? "star.fill" : "star")
+                        .foregroundStyle(model.isCurrentTrackFavorite ? Color.yellow : Color.primary)
+                }
+                .disabled(model.currentTrack == nil)
+                .help(model.currentTrackFavoriteHelp)
+                .accessibilityIdentifier("currentTrackFavoriteButton")
                 Toggle(isOn: Binding(get: { model.isSilenceSkippingEnabled }, set: { model.setSilenceSkipping(enabled: $0) })) {
                     Image(systemName: "waveform.badge.minus")
                 }

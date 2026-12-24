@@ -14,7 +14,7 @@ public struct LibrarySidebarView: View {
         List(selection: sectionSelection) {
             Section("Library") {
                 ForEach(LibrarySection.allCases) { section in
-                    Label(section == .failed ? model.failedSectionTitle : section.title, systemImage: section.systemImage)
+                    Label(sidebarTitle(for: section), systemImage: section.systemImage)
                         .tag(section)
                 }
             }
@@ -22,6 +22,14 @@ public struct LibrarySidebarView: View {
         }
         .listStyle(.sidebar)
         .navigationTitle("Library")
+    }
+
+    private func sidebarTitle(for section: LibrarySection) -> String {
+        switch section {
+        case .failed: return model.failedSectionTitle
+        case .favorites: return model.favoritesSectionTitle
+        default: return section.title
+        }
     }
 
     private var sectionSelection: Binding<LibrarySection?> {
@@ -45,7 +53,7 @@ public struct LibraryTrackListView: View {
 
     public var body: some View {
         List(model.visibleTracks) { track in
-            TrackRowView(track: track, isCurrent: track.id == model.currentTrack?.id, isFailed: model.isFailedTrack(track.id), failureReason: model.failedTrackReason(for: track.id))
+            TrackRowView(track: track, isCurrent: track.id == model.currentTrack?.id, isFailed: model.isFailedTrack(track.id), failureReason: model.failedTrackReason(for: track.id), isFavorite: model.isFavorite(track.id))
                 .contentShape(Rectangle())
                 .onTapGesture(count: 2) {
                     model.playFromLibrary(trackID: track.id)
@@ -53,6 +61,7 @@ public struct LibraryTrackListView: View {
                 .contextMenu {
                     Button("Play") { model.playFromLibrary(trackID: track.id) }
                     Button("Add to Queue") { model.enqueueFromLibrary(trackID: track.id) }
+                    Button(model.favoriteToggleTitle(for: track.id)) { model.toggleFavorite(trackID: track.id) }
                     if model.isFailedTrack(track.id) {
                         Button("Retry") { model.retryFailedTrack(id: track.id) }
                         Button("Clear Failure") { model.clearFailedMark(id: track.id) }
@@ -63,11 +72,25 @@ public struct LibraryTrackListView: View {
         .searchable(text: $model.searchText, prompt: "Search tracks")
         .overlay {
             if model.visibleTracks.isEmpty {
-                Text(model.searchText.isEmpty && !model.isFailedTrackFilterActive ? "No tracks" : "No matches")
+                Text(model.emptyTrackListText)
                     .foregroundStyle(.secondary)
             }
         }
         .safeAreaInset(edge: .bottom) {
+            if model.selectedSection == .favorites {
+                HStack {
+                    Text(model.favoritesSectionTitle)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Clear Favorites") { model.clearFavorites() }
+                        .disabled(!model.canClearFavorites)
+                        .accessibilityIdentifier("clearFavoritesButton")
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(.bar)
+            }
             if model.selectedSection == .failed {
                 HStack {
                     Picker("Failure", selection: $model.failedTrackFilter) {
@@ -109,6 +132,7 @@ struct TrackRowView: View {
     let isCurrent: Bool
     var isFailed: Bool = false
     var failureReason: String? = nil
+    var isFavorite: Bool = false
 
     var body: some View {
         HStack(spacing: 8) {
@@ -124,6 +148,13 @@ struct TrackRowView: View {
                     .lineLimit(1)
             }
             Spacer()
+            if isFavorite {
+                Image(systemName: "star.fill")
+                    .foregroundStyle(.yellow)
+                    .help("Favorite")
+                    .accessibilityLabel("Favorite")
+                    .accessibilityIdentifier("favoriteStar")
+            }
             if isFailed {
                 if let failureReason {
                     Text(failureReason)
