@@ -511,6 +511,15 @@ public final class PlayerViewModel: ObservableObject {
         touch()
     }
 
+    public func isFailedTrack(_ trackID: UUID) -> Bool {
+        guard let record = controller.errorHistory.last(where: { $0.trackID == trackID }) else { return false }
+        return record.result != .retriedSuccessfully
+    }
+
+    public var failedTrackCount: Int {
+        Set(controller.errorHistory.map(\.trackID)).filter(isFailedTrack).count
+    }
+
     public var automaticallySkipsFailedTracks: Bool {
         controller.errorRecoveryPolicy.automaticallySkipsToNextPlayableTrack
     }

@@ -11,7 +11,7 @@ public struct PlaybackQueueView: View {
     public var body: some View {
         List {
             ForEach(model.queue) { track in
-                TrackRowView(track: track, isCurrent: track.id == model.currentTrack?.id)
+                TrackRowView(track: track, isCurrent: track.id == model.currentTrack?.id, isFailed: model.isFailedTrack(track.id))
                     .contentShape(Rectangle())
                     .onTapGesture {
                         model.selectQueueTrack(id: track.id)

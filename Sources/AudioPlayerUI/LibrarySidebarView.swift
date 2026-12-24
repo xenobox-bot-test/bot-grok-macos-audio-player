@@ -45,7 +45,7 @@ public struct LibraryTrackListView: View {
 
     public var body: some View {
         List(model.visibleTracks) { track in
-            TrackRowView(track: track, isCurrent: track.id == model.currentTrack?.id)
+            TrackRowView(track: track, isCurrent: track.id == model.currentTrack?.id, isFailed: model.isFailedTrack(track.id))
                 .contentShape(Rectangle())
                 .onTapGesture(count: 2) {
                     model.playFromLibrary(trackID: track.id)
@@ -69,6 +69,7 @@ public struct LibraryTrackListView: View {
 struct TrackRowView: View {
     let track: AudioTrack
     let isCurrent: Bool
+    var isFailed: Bool = false
 
     var body: some View {
         HStack(spacing: 8) {
@@ -84,10 +85,17 @@ struct TrackRowView: View {
                     .lineLimit(1)
             }
             Spacer()
+            if isFailed {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange)
+                    .help("Playback failed")
+                    .accessibilityLabel("Playback failed")
+            }
             Text(TimeFormatting.clock(track.duration))
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
         }
         .padding(.vertical, 2)
+        .accessibilityIdentifier(isFailed ? "failedTrackRow" : "trackRow")
     }
 }
