@@ -1,0 +1,53 @@
+name: Stress
+
+on: pull_request
+
+jobs:
+  build-and-test:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test project
+        run: |
+          set -euo pipefail
+          swift build
+          swift test
+
+  cache-roundtrip:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore stress cache
+        id: restore
+        uses: actions/cache/restore@v4
+        with:
+          path: .stress-cache
+          key: xenobox-stress-cache-v7
+      - name: Write payload on miss
+        if: steps.restore.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p .stress-cache
+          date -u +%Y-%m-%dT%H:%M:%SZ > .stress-cache/payload.txt
+          cat .stress-cache/payload.txt
+      - name: Save stress cache
+        if: steps.restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .stress-cache
+          key: xenobox-stress-cache-v7
+      - name: Report cache result
+        run: |
+          echo "cache-hit=${{ steps.restore.outputs.cache-hit }}"
+          if [ -f .stress-cache/payload.txt ]; then cat .stress-cache/payload.txt; else echo "payload-missing"; fi
+
+  intentional-failure:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Intentional stress failure
+        run: |
+          echo "INTENTIONAL_STRESS_FAILURE_MARKER_V7"
+          exit 1
