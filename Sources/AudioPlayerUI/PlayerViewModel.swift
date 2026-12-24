@@ -626,6 +626,16 @@ public final class PlayerViewModel: ObservableObject {
         touch()
     }
 
+    public var canRetryAllFailedTracksFromBanner: Bool {
+        isShowingErrorBanner && presentFailedTrackCount > 0
+    }
+
+    @discardableResult
+    public func retryAllFailedTracksFromBanner() -> Int {
+        guard canRetryAllFailedTracksFromBanner else { return 0 }
+        return retryAllFailedTracks()
+    }
+
     public var canClearAllFailedMarksFromBanner: Bool {
         isShowingErrorBanner && failedTrackCount > 0
     }
