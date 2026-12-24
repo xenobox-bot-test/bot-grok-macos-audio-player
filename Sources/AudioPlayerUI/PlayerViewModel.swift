@@ -1,3 +1,4 @@
+import AppKit
 import Combine
 import Foundation
 import AudioPlayerCore
@@ -884,6 +885,21 @@ public final class PlayerViewModel: ObservableObject {
 
     public var errorHistoryLines: [String] {
         controller.errorHistory.map(errorHistoryLine(for:))
+    }
+
+    public var visibleErrorHistoryExportText: String {
+        visibleErrorHistory.map(errorHistoryLine(for:)).joined(separator: "\n")
+    }
+
+    public var canCopyVisibleErrorHistory: Bool {
+        !visibleErrorHistory.isEmpty
+    }
+
+    @discardableResult
+    public func copyVisibleErrorHistory(to pasteboard: NSPasteboard = .general) -> Bool {
+        guard canCopyVisibleErrorHistory else { return false }
+        pasteboard.clearContents()
+        return pasteboard.setString(visibleErrorHistoryExportText, forType: .string)
     }
 
     public func clearErrorHistory() {
