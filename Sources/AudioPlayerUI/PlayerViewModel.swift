@@ -658,6 +658,68 @@ public final class PlayerViewModel: ObservableObject {
         return true
     }
 
+    public var filteredErrorHistoryTrackIDs: [UUID] {
+        let presentIDs = Set(library.map(\.id) + controller.queue.map(\.id))
+        var seen = Set<UUID>()
+        return visibleErrorHistory.compactMap { record in
+            guard seen.insert(record.trackID).inserted else { return nil }
+            guard presentIDs.contains(record.trackID) else { return nil }
+            guard isFailedTrack(record.trackID) else { return nil }
+            return record.trackID
+        }
+    }
+
+    public var filteredErrorHistoryTrackCount: Int {
+        filteredErrorHistoryTrackIDs.count
+    }
+
+    public var canRetryFilteredErrorHistoryTracks: Bool {
+        filteredErrorHistoryTrackCount > 0
+    }
+
+    @discardableResult
+    public func retryFilteredErrorHistoryTracks() -> Int {
+        guard canRetryFilteredErrorHistoryTracks else { return 0 }
+        let ids = filteredErrorHistoryTrackIDs
+        var succeeded = 0
+        for id in ids {
+            if case .retrySucceeded = retryFailedTrack(id: id) {
+                succeeded += 1
+            }
+        }
+        return succeeded
+    }
+
+    public var canRemoveFilteredErrorHistoryTracks: Bool {
+        filteredErrorHistoryTrackCount > 0
+    }
+
+    @discardableResult
+    public func removeFilteredErrorHistoryTracks() -> Int {
+        guard canRemoveFilteredErrorHistoryTracks else { return 0 }
+        let ids = filteredErrorHistoryTrackIDs
+        var removed = 0
+        for id in ids where removeFailedTrack(id: id) {
+            removed += 1
+        }
+        return removed
+    }
+
+    public var canClearFilteredErrorHistoryMarks: Bool {
+        filteredErrorHistoryTrackCount > 0
+    }
+
+    @discardableResult
+    public func clearFilteredErrorHistoryMarks() -> Int {
+        guard canClearFilteredErrorHistoryMarks else { return 0 }
+        let ids = filteredErrorHistoryTrackIDs
+        var cleared = 0
+        for id in ids where clearFailedMark(id: id) {
+            cleared += 1
+        }
+        return cleared
+    }
+
     public func dismissErrorBanner() {
         controller.dismissErrorBanner()
         touch()
