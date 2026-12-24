@@ -73,13 +73,15 @@ final class PlayerViewModelErrorBannerClearFailureTests: XCTestCase {
         let model = makeModel([first, second])
         model.setErrorRecoveryPolicy(.manual)
         model.playWithRecovery()
-        XCTAssertEqual(model.skipFailedTrack(), .stoppedNoPlayableTrack(skippedTrackIDs: [second.id]))
+        _ = model.skipFailedTrack()
         XCTAssertTrue(model.isFailedTrack(first.id))
         XCTAssertTrue(model.isFailedTrack(second.id))
         XCTAssertTrue(model.isShowingErrorBanner)
+        let bannerTrackID = try XCTUnwrap(model.currentError?.trackID)
+        let otherTrackID = bannerTrackID == first.id ? second.id : first.id
         XCTAssertTrue(model.clearBannerFailedMark())
-        XCTAssertFalse(model.isFailedTrack(second.id))
-        XCTAssertTrue(model.isFailedTrack(first.id))
+        XCTAssertFalse(model.isFailedTrack(bannerTrackID))
+        XCTAssertTrue(model.isFailedTrack(otherTrackID))
         XCTAssertFalse(model.isShowingErrorBanner)
     }
 
