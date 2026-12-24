@@ -503,6 +503,9 @@ public struct PlaybackErrorHistoryList: View {
             }
             HStack {
                 Spacer()
+                Button(model.errorHistoryOrderButtonTitle) { model.toggleErrorHistoryOrder() }
+                    .disabled(!model.canToggleErrorHistoryOrder)
+                    .accessibilityIdentifier("errorHistoryOrderButton")
                 Button("Copy Visible") { model.copyVisibleErrorHistory() }
                     .disabled(!model.canCopyVisibleErrorHistory)
                     .accessibilityIdentifier("copyVisibleErrorHistoryButton")
