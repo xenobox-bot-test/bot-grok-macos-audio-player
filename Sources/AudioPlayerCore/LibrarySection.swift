@@ -4,6 +4,7 @@ public enum LibrarySection: String, CaseIterable, Identifiable, Equatable, Hasha
     case allTracks
     case podcasts
     case music
+    case favorites
     case queue
     case failed
 
@@ -14,6 +15,7 @@ public enum LibrarySection: String, CaseIterable, Identifiable, Equatable, Hasha
         case .allTracks: return "All Tracks"
         case .podcasts: return "Podcasts"
         case .music: return "Music"
+        case .favorites: return "Favorites"
         case .queue: return "Up Next"
         case .failed: return "Failed"
         }
@@ -24,12 +26,13 @@ public enum LibrarySection: String, CaseIterable, Identifiable, Equatable, Hasha
         case .allTracks: return "music.note.list"
         case .podcasts: return "mic"
         case .music: return "music.note"
+        case .favorites: return "star"
         case .queue: return "list.bullet"
         case .failed: return "exclamationmark.triangle"
         }
     }
 
-    public func tracks(library: [AudioTrack], queue: [AudioTrack], search: String) -> [AudioTrack] {
+    public func tracks(library: [AudioTrack], queue: [AudioTrack], search: String, favoriteIDs: Set<UUID> = []) -> [AudioTrack] {
         let source: [AudioTrack]
         switch self {
         case .allTracks:
@@ -38,6 +41,9 @@ public enum LibrarySection: String, CaseIterable, Identifiable, Equatable, Hasha
             source = library.filter { $0.kind == .podcast }
         case .music:
             source = library.filter { $0.kind == .music }
+        case .favorites:
+            var seen = Set<UUID>()
+            source = (library + queue).filter { seen.insert($0.id).inserted && favoriteIDs.contains($0.id) }
         case .queue:
             source = queue
         case .failed:

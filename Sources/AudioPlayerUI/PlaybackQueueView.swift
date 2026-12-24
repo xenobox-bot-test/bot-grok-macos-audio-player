@@ -11,13 +11,14 @@ public struct PlaybackQueueView: View {
     public var body: some View {
         List {
             ForEach(model.queue) { track in
-                TrackRowView(track: track, isCurrent: track.id == model.currentTrack?.id, isFailed: model.isFailedTrack(track.id), failureReason: model.failedTrackReason(for: track.id))
+                TrackRowView(track: track, isCurrent: track.id == model.currentTrack?.id, isFailed: model.isFailedTrack(track.id), failureReason: model.failedTrackReason(for: track.id), isFavorite: model.isFavorite(track.id))
                     .contentShape(Rectangle())
                     .onTapGesture {
                         model.selectQueueTrack(id: track.id)
                     }
                     .contextMenu {
                         Button("Play") { model.selectQueueTrack(id: track.id) }
+                        Button(model.favoriteToggleTitle(for: track.id)) { model.toggleFavorite(trackID: track.id) }
                         if model.isFailedTrack(track.id) {
                             Button("Retry") { model.retryFailedTrack(id: track.id) }
                             Button("Clear Failure") { model.clearFailedMark(id: track.id) }

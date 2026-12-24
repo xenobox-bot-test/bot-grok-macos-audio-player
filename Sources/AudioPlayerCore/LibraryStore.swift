@@ -36,17 +36,20 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
     public var version: Int
     public var tracks: [StoredTrack]
     public var sourceFolders: [URL]
+    public var favoriteTrackIDs: [UUID]
 
-    public init(tracks: [AudioTrack], version: Int = 1, sourceFolders: [URL] = []) {
+    public init(tracks: [AudioTrack], version: Int = 1, sourceFolders: [URL] = [], favoriteTrackIDs: [UUID] = []) {
         self.version = version
         self.tracks = tracks.map(StoredTrack.init)
         self.sourceFolders = sourceFolders
+        self.favoriteTrackIDs = FavoriteTrackIDs.deduplicated(favoriteTrackIDs)
     }
 
     private enum CodingKeys: String, CodingKey {
         case version
         case tracks
         case sourceFolders
+        case favoriteTrackIDs
     }
 
     public init(from decoder: Decoder) throws {
@@ -54,12 +57,14 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
             version = 1
             tracks = legacyTracks
             sourceFolders = []
+            favoriteTrackIDs = []
             return
         }
         let container = try decoder.container(keyedBy: CodingKeys.self)
         version = try container.decodeIfPresent(Int.self, forKey: .version) ?? 1
         tracks = try container.decode([StoredTrack].self, forKey: .tracks)
         sourceFolders = try container.decodeIfPresent([URL].self, forKey: .sourceFolders) ?? []
+        favoriteTrackIDs = FavoriteTrackIDs.deduplicated(try container.decodeIfPresent([UUID].self, forKey: .favoriteTrackIDs) ?? [])
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -67,6 +72,14 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         try container.encode(version, forKey: .version)
         try container.encode(tracks, forKey: .tracks)
         try container.encode(sourceFolders, forKey: .sourceFolders)
+        try container.encode(favoriteTrackIDs, forKey: .favoriteTrackIDs)
+    }
+}
+
+public enum FavoriteTrackIDs {
+    public static func deduplicated(_ ids: [UUID]) -> [UUID] {
+        var seen = Set<UUID>()
+        return ids.filter { seen.insert($0).inserted }
     }
 }
 
@@ -92,12 +105,16 @@ public protocol LibraryStore: AnyObject {
     func saveLibrary(_ tracks: [AudioTrack])
     func loadSourceFolders() -> [URL]
     func saveSourceFolders(_ folders: [URL])
+    func loadFavoriteTrackIDs() -> [UUID]
+    func saveFavoriteTrackIDs(_ ids: [UUID])
     var corruptionBackupURL: URL? { get }
 }
 
 public extension LibraryStore {
     func loadSourceFolders() -> [URL] { [] }
     func saveSourceFolders(_ folders: [URL]) {}
+    func loadFavoriteTrackIDs() -> [UUID] { [] }
+    func saveFavoriteTrackIDs(_ ids: [UUID]) {}
     var corruptionBackupURL: URL? { nil }
 }
 
@@ -105,11 +122,13 @@ public extension LibraryStore {
 public final class InMemoryLibraryStore: LibraryStore {
     private var tracks: [AudioTrack]
     private var sourceFolders: [URL]
+    private var favoriteTrackIDs: [UUID]
     public private(set) var saveCount = 0
 
-    public init(tracks: [AudioTrack] = [], sourceFolders: [URL] = []) {
+    public init(tracks: [AudioTrack] = [], sourceFolders: [URL] = [], favoriteTrackIDs: [UUID] = []) {
         self.tracks = tracks
         self.sourceFolders = LibrarySourceFolders.deduplicated(sourceFolders)
+        self.favoriteTrackIDs = FavoriteTrackIDs.deduplicated(favoriteTrackIDs)
     }
 
     public func loadLibrary() -> [AudioTrack] {
@@ -127,6 +146,15 @@ public final class InMemoryLibraryStore: LibraryStore {
 
     public func saveSourceFolders(_ folders: [URL]) {
         sourceFolders = LibrarySourceFolders.deduplicated(folders)
+        saveCount += 1
+    }
+
+    public func loadFavoriteTrackIDs() -> [UUID] {
+        favoriteTrackIDs
+    }
+
+    public func saveFavoriteTrackIDs(_ ids: [UUID]) {
+        favoriteTrackIDs = FavoriteTrackIDs.deduplicated(ids)
         saveCount += 1
     }
 }
@@ -216,6 +244,17 @@ public final class FileLibraryStore: LibraryStore {
     public func saveSourceFolders(_ folders: [URL]) {
         var snapshot = existingSnapshotForSaving()
         snapshot.sourceFolders = LibrarySourceFolders.deduplicated(folders)
+        writeSnapshot(snapshot)
+    }
+
+    public func loadFavoriteTrackIDs() -> [UUID] {
+        guard case .decoded(let snapshot) = readSnapshot() else { return [] }
+        return snapshot.favoriteTrackIDs
+    }
+
+    public func saveFavoriteTrackIDs(_ ids: [UUID]) {
+        var snapshot = existingSnapshotForSaving()
+        snapshot.favoriteTrackIDs = FavoriteTrackIDs.deduplicated(ids)
         writeSnapshot(snapshot)
     }
 }
