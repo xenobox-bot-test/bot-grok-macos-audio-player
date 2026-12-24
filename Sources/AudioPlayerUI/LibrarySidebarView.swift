@@ -63,13 +63,20 @@ public struct LibraryTrackListView: View {
         .searchable(text: $model.searchText, prompt: "Search tracks")
         .overlay {
             if model.visibleTracks.isEmpty {
-                Text(model.searchText.isEmpty ? "No tracks" : "No matches")
+                Text(model.searchText.isEmpty && !model.isFailedTrackFilterActive ? "No tracks" : "No matches")
                     .foregroundStyle(.secondary)
             }
         }
         .safeAreaInset(edge: .bottom) {
             if model.selectedSection == .failed {
                 HStack {
+                    Picker("Failure", selection: $model.failedTrackFilter) {
+                        ForEach(FailedTrackFilter.allCases) { filter in
+                            Text(filter.title).tag(filter)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .frame(maxWidth: 180)
                     Spacer()
                     Button("Clear") { model.clearErrorHistoryFromFailedSection() }
                         .disabled(!model.canClearErrorHistoryFromFailedSection)
