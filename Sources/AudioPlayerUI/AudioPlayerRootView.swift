@@ -452,11 +452,21 @@ public struct PlaybackErrorHistoryList: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Playback errors")
                 .font(.headline)
+            Picker("Failure", selection: $model.errorHistoryFilter) {
+                ForEach(FailedTrackFilter.allCases) { filter in
+                    Text(model.errorHistoryFilterTitle(filter)).tag(filter)
+                }
+            }
+            .pickerStyle(.menu)
+            .frame(maxWidth: 180)
             if model.errorHistory.isEmpty {
                 Text("No playback errors")
                     .foregroundStyle(.secondary)
+            } else if model.visibleErrorHistory.isEmpty {
+                Text("No matches")
+                    .foregroundStyle(.secondary)
             } else {
-                ForEach(model.errorHistory) { record in
+                ForEach(model.visibleErrorHistory) { record in
                     HStack(spacing: 8) {
                         Text(model.errorHistoryLine(for: record))
                             .font(.callout)
