@@ -104,7 +104,7 @@ final class PlayerViewModelErrorHistoryReasonFilterEdgeTests: XCTestCase {
     func testSuccessfulRetryKeepsRecordUnderItsReason() throws {
         let (model, bad, _, _) = try failMixedTracks()
         try SilentWAV.data(duration: 1).write(to: bad.url)
-        XCTAssertEqual(model.retryFailedTrack(id: bad.id), .retrySucceeded)
+        XCTAssertEqual(model.retryFailedTrack(id: bad.id), .retrySucceeded(trackID: bad.id))
         XCTAssertFalse(model.isFailedTrack(bad.id))
         model.errorHistoryFilter = .damaged
         XCTAssertEqual(model.visibleErrorHistory.map(\.trackID), [bad.id])
