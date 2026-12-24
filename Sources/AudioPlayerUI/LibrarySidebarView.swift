@@ -90,6 +90,8 @@ public struct LibraryTrackListView: View {
                         .disabled(!model.canRetryFilteredFailedTracks)
                     Button("Remove Filtered", role: .destructive) { model.removeFilteredFailedTracks() }
                         .disabled(!model.canRemoveFilteredFailedTracks)
+                    Button("Clear Filtered") { model.clearFilteredFailedMarks() }
+                        .disabled(!model.canClearFilteredFailedMarks)
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
