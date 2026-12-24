@@ -28,6 +28,7 @@ public struct LibrarySidebarView: View {
         switch section {
         case .failed: return model.failedSectionTitle
         case .favorites: return model.favoritesSectionTitle
+        case .recentlyPlayed: return model.recentlyPlayedSectionTitle
         default: return section.title
         }
     }
@@ -53,7 +54,7 @@ public struct LibraryTrackListView: View {
 
     public var body: some View {
         List(model.visibleTracks) { track in
-            TrackRowView(track: track, isCurrent: track.id == model.currentTrack?.id, isFailed: model.isFailedTrack(track.id), failureReason: model.failedTrackReason(for: track.id), isFavorite: model.isFavorite(track.id))
+            TrackRowView(track: track, isCurrent: track.id == model.currentTrack?.id, isFailed: model.isFailedTrack(track.id), failureReason: model.failedTrackReason(for: track.id), isFavorite: model.isFavorite(track.id), listeningDetail: model.listeningDetailText(for: track.id))
                 .contentShape(Rectangle())
                 .onTapGesture(count: 2) {
                     model.playFromLibrary(trackID: track.id)
@@ -62,6 +63,9 @@ public struct LibraryTrackListView: View {
                     Button("Play") { model.playFromLibrary(trackID: track.id) }
                     Button("Add to Queue") { model.enqueueFromLibrary(trackID: track.id) }
                     Button(model.favoriteToggleTitle(for: track.id)) { model.toggleFavorite(trackID: track.id) }
+                    if model.selectedSection == .recentlyPlayed {
+                        Button("Remove from Recently Played") { model.removeFromListeningHistory(trackID: track.id) }
+                    }
                     if model.isFailedTrack(track.id) {
                         Button("Retry") { model.retryFailedTrack(id: track.id) }
                         Button("Clear Failure") { model.clearFailedMark(id: track.id) }
@@ -77,6 +81,23 @@ public struct LibraryTrackListView: View {
             }
         }
         .safeAreaInset(edge: .bottom) {
+            if model.selectedSection == .recentlyPlayed {
+                HStack {
+                    Text(model.recentlyPlayedSectionTitle)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Play Latest") { model.playMostRecentlyPlayedTrack() }
+                        .disabled(model.mostRecentlyPlayedTrack == nil)
+                        .accessibilityIdentifier("playLatestRecentlyPlayedButton")
+                    Button("Clear History") { model.clearListeningHistory() }
+                        .disabled(!model.canClearListeningHistory)
+                        .accessibilityIdentifier("clearListeningHistoryButton")
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(.bar)
+            }
             if model.selectedSection == .favorites {
                 HStack {
                     Text(model.favoritesSectionTitle)
@@ -133,6 +154,7 @@ struct TrackRowView: View {
     var isFailed: Bool = false
     var failureReason: String? = nil
     var isFavorite: Bool = false
+    var listeningDetail: String? = nil
 
     var body: some View {
         HStack(spacing: 8) {
@@ -148,6 +170,13 @@ struct TrackRowView: View {
                     .lineLimit(1)
             }
             Spacer()
+            if let listeningDetail {
+                Text(listeningDetail)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .accessibilityIdentifier("listeningDetail")
+            }
             if isFavorite {
                 Image(systemName: "star.fill")
                     .foregroundStyle(.yellow)

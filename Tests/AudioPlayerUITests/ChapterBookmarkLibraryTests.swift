@@ -126,7 +126,7 @@ final class ChapterBookmarkLibraryTests: XCTestCase {
     }
 
     func testSectionMetadata() {
-        XCTAssertEqual(LibrarySection.allCases.map(\.title), ["All Tracks", "Podcasts", "Music", "Favorites", "Up Next", "Failed"])
+        XCTAssertEqual(LibrarySection.allCases.map(\.title), ["All Tracks", "Podcasts", "Music", "Favorites", "Recently Played", "Up Next", "Failed"])
         XCTAssertEqual(LibrarySection.podcasts.id, "podcasts")
         XCTAssertFalse(LibrarySection.queue.systemImage.isEmpty)
     }
