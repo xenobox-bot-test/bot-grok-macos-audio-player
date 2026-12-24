@@ -350,6 +350,8 @@ public struct PlaybackErrorBanner: View {
                 .disabled(!model.canClearAllFailedMarksFromBanner)
             Button("Retry All Failed") { model.retryAllFailedTracksFromBanner() }
                 .disabled(!model.canRetryAllFailedTracksFromBanner)
+            Button("Remove All Failed", role: .destructive) { model.removeAllFailedTracksFromBanner() }
+                .disabled(!model.canRemoveAllFailedTracksFromBanner)
             Button("Remove", role: .destructive) { model.removeBannerFailedTrack() }
                 .disabled(!model.canRemoveBannerFailedTrack)
             Button { model.dismissErrorBanner() } label: { Image(systemName: "xmark") }
