@@ -86,6 +86,7 @@ public final class PlayerViewModel: ObservableObject {
     @Published public var errorHistoryFilter: FailedTrackFilter = .all
     @Published public var errorHistoryResultFilter: ErrorHistoryResultFilter = .all
     @Published public var errorHistorySearchText = ""
+    @Published public var showsNewestErrorHistoryFirst = false
 
     public var isFailedTrackFilterActive: Bool {
         selectedSection == .failed && failedTrackFilter != .all
@@ -636,8 +637,28 @@ public final class PlayerViewModel: ObservableObject {
         return true
     }
 
+    public var orderedErrorHistory: [PlaybackErrorRecord] {
+        showsNewestErrorHistoryFirst ? Array(controller.errorHistory.reversed()) : controller.errorHistory
+    }
+
+    public var canToggleErrorHistoryOrder: Bool {
+        controller.errorHistory.count > 1
+    }
+
+    public var errorHistoryOrderButtonTitle: String {
+        showsNewestErrorHistoryFirst ? "Oldest First" : "Newest First"
+    }
+
+    @discardableResult
+    public func toggleErrorHistoryOrder() -> Bool {
+        guard canToggleErrorHistoryOrder else { return false }
+        showsNewestErrorHistoryFirst.toggle()
+        touch()
+        return true
+    }
+
     public var visibleErrorHistory: [PlaybackErrorRecord] {
-        controller.errorHistory.filter {
+        orderedErrorHistory.filter {
             errorHistoryFilter.matches($0.kind)
                 && errorHistoryResultFilter.matches($0.result)
                 && matchesErrorHistorySearch($0)
@@ -731,7 +752,7 @@ public final class PlayerViewModel: ObservableObject {
     }
 
     public var canResetErrorHistoryView: Bool {
-        canResetErrorHistoryFilter || canResetErrorHistoryResultFilter || canClearErrorHistorySearch
+        canResetErrorHistoryFilter || canResetErrorHistoryResultFilter || canClearErrorHistorySearch || showsNewestErrorHistoryFirst
     }
 
     @discardableResult
@@ -740,6 +761,7 @@ public final class PlayerViewModel: ObservableObject {
         errorHistoryFilter = .all
         errorHistoryResultFilter = .all
         errorHistorySearchText = ""
+        showsNewestErrorHistoryFirst = false
         touch()
         return true
     }
@@ -884,7 +906,7 @@ public final class PlayerViewModel: ObservableObject {
     }
 
     public var errorHistoryLines: [String] {
-        controller.errorHistory.map(errorHistoryLine(for:))
+        orderedErrorHistory.map(errorHistoryLine(for:))
     }
 
     public var visibleErrorHistoryExportText: String {
@@ -964,7 +986,7 @@ public final class PlayerViewModel: ObservableObject {
     }
 
     public var errorHistoryCSVText: String {
-        csvText(for: controller.errorHistory)
+        csvText(for: orderedErrorHistory)
     }
 
     public var canSaveAllErrorHistoryCSV: Bool {
