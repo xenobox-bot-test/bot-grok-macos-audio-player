@@ -84,6 +84,7 @@ public final class PlayerViewModel: ObservableObject {
 
     @Published public var errorHistoryFilter: FailedTrackFilter = .all
     @Published public var errorHistoryResultFilter: ErrorHistoryResultFilter = .all
+    @Published public var errorHistorySearchText = ""
 
     public var isFailedTrackFilterActive: Bool {
         selectedSection == .failed && failedTrackFilter != .all
@@ -636,8 +637,28 @@ public final class PlayerViewModel: ObservableObject {
 
     public var visibleErrorHistory: [PlaybackErrorRecord] {
         controller.errorHistory.filter {
-            errorHistoryFilter.matches($0.kind) && errorHistoryResultFilter.matches($0.result)
+            errorHistoryFilter.matches($0.kind)
+                && errorHistoryResultFilter.matches($0.result)
+                && matchesErrorHistorySearch($0)
         }
+    }
+
+    public var isErrorHistorySearchActive: Bool {
+        !normalizedErrorHistorySearch.isEmpty
+    }
+
+    private var normalizedErrorHistorySearch: String {
+        errorHistorySearchText
+            .replacingOccurrences(of: "\u{200B}", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .precomposedStringWithCanonicalMapping
+            .lowercased()
+    }
+
+    private func matchesErrorHistorySearch(_ record: PlaybackErrorRecord) -> Bool {
+        let query = normalizedErrorHistorySearch
+        guard !query.isEmpty else { return true }
+        return record.trackTitle.precomposedStringWithCanonicalMapping.lowercased().contains(query)
     }
 
     public func errorHistoryResultFilterTitle(_ filter: ErrorHistoryResultFilter) -> String {

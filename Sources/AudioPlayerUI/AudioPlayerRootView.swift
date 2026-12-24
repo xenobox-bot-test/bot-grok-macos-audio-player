@@ -459,6 +459,9 @@ public struct PlaybackErrorHistoryList: View {
             }
             .pickerStyle(.menu)
             .frame(maxWidth: 180)
+            TextField("Search history", text: $model.errorHistorySearchText)
+                .textFieldStyle(.roundedBorder)
+                .frame(maxWidth: 220)
             Picker("Result", selection: $model.errorHistoryResultFilter) {
                 ForEach(ErrorHistoryResultFilter.allCases) { filter in
                     Text(model.errorHistoryResultFilterTitle(filter)).tag(filter)
