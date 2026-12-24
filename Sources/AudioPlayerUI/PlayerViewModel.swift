@@ -513,6 +513,16 @@ public final class PlayerViewModel: ObservableObject {
         return removedFromLibrary || removedFromQueue
     }
 
+    @discardableResult
+    public func removeAllFailedTracks() -> Int {
+        let ids = Set(library.map(\.id) + controller.queue.map(\.id)).filter(isFailedTrack)
+        var removed = 0
+        for id in ids where removeFailedTrack(id: id) {
+            removed += 1
+        }
+        return removed
+    }
+
     public func dismissErrorBanner() {
         controller.dismissErrorBanner()
         touch()
