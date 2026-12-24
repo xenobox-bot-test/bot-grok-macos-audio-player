@@ -73,6 +73,8 @@ public struct LibraryTrackListView: View {
                     Spacer()
                     Button("Clear") { model.clearErrorHistoryFromFailedSection() }
                         .disabled(!model.canClearErrorHistoryFromFailedSection)
+                    Button("Clear All Failures") { model.clearAllFailedMarks() }
+                        .disabled(!model.canClearAllFailedMarks)
                     Button("Retry All Failed") { model.retryAllFailedTracks() }
                         .disabled(model.presentFailedTrackCount == 0)
                     Button("Remove All Failed", role: .destructive) { model.removeAllFailedTracks() }

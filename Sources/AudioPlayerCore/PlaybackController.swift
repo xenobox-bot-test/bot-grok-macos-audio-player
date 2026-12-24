@@ -342,6 +342,21 @@ public final class PlaybackController {
     }
 
     @discardableResult
+    public func clearFailedErrorHistory() -> Int {
+        let failedIDs = Set(errorHistory.map(\.trackID)).filter { id in
+            guard let record = errorHistory.last(where: { $0.trackID == id }) else { return false }
+            return record.result != .retriedSuccessfully
+        }
+        guard !failedIDs.isEmpty else { return 0 }
+        errorHistory.removeAll { failedIDs.contains($0.trackID) }
+        if let current = currentError, failedIDs.contains(current.trackID) {
+            currentError = nil
+            isErrorBannerDismissed = true
+        }
+        return failedIDs.count
+    }
+
+    @discardableResult
     public func clearErrorHistory(for trackID: UUID) -> Bool {
         let before = errorHistory.count
         errorHistory.removeAll { $0.trackID == trackID }

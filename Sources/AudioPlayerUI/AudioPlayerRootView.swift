@@ -468,6 +468,8 @@ public struct PlaybackErrorHistoryList: View {
                 Spacer()
                 Button("Clear") { model.clearErrorHistory() }
                     .disabled(!model.hasErrorHistory)
+                Button("Clear All Failures") { model.clearAllFailedMarks() }
+                    .disabled(!model.canClearAllFailedMarks)
                 Button("Show Failed") { model.showFailedTracksFromErrorHistory() }
                     .disabled(!model.canShowFailedTracksFromErrorHistory)
                 Button("Retry All Failed") { model.retryAllFailedTracks() }
