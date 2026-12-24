@@ -72,7 +72,7 @@ public struct LibraryTrackListView: View {
                 HStack {
                     Picker("Failure", selection: $model.failedTrackFilter) {
                         ForEach(FailedTrackFilter.allCases) { filter in
-                            Text(filter.title).tag(filter)
+                            Text(model.failedTrackFilterTitle(filter)).tag(filter)
                         }
                     }
                     .pickerStyle(.menu)
