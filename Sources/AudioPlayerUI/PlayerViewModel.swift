@@ -523,6 +523,18 @@ public final class PlayerViewModel: ObservableObject {
         return removed
     }
 
+    @discardableResult
+    public func retryAllFailedTracks() -> Int {
+        let ids = Set(library.map(\.id) + controller.queue.map(\.id)).filter(isFailedTrack)
+        var succeeded = 0
+        for id in ids {
+            if case .retrySucceeded = retryFailedTrack(id: id) {
+                succeeded += 1
+            }
+        }
+        return succeeded
+    }
+
     public func dismissErrorBanner() {
         controller.dismissErrorBanner()
         touch()
