@@ -342,6 +342,18 @@ public final class PlaybackController {
     }
 
     @discardableResult
+    public func clearErrorHistory(for trackID: UUID) -> Bool {
+        let before = errorHistory.count
+        errorHistory.removeAll { $0.trackID == trackID }
+        guard errorHistory.count != before else { return false }
+        if currentError?.trackID == trackID {
+            currentError = nil
+            isErrorBannerDismissed = true
+        }
+        return true
+    }
+
+    @discardableResult
     public func playWithRecovery() -> RecoveryOutcome {
         if case .failed = stateMachine.state {
             return recoverFromCurrentError()
