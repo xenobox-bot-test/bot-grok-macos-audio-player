@@ -1,0 +1,51 @@
+name: Stress
+
+on: [pull_request]
+
+jobs:
+  build-and-test:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test project
+        run: |
+          set -euo pipefail
+          swift build
+          swift test
+
+  cache-save-and-restore:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore stress cache
+        id: stress-cache
+        uses: actions/cache@v4
+        with:
+          path: .stress-cache
+          key: xenobox-stress-cache-v8
+      - name: Save payload on miss and verify on hit
+        run: |
+          set -euo pipefail
+          if [ "${{ steps.stress-cache.outputs.cache-hit }}" = "true" ]; then
+            echo "STRESS_CACHE_HIT=true"
+            test -f .stress-cache/payload.txt
+            grep -q "xenobox-stress-cache-v8-payload" .stress-cache/payload.txt
+            cat .stress-cache/payload.txt
+          else
+            echo "STRESS_CACHE_HIT=false"
+            mkdir -p .stress-cache
+            echo "xenobox-stress-cache-v8-payload" > .stress-cache/payload.txt
+            cat .stress-cache/payload.txt
+          fi
+
+  intentional-failure:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Intentional failure
+        run: |
+          echo "XENOBOX_STRESS_INTENTIONAL_FAILURE_MARKER_V8"
+          exit 1
