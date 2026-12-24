@@ -15,11 +15,12 @@ public struct ChaptersAndBookmarksView: View {
     public var body: some View {
         List {
             Section {
-                if model.currentTrackChapters.isEmpty {
-                    Text("No chapters")
+                if let emptyText = model.chaptersSectionEmptyText {
+                    Text(emptyText)
                         .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("chaptersEmptyText")
                 }
-                ForEach(model.currentTrackChapters) { chapter in
+                ForEach(model.visibleCurrentTrackChapters) { chapter in
                     Button {
                         model.jump(toChapter: chapter)
                     } label: {
@@ -67,11 +68,12 @@ public struct ChaptersAndBookmarksView: View {
                         .foregroundStyle(.secondary)
                         .accessibilityIdentifier("bookmarkCopyStatusText")
                 }
-                if model.currentTrackBookmarks.isEmpty {
-                    Text("No bookmarks")
+                if let emptyText = model.bookmarksSectionEmptyText {
+                    Text(emptyText)
                         .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("bookmarksEmptyText")
                 }
-                ForEach(model.currentTrackBookmarks) { bookmark in
+                ForEach(model.visibleCurrentTrackBookmarks) { bookmark in
                     Button {
                         model.jump(toBookmark: bookmark)
                     } label: {
@@ -129,6 +131,9 @@ public struct ChaptersAndBookmarksView: View {
             }
         }
         .navigationTitle("Chapters and Bookmarks")
+        .safeAreaInset(edge: .top) {
+            ChapterBookmarkSearchBar(model: model)
+        }
         .onChange(of: model.currentTrackBookmarks) { bookmarks in
             if let editing = editingBookmark, !bookmarks.contains(where: { $0.id == editing.id }) {
                 editingBookmark = nil
@@ -210,5 +215,45 @@ public struct RenameBookmarkForm: View {
     private func save() {
         _ = model.renameBookmark(id: bookmark.id, title: titleText)
         onFinished()
+    }
+}
+
+public struct ChapterBookmarkSearchBar: View {
+    @ObservedObject private var model: PlayerViewModel
+
+    public init(model: PlayerViewModel) {
+        self.model = model
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(.secondary)
+                TextField("Search chapters and bookmarks", text: $model.chapterBookmarkSearchText)
+                    .textFieldStyle(.plain)
+                    .accessibilityIdentifier("chapterBookmarkSearchField")
+                if model.canClearChapterBookmarkSearch {
+                    Button {
+                        model.clearChapterBookmarkSearch()
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.borderless)
+                    .help("Clear search")
+                    .accessibilityIdentifier("clearChapterBookmarkSearchButton")
+                }
+            }
+            if let summary = model.chapterBookmarkSearchSummaryText {
+                Text(summary)
+                    .font(.caption)
+                    .foregroundStyle(model.hasNoChapterBookmarkSearchMatches ? Color.orange : Color.secondary)
+                    .accessibilityIdentifier("chapterBookmarkSearchSummaryText")
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(.bar)
     }
 }
