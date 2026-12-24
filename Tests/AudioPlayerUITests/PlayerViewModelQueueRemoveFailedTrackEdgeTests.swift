@@ -66,12 +66,13 @@ final class PlayerViewModelQueueRemoveFailedTrackEdgeTests: XCTestCase {
     }
 
     func testQueueRemoveKeepsRemainingQueueOrder() throws {
-        let first = try goodWAV("first")
         let bad = try broken("bad")
+        let first = try goodWAV("first")
         let last = try goodWAV("last")
-        let model = makeModel([first, bad, last])
+        let model = makeModel([bad, first, last])
         model.playWithRecovery()
-        XCTAssertEqual(model.queue.map(\.id), [first.id, bad.id, last.id])
+        XCTAssertTrue(model.isFailedTrack(bad.id))
+        XCTAssertEqual(model.queue.map(\.id), [bad.id, first.id, last.id])
         XCTAssertTrue(model.removeFailedTrack(id: bad.id))
         XCTAssertEqual(model.queue.map(\.id), [first.id, last.id])
     }
