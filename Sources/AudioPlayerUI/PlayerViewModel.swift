@@ -643,6 +643,20 @@ public final class PlayerViewModel: ObservableObject {
         }
     }
 
+    public var visibleErrorHistoryCount: Int {
+        visibleErrorHistory.count
+    }
+
+    public var errorHistoryVisibleCountText: String {
+        let total = controller.errorHistory.count
+        guard total > 0 else { return "0 records" }
+        let shown = visibleErrorHistoryCount
+        if shown == total {
+            return total == 1 ? "1 record" : "\(total) records"
+        }
+        return "\(shown) of \(total) records"
+    }
+
     public var isErrorHistorySearchActive: Bool {
         !normalizedErrorHistorySearch.isEmpty
     }

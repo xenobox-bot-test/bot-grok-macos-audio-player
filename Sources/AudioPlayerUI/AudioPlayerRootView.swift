@@ -452,6 +452,9 @@ public struct PlaybackErrorHistoryList: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Playback errors")
                 .font(.headline)
+            Text(model.errorHistoryVisibleCountText)
+                .font(.caption)
+                .foregroundStyle(.secondary)
             Picker("Failure", selection: $model.errorHistoryFilter) {
                 ForEach(FailedTrackFilter.allCases) { filter in
                     Text(model.errorHistoryFilterTitle(filter)).tag(filter)
