@@ -459,6 +459,13 @@ public struct PlaybackErrorHistoryList: View {
             }
             .pickerStyle(.menu)
             .frame(maxWidth: 180)
+            Picker("Result", selection: $model.errorHistoryResultFilter) {
+                ForEach(ErrorHistoryResultFilter.allCases) { filter in
+                    Text(model.errorHistoryResultFilterTitle(filter)).tag(filter)
+                }
+            }
+            .pickerStyle(.menu)
+            .frame(maxWidth: 180)
             if model.errorHistory.isEmpty {
                 Text("No playback errors")
                     .foregroundStyle(.secondary)
