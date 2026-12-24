@@ -80,6 +80,12 @@ public final class PlayerViewModel: ObservableObject {
         return true
     }
 
+    @Published public var failedTrackFilter: FailedTrackFilter = .all
+
+    public var isFailedTrackFilterActive: Bool {
+        selectedSection == .failed && failedTrackFilter != .all
+    }
+
     public var queue: [AudioTrack] { controller.queue }
 
     public var visibleTracks: [AudioTrack] {
@@ -90,7 +96,7 @@ public final class PlayerViewModel: ObservableObject {
         var seen = libraryIDs
         let queueOnly = controller.queue.filter { seen.insert($0.id).inserted }
         let failed = LibrarySection.filter(library + queueOnly, search: searchText)
-        return failed.filter { isFailedTrack($0.id) }
+        return failed.filter { isFailedTrack($0.id) && matchesFailedTrackFilter($0.id) }
     }
 
     public var currentTrack: AudioTrack? { controller.currentTrack }
@@ -679,6 +685,17 @@ public final class PlayerViewModel: ObservableObject {
     public func isFailedTrack(_ trackID: UUID) -> Bool {
         guard let record = controller.errorHistory.last(where: { $0.trackID == trackID }) else { return false }
         return record.result != .retriedSuccessfully
+    }
+
+    public func failedTrackKind(for trackID: UUID) -> PlaybackErrorKind? {
+        guard isFailedTrack(trackID) else { return nil }
+        return controller.errorHistory.last(where: { $0.trackID == trackID })?.kind
+    }
+
+    public func matchesFailedTrackFilter(_ trackID: UUID) -> Bool {
+        guard failedTrackFilter != .all else { return true }
+        guard let kind = failedTrackKind(for: trackID) else { return false }
+        return failedTrackFilter.matches(kind)
     }
 
     public func failedTrackReason(for trackID: UUID) -> String? {
