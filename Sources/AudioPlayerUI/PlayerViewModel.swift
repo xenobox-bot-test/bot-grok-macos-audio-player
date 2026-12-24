@@ -959,6 +959,40 @@ public final class PlayerViewModel: ObservableObject {
         }
     }
 
+    public var visibleErrorHistoryCSVText: String {
+        let header = "title,reason,result"
+        let rows = visibleErrorHistory.map { record in
+            [record.trackTitle, record.kind.displayName, record.result.displayName]
+                .map(csvField)
+                .joined(separator: ",")
+        }
+        return ([header] + rows).joined(separator: "\n") + "\n"
+    }
+
+    public var canSaveVisibleErrorHistoryCSV: Bool {
+        !visibleErrorHistory.isEmpty
+    }
+
+    @discardableResult
+    public func saveVisibleErrorHistoryCSV(to url: URL) -> Bool {
+        guard canSaveVisibleErrorHistoryCSV else { return false }
+        do {
+            try visibleErrorHistoryCSVText.write(to: url, atomically: true, encoding: .utf8)
+            errorHistorySaveFailed = false
+            return true
+        } catch {
+            errorHistorySaveFailed = true
+            return false
+        }
+    }
+
+    private func csvField(_ value: String) -> String {
+        if value.contains(",") || value.contains("\"") || value.contains("\n") {
+            return "\"" + value.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+        }
+        return value
+    }
+
     public func clearErrorHistory() {
         controller.clearErrorHistory()
         errorHistorySaveFailed = false
