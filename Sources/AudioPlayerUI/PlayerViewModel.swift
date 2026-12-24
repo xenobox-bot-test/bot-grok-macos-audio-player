@@ -82,6 +82,8 @@ public final class PlayerViewModel: ObservableObject {
 
     @Published public var failedTrackFilter: FailedTrackFilter = .all
 
+    @Published public var errorHistoryFilter: FailedTrackFilter = .all
+
     public var isFailedTrackFilterActive: Bool {
         selectedSection == .failed && failedTrackFilter != .all
     }
@@ -629,6 +631,19 @@ public final class PlayerViewModel: ObservableObject {
         failedTrackFilter = .all
         touch()
         return true
+    }
+
+    public var visibleErrorHistory: [PlaybackErrorRecord] {
+        controller.errorHistory.filter { errorHistoryFilter.matches($0.kind) }
+    }
+
+    public func errorHistoryFilterTitle(_ filter: FailedTrackFilter) -> String {
+        let count = controller.errorHistory.filter { filter.matches($0.kind) }.count
+        return count == 0 ? filter.title : "\(filter.title) (\(count))"
+    }
+
+    public var isErrorHistoryFilterActive: Bool {
+        errorHistoryFilter != .all
     }
 
     public func dismissErrorBanner() {
