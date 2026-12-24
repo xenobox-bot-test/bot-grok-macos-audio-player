@@ -694,7 +694,12 @@ public final class PlayerViewModel: ObservableObject {
     private func matchesErrorHistorySearch(_ record: PlaybackErrorRecord) -> Bool {
         let query = normalizedErrorHistorySearch
         guard !query.isEmpty else { return true }
-        return record.trackTitle.precomposedStringWithCanonicalMapping.lowercased().contains(query)
+        let fields = [
+            record.trackTitle,
+            record.kind.displayName,
+            record.result.displayName
+        ]
+        return fields.contains { $0.precomposedStringWithCanonicalMapping.lowercased().contains(query) }
     }
 
     public func errorHistoryResultFilterTitle(_ filter: ErrorHistoryResultFilter) -> String {
