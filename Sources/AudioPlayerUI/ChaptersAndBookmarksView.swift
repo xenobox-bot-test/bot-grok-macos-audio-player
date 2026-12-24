@@ -3,6 +3,8 @@ import AudioPlayerCore
 
 public struct ChaptersAndBookmarksView: View {
     @ObservedObject private var model: PlayerViewModel
+    @State private var editingBookmark: Bookmark?
+    @State private var draftBookmarkTitle = ""
 
     public init(model: PlayerViewModel) {
         self.model = model
@@ -55,6 +57,10 @@ public struct ChaptersAndBookmarksView: View {
                     }
                     .buttonStyle(.plain)
                     .contextMenu {
+                        Button("Rename") {
+                            draftBookmarkTitle = bookmark.title
+                            editingBookmark = bookmark
+                        }
                         Button("Delete", role: .destructive) { model.removeBookmark(id: bookmark.id) }
                     }
                 }
@@ -73,5 +79,56 @@ public struct ChaptersAndBookmarksView: View {
             }
         }
         .navigationTitle("Chapters and Bookmarks")
+        .sheet(item: $editingBookmark) { bookmark in
+            RenameBookmarkForm(
+                model: model,
+                bookmark: bookmark,
+                titleText: $draftBookmarkTitle,
+                onFinished: { editingBookmark = nil }
+            )
+        }
+    }
+}
+
+public struct RenameBookmarkForm: View {
+    @ObservedObject private var model: PlayerViewModel
+    private let bookmark: Bookmark
+    @Binding private var titleText: String
+    private let onFinished: () -> Void
+
+    public init(
+        model: PlayerViewModel,
+        bookmark: Bookmark,
+        titleText: Binding<String>,
+        onFinished: @escaping () -> Void
+    ) {
+        self.model = model
+        self.bookmark = bookmark
+        self._titleText = titleText
+        self.onFinished = onFinished
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Rename bookmark")
+                .font(.headline)
+            TextField("Bookmark title", text: $titleText)
+                .textFieldStyle(.roundedBorder)
+                .onSubmit(save)
+                .accessibilityIdentifier("renameBookmarkTitleField")
+            HStack {
+                Spacer()
+                Button("Cancel", role: .cancel, action: onFinished)
+                Button("Save", action: save)
+                    .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(16)
+        .frame(width: 280)
+    }
+
+    private func save() {
+        _ = model.renameBookmark(id: bookmark.id, title: titleText)
+        onFinished()
     }
 }

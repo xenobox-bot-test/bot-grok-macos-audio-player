@@ -51,6 +51,15 @@ public struct BookmarkStore: Equatable, Sendable {
     }
 
     @discardableResult
+    public mutating func rename(id: UUID, title: String) -> Bookmark? {
+        guard let index = bookmarks.firstIndex(where: { $0.id == id }) else { return nil }
+        let existing = bookmarks[index]
+        let updated = Bookmark(id: existing.id, trackID: existing.trackID, title: title, time: existing.time)
+        bookmarks[index] = updated
+        return updated
+    }
+
+    @discardableResult
     public mutating func remove(id: UUID) -> Bookmark? {
         guard let index = bookmarks.firstIndex(where: { $0.id == id }) else { return nil }
         return bookmarks.remove(at: index)
