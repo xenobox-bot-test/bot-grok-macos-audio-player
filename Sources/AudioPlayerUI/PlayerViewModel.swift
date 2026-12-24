@@ -570,6 +570,12 @@ public final class PlayerViewModel: ObservableObject {
         return record.result != .retriedSuccessfully
     }
 
+    public func failedTrackReason(for trackID: UUID) -> String? {
+        guard isFailedTrack(trackID) else { return nil }
+        guard let record = controller.errorHistory.last(where: { $0.trackID == trackID }) else { return nil }
+        return record.kind.displayName
+    }
+
     public var failedTrackCount: Int {
         Set(controller.errorHistory.map(\.trackID)).filter(isFailedTrack).count
     }
