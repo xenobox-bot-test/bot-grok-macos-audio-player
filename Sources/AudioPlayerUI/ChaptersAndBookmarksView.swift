@@ -5,6 +5,7 @@ public struct ChaptersAndBookmarksView: View {
     @ObservedObject private var model: PlayerViewModel
     @State private var editingBookmark: Bookmark?
     @State private var draftBookmarkTitle = ""
+    @State private var isConfirmingClearBookmarks = false
 
     public init(model: PlayerViewModel) {
         self.model = model
@@ -59,6 +60,12 @@ public struct ChaptersAndBookmarksView: View {
                 }
             }
             Section {
+                if let copyStatus = model.currentTrackBookmarkCopyStatusText {
+                    Text(copyStatus)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("bookmarkCopyStatusText")
+                }
                 if model.currentTrackBookmarks.isEmpty {
                     Text("No bookmarks")
                         .foregroundStyle(.secondary)
@@ -101,6 +108,15 @@ public struct ChaptersAndBookmarksView: View {
                     .help("Copy bookmarks")
                     .accessibilityIdentifier("copyBookmarksButton")
                     Button {
+                        isConfirmingClearBookmarks = true
+                    } label: {
+                        Image(systemName: "trash")
+                    }
+                    .buttonStyle(.borderless)
+                    .disabled(!model.canCopyCurrentTrackBookmarks)
+                    .help("Clear bookmarks")
+                    .accessibilityIdentifier("clearBookmarksButton")
+                    Button {
                         model.addBookmarkAtCurrentTime()
                     } label: {
                         Image(systemName: "bookmark.badge.plus")
@@ -116,6 +132,16 @@ public struct ChaptersAndBookmarksView: View {
                 editingBookmark = nil
                 draftBookmarkTitle = ""
             }
+        }
+        .confirmationDialog(
+            "Clear all bookmarks for this track?",
+            isPresented: $isConfirmingClearBookmarks,
+            titleVisibility: .visible
+        ) {
+            Button("Clear Bookmarks", role: .destructive) {
+                model.clearCurrentTrackBookmarks()
+            }
+            Button("Cancel", role: .cancel) {}
         }
         .sheet(item: $editingBookmark) { bookmark in
             RenameBookmarkForm(

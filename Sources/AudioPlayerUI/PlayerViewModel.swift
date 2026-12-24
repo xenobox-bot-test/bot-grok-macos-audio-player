@@ -318,6 +318,15 @@ public final class PlayerViewModel: ObservableObject {
         return seek(to: chapter.startTime)
     }
 
+    @Published private var bookmarkCopyStatus: (trackID: UUID, text: String)?
+
+    public var currentTrackBookmarkCopyStatusText: String? {
+        guard let track = currentTrack, let status = bookmarkCopyStatus, status.trackID == track.id else {
+            return nil
+        }
+        return status.text
+    }
+
     public var currentTrackBookmarksExportText: String {
         currentTrackBookmarks
             .map { "\(TimeFormatting.clock($0.time)) \($0.title)" }
@@ -330,15 +339,23 @@ public final class PlayerViewModel: ObservableObject {
 
     @discardableResult
     public func copyCurrentTrackBookmarks(to pasteboard: NSPasteboard = .general) -> Bool {
-        guard canCopyCurrentTrackBookmarks else { return false }
+        guard let track = currentTrack, canCopyCurrentTrackBookmarks else { return false }
+        let count = currentTrackBookmarks.count
         pasteboard.clearContents()
-        return pasteboard.setString(currentTrackBookmarksExportText, forType: .string)
+        let copied = pasteboard.setString(currentTrackBookmarksExportText, forType: .string)
+        let noun = count == 1 ? "bookmark" : "bookmarks"
+        bookmarkCopyStatus = (track.id, copied ? "Copied \(count) \(noun)" : "Could not copy bookmarks")
+        touch()
+        return copied
     }
 
     @discardableResult
     public func addBookmarkAtCurrentTime(title: String? = nil) -> Bookmark? {
         guard let track = currentTrack else { return nil }
         let bookmark = bookmarkStore.addBookmark(trackID: track.id, at: controller.currentTime, title: title)
+        if bookmark != nil {
+            bookmarkCopyStatus = nil
+        }
         touch()
         return bookmark
     }
@@ -346,6 +363,7 @@ public final class PlayerViewModel: ObservableObject {
     @discardableResult
     public func renameBookmark(id: UUID, title: String) -> Bookmark? {
         guard let updated = bookmarkStore.rename(id: id, title: title) else { return nil }
+        bookmarkCopyStatus = nil
         touch()
         return updated
     }
@@ -353,8 +371,22 @@ public final class PlayerViewModel: ObservableObject {
     @discardableResult
     public func removeBookmark(id: UUID) -> Bool {
         let removed = bookmarkStore.remove(id: id) != nil
+        if removed {
+            bookmarkCopyStatus = nil
+        }
         touch()
         return removed
+    }
+
+    @discardableResult
+    public func clearCurrentTrackBookmarks() -> Int {
+        guard let track = currentTrack else { return 0 }
+        let count = bookmarkStore.bookmarks(for: track.id).count
+        guard count > 0 else { return 0 }
+        bookmarkStore.removeAll(for: track.id)
+        bookmarkCopyStatus = nil
+        touch()
+        return count
     }
 
     @discardableResult
