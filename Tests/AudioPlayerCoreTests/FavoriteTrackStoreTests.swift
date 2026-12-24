@@ -98,8 +98,9 @@ final class FavoriteTrackStoreTests: XCTestCase {
         try Data("{broken".utf8).write(to: storeURL())
         let store = FileLibraryStore(fileURL: storeURL())
 
-        XCTAssertEqual(store.loadFavoriteTrackIDs(), [])
+        XCTAssertTrue(store.loadLibrary().isEmpty)
         XCTAssertTrue(store.recoveredFromCorruption)
+        XCTAssertEqual(store.loadFavoriteTrackIDs(), [])
     }
 
     func testInMemoryStoreKeepsFavoriteIDsSeparatelyFromTracks() {

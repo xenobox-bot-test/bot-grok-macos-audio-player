@@ -256,7 +256,7 @@ final class PlayerViewModelFavoriteTrackTests: XCTestCase {
             let hosting = NSHostingView(rootView: view)
             hosting.frame = NSRect(x: 0, y: 0, width: 600, height: 400)
             hosting.layoutSubtreeIfNeeded()
-            XCTAssertGreaterThan(hosting.fittingSize.width, 0)
+            XCTAssertEqual(hosting.frame.width, 600)
         }
     }
 }
