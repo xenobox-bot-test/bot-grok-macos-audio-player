@@ -546,6 +546,48 @@ public final class PlayerViewModel: ObservableObject {
         return succeeded
     }
 
+    public var filteredFailedTrackIDs: [UUID] {
+        var seen = Set<UUID>()
+        let present = (library + controller.queue).filter { seen.insert($0.id).inserted }
+        return present.filter { isFailedTrack($0.id) && matchesFailedTrackFilter($0.id) }.map(\.id)
+    }
+
+    public var filteredFailedTrackCount: Int {
+        filteredFailedTrackIDs.count
+    }
+
+    public var canRetryFilteredFailedTracks: Bool {
+        selectedSection == .failed && filteredFailedTrackCount > 0
+    }
+
+    @discardableResult
+    public func retryFilteredFailedTracks() -> Int {
+        guard canRetryFilteredFailedTracks else { return 0 }
+        let ids = filteredFailedTrackIDs
+        var succeeded = 0
+        for id in ids {
+            if case .retrySucceeded = retryFailedTrack(id: id) {
+                succeeded += 1
+            }
+        }
+        return succeeded
+    }
+
+    public var canRemoveFilteredFailedTracks: Bool {
+        selectedSection == .failed && filteredFailedTrackCount > 0
+    }
+
+    @discardableResult
+    public func removeFilteredFailedTracks() -> Int {
+        guard canRemoveFilteredFailedTracks else { return 0 }
+        let ids = filteredFailedTrackIDs
+        var removed = 0
+        for id in ids where removeFailedTrack(id: id) {
+            removed += 1
+        }
+        return removed
+    }
+
     public func dismissErrorBanner() {
         controller.dismissErrorBanner()
         touch()
