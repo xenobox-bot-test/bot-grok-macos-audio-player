@@ -84,7 +84,7 @@ final class PlayerViewModelRemoveAllFailedTracksTests: XCTestCase {
         XCTAssertEqual(model.visibleTracks.map(\.id), [bad.id])
         XCTAssertEqual(model.removeAllFailedTracks(), 1)
         XCTAssertTrue(model.visibleTracks.isEmpty)
-        XCTAssertEqual(model.failedTrackCount, 0)
+        XCTAssertFalse(model.library.contains(where: { $0.id == bad.id }))
     }
 
     func testRemoveAllFailedTracksTwiceRemovesNothingTheSecondTime() throws {
