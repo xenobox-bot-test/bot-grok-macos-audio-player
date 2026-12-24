@@ -14,7 +14,7 @@ public struct LibrarySidebarView: View {
         List(selection: sectionSelection) {
             Section("Library") {
                 ForEach(LibrarySection.allCases) { section in
-                    Label(section.title, systemImage: section.systemImage)
+                    Label(section == .failed ? model.failedSectionTitle : section.title, systemImage: section.systemImage)
                         .tag(section)
                 }
             }
@@ -64,6 +64,20 @@ public struct LibraryTrackListView: View {
             if model.visibleTracks.isEmpty {
                 Text(model.searchText.isEmpty ? "No tracks" : "No matches")
                     .foregroundStyle(.secondary)
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            if model.selectedSection == .failed {
+                HStack {
+                    Spacer()
+                    Button("Retry All Failed") { model.retryAllFailedTracks() }
+                        .disabled(model.presentFailedTrackCount == 0)
+                    Button("Remove All Failed", role: .destructive) { model.removeAllFailedTracks() }
+                        .disabled(model.presentFailedTrackCount == 0)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(.bar)
             }
         }
         .navigationTitle(model.selectedSection.title)
