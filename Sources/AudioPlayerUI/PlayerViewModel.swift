@@ -615,6 +615,14 @@ public final class PlayerViewModel: ObservableObject {
         touch()
     }
 
+    @discardableResult
+    public func clearFailedMark(id: UUID) -> Bool {
+        guard isFailedTrack(id) else { return false }
+        let cleared = controller.clearErrorHistory(for: id)
+        touch()
+        return cleared
+    }
+
     public func isFailedTrack(_ trackID: UUID) -> Bool {
         guard let record = controller.errorHistory.last(where: { $0.trackID == trackID }) else { return false }
         return record.result != .retriedSuccessfully

@@ -456,6 +456,7 @@ public struct PlaybackErrorHistoryList: View {
                         Spacer()
                         if model.isFailedTrack(record.trackID) {
                             Button("Retry") { model.retryFailedTrack(id: record.trackID) }
+                            Button("Clear Failure") { model.clearFailedMark(id: record.trackID) }
                             Button("Remove", role: .destructive) { model.removeFailedTrack(id: record.trackID) }
                         }
                     }

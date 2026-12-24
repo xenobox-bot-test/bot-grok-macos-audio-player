@@ -55,6 +55,7 @@ public struct LibraryTrackListView: View {
                     Button("Add to Queue") { model.enqueueFromLibrary(trackID: track.id) }
                     if model.isFailedTrack(track.id) {
                         Button("Retry") { model.retryFailedTrack(id: track.id) }
+                        Button("Clear Failure") { model.clearFailedMark(id: track.id) }
                         Button("Remove", role: .destructive) { model.removeFailedTrack(id: track.id) }
                     }
                 }
