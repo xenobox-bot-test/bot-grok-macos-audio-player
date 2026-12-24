@@ -48,9 +48,7 @@ final class PlayerViewModelAddBookmarkSameTimeTests: XCTestCase {
         let original = try XCTUnwrap(model.addBookmark(forTrackID: first.id, at: 15, title: "Intro joke", note: "funny"))
         _ = model.seek(to: 15)
 
-        let result = try XCTUnwrap(model.addBookmarkAtCurrentTime())
-
-        XCTAssertEqual(result, original)
+        XCTAssertNil(model.addBookmarkAtCurrentTime())
         XCTAssertEqual(model.currentTrackBookmarks, [original])
     }
 
@@ -58,9 +56,7 @@ final class PlayerViewModelAddBookmarkSameTimeTests: XCTestCase {
         let (model, first, _) = makeModel()
         let original = try XCTUnwrap(model.addBookmark(forTrackID: first.id, at: 75, title: "Sponsor read", note: "skip"))
 
-        let result = try XCTUnwrap(model.addBookmark(forTrackID: first.id, at: 75, title: Bookmark.defaultTitle(for: 75), note: "   "))
-
-        XCTAssertEqual(result, original)
+        XCTAssertNil(model.addBookmark(forTrackID: first.id, at: 75, title: Bookmark.defaultTitle(for: 75), note: "   "))
         XCTAssertEqual(model.currentTrackBookmarks.count, 1)
     }
 
@@ -111,7 +107,8 @@ final class PlayerViewModelAddBookmarkSameTimeTests: XCTestCase {
         let store = BookmarkStore(bookmarks: [bookmark])
 
         XCTAssertEqual(store.bookmark(for: trackID, at: 12), bookmark)
-        XCTAssertEqual(store.bookmark(for: trackID, at: -5), nil)
+        XCTAssertNil(store.bookmark(for: trackID, at: 12.5))
+        XCTAssertNil(store.bookmark(for: trackID, at: -5))
         XCTAssertNil(store.bookmark(for: trackID, at: 13))
         XCTAssertNil(store.bookmark(for: UUID(), at: 12))
     }
