@@ -5,6 +5,7 @@ public enum LibrarySection: String, CaseIterable, Identifiable, Equatable, Hasha
     case podcasts
     case music
     case queue
+    case failed
 
     public var id: String { rawValue }
 
@@ -14,6 +15,7 @@ public enum LibrarySection: String, CaseIterable, Identifiable, Equatable, Hasha
         case .podcasts: return "Podcasts"
         case .music: return "Music"
         case .queue: return "Up Next"
+        case .failed: return "Failed"
         }
     }
 
@@ -23,6 +25,7 @@ public enum LibrarySection: String, CaseIterable, Identifiable, Equatable, Hasha
         case .podcasts: return "mic"
         case .music: return "music.note"
         case .queue: return "list.bullet"
+        case .failed: return "exclamationmark.triangle"
         }
     }
 
@@ -37,6 +40,8 @@ public enum LibrarySection: String, CaseIterable, Identifiable, Equatable, Hasha
             source = library.filter { $0.kind == .music }
         case .queue:
             source = queue
+        case .failed:
+            source = library
         }
         return LibrarySection.filter(source, search: search)
     }
