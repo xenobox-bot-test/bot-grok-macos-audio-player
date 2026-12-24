@@ -1043,6 +1043,7 @@ public final class PlayerViewModel: ObservableObject {
     public func clearErrorHistory() {
         controller.clearErrorHistory()
         errorHistorySaveFailed = false
+        showsNewestErrorHistoryFirst = false
         touch()
     }
 
