@@ -902,6 +902,21 @@ public final class PlayerViewModel: ObservableObject {
         return pasteboard.setString(visibleErrorHistoryExportText, forType: .string)
     }
 
+    public var errorHistoryExportText: String {
+        errorHistoryLines.joined(separator: "\n")
+    }
+
+    public var canCopyAllErrorHistory: Bool {
+        !errorHistoryLines.isEmpty
+    }
+
+    @discardableResult
+    public func copyAllErrorHistory(to pasteboard: NSPasteboard = .general) -> Bool {
+        guard canCopyAllErrorHistory else { return false }
+        pasteboard.clearContents()
+        return pasteboard.setString(errorHistoryExportText, forType: .string)
+    }
+
     public func clearErrorHistory() {
         controller.clearErrorHistory()
         touch()

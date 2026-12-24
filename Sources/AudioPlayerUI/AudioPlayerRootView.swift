@@ -498,6 +498,9 @@ public struct PlaybackErrorHistoryList: View {
                 Button("Copy Visible") { model.copyVisibleErrorHistory() }
                     .disabled(!model.canCopyVisibleErrorHistory)
                     .accessibilityIdentifier("copyVisibleErrorHistoryButton")
+                Button("Copy All") { model.copyAllErrorHistory() }
+                    .disabled(!model.canCopyAllErrorHistory)
+                    .accessibilityIdentifier("copyAllErrorHistoryButton")
                 Button("Clear") { model.clearErrorHistory() }
                     .disabled(!model.hasErrorHistory)
                 Button("Clear All Failures") { model.clearAllFailedMarks() }
