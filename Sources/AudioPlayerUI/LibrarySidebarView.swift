@@ -53,6 +53,9 @@ public struct LibraryTrackListView: View {
                 .contextMenu {
                     Button("Play") { model.playFromLibrary(trackID: track.id) }
                     Button("Add to Queue") { model.enqueueFromLibrary(trackID: track.id) }
+                    if model.isFailedTrack(track.id) {
+                        Button("Retry") { model.retryFailedTrack(id: track.id) }
+                    }
                 }
         }
         .searchable(text: $model.searchText, prompt: "Search tracks")

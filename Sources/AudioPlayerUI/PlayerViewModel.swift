@@ -488,6 +488,23 @@ public final class PlayerViewModel: ObservableObject {
         return outcome
     }
 
+    @discardableResult
+    public func retryFailedTrack(id: UUID) -> RecoveryOutcome {
+        guard isFailedTrack(id) else { return .noError }
+        guard let track = library.first(where: { $0.id == id }) ?? controller.queue.first(where: { $0.id == id }) else {
+            return .noError
+        }
+        if !controller.queue.contains(where: { $0.id == track.id }) {
+            controller.enqueue(track)
+        }
+        if controller.currentTrack?.id != track.id {
+            _ = controller.load(trackID: track.id)
+        }
+        let outcome = controller.retryCurrentTrack()
+        touch()
+        return outcome
+    }
+
     public func dismissErrorBanner() {
         controller.dismissErrorBanner()
         touch()
