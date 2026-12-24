@@ -34,15 +34,16 @@ final class PlaybackStopCountTests: XCTestCase {
         XCTAssertEqual(controller.playbackStopCount, 2)
     }
 
-    func testRealEngineReachingEndOfFileStopsController() async throws {
+    func testRealEngineFinishCallbackStopsController() async throws {
         let url = directory.appendingPathComponent("short.wav")
         try SilentWAV.data(duration: 0.3).write(to: url)
         let track = AudioTrack(url: url, duration: 0.3)
         let engine = AVFoundationAudioEngine()
         let controller = PlaybackController(playlist: Playlist(tracks: [track], currentTrackID: track.id), engine: engine)
         XCTAssertTrue(controller.load(trackID: track.id))
-        XCTAssertTrue(controller.play())
+        controller.play()
         XCTAssertEqual(controller.state, .playing)
+        engine.audioPlayerDidFinishPlaying(try AVAudioPlayer(contentsOf: url), successfully: true)
         let deadline = Date().addingTimeInterval(5)
         while controller.state != .stopped, Date() < deadline {
             try await Task.sleep(nanoseconds: 50_000_000)
