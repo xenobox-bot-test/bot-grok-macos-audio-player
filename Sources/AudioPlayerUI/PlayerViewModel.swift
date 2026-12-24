@@ -562,6 +562,17 @@ public final class PlayerViewModel: ObservableObject {
         return true
     }
 
+    public var canClearErrorHistoryFromFailedSection: Bool {
+        selectedSection == .failed && hasErrorHistory
+    }
+
+    @discardableResult
+    public func clearErrorHistoryFromFailedSection() -> Bool {
+        guard canClearErrorHistoryFromFailedSection else { return false }
+        clearErrorHistory()
+        return true
+    }
+
     public var canShowFailedTracksFromErrorHistory: Bool {
         presentFailedTrackCount > 0
     }
