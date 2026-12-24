@@ -922,11 +922,27 @@ public final class PlayerViewModel: ObservableObject {
         !visibleErrorHistory.isEmpty
     }
 
+    @Published public private(set) var errorHistoryCopyStatusText: String?
+
+    private func recordErrorHistoryCopy(succeeded: Bool, count: Int, visible: Bool, csv: Bool) {
+        if succeeded {
+            let noun = count == 1 ? "playback error" : "playback errors"
+            let scope = visible ? "visible " : ""
+            let format = csv ? " as CSV" : ""
+            errorHistoryCopyStatusText = "Copied \(count) \(scope)\(noun)\(format)"
+        } else {
+            errorHistoryCopyStatusText = "Could not copy playback errors"
+        }
+        touch()
+    }
+
     @discardableResult
     public func copyVisibleErrorHistory(to pasteboard: NSPasteboard = .general) -> Bool {
         guard canCopyVisibleErrorHistory else { return false }
         pasteboard.clearContents()
-        return pasteboard.setString(visibleErrorHistoryExportText, forType: .string)
+        let copied = pasteboard.setString(visibleErrorHistoryExportText, forType: .string)
+        recordErrorHistoryCopy(succeeded: copied, count: visibleErrorHistory.count, visible: true, csv: false)
+        return copied
     }
 
     public var errorHistoryExportText: String {
@@ -941,7 +957,9 @@ public final class PlayerViewModel: ObservableObject {
     public func copyAllErrorHistory(to pasteboard: NSPasteboard = .general) -> Bool {
         guard canCopyAllErrorHistory else { return false }
         pasteboard.clearContents()
-        return pasteboard.setString(errorHistoryExportText, forType: .string)
+        let copied = pasteboard.setString(errorHistoryExportText, forType: .string)
+        recordErrorHistoryCopy(succeeded: copied, count: errorHistoryLines.count, visible: false, csv: false)
+        return copied
     }
 
     @Published public private(set) var errorHistorySaveFailed = false
@@ -1029,7 +1047,9 @@ public final class PlayerViewModel: ObservableObject {
     public func copyAllErrorHistoryCSV(to pasteboard: NSPasteboard = .general) -> Bool {
         guard canCopyAllErrorHistoryCSV else { return false }
         pasteboard.clearContents()
-        return pasteboard.setString(errorHistoryCSVText, forType: .string)
+        let copied = pasteboard.setString(errorHistoryCSVText, forType: .string)
+        recordErrorHistoryCopy(succeeded: copied, count: orderedErrorHistory.count, visible: false, csv: true)
+        return copied
     }
 
     public var canCopyVisibleErrorHistoryCSV: Bool {
@@ -1040,7 +1060,9 @@ public final class PlayerViewModel: ObservableObject {
     public func copyVisibleErrorHistoryCSV(to pasteboard: NSPasteboard = .general) -> Bool {
         guard canCopyVisibleErrorHistoryCSV else { return false }
         pasteboard.clearContents()
-        return pasteboard.setString(visibleErrorHistoryCSVText, forType: .string)
+        let copied = pasteboard.setString(visibleErrorHistoryCSVText, forType: .string)
+        recordErrorHistoryCopy(succeeded: copied, count: visibleErrorHistory.count, visible: true, csv: true)
+        return copied
     }
 
     public var canSaveVisibleErrorHistoryCSV: Bool {
@@ -1070,6 +1092,7 @@ public final class PlayerViewModel: ObservableObject {
     public func clearErrorHistory() {
         controller.clearErrorHistory()
         errorHistorySaveFailed = false
+        errorHistoryCopyStatusText = nil
         showsNewestErrorHistoryFirst = false
         touch()
     }
