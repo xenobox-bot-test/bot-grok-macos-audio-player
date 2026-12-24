@@ -550,6 +550,18 @@ public final class PlayerViewModel: ObservableObject {
         return library.contains(where: { $0.id == error.trackID }) || controller.queue.contains(where: { $0.id == error.trackID })
     }
 
+    public var canShowFailedTracksFromBanner: Bool {
+        isShowingErrorBanner && presentFailedTrackCount > 0
+    }
+
+    @discardableResult
+    public func showFailedTracksFromBanner() -> Bool {
+        guard canShowFailedTracksFromBanner else { return false }
+        searchText = ""
+        select(section: .failed)
+        return true
+    }
+
     @discardableResult
     public func removeBannerFailedTrack() -> Bool {
         guard let error = controller.visibleError, canRemoveBannerFailedTrack else { return false }
