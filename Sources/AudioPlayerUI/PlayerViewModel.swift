@@ -317,6 +317,13 @@ public final class PlayerViewModel: ObservableObject {
     }
 
     @discardableResult
+    public func renameBookmark(id: UUID, title: String) -> Bookmark? {
+        guard let updated = bookmarkStore.rename(id: id, title: title) else { return nil }
+        touch()
+        return updated
+    }
+
+    @discardableResult
     public func removeBookmark(id: UUID) -> Bool {
         let removed = bookmarkStore.remove(id: id) != nil
         touch()
