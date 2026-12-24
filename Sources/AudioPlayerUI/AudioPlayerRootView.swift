@@ -144,12 +144,22 @@ public struct PlayerControlBar: View {
                 .frame(minWidth: 160, alignment: .leading)
                 Spacer()
                 Button { model.previous() } label: { Image(systemName: "backward.end.fill") }
-                Button { model.skip(by: -15) } label: { Image(systemName: "gobackward.15") }
+                Button { model.skipBackward() } label: {
+                    SkipIntervalButtonLabel(symbolName: model.backwardSkipSymbolName, seconds: model.backwardSkipSeconds, showsOverlayNumber: model.backwardSkipSeconds == 5)
+                }
+                    .help(model.backwardSkipHelp)
+                    .accessibilityIdentifier("skipBackwardButton")
+                    .contextMenu { SkipIntervalMenuContent(model: model, direction: .backward) }
                 Button { model.togglePlayPause() } label: {
                     Image(systemName: model.isPlaying ? "pause.circle.fill" : "play.circle.fill")
                         .font(.title)
                 }
-                Button { model.skip(by: 15) } label: { Image(systemName: "goforward.15") }
+                Button { model.skipForward() } label: {
+                    SkipIntervalButtonLabel(symbolName: model.forwardSkipSymbolName, seconds: model.forwardSkipSeconds, showsOverlayNumber: model.forwardSkipSeconds == 5)
+                }
+                    .help(model.forwardSkipHelp)
+                    .accessibilityIdentifier("skipForwardButton")
+                    .contextMenu { SkipIntervalMenuContent(model: model, direction: .forward) }
                 Button { model.next() } label: { Image(systemName: "forward.end.fill") }
                 Spacer()
                 Picker("Speed", selection: Binding(get: { model.rate.value }, set: { model.setRate($0) })) {
@@ -158,6 +168,24 @@ public struct PlayerControlBar: View {
                     }
                 }
                 .frame(width: 90)
+                Menu {
+                    SkipIntervalMenuContent(model: model, direction: .backward)
+                    Divider()
+                    SkipIntervalMenuContent(model: model, direction: .forward)
+                    Divider()
+                    Menu("Set both") {
+                        ForEach(model.skipIntervalPresets, id: \.self) { seconds in
+                            Button(model.skipIntervalLabel(seconds)) { model.setBothSkipSeconds(seconds) }
+                        }
+                    }
+                    Button("Reset to 15s") { model.resetSkipIntervals() }
+                        .disabled(model.usesDefaultSkipIntervals)
+                } label: {
+                    Image(systemName: "arrow.left.and.right.circle")
+                }
+                .frame(width: 44)
+                .help("Skip intervals")
+                .accessibilityIdentifier("skipIntervalMenu")
                 Button { model.addBookmarkAtCurrentTime() } label: { Image(systemName: "bookmark") }
                     .disabled(model.currentTrack == nil)
                 Button { model.toggleCurrentTrackFavorite() } label: {
@@ -623,5 +651,67 @@ public struct PlaybackErrorHistoryList: View {
         panel.canCreateDirectories = true
         guard panel.runModal() == .OK, let url = panel.url else { return }
         model.saveAllErrorHistory(to: url)
+    }
+}
+
+public enum SkipIntervalDirection {
+    case backward
+    case forward
+}
+
+public struct SkipIntervalMenuContent: View {
+    @ObservedObject private var model: PlayerViewModel
+    private let direction: SkipIntervalDirection
+
+    public init(model: PlayerViewModel, direction: SkipIntervalDirection) {
+        self.model = model
+        self.direction = direction
+    }
+
+    private var selectedSeconds: Int {
+        direction == .backward ? model.backwardSkipSeconds : model.forwardSkipSeconds
+    }
+
+    public var body: some View {
+        Section(direction == .backward ? "Skip back" : "Skip forward") {
+            ForEach(model.skipIntervalPresets, id: \.self) { seconds in
+                Button {
+                    if direction == .backward {
+                        model.setBackwardSkipSeconds(seconds)
+                    } else {
+                        model.setForwardSkipSeconds(seconds)
+                    }
+                } label: {
+                    if seconds == selectedSeconds {
+                        Label(model.skipIntervalLabel(seconds), systemImage: "checkmark")
+                    } else {
+                        Text(model.skipIntervalLabel(seconds))
+                    }
+                }
+            }
+        }
+    }
+}
+
+public struct SkipIntervalButtonLabel: View {
+    private let symbolName: String
+    private let seconds: Int
+    private let showsOverlayNumber: Bool
+
+    public init(symbolName: String, seconds: Int, showsOverlayNumber: Bool) {
+        self.symbolName = symbolName
+        self.seconds = seconds
+        self.showsOverlayNumber = showsOverlayNumber
+    }
+
+    public var body: some View {
+        ZStack {
+            Image(systemName: symbolName)
+            if showsOverlayNumber {
+                Text("\(seconds)")
+                    .font(.system(size: 7, weight: .bold))
+                    .offset(y: 1)
+            }
+        }
     }
 }

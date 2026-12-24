@@ -23,6 +23,8 @@ public final class PlayerViewModel: ObservableObject {
     @Published public private(set) var lastCustomSleepMinutes: Double?
     @Published public private(set) var favoriteTrackIDs: [UUID] = []
     @Published public private(set) var listeningHistory: [ListeningHistoryEntry] = []
+    @Published public private(set) var backwardSkipSeconds = SkipInterval.defaultSeconds
+    @Published public private(set) var forwardSkipSeconds = SkipInterval.defaultSeconds
     public var currentDate: () -> Date = { Date() }
     private var activeListeningTrackID: UUID?
     private var listeningSessionStopCount = 0
@@ -63,6 +65,8 @@ public final class PlayerViewModel: ObservableObject {
                 automaticallySkipsToNextPlayableTrack: storedPreferences.automaticallySkipsFailedTracks,
                 consecutiveFailureLimit: storedPreferences.consecutiveFailureLimit
             )
+            backwardSkipSeconds = storedPreferences.backwardSkipSeconds
+            forwardSkipSeconds = storedPreferences.forwardSkipSeconds
         }
     }
 
@@ -367,6 +371,68 @@ public final class PlayerViewModel: ObservableObject {
         return result
     }
 
+    public var skipIntervalPresets: [Int] { SkipInterval.presets }
+
+    public var backwardSkipSymbolName: String { SkipInterval.symbolName(backward: true, seconds: backwardSkipSeconds) }
+
+    public var forwardSkipSymbolName: String { SkipInterval.symbolName(backward: false, seconds: forwardSkipSeconds) }
+
+    public var backwardSkipHelp: String { "Skip back \(backwardSkipSeconds) seconds" }
+
+    public var forwardSkipHelp: String { "Skip forward \(forwardSkipSeconds) seconds" }
+
+    public var usesDefaultSkipIntervals: Bool {
+        backwardSkipSeconds == SkipInterval.defaultSeconds && forwardSkipSeconds == SkipInterval.defaultSeconds
+    }
+
+    public func skipIntervalLabel(_ seconds: Int) -> String {
+        SkipInterval.label(for: seconds)
+    }
+
+    public func setBackwardSkipSeconds(_ seconds: Int) {
+        let normalized = SkipInterval.normalized(seconds)
+        guard normalized == seconds, normalized != backwardSkipSeconds else { return }
+        backwardSkipSeconds = normalized
+        persistPlaybackPreferences()
+        touch()
+    }
+
+    public func setForwardSkipSeconds(_ seconds: Int) {
+        let normalized = SkipInterval.normalized(seconds)
+        guard normalized == seconds, normalized != forwardSkipSeconds else { return }
+        forwardSkipSeconds = normalized
+        persistPlaybackPreferences()
+        touch()
+    }
+
+    public func setBothSkipSeconds(_ seconds: Int) {
+        let normalized = SkipInterval.normalized(seconds)
+        guard normalized == seconds, !usesDefaultSkipIntervals || normalized != SkipInterval.defaultSeconds else { return }
+        guard backwardSkipSeconds != normalized || forwardSkipSeconds != normalized else { return }
+        backwardSkipSeconds = normalized
+        forwardSkipSeconds = normalized
+        persistPlaybackPreferences()
+        touch()
+    }
+
+    public func resetSkipIntervals() {
+        guard !usesDefaultSkipIntervals else { return }
+        backwardSkipSeconds = SkipInterval.defaultSeconds
+        forwardSkipSeconds = SkipInterval.defaultSeconds
+        persistPlaybackPreferences()
+        touch()
+    }
+
+    @discardableResult
+    public func skipBackward() -> Bool {
+        skip(by: -TimeInterval(backwardSkipSeconds))
+    }
+
+    @discardableResult
+    public func skipForward() -> Bool {
+        skip(by: TimeInterval(forwardSkipSeconds))
+    }
+
     public func setRate(_ value: Float) {
         controller.setRate(value)
         persistPlaybackPreferences()
@@ -602,7 +668,9 @@ public final class PlayerViewModel: ObservableObject {
             silenceThresholdDBFS: controller.silenceSettings.thresholdDBFS,
             lastCustomSleepMinutes: lastCustomSleepMinutes,
             automaticallySkipsFailedTracks: controller.errorRecoveryPolicy.automaticallySkipsToNextPlayableTrack,
-            consecutiveFailureLimit: controller.errorRecoveryPolicy.consecutiveFailureLimit
+            consecutiveFailureLimit: controller.errorRecoveryPolicy.consecutiveFailureLimit,
+            backwardSkipSeconds: backwardSkipSeconds,
+            forwardSkipSeconds: forwardSkipSeconds
         )
     }
 

@@ -9,6 +9,8 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
     public var lastCustomSleepMinutes: Double?
     public var automaticallySkipsFailedTracks: Bool
     public var consecutiveFailureLimit: Int
+    public var backwardSkipSeconds: Int
+    public var forwardSkipSeconds: Int
 
     public init(
         rate: Float = 1.0,
@@ -16,7 +18,9 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         silenceThresholdDBFS: Double = -40,
         lastCustomSleepMinutes: Double? = nil,
         automaticallySkipsFailedTracks: Bool = true,
-        consecutiveFailureLimit: Int = 5
+        consecutiveFailureLimit: Int = 5,
+        backwardSkipSeconds: Int = SkipInterval.defaultSeconds,
+        forwardSkipSeconds: Int = SkipInterval.defaultSeconds
     ) {
         self.rate = PlaybackRate(rate).value
         self.silenceSkippingEnabled = silenceSkippingEnabled
@@ -24,6 +28,8 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         self.lastCustomSleepMinutes = Self.normalizedCustomSleepMinutes(lastCustomSleepMinutes)
         self.automaticallySkipsFailedTracks = automaticallySkipsFailedTracks
         self.consecutiveFailureLimit = Self.normalizedConsecutiveFailureLimit(consecutiveFailureLimit)
+        self.backwardSkipSeconds = SkipInterval.normalized(backwardSkipSeconds)
+        self.forwardSkipSeconds = SkipInterval.normalized(forwardSkipSeconds)
     }
 
     public static func normalizedConsecutiveFailureLimit(_ limit: Int) -> Int {
@@ -42,6 +48,8 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         case lastCustomSleepMinutes
         case automaticallySkipsFailedTracks
         case consecutiveFailureLimit
+        case backwardSkipSeconds
+        case forwardSkipSeconds
     }
 
     public init(from decoder: Decoder) throws {
@@ -52,13 +60,17 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         let lastCustomSleepMinutes = try container.decodeIfPresent(Double.self, forKey: .lastCustomSleepMinutes)
         let automaticallySkipsFailedTracks = try container.decodeIfPresent(Bool.self, forKey: .automaticallySkipsFailedTracks) ?? true
         let consecutiveFailureLimit = try container.decodeIfPresent(Int.self, forKey: .consecutiveFailureLimit) ?? 5
+        let backwardSkipSeconds = try? container.decodeIfPresent(Int.self, forKey: .backwardSkipSeconds)
+        let forwardSkipSeconds = try? container.decodeIfPresent(Int.self, forKey: .forwardSkipSeconds)
         self.init(
             rate: rate,
             silenceSkippingEnabled: silenceSkippingEnabled,
             silenceThresholdDBFS: silenceThresholdDBFS,
             lastCustomSleepMinutes: lastCustomSleepMinutes,
             automaticallySkipsFailedTracks: automaticallySkipsFailedTracks,
-            consecutiveFailureLimit: consecutiveFailureLimit
+            consecutiveFailureLimit: consecutiveFailureLimit,
+            backwardSkipSeconds: backwardSkipSeconds ?? SkipInterval.defaultSeconds,
+            forwardSkipSeconds: forwardSkipSeconds ?? SkipInterval.defaultSeconds
         )
     }
 
@@ -70,6 +82,8 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         try container.encodeIfPresent(lastCustomSleepMinutes, forKey: .lastCustomSleepMinutes)
         try container.encode(automaticallySkipsFailedTracks, forKey: .automaticallySkipsFailedTracks)
         try container.encode(consecutiveFailureLimit, forKey: .consecutiveFailureLimit)
+        try container.encode(backwardSkipSeconds, forKey: .backwardSkipSeconds)
+        try container.encode(forwardSkipSeconds, forKey: .forwardSkipSeconds)
     }
 }
 
