@@ -515,6 +515,9 @@ public struct PlaybackErrorHistoryList: View {
                 Button("Copy All") { model.copyAllErrorHistory() }
                     .disabled(!model.canCopyAllErrorHistory)
                     .accessibilityIdentifier("copyAllErrorHistoryButton")
+                Button("Copy All CSV") { model.copyAllErrorHistoryCSV() }
+                    .disabled(!model.canCopyAllErrorHistoryCSV)
+                    .accessibilityIdentifier("copyAllErrorHistoryCSVButton")
             }
             HStack {
                 Button("Save Visible") { saveVisibleErrorHistory() }

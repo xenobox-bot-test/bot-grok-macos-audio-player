@@ -1021,6 +1021,17 @@ public final class PlayerViewModel: ObservableObject {
         return ([header] + rows).joined(separator: "\n") + "\n"
     }
 
+    public var canCopyAllErrorHistoryCSV: Bool {
+        !controller.errorHistory.isEmpty
+    }
+
+    @discardableResult
+    public func copyAllErrorHistoryCSV(to pasteboard: NSPasteboard = .general) -> Bool {
+        guard canCopyAllErrorHistoryCSV else { return false }
+        pasteboard.clearContents()
+        return pasteboard.setString(errorHistoryCSVText, forType: .string)
+    }
+
     public var canCopyVisibleErrorHistoryCSV: Bool {
         !visibleErrorHistory.isEmpty
     }
