@@ -290,6 +290,16 @@ public final class PlayerViewModel: ObservableObject {
         return seek(to: chapter.startTime)
     }
 
+    public var canJumpToNextChapter: Bool {
+        guard let track = currentTrack else { return false }
+        return ChapterIndex.nextChapter(in: chapters, trackID: track.id, after: controller.currentTime) != nil
+    }
+
+    public var canJumpToPreviousChapter: Bool {
+        guard let track = currentTrack else { return false }
+        return ChapterIndex.previousChapter(in: chapters, trackID: track.id, before: controller.currentTime) != nil
+    }
+
     @discardableResult
     public func jumpToNextChapter() -> Bool {
         guard let track = currentTrack,
@@ -306,6 +316,23 @@ public final class PlayerViewModel: ObservableObject {
             return false
         }
         return seek(to: chapter.startTime)
+    }
+
+    public var currentTrackBookmarksExportText: String {
+        currentTrackBookmarks
+            .map { "\(TimeFormatting.clock($0.time)) \($0.title)" }
+            .joined(separator: "\n")
+    }
+
+    public var canCopyCurrentTrackBookmarks: Bool {
+        !currentTrackBookmarks.isEmpty
+    }
+
+    @discardableResult
+    public func copyCurrentTrackBookmarks(to pasteboard: NSPasteboard = .general) -> Bool {
+        guard canCopyCurrentTrackBookmarks else { return false }
+        pasteboard.clearContents()
+        return pasteboard.setString(currentTrackBookmarksExportText, forType: .string)
     }
 
     @discardableResult
