@@ -80,9 +80,10 @@ final class PlayerViewModelChapterBookmarkSearchTests: XCTestCase {
 
     func testSearchMatchesDefaultBookmarkTitleByTime() throws {
         let (model, _, _) = makeModel()
-        let bookmark = try addBookmark(model, at: 3725)
+        let bookmark = try addBookmark(model, at: 125)
+        XCTAssertEqual(bookmark.title, "Bookmark 2:05")
 
-        model.chapterBookmarkSearchText = "1:02:05"
+        model.chapterBookmarkSearchText = "bookmark 2:05"
 
         XCTAssertEqual(model.visibleCurrentTrackBookmarks.map(\.id), [bookmark.id])
     }
