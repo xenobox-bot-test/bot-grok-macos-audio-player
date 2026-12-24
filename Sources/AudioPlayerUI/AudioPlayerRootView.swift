@@ -506,6 +506,8 @@ public struct PlaybackErrorHistoryList: View {
                     .disabled(!model.canResetErrorHistoryFilter)
                 Button("Show All Results") { model.resetErrorHistoryResultFilter() }
                     .disabled(!model.canResetErrorHistoryResultFilter)
+                Button("Clear Search") { model.clearErrorHistorySearch() }
+                    .disabled(!model.canClearErrorHistorySearch)
                 Button("Retry Filtered") { model.retryFilteredErrorHistoryTracks() }
                     .disabled(!model.canRetryFilteredErrorHistoryTracks)
                 Button("Remove Filtered", role: .destructive) { model.removeFilteredErrorHistoryTracks() }
