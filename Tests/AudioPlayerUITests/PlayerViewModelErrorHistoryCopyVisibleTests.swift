@@ -120,4 +120,100 @@ final class PlayerViewModelErrorHistoryCopyVisibleTests: XCTestCase {
         render(PlaybackErrorHistoryList(model: model))
         render(PlaybackErrorHistoryList(model: try failMixedTracks()))
     }
+
+    func testCopyRespectsSkippedResultFilter() throws {
+        let model = try failMixedTracks()
+        model.errorHistoryResultFilter = .skipped
+        XCTAssertTrue(model.copyVisibleErrorHistory(to: pasteboard))
+        XCTAssertEqual(pasteboard.string(forType: .string), [
+            "bad is damaged or unreadable, skipped to the next track",
+            "notes is an unsupported format, skipped to the next track",
+            "gone is missing, skipped to the next track"
+        ].joined(separator: "\n"))
+    }
+
+    func testCopyRespectsRetriedResultFilterAfterSuccessfulRetry() throws {
+        let bad = try broken("bad")
+        let list = [bad, try broken("notes", ext: "txt"), missing("gone"), try goodWAV("good")]
+        let model = makeModel(list)
+        model.playWithRecovery()
+        try SilentWAV.data(duration: 1).write(to: bad.url)
+        XCTAssertEqual(model.retryFailedTrack(id: bad.id), .retrySucceeded(trackID: bad.id))
+        model.errorHistoryResultFilter = .retried
+        XCTAssertTrue(model.canCopyVisibleErrorHistory)
+        XCTAssertTrue(model.copyVisibleErrorHistory(to: pasteboard))
+        XCTAssertEqual(pasteboard.string(forType: .string), "bad is damaged or unreadable, retried successfully")
+        model.errorHistoryResultFilter = .skipped
+        XCTAssertTrue(model.copyVisibleErrorHistory(to: pasteboard))
+        XCTAssertEqual(pasteboard.string(forType: .string), [
+            "notes is an unsupported format, skipped to the next track",
+            "gone is missing, skipped to the next track"
+        ].joined(separator: "\n"))
+    }
+
+    func testCopyRespectsStoppedResultFilterWhenNoTrackIsPlayable() throws {
+        let model = makeModel([try broken("first"), try broken("second")])
+        model.playWithRecovery()
+        model.errorHistoryResultFilter = .stopped
+        XCTAssertTrue(model.copyVisibleErrorHistory(to: pasteboard))
+        XCTAssertEqual(pasteboard.string(forType: .string), [
+            "first is damaged or unreadable, no playable track remains",
+            "second is damaged or unreadable, no playable track remains"
+        ].joined(separator: "\n"))
+    }
+
+    func testRetriedResultFilterWithoutRetriesCannotBeCopied() throws {
+        let model = try failMixedTracks()
+        model.errorHistoryResultFilter = .retried
+        pasteboard.clearContents()
+        pasteboard.setString("kept", forType: .string)
+        XCTAssertFalse(model.canCopyVisibleErrorHistory)
+        XCTAssertEqual(model.visibleErrorHistoryExportText, "")
+        XCTAssertFalse(model.copyVisibleErrorHistory(to: pasteboard))
+        XCTAssertEqual(pasteboard.string(forType: .string), "kept")
+    }
+
+    func testCopyRespectsReasonFilterAndSearchTogether() throws {
+        let model = try failMixedTracks()
+        model.errorHistoryFilter = .unsupported
+        model.errorHistorySearchText = "NOTES"
+        XCTAssertTrue(model.copyVisibleErrorHistory(to: pasteboard))
+        XCTAssertEqual(pasteboard.string(forType: .string), "notes is an unsupported format, skipped to the next track")
+    }
+
+    func testCopyRespectsReasonFilterResultFilterAndSearchTogether() throws {
+        let model = try failMixedTracks()
+        model.errorHistoryFilter = .missing
+        model.errorHistoryResultFilter = .skipped
+        model.errorHistorySearchText = "gone"
+        XCTAssertTrue(model.copyVisibleErrorHistory(to: pasteboard))
+        XCTAssertEqual(pasteboard.string(forType: .string), "gone is missing, skipped to the next track")
+    }
+
+    func testReasonFilterAndSearchWithNoSharedMatchCannotBeCopied() throws {
+        let model = try failMixedTracks()
+        model.errorHistoryFilter = .damaged
+        model.errorHistorySearchText = "notes"
+        pasteboard.clearContents()
+        pasteboard.setString("kept", forType: .string)
+        XCTAssertFalse(model.canCopyVisibleErrorHistory)
+        XCTAssertFalse(model.copyVisibleErrorHistory(to: pasteboard))
+        XCTAssertEqual(pasteboard.string(forType: .string), "kept")
+    }
+
+    func testReasonFilterAndResultFilterWithNoSharedMatchCannotBeCopied() throws {
+        let bad = try broken("bad")
+        let list = [bad, try broken("notes", ext: "txt"), missing("gone"), try goodWAV("good")]
+        let model = makeModel(list)
+        model.playWithRecovery()
+        try SilentWAV.data(duration: 1).write(to: bad.url)
+        XCTAssertEqual(model.retryFailedTrack(id: bad.id), .retrySucceeded(trackID: bad.id))
+        model.errorHistoryFilter = .missing
+        model.errorHistoryResultFilter = .retried
+        pasteboard.clearContents()
+        pasteboard.setString("kept", forType: .string)
+        XCTAssertFalse(model.canCopyVisibleErrorHistory)
+        XCTAssertFalse(model.copyVisibleErrorHistory(to: pasteboard))
+        XCTAssertEqual(pasteboard.string(forType: .string), "kept")
+    }
 }
