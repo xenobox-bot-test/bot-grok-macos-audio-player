@@ -454,6 +454,8 @@ public struct PlaybackErrorHistoryList: View {
                 Spacer()
                 Button("Clear") { model.clearErrorHistory() }
                     .disabled(!model.hasErrorHistory)
+                Button("Retry All Failed") { model.retryAllFailedTracks() }
+                    .disabled(model.failedTrackCount == 0)
                 Button("Remove All Failed", role: .destructive) { model.removeAllFailedTracks() }
                     .disabled(model.failedTrackCount == 0)
             }
