@@ -48,5 +48,5 @@ jobs:
       - name: Intentional failure
         run: |
           echo "XENOBOX_STRESS_INTENTIONAL_FAILURE_MARKER_V8"
-          echo "STRESS_PUSH_MARKER=1"
+          echo "STRESS_PUSH_MARKER=2"
           exit 1
