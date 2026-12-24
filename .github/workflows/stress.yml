@@ -1,0 +1,45 @@
+name: Stress
+
+on:
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test
+        run: swift test --filter BookmarkStoreRenameTests
+
+  cache-save-restore:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore and save cache
+        id: stress-cache
+        uses: actions/cache@v4
+        with:
+          path: .stress-cache-dir
+          key: stress-cache-v6-${{ hashFiles('Package.swift') }}
+      - name: Populate cache payload
+        run: |
+          echo "cache-hit=${{ steps.stress-cache.outputs.cache-hit }}"
+          mkdir -p .stress-cache-dir
+          if [ ! -f .stress-cache-dir/payload.txt ]; then
+            date -u > .stress-cache-dir/payload.txt
+            echo "created new payload"
+          else
+            echo "reused payload: $(cat .stress-cache-dir/payload.txt)"
+          fi
+
+  intentional-failure:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Intentional failing check
+        run: |
+          echo "INTENTIONAL_STRESS_FAILURE_MARKER_V6"
+          exit 1
