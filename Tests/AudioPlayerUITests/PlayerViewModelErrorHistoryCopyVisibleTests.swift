@@ -83,7 +83,7 @@ final class PlayerViewModelErrorHistoryCopyVisibleTests: XCTestCase {
         let model = try failMixedTracks()
         model.errorHistoryFilter = .missing
         XCTAssertTrue(model.copyVisibleErrorHistory(to: pasteboard))
-        XCTAssertEqual(pasteboard.string(forType: .string), "gone is missing, stopped on the failed track")
+        XCTAssertEqual(pasteboard.string(forType: .string), "gone is missing, skipped to the next track")
     }
 
     func testCopyRespectsSearchText() throws {
