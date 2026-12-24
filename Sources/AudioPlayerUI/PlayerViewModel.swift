@@ -703,6 +703,18 @@ public final class PlayerViewModel: ObservableObject {
         return true
     }
 
+    public var canClearErrorHistorySearch: Bool {
+        isErrorHistorySearchActive
+    }
+
+    @discardableResult
+    public func clearErrorHistorySearch() -> Bool {
+        guard canClearErrorHistorySearch else { return false }
+        errorHistorySearchText = ""
+        touch()
+        return true
+    }
+
     public var filteredErrorHistoryTrackIDs: [UUID] {
         let presentIDs = Set(library.map(\.id) + controller.queue.map(\.id))
         var seen = Set<UUID>()
