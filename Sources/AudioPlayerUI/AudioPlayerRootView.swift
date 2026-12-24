@@ -506,6 +506,9 @@ public struct PlaybackErrorHistoryList: View {
                 Button(model.errorHistoryOrderButtonTitle) { model.toggleErrorHistoryOrder() }
                     .disabled(!model.canToggleErrorHistoryOrder)
                     .accessibilityIdentifier("errorHistoryOrderButton")
+                Button("Copy Visible CSV") { model.copyVisibleErrorHistoryCSV() }
+                    .disabled(!model.canCopyVisibleErrorHistoryCSV)
+                    .accessibilityIdentifier("copyVisibleErrorHistoryCSVButton")
                 Button("Copy Visible") { model.copyVisibleErrorHistory() }
                     .disabled(!model.canCopyVisibleErrorHistory)
                     .accessibilityIdentifier("copyVisibleErrorHistoryButton")
