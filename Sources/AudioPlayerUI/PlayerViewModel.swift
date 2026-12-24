@@ -626,6 +626,18 @@ public final class PlayerViewModel: ObservableObject {
         touch()
     }
 
+    public var canClearAllFailedMarks: Bool {
+        failedTrackCount > 0
+    }
+
+    @discardableResult
+    public func clearAllFailedMarks() -> Int {
+        guard canClearAllFailedMarks else { return 0 }
+        let cleared = controller.clearFailedErrorHistory()
+        touch()
+        return cleared
+    }
+
     @discardableResult
     public func clearFailedMark(id: UUID) -> Bool {
         guard isFailedTrack(id) else { return false }
