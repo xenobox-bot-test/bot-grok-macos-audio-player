@@ -75,9 +75,10 @@ final class PlayerViewModelErrorHistorySaveAllTests: XCTestCase {
         XCTAssertTrue(model.canSaveAllErrorHistory)
         XCTAssertTrue(model.saveAllErrorHistory(to: url))
         let saved = try String(contentsOf: url, encoding: .utf8)
-        XCTAssertEqual(saved, model.errorHistoryLines.joined(separator: "\n"))
+        XCTAssertEqual(saved, model.errorHistoryLines.joined(separator: "\n") + "\n")
         XCTAssertEqual(saved.split(separator: "\n").count, 3)
         XCTAssertTrue(saved.hasPrefix("bad is damaged or unreadable"))
+        XCTAssertTrue(saved.hasSuffix("\n"))
     }
 
     func testSaveAllReplacesPreviousFileContents() throws {
@@ -86,7 +87,7 @@ final class PlayerViewModelErrorHistorySaveAllTests: XCTestCase {
         try "previous".write(to: url, atomically: true, encoding: .utf8)
         XCTAssertTrue(model.saveAllErrorHistory(to: url))
         let saved = try String(contentsOf: url, encoding: .utf8)
-        XCTAssertEqual(saved, model.errorHistoryLines.joined(separator: "\n"))
+        XCTAssertEqual(saved, model.errorHistoryLines.joined(separator: "\n") + "\n")
         XCTAssertNotEqual(saved, "previous")
     }
 
@@ -98,7 +99,7 @@ final class PlayerViewModelErrorHistorySaveAllTests: XCTestCase {
         let url = exportURL()
         XCTAssertTrue(model.saveAllErrorHistory(to: url))
         let saved = try String(contentsOf: url, encoding: .utf8)
-        XCTAssertEqual(saved, model.errorHistoryLines.joined(separator: "\n"))
+        XCTAssertEqual(saved, model.errorHistoryLines.joined(separator: "\n") + "\n")
         XCTAssertEqual(saved.split(separator: "\n").count, 3)
     }
 
@@ -109,7 +110,7 @@ final class PlayerViewModelErrorHistorySaveAllTests: XCTestCase {
         XCTAssertTrue(model.canSaveAllErrorHistory)
         let url = exportURL()
         XCTAssertTrue(model.saveAllErrorHistory(to: url))
-        XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), model.errorHistoryLines.joined(separator: "\n"))
+        XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), model.errorHistoryLines.joined(separator: "\n") + "\n")
     }
 
     func testSaveAllFailsWhenDestinationDirectoryIsMissing() throws {
@@ -128,6 +129,37 @@ final class PlayerViewModelErrorHistorySaveAllTests: XCTestCase {
         XCTAssertFalse(model.canSaveAllErrorHistory)
         XCTAssertFalse(model.saveAllErrorHistory(to: url))
         XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), before)
+    }
+
+    func testFailedSaveShowsFailureTextAndLaterSuccessClearsIt() throws {
+        let model = try failMixedTracks()
+        XCTAssertNil(model.errorHistorySaveFailureText)
+        let missing = directory.appendingPathComponent("missing-folder").appendingPathComponent("playback-errors.txt")
+        XCTAssertFalse(model.saveAllErrorHistory(to: missing))
+        XCTAssertTrue(model.errorHistorySaveFailed)
+        XCTAssertEqual(model.errorHistorySaveFailureText, "Could not save playback errors")
+        let url = exportURL()
+        XCTAssertTrue(model.saveAllErrorHistory(to: url))
+        XCTAssertFalse(model.errorHistorySaveFailed)
+        XCTAssertNil(model.errorHistorySaveFailureText)
+    }
+
+    func testEmptyHistorySaveDoesNotReportFailure() throws {
+        let model = makeModel([try goodWAV("good")])
+        let url = exportURL()
+        XCTAssertFalse(model.saveAllErrorHistory(to: url))
+        XCTAssertFalse(model.errorHistorySaveFailed)
+        XCTAssertNil(model.errorHistorySaveFailureText)
+    }
+
+    func testClearingHistoryClearsSaveFailureText() throws {
+        let model = try failMixedTracks()
+        let missing = directory.appendingPathComponent("missing-folder").appendingPathComponent("playback-errors.txt")
+        XCTAssertFalse(model.saveAllErrorHistory(to: missing))
+        XCTAssertEqual(model.errorHistorySaveFailureText, "Could not save playback errors")
+        model.clearErrorHistory()
+        XCTAssertFalse(model.errorHistorySaveFailed)
+        XCTAssertNil(model.errorHistorySaveFailureText)
     }
 
     func testErrorHistoryListWithSaveAllRendersEmptyFilteredAndPopulated() throws {
