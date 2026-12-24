@@ -71,17 +71,16 @@ final class PlayerViewModelClearAllFailedMarksTests: XCTestCase {
     }
 
     func testClearAllFailedMarksKeepsSuccessfulRetryHistory() throws {
-        let repaired = try broken("repaired")
         let bad = try broken("bad")
+        let repaired = try broken("repaired")
         let good = try goodWAV("good")
-        let model = makeModel([repaired, bad, good])
-        model.setErrorRecoveryPolicy(.manual)
+        let model = makeModel([bad, repaired, good])
         model.playWithRecovery()
+        XCTAssertTrue(model.isFailedTrack(bad.id))
+        XCTAssertTrue(model.isFailedTrack(repaired.id))
         try SilentWAV.data(duration: 2).write(to: repaired.url)
-        _ = model.retryFailedTrack(id: repaired.id)
+        XCTAssertEqual(model.retryFailedTrack(id: repaired.id), .retrySucceeded(trackID: repaired.id))
         XCTAssertFalse(model.isFailedTrack(repaired.id))
-        model.setErrorRecoveryPolicy(.manual)
-        _ = model.retryFailedTrack(id: bad.id)
         XCTAssertTrue(model.isFailedTrack(bad.id))
         XCTAssertTrue(model.errorHistory.contains(where: { $0.trackID == repaired.id && $0.result == .retriedSuccessfully }))
         XCTAssertEqual(model.clearAllFailedMarks(), 1)
