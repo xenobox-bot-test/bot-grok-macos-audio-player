@@ -941,6 +941,24 @@ public final class PlayerViewModel: ObservableObject {
         }
     }
 
+    public var canSaveVisibleErrorHistory: Bool {
+        canCopyVisibleErrorHistory
+    }
+
+    @discardableResult
+    public func saveVisibleErrorHistory(to url: URL) -> Bool {
+        guard canSaveVisibleErrorHistory else { return false }
+        do {
+            let text = visibleErrorHistoryExportText.hasSuffix("\n") ? visibleErrorHistoryExportText : visibleErrorHistoryExportText + "\n"
+            try text.write(to: url, atomically: true, encoding: .utf8)
+            errorHistorySaveFailed = false
+            return true
+        } catch {
+            errorHistorySaveFailed = true
+            return false
+        }
+    }
+
     public func clearErrorHistory() {
         controller.clearErrorHistory()
         errorHistorySaveFailed = false
