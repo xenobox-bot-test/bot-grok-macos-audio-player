@@ -588,6 +588,21 @@ public final class PlayerViewModel: ObservableObject {
         return removed
     }
 
+    public var canClearFilteredFailedMarks: Bool {
+        selectedSection == .failed && filteredFailedTrackCount > 0
+    }
+
+    @discardableResult
+    public func clearFilteredFailedMarks() -> Int {
+        guard canClearFilteredFailedMarks else { return 0 }
+        let ids = filteredFailedTrackIDs
+        var cleared = 0
+        for id in ids where clearFailedMark(id: id) {
+            cleared += 1
+        }
+        return cleared
+    }
+
     public func dismissErrorBanner() {
         controller.dismissErrorBanner()
         touch()
