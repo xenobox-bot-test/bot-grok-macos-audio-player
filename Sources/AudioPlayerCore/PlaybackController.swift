@@ -26,6 +26,7 @@ public final class PlaybackController {
     public private(set) var lastRecoveryOutcome: RecoveryOutcome = .noError
     public private(set) var currentError: PlaybackErrorRecord?
     public private(set) var isErrorBannerDismissed = false
+    public private(set) var playbackStopCount = 0
 
     public init(
         playlist: Playlist = Playlist(),
@@ -35,6 +36,13 @@ public final class PlaybackController {
         self.playlist = playlist
         self.engine = engine
         self.resumeStore = resumeStore
+        if let finishingEngine = engine as? AVFoundationAudioEngine {
+            let previousFinishHandler = finishingEngine.onFinish
+            finishingEngine.onFinish = { [weak self] in
+                previousFinishHandler?()
+                self?.trackDidFinish()
+            }
+        }
     }
 
     public func saveCurrentPosition() {
@@ -232,6 +240,7 @@ public final class PlaybackController {
         saveCurrentPosition()
         engine.stop()
         _ = try? stateMachine.handle(.stop)
+        playbackStopCount += 1
         return true
     }
 
@@ -265,6 +274,7 @@ public final class PlaybackController {
             resumeStore?.remove(trackID: track)
         }
         _ = try? stateMachine.handle(.finished)
+        playbackStopCount += 1
         engine.stop()
         if sleepTimer.trackDidFinish() {
             sleepTimer.acknowledgeExpiration()

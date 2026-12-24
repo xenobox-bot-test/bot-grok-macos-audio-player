@@ -25,6 +25,7 @@ public final class PlayerViewModel: ObservableObject {
     @Published public private(set) var listeningHistory: [ListeningHistoryEntry] = []
     public var currentDate: () -> Date = { Date() }
     private var activeListeningTrackID: UUID?
+    private var listeningSessionStopCount = 0
 
     public init(
         library: [AudioTrack] = [],
@@ -1880,11 +1881,20 @@ public final class PlayerViewModel: ObservableObject {
 
     private func recordListeningPlay(trackID: UUID) {
         activeListeningTrackID = trackID
+        listeningSessionStopCount = controller.playbackStopCount
         listeningHistory = ListeningHistory.recordingPlay(of: trackID, at: currentDate(), in: listeningHistory)
         persistListeningHistory()
     }
 
+    private func endListeningSessionIfPlaybackStopped() {
+        guard activeListeningTrackID != nil else { return }
+        guard controller.playbackStopCount != listeningSessionStopCount else { return }
+        activeListeningTrackID = nil
+        listeningSessionStopCount = controller.playbackStopCount
+    }
+
     private func recordListeningStartIfNeeded() {
+        endListeningSessionIfPlaybackStopped()
         guard controller.isPlaying, let track = controller.currentTrack else { return }
         guard activeListeningTrackID != track.id else { return }
         recordListeningPlay(trackID: track.id)

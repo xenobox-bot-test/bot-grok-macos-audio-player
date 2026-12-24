@@ -227,3 +227,89 @@ final class PlayerViewModelRecentlyPlayedTests: XCTestCase {
         XCTAssertEqual(model.recentlyPlayedTracks.map(\.title), ["News", "Song"])
     }
 }
+
+@MainActor
+final class PlayerViewModelRecentlyPlayedFinishTests: XCTestCase {
+    private var engine: HistoryStubEngine!
+    private var song: AudioTrack!
+    private var episode: AudioTrack!
+    private var model: PlayerViewModel!
+    private var clock = Date(timeIntervalSince1970: 1_800_000_000)
+
+    override func setUp() async throws {
+        engine = HistoryStubEngine()
+        song = AudioTrack(url: URL(fileURLWithPath: "/lib/song.mp3"), title: "Song", duration: 300, kind: .music)
+        episode = AudioTrack(url: URL(fileURLWithPath: "/lib/ep.m4a"), title: "Episode", duration: 300, kind: .podcast)
+        let store = InMemoryLibraryStore(tracks: [song, episode])
+        let controller = PlaybackController(
+            playlist: Playlist(tracks: [song, episode], currentTrackID: song.id),
+            engine: engine
+        )
+        model = PlayerViewModel(library: [song, episode], controller: controller, libraryStore: store)
+        model.currentDate = { [unowned self] in self.clock }
+    }
+
+    func testPlayingAgainAfterTrackFinishesCountsAsNewPlay() {
+        XCTAssertTrue(model.playFromLibrary(trackID: song.id))
+        XCTAssertEqual(model.playCount(for: song.id), 1)
+        model.controller.trackDidFinish()
+        XCTAssertFalse(model.isPlaying)
+        clock = clock.addingTimeInterval(30)
+        XCTAssertTrue(model.togglePlayPause())
+        XCTAssertTrue(model.isPlaying)
+        XCTAssertEqual(model.playCount(for: song.id), 2)
+        XCTAssertEqual(model.listeningHistoryEntry(for: song.id)?.lastPlayedAt, clock)
+    }
+
+    func testFinishedTrackMovesBehindTrackPlayedAfterwardsWhenReplayed() {
+        model.playFromLibrary(trackID: song.id)
+        model.controller.trackDidFinish()
+        clock = clock.addingTimeInterval(10)
+        model.playFromLibrary(trackID: episode.id)
+        model.controller.trackDidFinish()
+        clock = clock.addingTimeInterval(10)
+        model.playFromLibrary(trackID: song.id)
+        model.controller.trackDidFinish()
+        clock = clock.addingTimeInterval(10)
+        model.togglePlayPause()
+        XCTAssertEqual(model.recentlyPlayedTracks.map(\.title), ["Song", "Episode"])
+        XCTAssertEqual(model.playCount(for: song.id), 3)
+    }
+
+    func testPlayingFromLibraryAfterFinishCountsOnlyOnce() {
+        model.playFromLibrary(trackID: song.id)
+        model.controller.trackDidFinish()
+        clock = clock.addingTimeInterval(20)
+        XCTAssertTrue(model.playFromLibrary(trackID: song.id))
+        XCTAssertEqual(model.playCount(for: song.id), 2)
+    }
+
+    func testPauseAndResumeAfterFinishReplayStillDoesNotDoubleCount() {
+        model.playFromLibrary(trackID: song.id)
+        model.controller.trackDidFinish()
+        model.togglePlayPause()
+        model.togglePlayPause()
+        model.togglePlayPause()
+        XCTAssertTrue(model.isPlaying)
+        XCTAssertEqual(model.playCount(for: song.id), 2)
+    }
+
+    func testStopAfterFinishThenPlayCountsOneAdditionalPlay() {
+        model.playFromLibrary(trackID: song.id)
+        model.controller.trackDidFinish()
+        model.stop()
+        model.togglePlayPause()
+        XCTAssertEqual(model.playCount(for: song.id), 2)
+    }
+
+    func testNextTrackStartedAfterFinishIsRecordedOnce() {
+        model.playFromLibrary(trackID: song.id)
+        model.controller.trackDidFinish()
+        model.next()
+        XCTAssertEqual(model.currentTrack?.id, episode.id)
+        XCTAssertFalse(model.isInListeningHistory(episode.id))
+        model.togglePlayPause()
+        XCTAssertEqual(model.playCount(for: episode.id), 1)
+        XCTAssertEqual(model.playCount(for: song.id), 1)
+    }
+}
