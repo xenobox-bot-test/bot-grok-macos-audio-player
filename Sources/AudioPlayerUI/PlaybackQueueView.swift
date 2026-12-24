@@ -16,6 +16,12 @@ public struct PlaybackQueueView: View {
                     .onTapGesture {
                         model.selectQueueTrack(id: track.id)
                     }
+                    .contextMenu {
+                        Button("Play") { model.selectQueueTrack(id: track.id) }
+                        if model.isFailedTrack(track.id) {
+                            Button("Retry") { model.retryFailedTrack(id: track.id) }
+                        }
+                    }
             }
             .onMove { offsets, destination in
                 model.moveInQueue(fromOffsets: offsets, toOffset: destination)
