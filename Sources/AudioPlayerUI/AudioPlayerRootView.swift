@@ -457,6 +457,12 @@ public struct PlaybackErrorHistoryList: View {
             Text(model.errorHistoryVisibleCountText)
                 .font(.caption)
                 .foregroundStyle(.secondary)
+            if let failure = model.errorHistorySaveFailureText {
+                Text(failure)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .accessibilityIdentifier("errorHistorySaveFailureText")
+            }
             Picker("Failure", selection: $model.errorHistoryFilter) {
                 ForEach(FailedTrackFilter.allCases) { filter in
                     Text(model.errorHistoryFilterTitle(filter)).tag(filter)

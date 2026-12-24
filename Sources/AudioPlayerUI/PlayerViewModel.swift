@@ -917,23 +917,33 @@ public final class PlayerViewModel: ObservableObject {
         return pasteboard.setString(errorHistoryExportText, forType: .string)
     }
 
+    @Published public private(set) var errorHistorySaveFailed = false
+
     public var canSaveAllErrorHistory: Bool {
         canCopyAllErrorHistory
+    }
+
+    public var errorHistorySaveFailureText: String? {
+        errorHistorySaveFailed ? "Could not save playback errors" : nil
     }
 
     @discardableResult
     public func saveAllErrorHistory(to url: URL) -> Bool {
         guard canSaveAllErrorHistory else { return false }
         do {
-            try errorHistoryExportText.write(to: url, atomically: true, encoding: .utf8)
+            let text = errorHistoryExportText.hasSuffix("\n") ? errorHistoryExportText : errorHistoryExportText + "\n"
+            try text.write(to: url, atomically: true, encoding: .utf8)
+            errorHistorySaveFailed = false
             return true
         } catch {
+            errorHistorySaveFailed = true
             return false
         }
     }
 
     public func clearErrorHistory() {
         controller.clearErrorHistory()
+        errorHistorySaveFailed = false
         touch()
     }
 
