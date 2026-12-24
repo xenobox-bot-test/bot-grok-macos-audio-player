@@ -960,8 +960,33 @@ public final class PlayerViewModel: ObservableObject {
     }
 
     public var visibleErrorHistoryCSVText: String {
+        csvText(for: visibleErrorHistory)
+    }
+
+    public var errorHistoryCSVText: String {
+        csvText(for: controller.errorHistory)
+    }
+
+    public var canSaveAllErrorHistoryCSV: Bool {
+        !controller.errorHistory.isEmpty
+    }
+
+    @discardableResult
+    public func saveAllErrorHistoryCSV(to url: URL) -> Bool {
+        guard canSaveAllErrorHistoryCSV else { return false }
+        do {
+            try errorHistoryCSVText.write(to: url, atomically: true, encoding: .utf8)
+            errorHistorySaveFailed = false
+            return true
+        } catch {
+            errorHistorySaveFailed = true
+            return false
+        }
+    }
+
+    private func csvText(for records: [PlaybackErrorRecord]) -> String {
         let header = "title,reason,result"
-        let rows = visibleErrorHistory.map { record in
+        let rows = records.map { record in
             [record.trackTitle, record.kind.displayName, record.result.displayName]
                 .map(csvField)
                 .joined(separator: ",")

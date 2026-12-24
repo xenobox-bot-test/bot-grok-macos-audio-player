@@ -518,6 +518,9 @@ public struct PlaybackErrorHistoryList: View {
                 Button("Save All") { saveAllErrorHistory() }
                     .disabled(!model.canSaveAllErrorHistory)
                     .accessibilityIdentifier("saveAllErrorHistoryButton")
+                Button("Save All CSV") { saveAllErrorHistoryCSV() }
+                    .disabled(!model.canSaveAllErrorHistoryCSV)
+                    .accessibilityIdentifier("saveAllErrorHistoryCSVButton")
                 Button("Clear") { model.clearErrorHistory() }
                     .disabled(!model.hasErrorHistory)
                 Button("Clear All Failures") { model.clearAllFailedMarks() }
@@ -565,6 +568,15 @@ public struct PlaybackErrorHistoryList: View {
         panel.canCreateDirectories = true
         guard panel.runModal() == .OK, let url = panel.url else { return }
         model.saveVisibleErrorHistory(to: url)
+    }
+
+    private func saveAllErrorHistoryCSV() {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.commaSeparatedText]
+        panel.nameFieldStringValue = "playback-errors.csv"
+        panel.canCreateDirectories = true
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        model.saveAllErrorHistoryCSV(to: url)
     }
 
     private func saveAllErrorHistory() {
