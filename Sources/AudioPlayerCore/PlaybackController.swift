@@ -156,6 +156,11 @@ public final class PlaybackController {
         updateSleepFade()
     }
 
+    public func startSleepTimerAtClockTime(_ time: SleepClockTime, remaining seconds: TimeInterval, stopsTomorrow: Bool) {
+        sleepTimer.startAtClockTime(time, remaining: seconds, stopsTomorrow: stopsTomorrow)
+        updateSleepFade()
+    }
+
     public func startSleepTimerAtEndOfTrack() {
         sleepTimer.startAtEndOfTrack()
         updateSleepFade()
@@ -214,7 +219,7 @@ public final class PlaybackController {
 
     public var sleepFadeRemainingTime: TimeInterval {
         guard sleepTimer.isActive else { return .infinity }
-        if sleepTimer.mode == .countdown {
+        if sleepTimer.countsDown {
             return sleepTimer.remaining
         }
         guard engine.isLoaded else { return .infinity }

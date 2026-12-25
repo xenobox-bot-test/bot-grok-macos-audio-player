@@ -48,6 +48,8 @@ public final class PlayerViewModel: ObservableObject {
     @Published public private(set) var isResumeRecoveryWarningDismissed = false
     @Published public private(set) var isPreferencesRecoveryWarningDismissed = false
     @Published public private(set) var lastCustomSleepMinutes: Double?
+    @Published public internal(set) var storedLastSleepClockTimeText = ""
+    @Published public internal(set) var sleepClockTimeInputError: String?
     @Published public private(set) var favoriteTrackIDs: [UUID] = []
     @Published public private(set) var pinnedTrackIDs: [UUID] = []
     @Published public private(set) var listeningHistory: [ListeningHistoryEntry] = []
@@ -1298,6 +1300,7 @@ public final class PlayerViewModel: ObservableObject {
         if controller.sleepTimer.mode == .endOfTrack { return "End of track" }
         if controller.sleepTimer.mode == .endOfChapter { return sleepChapterStopText ?? "End of chapter" }
         if controller.sleepTimer.mode == .endOfQueue { return endOfQueueSleepText }
+        if let clockText = sleepClockTimeStatusText { return clockText }
         return TimeFormatting.clock(controller.sleepTimer.remaining.rounded(.up))
     }
 
@@ -1399,7 +1402,7 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var goToTimeStatus: String?
 
     public var canExtendSleepTimer: Bool {
-        controller.sleepTimer.isActive && controller.sleepTimer.mode == .countdown
+        controller.sleepTimer.isActive && controller.sleepTimer.countsDown
     }
 
     @discardableResult

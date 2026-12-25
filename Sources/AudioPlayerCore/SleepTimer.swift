@@ -5,6 +5,7 @@ public enum SleepTimerMode: Equatable, Sendable {
     case endOfTrack
     case endOfChapter
     case endOfQueue
+    case clockTime
 }
 
 public enum SleepTimerState: Equatable, Sendable {
@@ -18,6 +19,8 @@ public struct SleepTimer: Equatable, Sendable {
     public private(set) var mode: SleepTimerMode = .countdown
     public private(set) var remaining: TimeInterval = 0
     public private(set) var scheduledDuration: TimeInterval = 0
+    public private(set) var clockTime: SleepClockTime?
+    public private(set) var clockTimeIsTomorrow = false
 
     public init() {}
 
@@ -29,6 +32,8 @@ public struct SleepTimer: Equatable, Sendable {
             return
         }
         mode = .countdown
+        clockTime = nil
+        clockTimeIsTomorrow = false
         scheduledDuration = duration
         remaining = duration
         state = .running
@@ -38,8 +43,23 @@ public struct SleepTimer: Equatable, Sendable {
         start(duration: minutes * 60)
     }
 
+    public mutating func startAtClockTime(_ time: SleepClockTime, remaining seconds: TimeInterval, stopsTomorrow: Bool) {
+        guard seconds.isFinite, seconds > 0 else {
+            cancel()
+            return
+        }
+        mode = .clockTime
+        clockTime = time
+        clockTimeIsTomorrow = stopsTomorrow
+        scheduledDuration = seconds
+        remaining = seconds
+        state = .running
+    }
+
     public mutating func startAtEndOfTrack() {
         mode = .endOfTrack
+        clockTime = nil
+        clockTimeIsTomorrow = false
         scheduledDuration = 0
         remaining = 0
         state = .running
@@ -47,6 +67,8 @@ public struct SleepTimer: Equatable, Sendable {
 
     public mutating func startAtEndOfChapter() {
         mode = .endOfChapter
+        clockTime = nil
+        clockTimeIsTomorrow = false
         scheduledDuration = 0
         remaining = 0
         state = .running
@@ -54,6 +76,8 @@ public struct SleepTimer: Equatable, Sendable {
 
     public mutating func startAtEndOfQueue() {
         mode = .endOfQueue
+        clockTime = nil
+        clockTimeIsTomorrow = false
         scheduledDuration = 0
         remaining = 0
         state = .running
@@ -75,7 +99,7 @@ public struct SleepTimer: Equatable, Sendable {
 
     @discardableResult
     public mutating func advance(by seconds: TimeInterval) -> Bool {
-        guard state == .running, mode == .countdown, seconds.isFinite, seconds > 0 else { return false }
+        guard state == .running, countsDown, seconds.isFinite, seconds > 0 else { return false }
         remaining = max(0, remaining - seconds)
         if remaining == 0 {
             state = .expired
@@ -93,10 +117,19 @@ public struct SleepTimer: Equatable, Sendable {
 
     @discardableResult
     public mutating func extend(by seconds: TimeInterval) -> Bool {
-        guard state == .running, mode == .countdown, seconds.isFinite, seconds > 0 else { return false }
+        guard state == .running, countsDown, seconds.isFinite, seconds > 0 else { return false }
         remaining += seconds
         scheduledDuration += seconds
+        if mode == .clockTime {
+            mode = .countdown
+            clockTime = nil
+            clockTimeIsTomorrow = false
+        }
         return true
+    }
+
+    public var countsDown: Bool {
+        mode == .countdown || mode == .clockTime
     }
 
     public mutating func cancel() {
@@ -104,6 +137,8 @@ public struct SleepTimer: Equatable, Sendable {
         remaining = 0
         scheduledDuration = 0
         mode = .countdown
+        clockTime = nil
+        clockTimeIsTomorrow = false
     }
 
     public mutating func acknowledgeExpiration() {
