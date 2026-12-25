@@ -11,6 +11,8 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
     public var consecutiveFailureLimit: Int
     public var backwardSkipSeconds: Int
     public var forwardSkipSeconds: Int
+    public var volume: Float
+    public var isMuted: Bool
 
     public init(
         rate: Float = 1.0,
@@ -20,7 +22,9 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         automaticallySkipsFailedTracks: Bool = true,
         consecutiveFailureLimit: Int = 5,
         backwardSkipSeconds: Int = SkipInterval.defaultSeconds,
-        forwardSkipSeconds: Int = SkipInterval.defaultSeconds
+        forwardSkipSeconds: Int = SkipInterval.defaultSeconds,
+        volume: Float = PlaybackVolume.default,
+        isMuted: Bool = false
     ) {
         self.rate = PlaybackRate(rate).value
         self.silenceSkippingEnabled = silenceSkippingEnabled
@@ -30,6 +34,8 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         self.consecutiveFailureLimit = Self.normalizedConsecutiveFailureLimit(consecutiveFailureLimit)
         self.backwardSkipSeconds = SkipInterval.normalized(backwardSkipSeconds)
         self.forwardSkipSeconds = SkipInterval.normalized(forwardSkipSeconds)
+        self.volume = PlaybackVolume.clamped(volume)
+        self.isMuted = isMuted
     }
 
     public static func normalizedConsecutiveFailureLimit(_ limit: Int) -> Int {
@@ -50,6 +56,8 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         case consecutiveFailureLimit
         case backwardSkipSeconds
         case forwardSkipSeconds
+        case volume
+        case isMuted
     }
 
     public init(from decoder: Decoder) throws {
@@ -62,6 +70,8 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         let consecutiveFailureLimit = try container.decodeIfPresent(Int.self, forKey: .consecutiveFailureLimit) ?? 5
         let backwardSkipSeconds = try? container.decodeIfPresent(Int.self, forKey: .backwardSkipSeconds)
         let forwardSkipSeconds = try? container.decodeIfPresent(Int.self, forKey: .forwardSkipSeconds)
+        let volume = (try? container.decodeIfPresent(Float.self, forKey: .volume)) ?? PlaybackVolume.default
+        let isMuted = (try? container.decodeIfPresent(Bool.self, forKey: .isMuted)) ?? false
         self.init(
             rate: rate,
             silenceSkippingEnabled: silenceSkippingEnabled,
@@ -70,7 +80,9 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
             automaticallySkipsFailedTracks: automaticallySkipsFailedTracks,
             consecutiveFailureLimit: consecutiveFailureLimit,
             backwardSkipSeconds: backwardSkipSeconds ?? SkipInterval.defaultSeconds,
-            forwardSkipSeconds: forwardSkipSeconds ?? SkipInterval.defaultSeconds
+            forwardSkipSeconds: forwardSkipSeconds ?? SkipInterval.defaultSeconds,
+            volume: volume,
+            isMuted: isMuted
         )
     }
 
@@ -84,6 +96,8 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         try container.encode(consecutiveFailureLimit, forKey: .consecutiveFailureLimit)
         try container.encode(backwardSkipSeconds, forKey: .backwardSkipSeconds)
         try container.encode(forwardSkipSeconds, forKey: .forwardSkipSeconds)
+        try container.encode(volume, forKey: .volume)
+        try container.encode(isMuted, forKey: .isMuted)
     }
 }
 

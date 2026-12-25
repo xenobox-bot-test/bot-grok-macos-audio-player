@@ -14,11 +14,19 @@ public protocol AudioEngine: AnyObject {
     var duration: TimeInterval { get }
     var currentTime: TimeInterval { get set }
     var rate: Float { get set }
+    var volume: Float { get set }
 
     func load(url: URL) throws
     @discardableResult func play() -> Bool
     func pause()
     func stop()
+}
+
+public extension AudioEngine {
+    var volume: Float {
+        get { PlaybackVolume.default }
+        set {}
+    }
 }
 
 public enum PlaybackTime {

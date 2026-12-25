@@ -11,6 +11,8 @@ public final class PlaybackController {
     public private(set) var playlist: Playlist
     public private(set) var stateMachine = PlaybackStateMachine()
     public private(set) var rate = PlaybackRate.normal
+    public private(set) var volume = PlaybackVolume.default
+    public private(set) var isMuted = false
     public var wrapsAtBoundaries = false
 
     private let engine: any AudioEngine
@@ -268,6 +270,39 @@ public final class PlaybackController {
         engine.rate = rate.value
     }
 
+    public var effectiveVolume: Float {
+        isMuted ? 0 : volume
+    }
+
+    public func setVolume(_ value: Float) {
+        volume = PlaybackVolume.clamped(value)
+        applyVolume()
+    }
+
+    @discardableResult
+    public func adjustVolume(by delta: Float) -> Bool {
+        guard delta.isFinite else { return false }
+        let target = PlaybackVolume.clamped(volume + delta)
+        guard target != volume || isMuted else { return false }
+        volume = target
+        isMuted = false
+        applyVolume()
+        return true
+    }
+
+    public func setMuted(_ muted: Bool) {
+        isMuted = muted
+        applyVolume()
+    }
+
+    public func toggleMute() {
+        setMuted(!isMuted)
+    }
+
+    private func applyVolume() {
+        engine.volume = effectiveVolume
+    }
+
     public func trackDidFinish() {
         guard stateMachine.canHandle(.finished) else { return }
         if let track = stateMachine.currentTrackID {
@@ -325,6 +360,7 @@ public final class PlaybackController {
         }
         loadedTrackID = track.id
         engine.rate = rate.value
+        applyVolume()
         _ = try? stateMachine.handle(.loaded)
         clearCurrentError()
         if let resume = resumeStore?.position(for: track.id), resume < engine.duration {
