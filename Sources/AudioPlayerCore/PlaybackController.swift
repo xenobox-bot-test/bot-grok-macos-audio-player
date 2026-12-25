@@ -892,15 +892,60 @@ public final class PlaybackController {
 
     private func continueToNextTrackForQueueSleep() -> Bool {
         guard !upcomingTrackIDs().isEmpty else { return false }
-        let result: TrackNavigationResult
-        if isShuffleEnabled, playlist.count > 1 {
-            result = advanceShuffled(forward: true, wraps: false)
-        } else {
-            result = advance { $0.selectNext(wraps: false) }
+        switch advanceToNextTrackForQueueSleep() {
+        case .moved:
+            guard !play() else { return true }
+            if let track = playlist.currentTrack {
+                recordStartFailure(for: track)
+            }
+            return recoverQueueSleepAfterFailedTrack()
+        case .failed:
+            return recoverQueueSleepAfterFailedTrack()
+        case .reachedBoundary:
+            return false
         }
-        guard case .moved = result else { return false }
-        play()
-        return true
+    }
+
+    private func advanceToNextTrackForQueueSleep() -> TrackNavigationResult {
+        if isShuffleEnabled, playlist.count > 1 {
+            return advanceShuffled(forward: true, wraps: false)
+        }
+        return advance { $0.selectNext(wraps: false) }
+    }
+
+    private func recoverQueueSleepAfterFailedTrack() -> Bool {
+        guard errorRecoveryPolicy.automaticallySkipsToNextPlayableTrack else {
+            return !upcomingTrackIDs().isEmpty
+        }
+        var failures = 1
+        var skippedIDs = [playlist.currentTrackID].compactMap { $0 }
+        while !upcomingTrackIDs().isEmpty {
+            if errorRecoveryPolicy.reachedLimit(consecutiveFailures: failures) {
+                finishSkipping(skippedIDs, result: .stoppedAtFailureLimit)
+                return true
+            }
+            switch advanceToNextTrackForQueueSleep() {
+            case .moved:
+                if play() {
+                    finishSkipping(skippedIDs, result: .skippedToNextTrack)
+                    return true
+                }
+                if let track = playlist.currentTrack {
+                    recordStartFailure(for: track)
+                }
+            case .failed:
+                break
+            case .reachedBoundary:
+                finishSkipping(skippedIDs, result: .stoppedNoPlayableTrack)
+                return false
+            }
+            failures += 1
+            if let id = playlist.currentTrackID {
+                skippedIDs.append(id)
+            }
+        }
+        finishSkipping(skippedIDs, result: .stoppedNoPlayableTrack)
+        return false
     }
 
     private func continueAfterFinish() {

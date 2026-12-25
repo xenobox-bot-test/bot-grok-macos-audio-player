@@ -145,3 +145,160 @@ final class EndOfQueueSleepTimerTests: XCTestCase {
         XCTAssertFalse(controller.isPlaying)
     }
 }
+
+@MainActor
+final class EndOfQueueSleepFailedTrackTests: XCTestCase {
+    private func makeTrack(_ name: String) -> AudioTrack {
+        AudioTrack(url: URL(fileURLWithPath: "/library/\(name).m4a"), title: name, duration: 100)
+    }
+
+    private func makeController(_ tracks: [AudioTrack], failing: [AudioTrack]) -> (PlaybackController, MockAudioEngine) {
+        let engine = MockAudioEngine()
+        for track in failing {
+            engine.errorsByURL[track.url] = .cannotDecode
+        }
+        let controller = PlaybackController(
+            playlist: Playlist(tracks: tracks, currentTrackID: tracks[0].id),
+            engine: engine
+        )
+        controller.analyzesSilenceOnLoad = false
+        XCTAssertTrue(controller.loadCurrentTrack())
+        controller.play()
+        controller.startSleepTimerAtEndOfQueue()
+        return (controller, engine)
+    }
+
+    func testQueueSleepSkipsACorruptedMiddleTrackAndKeepsPlayingTheRest() {
+        let tracks = [makeTrack("one"), makeTrack("broken"), makeTrack("three")]
+        let (controller, _) = makeController(tracks, failing: [tracks[1]])
+        controller.trackDidFinish()
+        XCTAssertEqual(controller.currentTrack?.id, tracks[2].id)
+        XCTAssertTrue(controller.isPlaying)
+        XCTAssertTrue(controller.sleepTimer.isActive)
+        XCTAssertEqual(controller.sleepTimer.mode, .endOfQueue)
+        XCTAssertEqual(controller.tracksLeftAfterCurrentInQueue, 0)
+        controller.trackDidFinish()
+        XCTAssertFalse(controller.isPlaying)
+        XCTAssertFalse(controller.sleepTimer.isActive)
+    }
+
+    func testQueueSleepSkipsConsecutiveCorruptedTracksInShuffleOrder() {
+        let tracks = [makeTrack("one"), makeTrack("two"), makeTrack("three"), makeTrack("four")]
+        let (controller, engine) = makeController(tracks, failing: [])
+        controller.setShuffleEnabled(true)
+        let upcoming = controller.upcomingTrackIDs()
+        XCTAssertEqual(upcoming.count, 3)
+        for id in upcoming.prefix(2) {
+            engine.errorsByURL[tracks.first { $0.id == id }!.url] = .fileNotFound
+        }
+        controller.trackDidFinish()
+        XCTAssertEqual(controller.currentTrack?.id, upcoming[2])
+        XCTAssertTrue(controller.isPlaying)
+        XCTAssertTrue(controller.isSleepTimerWaitingForQueueEnd)
+    }
+
+    func testQueueSleepKeepsWaitingWhenAFailedTrackIsFollowedByMoreAndSkippingIsManual() {
+        let tracks = [makeTrack("one"), makeTrack("broken"), makeTrack("three")]
+        let (controller, _) = makeController(tracks, failing: [tracks[1]])
+        controller.errorRecoveryPolicy = .manual
+        controller.trackDidFinish()
+        XCTAssertEqual(controller.currentTrack?.id, tracks[1].id)
+        XCTAssertFalse(controller.isPlaying)
+        XCTAssertTrue(controller.isSleepTimerWaitingForQueueEnd)
+        XCTAssertEqual(controller.skipFailedTrack(), .recovered(trackID: tracks[2].id, skippedTrackIDs: [tracks[1].id]))
+        XCTAssertTrue(controller.isPlaying)
+        controller.trackDidFinish()
+        XCTAssertFalse(controller.isPlaying)
+        XCTAssertFalse(controller.sleepTimer.isActive)
+    }
+
+    func testQueueSleepEndsWhenTheOnlyRemainingTrackIsCorrupted() {
+        let tracks = [makeTrack("one"), makeTrack("broken")]
+        let (controller, _) = makeController(tracks, failing: [tracks[1]])
+        controller.trackDidFinish()
+        XCTAssertEqual(controller.currentTrack?.id, tracks[1].id)
+        XCTAssertFalse(controller.isPlaying)
+        XCTAssertFalse(controller.sleepTimer.isActive)
+    }
+
+    func testQueueSleepEndsWhenEveryRemainingTrackIsCorrupted() {
+        let tracks = [makeTrack("one"), makeTrack("brokenA"), makeTrack("brokenB")]
+        let (controller, _) = makeController(tracks, failing: [tracks[1], tracks[2]])
+        controller.trackDidFinish()
+        XCTAssertEqual(controller.currentTrack?.id, tracks[2].id)
+        XCTAssertFalse(controller.isPlaying)
+        XCTAssertFalse(controller.sleepTimer.isActive)
+    }
+
+    func testQueueSleepStopsSkippingFailedTracksAtTheFailureLimitAndKeepsWaiting() {
+        let tracks = [makeTrack("one"), makeTrack("b1"), makeTrack("b2"), makeTrack("b3"), makeTrack("five")]
+        let (controller, _) = makeController(tracks, failing: Array(tracks[1...3]))
+        controller.errorRecoveryPolicy = ErrorRecoveryPolicy(automaticallySkipsToNextPlayableTrack: true, consecutiveFailureLimit: 2)
+        controller.trackDidFinish()
+        XCTAssertFalse(controller.isPlaying)
+        XCTAssertTrue(controller.isSleepTimerWaitingForQueueEnd)
+        XCTAssertGreaterThan(controller.tracksLeftAfterCurrentInQueue, 0)
+    }
+
+    func testQueueSleepSkipsATrackThatLoadsButCannotStart() {
+        let tracks = [makeTrack("one"), makeTrack("silentStart"), makeTrack("three")]
+        let engine = StartFailingOnceEngine(failingURL: tracks[1].url)
+        let controller = PlaybackController(
+            playlist: Playlist(tracks: tracks, currentTrackID: tracks[0].id),
+            engine: engine
+        )
+        controller.analyzesSilenceOnLoad = false
+        XCTAssertTrue(controller.loadCurrentTrack())
+        controller.play()
+        controller.startSleepTimerAtEndOfQueue()
+        controller.trackDidFinish()
+        XCTAssertEqual(controller.currentTrack?.id, tracks[2].id)
+        XCTAssertTrue(controller.isPlaying)
+        XCTAssertTrue(controller.isSleepTimerWaitingForQueueEnd)
+    }
+}
+
+@MainActor
+final class StartFailingOnceEngine: AudioEngine {
+    private let base = MockAudioEngine()
+    private let failingURL: URL
+
+    init(failingURL: URL) {
+        self.failingURL = failingURL
+    }
+
+    private var loadedURL: URL?
+
+    var isLoaded: Bool { base.isLoaded }
+    var isPlaying: Bool { base.isPlaying }
+    var duration: TimeInterval { base.duration }
+    var currentTime: TimeInterval {
+        get { base.currentTime }
+        set { base.currentTime = newValue }
+    }
+    var rate: Float {
+        get { base.rate }
+        set { base.rate = newValue }
+    }
+    var volume: Float {
+        get { base.volume }
+        set { base.volume = newValue }
+    }
+    var pan: Float {
+        get { base.pan }
+        set { base.pan = newValue }
+    }
+
+    func load(url: URL) throws {
+        loadedURL = url
+        try base.load(url: url)
+    }
+
+    func play() -> Bool {
+        if loadedURL == failingURL { return false }
+        return base.play()
+    }
+
+    func pause() { base.pause() }
+    func stop() { base.stop() }
+}
