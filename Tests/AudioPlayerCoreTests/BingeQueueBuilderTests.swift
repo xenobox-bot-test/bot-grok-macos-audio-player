@@ -1,6 +1,7 @@
 import XCTest
 @testable import AudioPlayerCore
 
+@MainActor
 final class BingeQueueBuilderTests: XCTestCase {
     private func input(
         _ title: String,
@@ -62,12 +63,12 @@ final class BingeQueueBuilderTests: XCTestCase {
     func testPlanDefaultsToShowWithMostUnfinishedAndSkipsPlayedEpisodes() {
         let inputs = [
             input("Episode 1", status: .played, index: 0),
-            input("Episode 2", status: .inProgress, resume: 300, index: 1),
+            input("Episode 2", resume: 300, status: .inProgress, index: 1),
             input("Episode 3", index: 2),
             input("Other 1", show: "album:other", showName: "Other", index: 3)
         ]
         let plan = BingeQueueBuilder.buildPlan(inputs: inputs, preferences: .standard, startFromTrackID: nil)
-        XCTAssertEqual(plan.shows.map(\.showName), ["Daily", "Other"])
+        XCTAssertEqual(plan.shows.map { $0.showName }, ["Daily", "Other"])
         XCTAssertEqual(plan.selectedShowName, "Daily")
         XCTAssertEqual(plan.episodes.map(\.title), ["Episode 2", "Episode 3"])
         XCTAssertEqual(plan.episodes[0].remainingSeconds, 300, accuracy: 0.01)
