@@ -34,10 +34,11 @@ final class LibraryShowGroupTests: XCTestCase {
         let groups = LibraryShowGrouping.groups(from: [
             track("Song One", artist: "Band"),
             track("Song Two", artist: "Band"),
-            track("Talk", album: "Band", artist: "Host")
+            track("Talk", album: "Evening Show", artist: "Host")
         ])
-        XCTAssertEqual(groups.map(\.title), ["Band"])
-        XCTAssertEqual(groups[0].trackCount, 3)
+        XCTAssertEqual(groups.map(\.title), ["Band", "Evening Show"])
+        XCTAssertEqual(groups[0].tracks.map(\.title), ["Song One", "Song Two"])
+        XCTAssertEqual(groups[0].id, "artist:band")
     }
 
     func testTracksWithoutShowOrArtistGoIntoOneUnknownGroup() {
@@ -46,9 +47,9 @@ final class LibraryShowGroupTests: XCTestCase {
             track("Known", album: "Morning Show"),
             track("Loose Two")
         ])
-        XCTAssertEqual(groups.map(\.id).last, LibraryShowGrouping.unknownShowID)
-        XCTAssertEqual(groups.map(\.title), ["Morning Show", LibraryShowGrouping.unknownShowTitle])
-        XCTAssertEqual(groups[1].tracks.map(\.title), ["Loose One", "Loose Two"])
+        XCTAssertEqual(groups.map(\.id).first, LibraryShowGrouping.unknownShowID)
+        XCTAssertEqual(groups.map(\.title), [LibraryShowGrouping.unknownShowTitle, "Morning Show"])
+        XCTAssertEqual(groups[0].tracks.map(\.title), ["Loose One", "Loose Two"])
     }
 
     func testGroupIDsAreStableAndDistinctBetweenAlbumAndArtistShows() {

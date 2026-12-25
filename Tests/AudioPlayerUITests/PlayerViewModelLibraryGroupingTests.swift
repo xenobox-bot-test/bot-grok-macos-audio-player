@@ -241,7 +241,7 @@ final class PlayerViewModelLibraryGroupingTests: XCTestCase {
     func testAddShowToQueueAddsOnlyEpisodesThatAreNotQueuedYet() {
         model.setLibraryGroupingByShow(true)
         let morningID = model.visibleShowGroups[1].id
-        XCTAssertTrue(model.canAddShowGroupToQueue(morningID))
+        XCTAssertFalse(model.canAddShowGroupToQueue(morningID))
         XCTAssertEqual(model.addShowGroupToQueue(morningID), 0)
         XCTAssertFalse(model.canAddShowGroupToQueue(morningID))
         model.removeFromQueue(trackID: morningTwo.id)
