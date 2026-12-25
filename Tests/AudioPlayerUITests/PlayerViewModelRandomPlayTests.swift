@@ -38,7 +38,7 @@ final class PlayerViewModelRandomPlayTests: XCTestCase {
 
     override func setUp() async throws {
         tracks = ["a", "b", "c", "d"].map {
-            AudioTrack(url: URL(fileURLWithPath: "/lib/\($0).m4a"), title: $0.uppercased(), album: "Daily Tech", duration: 600, kind: .podcast)
+            AudioTrack(url: URL(fileURLWithPath: "/lib/\($0).m4a"), title: $0.uppercased(), album: "Morning Show", duration: 600, kind: .podcast)
         }
         let controller = PlaybackController(
             playlist: Playlist(tracks: tracks, currentTrackID: tracks[0].id),
