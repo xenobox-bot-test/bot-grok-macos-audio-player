@@ -431,6 +431,8 @@ public protocol LibraryStore: AnyObject {
     func saveListeningCalendarPreferences(_ value: ListeningCalendarPreferences)
     func loadCatchUpPlannerPreferences() -> CatchUpPlannerPreferences
     func saveCatchUpPlannerPreferences(_ value: CatchUpPlannerPreferences)
+    func loadBingeBuilderPreferences() -> BingeBuilderPreferences
+    func saveBingeBuilderPreferences(_ value: BingeBuilderPreferences)
     var corruptionBackupURL: URL? { get }
 }
 
