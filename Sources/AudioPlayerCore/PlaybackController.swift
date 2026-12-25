@@ -296,6 +296,39 @@ public final class PlaybackController {
     }
 
     @discardableResult
+    public func playNext(_ track: AudioTrack) -> Bool {
+        let placed = playlist.placeAfterCurrent(track)
+        guard isShuffleEnabled else { return placed }
+        syncShuffleOrder()
+        let before = shuffleOrder.order
+        shuffleOrder.placeAfterCurrent(track.id, currentID: playlist.currentTrackID)
+        return placed || shuffleOrder.order != before
+    }
+
+    public func isNextInPlaybackOrder(_ id: UUID) -> Bool {
+        guard playlist.contains(id), playlist.currentTrackID != id else { return false }
+        if isShuffleEnabled, playlist.count > 1 {
+            guard let currentID = playlist.currentTrackID else {
+                return shuffleOrder.order.first == id
+            }
+            guard let index = shuffleOrder.order.firstIndex(of: currentID) else {
+                return shuffleOrder.order.first == id
+            }
+            if index + 1 < shuffleOrder.order.count {
+                return shuffleOrder.order[index + 1] == id
+            }
+            return wrapsNavigation && shuffleOrder.order.first == id
+        }
+        guard let currentIndex = playlist.currentIndex else {
+            return playlist.tracks.first?.id == id
+        }
+        if currentIndex + 1 < playlist.count {
+            return playlist.tracks[currentIndex + 1].id == id
+        }
+        return wrapsNavigation && playlist.tracks.first?.id == id
+    }
+
+    @discardableResult
     public func load(trackID: UUID) -> Bool {
         guard playlist.contains(trackID) else { return false }
         if playlist.currentTrackID != trackID {
