@@ -159,6 +159,35 @@ final class PlaybackShortcutPreferencesTests: XCTestCase {
         let json = #"{"rate":1.5,"shortcutAssignments":{"stop":{"bound":{"key":"escape","modifiers":["command"]}}}}"#
         let decoded = try JSONDecoder().decode(PlaybackPreferences.self, from: Data(json.utf8))
         XCTAssertEqual(decoded.rate, 1.5)
+        XCTAssertNil(decoded.shortcutAssignments["stop"])
+        XCTAssertEqual(
+            PlaybackShortcutMap.binding(for: .stop, in: PlaybackShortcutMap.normalized(decoded.shortcutAssignments)),
+            PlaybackShortcutMap.defaults[.stop]
+        )
+    }
+
+    func testUnreadableStoredShortcutRestoresItsDefaultAndKeepsOtherCustomShortcuts() throws {
+        let json = #"{"shortcutAssignments":{"stop":{"bound":{"key":"escape","modifiers":["command"]}},"togglePlayPause":{"bound":{"key":"j","modifiers":["control"]}},"volumeUp":{"cleared":true}}}"#
+        let decoded = try JSONDecoder().decode(PlaybackPreferences.self, from: Data(json.utf8))
+        XCTAssertNil(decoded.shortcutAssignments["stop"])
+        XCTAssertEqual(decoded.shortcutAssignments["togglePlayPause"], .bound(.character("j", .control)))
+        XCTAssertEqual(decoded.shortcutAssignments["volumeUp"], .cleared)
+        let normalized = PlaybackShortcutMap.normalized(decoded.shortcutAssignments)
+        XCTAssertEqual(PlaybackShortcutMap.binding(for: .stop, in: normalized), .character(".", .command))
+        XCTAssertEqual(PlaybackShortcutMap.binding(for: .togglePlayPause, in: normalized), .character("j", .control))
+        XCTAssertNil(PlaybackShortcutMap.binding(for: .volumeUp, in: normalized))
+    }
+
+    func testStoredShortcutEntryThatIsNotAnAssignmentRestoresItsDefault() throws {
+        let json = #"{"shortcutAssignments":{"nextTrack":"broken","stop":{"bound":null},"addBookmark":{"cleared":true}}}"#
+        let decoded = try JSONDecoder().decode(PlaybackPreferences.self, from: Data(json.utf8))
+        XCTAssertNil(decoded.shortcutAssignments["nextTrack"])
+        XCTAssertNil(decoded.shortcutAssignments["stop"])
+        XCTAssertEqual(decoded.shortcutAssignments["addBookmark"], .cleared)
+        let normalized = PlaybackShortcutMap.normalized(decoded.shortcutAssignments)
+        XCTAssertEqual(PlaybackShortcutMap.binding(for: .nextTrack, in: normalized), PlaybackShortcutMap.defaults[.nextTrack])
+        XCTAssertEqual(PlaybackShortcutMap.binding(for: .stop, in: normalized), PlaybackShortcutMap.defaults[.stop])
+        XCTAssertNil(PlaybackShortcutMap.binding(for: .addBookmark, in: normalized))
     }
 
     func testFileStoreKeepsShortcutsAcrossReload() throws {

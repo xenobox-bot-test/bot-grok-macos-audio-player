@@ -91,7 +91,7 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         let repeatMode = (try? container.decodeIfPresent(RepeatMode.self, forKey: .repeatMode)) ?? .off
         let shuffleEnabled = (try? container.decodeIfPresent(Bool.self, forKey: .shuffleEnabled)) ?? false
         let resumeRewindSeconds = (try? container.decodeIfPresent(Int.self, forKey: .resumeRewindSeconds)) ?? ResumeRewind.off
-        let shortcutAssignments = (try? container.decodeIfPresent([String: PlaybackShortcutAssignment].self, forKey: .shortcutAssignments)) ?? [:]
+        let shortcutAssignments = (try? container.decodeIfPresent(LenientShortcutAssignments.self, forKey: .shortcutAssignments))?.assignments ?? [:]
         self.init(
             rate: rate,
             silenceSkippingEnabled: silenceSkippingEnabled,
@@ -205,5 +205,33 @@ public final class FilePlaybackPreferencesStore: PlaybackPreferencesStore {
         } catch {
             lastError = String(describing: error)
         }
+    }
+}
+
+struct LenientShortcutAssignments: Decodable {
+    struct EntryKey: CodingKey {
+        let stringValue: String
+        let intValue: Int? = nil
+
+        init?(stringValue: String) {
+            self.stringValue = stringValue
+        }
+
+        init?(intValue: Int) {
+            return nil
+        }
+    }
+
+    let assignments: [String: PlaybackShortcutAssignment]
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: EntryKey.self)
+        var decoded: [String: PlaybackShortcutAssignment] = [:]
+        for key in container.allKeys {
+            if let assignment = try? container.decode(PlaybackShortcutAssignment.self, forKey: key) {
+                decoded[key.stringValue] = assignment
+            }
+        }
+        assignments = decoded
     }
 }
