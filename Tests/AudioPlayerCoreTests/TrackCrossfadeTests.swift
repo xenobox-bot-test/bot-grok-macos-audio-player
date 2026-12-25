@@ -128,8 +128,8 @@ final class TrackCrossfadeTests: XCTestCase {
         controller.setCrossfadeLength(.eightSeconds)
         controller.setRate(2)
         controller.play()
-        controller.tick(elapsed: 4)
-        engine.currentTime = 90
+        controller.tick(elapsed: 8)
+        XCTAssertTrue(controller.seek(to: 90))
         controller.tick(elapsed: 0.25)
         XCTAssertEqual(controller.crossfadeGain, 0.625, accuracy: 0.001)
     }
