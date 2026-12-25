@@ -98,6 +98,11 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var libraryRatingFilter: LibraryRatingFilter = .anyRating
     @Published public internal(set) var trackRatings: [TrackRating] = []
     @Published public internal(set) var trackRatingErrorText: String?
+    @Published public internal(set) var trackTags: [TrackTagAssignment] = []
+    @Published public internal(set) var selectedTrackTagKey: String?
+    @Published public var trackTagEditorTrackID: UUID?
+    @Published public var trackTagDraft = ""
+    @Published public internal(set) var trackTagErrorText: String?
     @Published public internal(set) var trackTimeDisplayMode: TrackTimeDisplayMode = .default
     @Published public var episodeNoteEditorTrackID: UUID?
     @Published public var episodeNoteDraft = ""
@@ -140,6 +145,9 @@ public final class PlayerViewModel: ObservableObject {
         }
         if let storedRatings = libraryStore?.loadTrackRatings() {
             self.trackRatings = TrackRatingLog.normalized(storedRatings)
+        }
+        if let libraryStore {
+            self.trackTags = TrackTagLog.normalized(libraryStore.loadTrackTags())
         }
         if let storedPins = libraryStore?.loadPinnedTrackIDs() {
             self.pinnedTrackIDs = PinnedTrackIDs.deduplicated(storedPins)
@@ -327,6 +335,10 @@ public final class PlayerViewModel: ObservableObject {
         if let playlist = selectedUserPlaylist {
             return LibrarySection.filter(userPlaylistTracks(playlist), search: search)
         }
+        if let tagKey = selectedTrackTagKey {
+            let tagged = TrackTagLog.trackIDs(tagged: tagKey, in: trackTags)
+            return LibrarySection.filter(libraryAndQueueOnlyTracks.filter { tagged.contains($0.id) }, search: search)
+        }
         if selectedSection == .recentlyPlayed {
             return LibrarySection.filter(recentlyPlayedTracks, search: search)
         }
@@ -349,6 +361,7 @@ public final class PlayerViewModel: ObservableObject {
 
     private func matchesSearchIncludingEpisodeNote(_ track: AudioTrack) -> Bool {
         if !LibrarySection.filter([track], search: searchText).isEmpty { return true }
+        if TrackTagLog.matchesSearch(searchText, trackID: track.id, in: trackTags) { return true }
         guard let note = episodeNote(for: track.id) else { return false }
         return note.matches(search: searchText)
     }
@@ -464,6 +477,7 @@ public final class PlayerViewModel: ObservableObject {
     public func select(section: LibrarySection) {
         selectedSection = section
         selectedPlaylistID = nil
+        selectedTrackTagKey = nil
         touch()
     }
 
@@ -482,6 +496,7 @@ public final class PlayerViewModel: ObservableObject {
         dropFavoritesForTracksNoLongerPresent()
         dropPinnedTracksNoLongerPresent()
         dropTrackRatingsNoLongerPresent()
+            dropTrackTagsNoLongerPresent()
         dropListeningHistoryForTracksNoLongerPresent()
         dropListeningStatusesForTracksNoLongerPresent()
         dropPlaylistTracksNoLongerPresent()
@@ -516,6 +531,8 @@ public final class PlayerViewModel: ObservableObject {
         if let selectedPlaylistID, !userPlaylists.contains(where: { $0.id == selectedPlaylistID }) {
             self.selectedPlaylistID = nil
         }
+        trackTags = TrackTagLog.normalized(libraryStore.loadTrackTags())
+        clearSelectedTrackTagIfMissing()
         hasAppliedSpeedForCurrentTrack = false
         hasAppliedSilenceForCurrentTrack = false
         hasAppliedSkipIntervalsForCurrentTrack = false
@@ -572,6 +589,7 @@ public final class PlayerViewModel: ObservableObject {
             dropFavoritesForTracksNoLongerPresent()
             dropPinnedTracksNoLongerPresent()
             dropTrackRatingsNoLongerPresent()
+            dropTrackTagsNoLongerPresent()
             dropListeningHistoryForTracksNoLongerPresent()
             dropListeningStatusesForTracksNoLongerPresent()
             dropPlaylistTracksNoLongerPresent()
@@ -2472,6 +2490,7 @@ public final class PlayerViewModel: ObservableObject {
         dropFavoritesForTracksNoLongerPresent()
         dropPinnedTracksNoLongerPresent()
         dropTrackRatingsNoLongerPresent()
+            dropTrackTagsNoLongerPresent()
         dropListeningHistoryForTracksNoLongerPresent()
         dropListeningStatusesForTracksNoLongerPresent()
         dropPlaylistTracksNoLongerPresent()
@@ -2498,6 +2517,7 @@ public final class PlayerViewModel: ObservableObject {
         dropFavoritesForTracksNoLongerPresent()
         dropPinnedTracksNoLongerPresent()
         dropTrackRatingsNoLongerPresent()
+            dropTrackTagsNoLongerPresent()
         dropListeningHistoryForTracksNoLongerPresent()
         dropListeningStatusesForTracksNoLongerPresent()
         dropPlaylistTracksNoLongerPresent()
@@ -2746,6 +2766,9 @@ public final class PlayerViewModel: ObservableObject {
         }
         if libraryRatingFilter.isActive, visibleTracks.isEmpty {
             return "No tracks match \(libraryRatingFilter.title)"
+        }
+        if let tagName = selectedTrackTagName, visibleTracks.isEmpty {
+            return "No tracks tagged \(tagName)"
         }
         if let playlist = selectedUserPlaylist, playlist.trackIDs.isEmpty, listeningStatusFilter == .all {
             return "This playlist is empty"
@@ -3278,7 +3301,8 @@ public final class PlayerViewModel: ObservableObject {
     }
 
     public var trackListNavigationTitle: String {
-        selectedUserPlaylist?.name ?? selectedSection.title
+        if let tagName = selectedTrackTagName { return tagName }
+        return selectedUserPlaylist?.name ?? selectedSection.title
     }
 
     public func userPlaylist(id: UUID) -> UserPlaylist? {
@@ -3305,6 +3329,7 @@ public final class PlayerViewModel: ObservableObject {
     public func selectUserPlaylist(id: UUID) -> Bool {
         guard userPlaylist(id: id) != nil else { return false }
         selectedPlaylistID = id
+        selectedTrackTagKey = nil
         touch()
         return true
     }

@@ -6,6 +6,8 @@ public struct LibrarySidebarView: View {
     private let onRequestAddFolder: (() -> Void)?
     @State private var nameEditor: UserPlaylistNameEditorTarget?
     @State private var playlistPendingDeletion: UUID?
+    @State private var tagRenameTarget: TrackTagEditorTarget?
+    @State private var tagPendingDeletion: String?
 
     public init(model: PlayerViewModel, onRequestAddFolder: (() -> Void)? = nil) {
         self.model = model
@@ -21,12 +23,32 @@ public struct LibrarySidebarView: View {
                 }
             }
             UserPlaylistsSidebarSection(model: model, nameEditor: $nameEditor, playlistPendingDeletion: $playlistPendingDeletion)
+            TrackTagsSidebarSection(model: model, renameTarget: $tagRenameTarget, tagPendingDeletion: $tagPendingDeletion)
             SourceFoldersSidebarSection(model: model, onRequestAddFolder: onRequestAddFolder)
         }
         .listStyle(.sidebar)
         .navigationTitle("Library")
         .sheet(item: $nameEditor) { target in
             UserPlaylistNameForm(model: model, target: target) { nameEditor = nil }
+        }
+        .sheet(item: $tagRenameTarget) { target in
+            TrackTagRenameForm(model: model, target: target) { tagRenameTarget = nil }
+        }
+        .confirmationDialog(
+            "Delete this tag from every track?",
+            isPresented: Binding(
+                get: { tagPendingDeletion != nil },
+                set: { if !$0 { tagPendingDeletion = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("Delete Tag", role: .destructive) {
+                if let tagPendingDeletion {
+                    model.deleteTrackTag(tagPendingDeletion)
+                }
+                tagPendingDeletion = nil
+            }
+            Button("Cancel", role: .cancel) { tagPendingDeletion = nil }
         }
         .confirmationDialog(
             "Delete this playlist?",
@@ -63,6 +85,9 @@ public struct LibrarySidebarView: View {
                 if let playlistID = model.selectedPlaylistID {
                     return .playlist(playlistID)
                 }
+                if let tagKey = model.selectedTrackTagKey {
+                    return .trackTag(tagKey)
+                }
                 return .section(model.selectedSection)
             },
             set: { newValue in
@@ -71,6 +96,8 @@ public struct LibrarySidebarView: View {
                     model.select(section: section)
                 case .playlist(let playlistID):
                     model.selectUserPlaylist(id: playlistID)
+                case .trackTag(let key):
+                    model.selectTrackTag(key)
                 case nil:
                     break
                 }
@@ -109,7 +136,7 @@ public struct LibraryTrackListView: View {
                 }
             }
         }
-        .searchable(text: $model.searchText, prompt: "Search tracks and notes")
+        .searchable(text: $model.searchText, prompt: "Search tracks, notes and tags")
         .overlay {
             if model.visibleTracks.isEmpty {
                 Text(model.emptyTrackListText)
@@ -341,11 +368,17 @@ public struct LibraryTrackListView: View {
         )) {
             EpisodeNoteEditorView(model: model)
         }
+        .sheet(isPresented: Binding(
+            get: { model.trackTagEditorTrackID != nil },
+            set: { if !$0 { model.dismissTrackTagEditor() } }
+        )) {
+            TrackTagEditorView(model: model)
+        }
     }
 
     @ViewBuilder
     private func libraryTrackRow(_ track: AudioTrack) -> some View {
-        TrackRowView(track: track, isCurrent: track.id == model.currentTrack?.id, isFailed: model.isFailedTrack(track.id), failureReason: model.failedTrackReason(for: track.id), isFavorite: model.isFavorite(track.id), isPinned: model.isPinned(track.id), listeningDetail: model.listeningDetailText(for: track.id), listeningStatusText: model.listeningStatusBadgeText(for: track.id), listeningStatusSystemImage: model.listeningStatusBadgeSystemImage(for: track.id), hasNote: model.hasEpisodeNote(for: track.id), noteHelp: model.episodeNoteBadgeHelp(for: track.id), ratingBadgeText: model.trackRatingBadgeText(for: track.id), ratingHelp: model.trackRatingHelp(for: track.id))
+        TrackRowView(track: track, isCurrent: track.id == model.currentTrack?.id, isFailed: model.isFailedTrack(track.id), failureReason: model.failedTrackReason(for: track.id), isFavorite: model.isFavorite(track.id), isPinned: model.isPinned(track.id), listeningDetail: model.listeningDetailText(for: track.id), listeningStatusText: model.listeningStatusBadgeText(for: track.id), listeningStatusSystemImage: model.listeningStatusBadgeSystemImage(for: track.id), hasNote: model.hasEpisodeNote(for: track.id), noteHelp: model.episodeNoteBadgeHelp(for: track.id), ratingBadgeText: model.trackRatingBadgeText(for: track.id), ratingHelp: model.trackRatingHelp(for: track.id), tagBadgeText: model.trackTagBadgeText(for: track.id), tagHelp: model.trackTagHelp(for: track.id))
             .contentShape(Rectangle())
             .onTapGesture(count: 2) {
                 model.playFromLibrary(trackID: track.id)
@@ -367,6 +400,7 @@ public struct LibraryTrackListView: View {
                     Button("Clear Rating") { model.clearTrackRating(for: track.id) }
                         .disabled(!model.canClearTrackRating(for: track.id))
                 }
+                TrackTagsMenu(model: model, trackID: track.id)
                 AddToUserPlaylistMenu(model: model, trackID: track.id, nameEditor: $nameEditor)
                 UserPlaylistTrackMenuButtons(model: model, trackID: track.id)
                 ListeningStatusMenuButtons(model: model, trackID: track.id)
@@ -442,6 +476,8 @@ struct TrackRowView: View {
     var noteHelp: String? = nil
     var ratingBadgeText: String? = nil
     var ratingHelp: String? = nil
+    var tagBadgeText: String? = nil
+    var tagHelp: String? = nil
     var upNextPositionText: String? = nil
 
     var body: some View {
@@ -492,6 +528,15 @@ struct TrackRowView: View {
                     .help("Pinned to top")
                     .accessibilityLabel("Pinned to top")
                     .accessibilityIdentifier("pinnedTrackBadge")
+            }
+            if let tagBadgeText {
+                Text(tagBadgeText)
+                    .font(.caption)
+                    .foregroundStyle(.teal)
+                    .lineLimit(1)
+                    .help(tagHelp ?? tagBadgeText)
+                    .accessibilityLabel(tagHelp ?? tagBadgeText)
+                    .accessibilityIdentifier("trackTagBadge")
             }
             if let ratingBadgeText {
                 Text(ratingBadgeText)

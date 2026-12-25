@@ -50,6 +50,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
     public var showSilenceSettings: [ShowSilenceSkipping]
     public var showSkipIntervals: [ShowSkipInterval]
     public var trackRatings: [TrackRating]
+    public var trackTags: [TrackTagAssignment]
 
     public init(
         tracks: [AudioTrack],
@@ -68,7 +69,8 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         skippedChapters: [SkippedChapterMark] = [],
         showSilenceSettings: [ShowSilenceSkipping] = [],
         showSkipIntervals: [ShowSkipInterval] = [],
-        trackRatings: [TrackRating] = []
+        trackRatings: [TrackRating] = [],
+        trackTags: [TrackTagAssignment] = []
     ) {
         self.version = version
         self.tracks = tracks.map(StoredTrack.init)
@@ -87,6 +89,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         self.showSilenceSettings = ShowSilenceSkippingLog.normalized(showSilenceSettings)
         self.showSkipIntervals = ShowSkipIntervalLog.normalized(showSkipIntervals)
         self.trackRatings = TrackRatingLog.normalized(trackRatings)
+        self.trackTags = TrackTagLog.normalized(trackTags)
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -107,6 +110,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         case showSilenceSettings
         case showSkipIntervals
         case trackRatings
+        case trackTags
     }
 
     public init(from decoder: Decoder) throws {
@@ -128,6 +132,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
             showSilenceSettings = []
             showSkipIntervals = []
             trackRatings = []
+            trackTags = []
             return
         }
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -148,6 +153,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         showSilenceSettings = ShowSilenceSkippingLog.normalized(((try? container.decodeIfPresent([ShowSilenceSkipping].self, forKey: .showSilenceSettings)) ?? nil) ?? [])
         showSkipIntervals = ShowSkipIntervalLog.normalized(((try? container.decodeIfPresent([ShowSkipInterval].self, forKey: .showSkipIntervals)) ?? nil) ?? [])
         trackRatings = TrackRatingLog.normalized(((try? container.decodeIfPresent([TrackRating].self, forKey: .trackRatings)) ?? nil) ?? [])
+        trackTags = LibrarySnapshot.decodeTrackTags(from: decoder)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -169,6 +175,21 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         try container.encode(showSilenceSettings, forKey: .showSilenceSettings)
         try container.encode(showSkipIntervals, forKey: .showSkipIntervals)
         try container.encode(trackRatings, forKey: .trackRatings)
+        try container.encode(trackTags, forKey: .trackTags)
+    }
+
+    static func decodeTrackTags(from decoder: Decoder) -> [TrackTagAssignment] {
+        guard let container = try? decoder.container(keyedBy: CodingKeys.self),
+              var array = try? container.nestedUnkeyedContainer(forKey: .trackTags) else { return [] }
+        var tags: [TrackTagAssignment] = []
+        while !array.isAtEnd {
+            if let tag = try? array.decode(TrackTagAssignment.self) {
+                tags.append(tag)
+            } else if (try? array.decode(SkippedTrackTagEntry.self)) == nil {
+                break
+            }
+        }
+        return TrackTagLog.normalized(tags)
     }
 
     static func decodeEpisodeNotes(from decoder: Decoder) -> [EpisodeNote] {
@@ -243,6 +264,8 @@ public protocol LibraryStore: AnyObject {
     func saveSkippedChapters(_ marks: [SkippedChapterMark])
     func loadTrackRatings() -> [TrackRating]
     func saveTrackRatings(_ ratings: [TrackRating])
+    func loadTrackTags() -> [TrackTagAssignment]
+    func saveTrackTags(_ tags: [TrackTagAssignment])
     var corruptionBackupURL: URL? { get }
 }
 
@@ -277,6 +300,8 @@ public extension LibraryStore {
     func saveSkippedChapters(_ marks: [SkippedChapterMark]) {}
     func loadTrackRatings() -> [TrackRating] { [] }
     func saveTrackRatings(_ ratings: [TrackRating]) {}
+    func loadTrackTags() -> [TrackTagAssignment] { [] }
+    func saveTrackTags(_ tags: [TrackTagAssignment]) {}
     var corruptionBackupURL: URL? { nil }
 }
 
@@ -298,6 +323,7 @@ public final class InMemoryLibraryStore: LibraryStore {
     private var showSilenceSettings: [ShowSilenceSkipping]
     private var showSkipIntervals: [ShowSkipInterval]
     private var trackRatings: [TrackRating]
+    private var trackTags: [TrackTagAssignment]
     public private(set) var saveCount = 0
 
     public init(
@@ -316,7 +342,8 @@ public final class InMemoryLibraryStore: LibraryStore {
         skippedChapters: [SkippedChapterMark] = [],
         showSilenceSettings: [ShowSilenceSkipping] = [],
         showSkipIntervals: [ShowSkipInterval] = [],
-        trackRatings: [TrackRating] = []
+        trackRatings: [TrackRating] = [],
+        trackTags: [TrackTagAssignment] = []
     ) {
         self.tracks = tracks
         self.sourceFolders = LibrarySourceFolders.deduplicated(sourceFolders)
@@ -334,6 +361,7 @@ public final class InMemoryLibraryStore: LibraryStore {
         self.showSilenceSettings = ShowSilenceSkippingLog.normalized(showSilenceSettings)
         self.showSkipIntervals = ShowSkipIntervalLog.normalized(showSkipIntervals)
         self.trackRatings = TrackRatingLog.normalized(trackRatings)
+        self.trackTags = TrackTagLog.normalized(trackTags)
     }
 
     public func loadLibrary() -> [AudioTrack] {
@@ -477,6 +505,15 @@ public final class InMemoryLibraryStore: LibraryStore {
 
     public func saveTrackRatings(_ ratings: [TrackRating]) {
         trackRatings = TrackRatingLog.normalized(ratings)
+        saveCount += 1
+    }
+
+    public func loadTrackTags() -> [TrackTagAssignment] {
+        trackTags
+    }
+
+    public func saveTrackTags(_ tags: [TrackTagAssignment]) {
+        trackTags = TrackTagLog.normalized(tags)
         saveCount += 1
     }
 }
@@ -722,6 +759,17 @@ extension FileLibraryStore {
     public func saveTrackRatings(_ ratings: [TrackRating]) {
         var snapshot = existingSnapshotForSaving()
         snapshot.trackRatings = TrackRatingLog.normalized(ratings)
+        writeSnapshot(snapshot)
+    }
+
+    public func loadTrackTags() -> [TrackTagAssignment] {
+        guard case .decoded(let snapshot) = readSnapshot() else { return [] }
+        return snapshot.trackTags
+    }
+
+    public func saveTrackTags(_ tags: [TrackTagAssignment]) {
+        var snapshot = existingSnapshotForSaving()
+        snapshot.trackTags = TrackTagLog.normalized(tags)
         writeSnapshot(snapshot)
     }
 }

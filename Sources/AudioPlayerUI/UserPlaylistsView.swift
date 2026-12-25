@@ -6,6 +6,7 @@ import AudioPlayerCore
 enum LibrarySidebarSelection: Hashable {
     case section(LibrarySection)
     case playlist(UUID)
+    case trackTag(String)
 }
 
 enum UserPlaylistNameEditorTarget: Identifiable, Equatable {
