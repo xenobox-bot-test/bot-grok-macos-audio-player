@@ -259,17 +259,36 @@ public enum EmbeddedChapterFileParser {
 
     static func decodeID3Text(_ bytes: [UInt8]) -> String? {
         guard let encoding = bytes.first else { return nil }
-        let payload = Array(bytes.dropFirst()).prefix { $0 != 0 || encoding == 1 || encoding == 2 }
+        let payload = Array(bytes.dropFirst())
+        let decoded: String?
         switch encoding {
         case 0:
-            return String(bytes: payload, encoding: .isoLatin1)
+            decoded = String(bytes: payload.prefix { $0 != 0 }, encoding: .isoLatin1)
         case 1:
-            return String(bytes: payload, encoding: .utf16)
+            decoded = String(bytes: utf16Units(payload, littleEndianBOM: [0xFF, 0xFE], bigEndianBOM: [0xFE, 0xFF]), encoding: .utf16)
         case 2:
-            return String(bytes: payload, encoding: .utf16BigEndian)
+            decoded = String(bytes: utf16Units(payload, littleEndianBOM: nil, bigEndianBOM: nil), encoding: .utf16BigEndian)
         default:
-            return String(bytes: payload, encoding: .utf8)
+            decoded = String(bytes: payload.prefix { $0 != 0 }, encoding: .utf8)
         }
+        guard let decoded else { return nil }
+        let scalars = decoded.unicodeScalars.drop { $0 == "\u{FEFF}" }.prefix { $0.value != 0 }
+        return String(String.UnicodeScalarView(scalars))
+    }
+
+    static func utf16Units(_ payload: [UInt8], littleEndianBOM: [UInt8]?, bigEndianBOM: [UInt8]?) -> [UInt8] {
+        var units = payload
+        if units.count % 2 == 1 { units.removeLast() }
+        var kept: [UInt8] = []
+        var index = 0
+        while index + 1 < units.count {
+            let unit = Array(units[index..<(index + 2)])
+            let isBOM = index == 0 && (unit == littleEndianBOM || unit == bigEndianBOM)
+            if unit == [0, 0], !isBOM { break }
+            kept.append(contentsOf: unit)
+            index += 2
+        }
+        return kept
     }
 
     static func decodeText(_ bytes: [UInt8]) -> String? {
