@@ -526,6 +526,7 @@ public struct SegmentLoopRangeIndicator: View {
                     .accessibilityIdentifier("clearSegmentLoopButton")
             }
             .padding(.horizontal, 4)
+        }
         if model.isChapterRepeatActive {
             HStack(spacing: 8) {
                 GeometryReader { geometry in
