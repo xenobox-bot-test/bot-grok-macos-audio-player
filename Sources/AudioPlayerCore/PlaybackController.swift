@@ -23,6 +23,7 @@ public final class PlaybackController {
     public private(set) var introSkipCount = 0
     public private(set) var outroSkipCount = 0
     private var introSkipArmed = false
+    private var outroSkipHeldForChosenPosition = false
     public var showTrimProvider: ((AudioTrack) -> ShowTrim?)?
 
     private let engine: any AudioEngine
@@ -85,10 +86,15 @@ public final class PlaybackController {
     @discardableResult
     public func skipOutroIfNeeded() -> Bool {
         guard stateMachine.isPlaying, engine.isLoaded, !segmentLoop.isActive else { return false }
+        guard !outroSkipHeldForChosenPosition else { return false }
         guard ShowTrimTiming.reachedOutro(currentTime: engine.currentTime, outroSeconds: outroSkipSeconds, introSeconds: introSkipSeconds, duration: engine.duration) else { return false }
         outroSkipCount += 1
         trackDidFinish()
         return true
+    }
+
+    private func isInsideOutro(_ time: TimeInterval) -> Bool {
+        ShowTrimTiming.reachedOutro(currentTime: time, outroSeconds: outroSkipSeconds, introSeconds: introSkipSeconds, duration: engine.duration)
     }
 
     public func setSilenceSkipping(enabled: Bool) {
@@ -345,6 +351,7 @@ public final class PlaybackController {
         case .paused, .playing, .stopped:
             engine.currentTime = PlaybackTime.clamped(time, duration: engine.duration)
             introSkipArmed = false
+            outroSkipHeldForChosenPosition = isInsideOutro(engine.currentTime)
             saveCurrentPosition()
             return true
         case .idle, .loading, .failed:
@@ -524,6 +531,7 @@ public final class PlaybackController {
         }
         loadedTrackID = track.id
         introSkipArmed = true
+        outroSkipHeldForChosenPosition = false
         if let showTrimProvider {
             let trim = showTrimProvider(track)
             setShowTrim(introSeconds: trim?.introSeconds ?? 0, outroSeconds: trim?.outroSeconds ?? 0)
@@ -540,6 +548,7 @@ public final class PlaybackController {
             if !ShowTrimTiming.startsAtBeginning(engine.currentTime) {
                 introSkipArmed = false
             }
+            outroSkipHeldForChosenPosition = isInsideOutro(engine.currentTime)
         }
         analyzeSilence(for: track)
         return true
