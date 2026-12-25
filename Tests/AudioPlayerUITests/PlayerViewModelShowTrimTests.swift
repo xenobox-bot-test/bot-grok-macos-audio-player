@@ -137,7 +137,7 @@ final class PlayerViewModelShowTrimTests: XCTestCase {
         model.controller.setRepeatMode(.all)
         model.playFromLibrary(trackID: techOne.id)
         model.setOutroSkipForCurrentShow(60)
-        model.seek(to: 540)
+        engine.currentTime = 540
         model.refreshPlaybackProgress(elapsed: 0.25)
         XCTAssertEqual(model.controller.outroSkipCount, 1)
         XCTAssertEqual(model.currentTrack?.id, techTwo.id)
