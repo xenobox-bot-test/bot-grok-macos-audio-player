@@ -53,11 +53,11 @@ public final class PlayerViewModel: ObservableObject {
     @Published public private(set) var listeningHistory: [ListeningHistoryEntry] = []
     @Published public private(set) var listeningStatuses: [ListeningStatusRecord] = []
     @Published public var listeningStatusFilter: ListeningStatusFilter = .all
-    @Published public private(set) var backwardSkipSeconds = SkipInterval.defaultSeconds
+    @Published public internal(set) var backwardSkipSeconds = SkipInterval.defaultSeconds
     @Published public internal(set) var shortcutAssignments: [PlaybackShortcutAction: PlaybackShortcutAssignment] = [:]
     @Published public var isShortcutListPresented = false
     @Published public var shortcutSearchText = ""
-    @Published public private(set) var forwardSkipSeconds = SkipInterval.defaultSeconds
+    @Published public internal(set) var forwardSkipSeconds = SkipInterval.defaultSeconds
     public var currentDate: () -> Date = { Date() }
     private var activeListeningTrackID: UUID?
     private var listeningSessionStopCount = 0
