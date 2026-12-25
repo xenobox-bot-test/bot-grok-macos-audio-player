@@ -211,6 +211,7 @@ public struct PlayerControlBar: View {
                     }
                 }
                 .frame(width: 90)
+                ShowSpeedMenu(model: model)
                 VolumeControl(model: model)
                 Menu {
                     SkipIntervalMenuContent(model: model, direction: .backward)
@@ -840,5 +841,60 @@ public struct SkipIntervalButtonLabel: View {
                     .offset(y: 1)
             }
         }
+    }
+}
+
+public struct ShowSpeedMenu: View {
+    @ObservedObject var model: PlayerViewModel
+
+    public init(model: PlayerViewModel) {
+        self.model = model
+    }
+
+    public var body: some View {
+        Menu {
+            if model.currentShowName != nil {
+                Button(model.rememberSpeedForCurrentShowTitle) {
+                    model.rememberCurrentSpeedForCurrentShow()
+                }
+                .disabled(!model.canRememberSpeedForCurrentShow)
+                Button(model.clearSpeedForCurrentShowTitle) {
+                    model.clearSpeedForCurrentShow()
+                }
+                .disabled(!model.currentShowHasRememberedSpeed)
+            } else {
+                Text("Play a track with an album or artist to remember its speed")
+            }
+            if let status = model.showSpeedStatusText {
+                Divider()
+                Text(status)
+            }
+            Divider()
+            Text(model.defaultPlaybackRateLabel)
+            if !model.showPlaybackSpeeds.isEmpty {
+                Divider()
+                Menu("Remembered shows") {
+                    ForEach(model.showPlaybackSpeeds) { entry in
+                        Button("Forget \(entry.showName) (\(TimeFormatting.rateLabel(PlaybackRate(entry.rate))))") {
+                            model.clearSpeed(forShowKey: entry.showKey)
+                        }
+                    }
+                    Divider()
+                    Button("Forget all show speeds") {
+                        model.clearAllShowSpeeds()
+                    }
+                }
+            }
+        } label: {
+            if let badge = model.showSpeedBadgeText {
+                Label(badge, systemImage: "speedometer")
+            } else {
+                Image(systemName: "speedometer")
+            }
+        }
+        .menuIndicator(model.showSpeedBadgeText == nil ? .hidden : .visible)
+        .fixedSize()
+        .help("Remember playback speed for this show")
+        .accessibilityIdentifier("showSpeedMenu")
     }
 }

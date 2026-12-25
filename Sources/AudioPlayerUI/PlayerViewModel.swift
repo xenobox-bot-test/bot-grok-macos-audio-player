@@ -32,6 +32,10 @@ public final class PlayerViewModel: ObservableObject {
     private var listeningSessionStopCount = 0
     private var observedFinishedPlaybackCount = 0
     private var trackIDsWithDiscardedResumePosition: Set<UUID> = []
+    @Published public private(set) var showPlaybackSpeeds: [ShowPlaybackSpeed] = []
+    @Published public private(set) var defaultPlaybackRate = PlaybackRate.normal
+    private var speedAppliedForTrackID: UUID?
+    private var hasAppliedSpeedForCurrentTrack = false
 
     public init(
         library: [AudioTrack] = [],
@@ -63,8 +67,12 @@ public final class PlayerViewModel: ObservableObject {
         if let storedStatuses = libraryStore?.loadListeningStatuses() {
             self.listeningStatuses = ListeningStatusLog.normalized(storedStatuses)
         }
+        if let storedShowSpeeds = libraryStore?.loadShowPlaybackSpeeds() {
+            self.showPlaybackSpeeds = ShowPlaybackSpeedLog.normalized(storedShowSpeeds)
+        }
         if let storedPreferences = preferencesStore?.loadPreferences() {
             controller.setRate(storedPreferences.rate)
+            defaultPlaybackRate = PlaybackRate(storedPreferences.rate)
             controller.setSilenceSkipping(enabled: storedPreferences.silenceSkippingEnabled)
             controller.silenceSettings.thresholdDBFS = storedPreferences.silenceThresholdDBFS
             lastCustomSleepMinutes = storedPreferences.lastCustomSleepMinutes
@@ -78,7 +86,10 @@ public final class PlayerViewModel: ObservableObject {
             controller.setMuted(storedPreferences.isMuted)
             controller.setRepeatMode(storedPreferences.repeatMode)
             controller.setShuffleEnabled(storedPreferences.shuffleEnabled)
+        } else {
+            defaultPlaybackRate = controller.rate
         }
+        applyRememberedShowSpeedIfTrackChanged()
     }
 
     public var lastCustomSleepMinutesText: String {
@@ -288,6 +299,8 @@ public final class PlayerViewModel: ObservableObject {
         favoriteTrackIDs = FavoriteTrackIDs.deduplicated(libraryStore.loadFavoriteTrackIDs())
         listeningHistory = ListeningHistory.normalized(libraryStore.loadListeningHistory())
         listeningStatuses = ListeningStatusLog.normalized(libraryStore.loadListeningStatuses())
+        showPlaybackSpeeds = ShowPlaybackSpeedLog.normalized(libraryStore.loadShowPlaybackSpeeds())
+        hasAppliedSpeedForCurrentTrack = false
         touch()
         return true
     }
@@ -461,8 +474,127 @@ public final class PlayerViewModel: ObservableObject {
 
     public func setRate(_ value: Float) {
         controller.setRate(value)
+        if rememberedShowSpeedForCurrentTrack == nil {
+            defaultPlaybackRate = controller.rate
+        }
         persistPlaybackPreferences()
         touch()
+    }
+
+    public var currentShowName: String? {
+        currentTrack.flatMap(ShowIdentity.name(for:))
+    }
+
+    public var currentShowKey: String? {
+        currentTrack.flatMap(ShowIdentity.key(for:))
+    }
+
+    public var rememberedShowSpeedForCurrentTrack: PlaybackRate? {
+        guard let key = currentShowKey else { return nil }
+        return ShowPlaybackSpeedLog.rate(forShowKey: key, in: showPlaybackSpeeds)
+    }
+
+    public var currentShowHasRememberedSpeed: Bool {
+        rememberedShowSpeedForCurrentTrack != nil
+    }
+
+    public var canRememberSpeedForCurrentShow: Bool {
+        guard currentShowKey != nil else { return false }
+        return rememberedShowSpeedForCurrentTrack != controller.rate
+    }
+
+    public var rememberSpeedForCurrentShowTitle: String {
+        guard let name = currentShowName else { return "Remember speed for this show" }
+        return "Remember \(TimeFormatting.rateLabel(controller.rate)) for \(name)"
+    }
+
+    public var clearSpeedForCurrentShowTitle: String {
+        guard let name = currentShowName else { return "Use default speed for this show" }
+        return "Use default speed for \(name)"
+    }
+
+    public var showSpeedBadgeText: String? {
+        guard let remembered = rememberedShowSpeedForCurrentTrack else { return nil }
+        return "Show \(TimeFormatting.rateLabel(remembered))"
+    }
+
+    public var showSpeedStatusText: String? {
+        guard let name = currentShowName, let remembered = rememberedShowSpeedForCurrentTrack else { return nil }
+        if remembered == controller.rate {
+            return "\(name) plays at \(TimeFormatting.rateLabel(remembered))"
+        }
+        return "\(name) remembers \(TimeFormatting.rateLabel(remembered))"
+    }
+
+    public var defaultPlaybackRateLabel: String {
+        "Default speed \(TimeFormatting.rateLabel(defaultPlaybackRate))"
+    }
+
+    public func rememberedSpeed(for track: AudioTrack) -> PlaybackRate? {
+        guard let key = ShowIdentity.key(for: track) else { return nil }
+        return ShowPlaybackSpeedLog.rate(forShowKey: key, in: showPlaybackSpeeds)
+    }
+
+    @discardableResult
+    public func rememberCurrentSpeedForCurrentShow() -> Bool {
+        guard let track = currentTrack,
+              let key = ShowIdentity.key(for: track),
+              let name = ShowIdentity.name(for: track) else { return false }
+        let updated = ShowPlaybackSpeedLog.setting(controller.rate, showKey: key, showName: name, in: showPlaybackSpeeds)
+        guard updated != showPlaybackSpeeds else { return false }
+        showPlaybackSpeeds = updated
+        persistShowPlaybackSpeeds()
+        touch()
+        return true
+    }
+
+    @discardableResult
+    public func clearSpeedForCurrentShow() -> Bool {
+        guard let key = currentShowKey, currentShowHasRememberedSpeed else { return false }
+        showPlaybackSpeeds = ShowPlaybackSpeedLog.removing(showKey: key, in: showPlaybackSpeeds)
+        persistShowPlaybackSpeeds()
+        applySpeedForCurrentTrack()
+        touch()
+        return true
+    }
+
+    @discardableResult
+    public func clearSpeed(forShowKey key: String) -> Bool {
+        let updated = ShowPlaybackSpeedLog.removing(showKey: key, in: showPlaybackSpeeds)
+        guard updated != showPlaybackSpeeds else { return false }
+        showPlaybackSpeeds = updated
+        persistShowPlaybackSpeeds()
+        applySpeedForCurrentTrack()
+        touch()
+        return true
+    }
+
+    @discardableResult
+    public func clearAllShowSpeeds() -> Bool {
+        guard !showPlaybackSpeeds.isEmpty else { return false }
+        showPlaybackSpeeds = []
+        persistShowPlaybackSpeeds()
+        applySpeedForCurrentTrack()
+        touch()
+        return true
+    }
+
+    private func persistShowPlaybackSpeeds() {
+        libraryStore?.saveShowPlaybackSpeeds(showPlaybackSpeeds)
+    }
+
+    private func applyRememberedShowSpeedIfTrackChanged() {
+        let id = controller.currentTrack?.id
+        guard !hasAppliedSpeedForCurrentTrack || id != speedAppliedForTrackID else { return }
+        hasAppliedSpeedForCurrentTrack = true
+        speedAppliedForTrackID = id
+        applySpeedForCurrentTrack()
+    }
+
+    private func applySpeedForCurrentTrack() {
+        let target = rememberedShowSpeedForCurrentTrack ?? defaultPlaybackRate
+        guard controller.rate != target else { return }
+        controller.setRate(target.value)
     }
 
     public var volume: Float { controller.volume }
@@ -780,7 +912,7 @@ public final class PlayerViewModel: ObservableObject {
 
     public var playbackPreferences: PlaybackPreferences {
         PlaybackPreferences(
-            rate: controller.rate.value,
+            rate: defaultPlaybackRate.value,
             silenceSkippingEnabled: controller.isSilenceSkippingEnabled,
             silenceThresholdDBFS: controller.silenceSettings.thresholdDBFS,
             lastCustomSleepMinutes: lastCustomSleepMinutes,
@@ -2352,6 +2484,7 @@ public final class PlayerViewModel: ObservableObject {
     }
 
     private func touch() {
+        applyRememberedShowSpeedIfTrackChanged()
         recordListeningStartIfNeeded()
         recordFinishedTracksIfNeeded()
         dropDiscardedResumePositions()
