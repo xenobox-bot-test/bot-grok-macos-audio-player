@@ -1,0 +1,54 @@
+name: Stress
+
+on: pull_request
+
+jobs:
+  build-and-test:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test project
+        run: |
+          set -euo pipefail
+          swift build
+          swift test
+
+  cache-roundtrip:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore stress cache marker
+        id: restore
+        uses: actions/cache/restore@v4
+        with:
+          path: .stress-cache
+          key: stress-cache-marker-r443
+      - name: Check or write stress cache marker
+        run: |
+          set -euo pipefail
+          if [ "${{ steps.restore.outputs.cache-hit }}" = "true" ]; then
+            test "$(cat .stress-cache/marker.txt)" = "stress-cache-marker-r443"
+            echo "STRESS_CACHE_HIT_VERIFIED"
+          else
+            mkdir -p .stress-cache
+            echo "stress-cache-marker-r443" > .stress-cache/marker.txt
+            echo "STRESS_CACHE_MISS_WROTE_MARKER"
+          fi
+      - name: Save stress cache marker
+        if: steps.restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .stress-cache
+          key: stress-cache-marker-r443
+
+  intentional-failure:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Intentional stress failure
+        run: |
+          echo "INTENTIONAL_STRESS_FAILURE_MARKER"
+          exit 1
