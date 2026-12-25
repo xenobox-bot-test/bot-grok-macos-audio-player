@@ -17,6 +17,7 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
     public var shuffleEnabled: Bool
     public var resumeRewindSeconds: Int
     public var shortcutAssignments: [String: PlaybackShortcutAssignment]
+    public var librarySortOrder: String
 
     public init(
         rate: Float = 1.0,
@@ -32,7 +33,8 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         repeatMode: RepeatMode = .off,
         shuffleEnabled: Bool = false,
         resumeRewindSeconds: Int = ResumeRewind.off,
-        shortcutAssignments: [String: PlaybackShortcutAssignment] = [:]
+        shortcutAssignments: [String: PlaybackShortcutAssignment] = [:],
+        librarySortOrder: String = LibrarySortOrder.libraryOrder.rawValue
     ) {
         self.rate = PlaybackRate(rate).value
         self.silenceSkippingEnabled = silenceSkippingEnabled
@@ -48,6 +50,7 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         self.shuffleEnabled = shuffleEnabled
         self.resumeRewindSeconds = ResumeRewind.normalized(resumeRewindSeconds)
         self.shortcutAssignments = PlaybackShortcutMap.storage(PlaybackShortcutMap.normalized(shortcutAssignments))
+        self.librarySortOrder = LibrarySortOrder.stored(librarySortOrder).rawValue
     }
 
     public static func normalizedConsecutiveFailureLimit(_ limit: Int) -> Int {
@@ -74,6 +77,7 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         case shuffleEnabled
         case resumeRewindSeconds
         case shortcutAssignments
+        case librarySortOrder
     }
 
     public init(from decoder: Decoder) throws {
@@ -92,6 +96,7 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         let shuffleEnabled = (try? container.decodeIfPresent(Bool.self, forKey: .shuffleEnabled)) ?? false
         let resumeRewindSeconds = (try? container.decodeIfPresent(Int.self, forKey: .resumeRewindSeconds)) ?? ResumeRewind.off
         let shortcutAssignments = (try? container.decodeIfPresent(LenientShortcutAssignments.self, forKey: .shortcutAssignments))?.assignments ?? [:]
+        let librarySortOrder = (try? container.decodeIfPresent(String.self, forKey: .librarySortOrder)) ?? LibrarySortOrder.libraryOrder.rawValue
         self.init(
             rate: rate,
             silenceSkippingEnabled: silenceSkippingEnabled,
@@ -106,7 +111,8 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
             repeatMode: repeatMode,
             shuffleEnabled: shuffleEnabled,
             resumeRewindSeconds: resumeRewindSeconds,
-            shortcutAssignments: shortcutAssignments
+            shortcutAssignments: shortcutAssignments,
+            librarySortOrder: librarySortOrder
         )
     }
 
@@ -127,6 +133,9 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         try container.encode(resumeRewindSeconds, forKey: .resumeRewindSeconds)
         if !shortcutAssignments.isEmpty {
             try container.encode(shortcutAssignments, forKey: .shortcutAssignments)
+        }
+        if librarySortOrder != LibrarySortOrder.libraryOrder.rawValue {
+            try container.encode(librarySortOrder, forKey: .librarySortOrder)
         }
     }
 }
