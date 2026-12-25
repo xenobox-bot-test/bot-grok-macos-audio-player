@@ -1,0 +1,49 @@
+name: Stress
+
+on: pull_request
+
+jobs:
+  build-and-test:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test project
+        run: |
+          set -euo pipefail
+          swift build
+          swift test
+
+  cache-save-restore:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare cache payload
+        run: |
+          mkdir -p .stress-cache
+          if [ ! -f .stress-cache/payload.txt ]; then
+            echo "stress-cache-payload-v1" > .stress-cache/payload.txt
+          fi
+      - name: Restore or save stress cache
+        id: stress-cache
+        uses: actions/cache@v4
+        with:
+          path: .stress-cache
+          key: stress-cache-macos-audio-player-v1
+      - name: Verify cached payload
+        run: |
+          echo "cache-hit=${{ steps.stress-cache.outputs.cache-hit }}"
+          test -f .stress-cache/payload.txt
+          grep -q "stress-cache-payload-v1" .stress-cache/payload.txt
+          cat .stress-cache/payload.txt
+
+  intentional-failure:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Intentional stress failure
+        run: |
+          echo "INTENTIONAL_STRESS_FAILURE_MARKER"
+          exit 1
