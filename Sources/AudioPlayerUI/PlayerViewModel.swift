@@ -80,6 +80,7 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var defaultForwardSkipSeconds = SkipInterval.defaultSeconds
     var skipIntervalsAppliedForTrackID: UUID?
     var hasAppliedSkipIntervalsForCurrentTrack = false
+    var hasAppliedSkipIntervalsOnce = false
     var defaultBackwardSkipBeforeCurrentTrackChanges = SkipInterval.defaultSeconds
     var defaultForwardSkipBeforeCurrentTrackChanges = SkipInterval.defaultSeconds
     private var currentTrackHasManualRateChange = false

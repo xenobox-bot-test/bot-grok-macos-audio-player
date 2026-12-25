@@ -129,10 +129,14 @@ extension PlayerViewModel {
     func applyRememberedShowSkipIntervalsIfTrackChanged() {
         let id = controller.currentTrack?.id
         guard !hasAppliedSkipIntervalsForCurrentTrack || id != skipIntervalsAppliedForTrackID else { return }
+        let reloadsSameTrack = hasAppliedSkipIntervalsOnce && id == skipIntervalsAppliedForTrackID
         hasAppliedSkipIntervalsForCurrentTrack = true
         skipIntervalsAppliedForTrackID = id
-        defaultBackwardSkipBeforeCurrentTrackChanges = defaultBackwardSkipSeconds
-        defaultForwardSkipBeforeCurrentTrackChanges = defaultForwardSkipSeconds
+        hasAppliedSkipIntervalsOnce = true
+        if !reloadsSameTrack {
+            defaultBackwardSkipBeforeCurrentTrackChanges = defaultBackwardSkipSeconds
+            defaultForwardSkipBeforeCurrentTrackChanges = defaultForwardSkipSeconds
+        }
         applySkipIntervalsForCurrentTrack()
     }
 
