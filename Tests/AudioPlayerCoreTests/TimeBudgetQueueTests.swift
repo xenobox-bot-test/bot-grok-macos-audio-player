@@ -1,6 +1,7 @@
 import XCTest
 @testable import AudioPlayerCore
 
+@MainActor
 final class TimeBudgetQueueTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_700_000_000)
 

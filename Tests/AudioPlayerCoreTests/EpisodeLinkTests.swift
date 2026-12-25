@@ -1,6 +1,7 @@
 import XCTest
 @testable import AudioPlayerCore
 
+@MainActor
 final class EpisodeLinkTests: XCTestCase {
     private let trackA = UUID()
     private let trackB = UUID()
