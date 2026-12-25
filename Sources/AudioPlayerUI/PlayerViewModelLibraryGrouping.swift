@@ -55,6 +55,7 @@ extension PlayerViewModel {
         return !query.isEmpty
             || listeningStatusFilter != .all
             || showsOnlyTracksWithNotes
+            || libraryDurationFilter.isActive
             || isFailedTrackFilterActive
     }
 

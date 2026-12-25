@@ -129,6 +129,25 @@ public struct LibraryTrackListView: View {
                 Toggle(model.episodeNotesFilterTitle, isOn: $model.showsOnlyTracksWithNotes)
                     .toggleStyle(.button)
                     .accessibilityIdentifier("episodeNotesFilterToggle")
+                Menu(model.libraryDurationFilterMenuTitle) {
+                    ForEach(LibraryDurationFilter.allCases) { filter in
+                        Button {
+                            model.setLibraryDurationFilter(filter)
+                        } label: {
+                            if model.libraryDurationFilter == filter {
+                                Label(model.libraryDurationFilterOptionTitle(filter), systemImage: "checkmark")
+                            } else {
+                                Text(model.libraryDurationFilterOptionTitle(filter))
+                            }
+                        }
+                    }
+                    Divider()
+                    Button("Show Any Length") { model.resetLibraryDurationFilter() }
+                        .disabled(!model.isLibraryDurationFilterActive)
+                }
+                .fixedSize()
+                .help("Shows only tracks whose length falls in the chosen range")
+                .accessibilityIdentifier("libraryDurationFilterMenu")
                 Menu(model.librarySortMenuTitle) {
                     ForEach(LibrarySortOrder.allCases) { order in
                         Button {

@@ -19,6 +19,7 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
     public var shortcutAssignments: [String: PlaybackShortcutAssignment]
     public var librarySortOrder: String
     public var groupsLibraryByShow: Bool
+    public var libraryDurationFilter: String
 
     public init(
         rate: Float = 1.0,
@@ -36,7 +37,8 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         resumeRewindSeconds: Int = ResumeRewind.off,
         shortcutAssignments: [String: PlaybackShortcutAssignment] = [:],
         librarySortOrder: String = LibrarySortOrder.libraryOrder.rawValue,
-        groupsLibraryByShow: Bool = false
+        groupsLibraryByShow: Bool = false,
+        libraryDurationFilter: String = LibraryDurationFilter.anyLength.rawValue
     ) {
         self.rate = PlaybackRate(rate).value
         self.silenceSkippingEnabled = silenceSkippingEnabled
@@ -54,6 +56,7 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         self.shortcutAssignments = PlaybackShortcutMap.storage(PlaybackShortcutMap.normalized(shortcutAssignments))
         self.librarySortOrder = LibrarySortOrder.stored(librarySortOrder).rawValue
         self.groupsLibraryByShow = groupsLibraryByShow
+        self.libraryDurationFilter = LibraryDurationFilter.stored(libraryDurationFilter).rawValue
     }
 
     public static func normalizedConsecutiveFailureLimit(_ limit: Int) -> Int {
@@ -82,6 +85,7 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         case shortcutAssignments
         case librarySortOrder
         case groupsLibraryByShow
+        case libraryDurationFilter
     }
 
     public init(from decoder: Decoder) throws {
@@ -102,6 +106,7 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         let shortcutAssignments = (try? container.decodeIfPresent(LenientShortcutAssignments.self, forKey: .shortcutAssignments))?.assignments ?? [:]
         let librarySortOrder = (try? container.decodeIfPresent(String.self, forKey: .librarySortOrder)) ?? LibrarySortOrder.libraryOrder.rawValue
         let groupsLibraryByShow = (try? container.decodeIfPresent(Bool.self, forKey: .groupsLibraryByShow)) ?? false
+        let libraryDurationFilter = (try? container.decodeIfPresent(String.self, forKey: .libraryDurationFilter)) ?? LibraryDurationFilter.anyLength.rawValue
         self.init(
             rate: rate,
             silenceSkippingEnabled: silenceSkippingEnabled,
@@ -118,7 +123,8 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
             resumeRewindSeconds: resumeRewindSeconds,
             shortcutAssignments: shortcutAssignments,
             librarySortOrder: librarySortOrder,
-            groupsLibraryByShow: groupsLibraryByShow
+            groupsLibraryByShow: groupsLibraryByShow,
+            libraryDurationFilter: libraryDurationFilter
         )
     }
 
@@ -145,6 +151,9 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         }
         if groupsLibraryByShow {
             try container.encode(groupsLibraryByShow, forKey: .groupsLibraryByShow)
+        }
+        if libraryDurationFilter != LibraryDurationFilter.anyLength.rawValue {
+            try container.encode(libraryDurationFilter, forKey: .libraryDurationFilter)
         }
     }
 }
