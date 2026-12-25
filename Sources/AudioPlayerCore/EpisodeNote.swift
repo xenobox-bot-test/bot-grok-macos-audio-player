@@ -55,14 +55,13 @@ public struct EpisodeNote: Codable, Equatable, Sendable, Identifiable {
         value
             .replacingOccurrences(of: "​", with: "")
             .trimmingCharacters(in: .whitespacesAndNewlines)
-            .precomposedStringWithCanonicalMapping
-            .lowercased()
+            .folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
     }
 }
 
 public enum EpisodeNoteTimestamp {
     public static func stamp(for time: TimeInterval) -> String {
-        "[(clock(time))]"
+        "[" + clock(time) + "]"
     }
 
     public static func clock(_ time: TimeInterval) -> String {

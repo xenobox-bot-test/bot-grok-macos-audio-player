@@ -208,6 +208,9 @@ final class PlayerViewModelEpisodeNoteTests: XCTestCase {
         model.setEpisodeNote("gone soon", for: songThree.id)
         model.setEpisodeNote("stays", for: episodeOne.id)
         XCTAssertTrue(model.removeFromLibrary(trackID: songThree.id))
+        XCTAssertTrue(model.hasEpisodeNote(for: songThree.id))
+        XCTAssertTrue(model.removeFromQueue(trackID: songThree.id))
+        XCTAssertFalse(model.hasEpisodeNote(for: songThree.id))
         XCTAssertEqual(store.loadEpisodeNotes().map(\.trackID), [episodeOne.id])
     }
 
