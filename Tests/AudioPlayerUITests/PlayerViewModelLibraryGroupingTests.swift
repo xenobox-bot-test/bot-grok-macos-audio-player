@@ -257,4 +257,65 @@ final class PlayerViewModelLibraryGroupingTests: XCTestCase {
         model.collapseOrExpandAllShowGroups()
         XCTAssertEqual(model.queue.map(\.id), before)
     }
+
+    func testSearchShowsTracksInsideACollapsedShowAndRestoresTheCollapseAfterwards() {
+        model.setLibraryGroupingByShow(true)
+        let morningID = model.visibleShowGroups[1].id
+        model.toggleShowGroupCollapsed(morningID)
+        XCTAssertTrue(model.isShowGroupCollapsed(morningID))
+        model.searchText = "Morning Two"
+        XCTAssertEqual(groupTitles, ["Morning Show"])
+        XCTAssertTrue(model.isShowGroupCollapseSuspended)
+        XCTAssertFalse(model.isShowGroupCollapsed(morningID))
+        model.searchText = ""
+        XCTAssertFalse(model.isShowGroupCollapseSuspended)
+        XCTAssertTrue(model.isShowGroupCollapsed(morningID))
+    }
+
+    func testWhitespaceOnlySearchKeepsCollapsedShowsCollapsed() {
+        model.setLibraryGroupingByShow(true)
+        let morningID = model.visibleShowGroups[1].id
+        model.toggleShowGroupCollapsed(morningID)
+        model.searchText = "   "
+        XCTAssertFalse(model.isShowGroupCollapseSuspended)
+        XCTAssertTrue(model.isShowGroupCollapsed(morningID))
+    }
+
+    func testListeningStatusFilterShowsTracksInsideCollapsedShows() {
+        model.setLibraryGroupingByShow(true)
+        model.collapseOrExpandAllShowGroups()
+        XCTAssertEqual(model.collapsedShowGroupCount, 4)
+        model.markPlayed(trackID: morningOne.id)
+        model.listeningStatusFilter = .played
+        XCTAssertEqual(groupTitles, ["Morning Show"])
+        XCTAssertFalse(model.isShowGroupCollapsed(model.visibleShowGroups[0].id))
+        model.listeningStatusFilter = .all
+        XCTAssertEqual(model.collapsedShowGroupCount, 4)
+    }
+
+    func testNotesOnlyFilterShowsTracksInsideCollapsedShows() {
+        model.setLibraryGroupingByShow(true)
+        let morningID = model.visibleShowGroups[1].id
+        model.toggleShowGroupCollapsed(morningID)
+        model.showsOnlyTracksWithNotes = true
+        XCTAssertTrue(model.isShowGroupCollapseSuspended)
+        XCTAssertFalse(model.isShowGroupCollapsed(morningID))
+        model.showsOnlyTracksWithNotes = false
+        XCTAssertTrue(model.isShowGroupCollapsed(morningID))
+    }
+
+    func testCollapseControlsDoNotChangeStoredCollapsesWhileSearchIsActive() {
+        model.setLibraryGroupingByShow(true)
+        let morningID = model.visibleShowGroups[1].id
+        model.toggleShowGroupCollapsed(morningID)
+        model.searchText = "One"
+        XCTAssertGreaterThan(model.visibleShowGroups.count, 1)
+        XCTAssertFalse(model.canCollapseOrExpandAllShowGroups)
+        model.collapseOrExpandAllShowGroups()
+        model.toggleShowGroupCollapsed(morningID)
+        model.searchText = ""
+        XCTAssertEqual(model.collapsedShowGroupCount, 1)
+        XCTAssertTrue(model.isShowGroupCollapsed(morningID))
+        XCTAssertTrue(model.canCollapseOrExpandAllShowGroups)
+    }
 }
