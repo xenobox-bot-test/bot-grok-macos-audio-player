@@ -1,0 +1,51 @@
+name: Stress
+
+on: pull_request
+
+jobs:
+  build-and-test:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test project
+        run: |
+          set -euo pipefail
+          swift build
+          swift test
+
+  cache-roundtrip:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare stress cache payload
+        run: |
+          set -euo pipefail
+          mkdir -p .stress-cache
+          printf 'stress payload %s attempt %s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > .stress-cache/payload.txt
+          ls -la .stress-cache
+      - name: Restore and save stress cache
+        id: stress-cache
+        uses: actions/cache@v4
+        with:
+          path: .stress-cache
+          key: stress-cache-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            stress-cache-
+      - name: Report stress cache result
+        run: |
+          echo "cache-hit=${{ steps.stress-cache.outputs.cache-hit }}"
+          echo "cache-primary-key=${{ steps.stress-cache.outputs.cache-primary-key }}"
+          echo "cache-matched-key=${{ steps.stress-cache.outputs.cache-matched-key }}"
+          cat .stress-cache/payload.txt || true
+
+  intentional-failure:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Intentional failure for log check
+        run: |
+          echo "INTENTIONAL_FAILURE_MARKER: this job fails on purpose for the runner stress check"
+          exit 1
