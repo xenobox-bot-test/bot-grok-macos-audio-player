@@ -2500,3 +2500,1276 @@ public final class PlayerViewModel: ObservableObject {
     private func csvField(_ value: String) -> String {
         if value.contains(",") || value.contains("\"") || value.contains("\n") || value.contains("\r") {
             return "\"" + value.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+        }
+        return value
+    }
+
+    public func clearErrorHistory() {
+        controller.clearErrorHistory()
+        errorHistorySaveFailed = false
+        errorHistorySaveStatusText = nil
+        errorHistoryCopyStatusText = nil
+        showsNewestErrorHistoryFirst = false
+        touch()
+    }
+
+    public var canRemoveAllFailedTracksFromBanner: Bool {
+        isShowingErrorBanner && presentFailedTrackCount > 0
+    }
+
+    @discardableResult
+    public func removeAllFailedTracksFromBanner() -> Int {
+        guard canRemoveAllFailedTracksFromBanner else { return 0 }
+        return removeAllFailedTracks()
+    }
+
+    public var canRetryAllFailedTracksFromBanner: Bool {
+        isShowingErrorBanner && presentFailedTrackCount > 0
+    }
+
+    @discardableResult
+    public func retryAllFailedTracksFromBanner() -> Int {
+        guard canRetryAllFailedTracksFromBanner else { return 0 }
+        return retryAllFailedTracks()
+    }
+
+    public var canClearAllFailedMarksFromBanner: Bool {
+        isShowingErrorBanner && failedTrackCount > 0
+    }
+
+    @discardableResult
+    public func clearAllFailedMarksFromBanner() -> Int {
+        guard canClearAllFailedMarksFromBanner else { return 0 }
+        return clearAllFailedMarks()
+    }
+
+    public var canClearAllFailedMarks: Bool {
+        failedTrackCount > 0
+    }
+
+    @discardableResult
+    public func clearAllFailedMarks() -> Int {
+        guard canClearAllFailedMarks else { return 0 }
+        let cleared = controller.clearFailedErrorHistory()
+        if cleared > 0 {
+            errorHistoryCopyStatusText = nil
+            errorHistorySaveStatusText = nil
+        }
+        touch()
+        return cleared
+    }
+
+    @discardableResult
+    public func clearFailedMark(id: UUID) -> Bool {
+        guard isFailedTrack(id) else { return false }
+        let cleared = controller.clearErrorHistory(for: id)
+        if cleared {
+            errorHistoryCopyStatusText = nil
+            errorHistorySaveStatusText = nil
+        }
+        touch()
+        return cleared
+    }
+
+    public func isFailedTrack(_ trackID: UUID) -> Bool {
+        guard let record = controller.errorHistory.last(where: { $0.trackID == trackID }) else { return false }
+        return record.result != .retriedSuccessfully
+    }
+
+    public func failedTrackKind(for trackID: UUID) -> PlaybackErrorKind? {
+        guard isFailedTrack(trackID) else { return nil }
+        return controller.errorHistory.last(where: { $0.trackID == trackID })?.kind
+    }
+
+    public func matchesFailedTrackFilter(_ trackID: UUID) -> Bool {
+        guard failedTrackFilter != .all else { return true }
+        guard let kind = failedTrackKind(for: trackID) else { return false }
+        return failedTrackFilter.matches(kind)
+    }
+
+    public func failedTrackReason(for trackID: UUID) -> String? {
+        guard isFailedTrack(trackID) else { return nil }
+        guard let record = controller.errorHistory.last(where: { $0.trackID == trackID }) else { return nil }
+        return record.kind.displayName
+    }
+
+    public var failedTrackCount: Int {
+        Set(controller.errorHistory.map(\.trackID)).filter(isFailedTrack).count
+    }
+
+    public var presentFailedTrackCount: Int {
+        Set(library.map(\.id) + controller.queue.map(\.id)).filter(isFailedTrack).count
+    }
+
+    public var failedSectionTitle: String {
+        let count = presentFailedTrackCount
+        return count == 0 ? LibrarySection.failed.title : "Failed (\(count))"
+    }
+
+    public var automaticallySkipsFailedTracks: Bool {
+        controller.errorRecoveryPolicy.automaticallySkipsToNextPlayableTrack
+    }
+
+    public var errorRecoveryPolicyMenuTitle: String {
+        automaticallySkipsFailedTracks ? "Skip failed tracks" : "Stop on failed track"
+    }
+
+    public func setAutomaticallySkipsFailedTracks(_ enabled: Bool) {
+        setErrorRecoveryPolicy(
+            ErrorRecoveryPolicy(
+                automaticallySkipsToNextPlayableTrack: enabled,
+                consecutiveFailureLimit: controller.errorRecoveryPolicy.consecutiveFailureLimit
+            )
+        )
+    }
+
+    public var consecutiveFailureLimit: Int {
+        controller.errorRecoveryPolicy.consecutiveFailureLimit
+    }
+
+    public static let consecutiveFailureLimitOptions = [1, 2, 3, 5, 10]
+
+    public var consecutiveFailureLimitMenuOptions: [Int] {
+        var options = Self.consecutiveFailureLimitOptions
+        if !options.contains(consecutiveFailureLimit) {
+            options.append(consecutiveFailureLimit)
+            options.sort()
+        }
+        return options
+    }
+
+    public func setConsecutiveFailureLimit(_ limit: Int) {
+        setErrorRecoveryPolicy(
+            ErrorRecoveryPolicy(
+                automaticallySkipsToNextPlayableTrack: controller.errorRecoveryPolicy.automaticallySkipsToNextPlayableTrack,
+                consecutiveFailureLimit: PlaybackPreferences.normalizedConsecutiveFailureLimit(limit)
+            )
+        )
+    }
+
+    public func setErrorRecoveryPolicy(_ policy: ErrorRecoveryPolicy) {
+        controller.errorRecoveryPolicy = ErrorRecoveryPolicy(
+            automaticallySkipsToNextPlayableTrack: policy.automaticallySkipsToNextPlayableTrack,
+            consecutiveFailureLimit: PlaybackPreferences.normalizedConsecutiveFailureLimit(policy.consecutiveFailureLimit)
+        )
+        persistPlaybackPreferences()
+        touch()
+    }
+
+    @Published public private(set) var lastImportResult: ImportResult?
+
+    @discardableResult
+    public func importAudio(from urls: [URL], recursive: Bool = true) async -> ImportResult {
+        let result = await AudioLibraryImporter.scan(urls, existing: library, recursive: recursive)
+        for track in result.tracks where !library.contains(where: { $0.id == track.id }) {
+            library.append(track)
+        }
+        lastImportResult = result
+        if !result.tracks.isEmpty {
+            persistLibrary()
+        }
+        touch()
+        return result
+    }
+
+    @discardableResult
+    public func importFolder(_ folder: URL, recursive: Bool = true) async -> ImportResult {
+        if rememberSourceFolder(folder) {
+            persistSourceFolders()
+        }
+        return await importAudio(from: [folder], recursive: recursive)
+    }
+
+    public var missingLibraryTracks: [AudioTrack] {
+        LibraryRefresh.missingTracks(in: library)
+    }
+
+    public var missingLibraryTrackCount: Int {
+        missingLibraryTracks.count
+    }
+
+    @discardableResult
+    public func pruneMissingLibraryTracks() -> [AudioTrack] {
+        let removed = missingLibraryTracks
+        guard !removed.isEmpty else { return [] }
+        let removedIDs = Set(removed.map(\.id))
+        library.removeAll { removedIDs.contains($0.id) }
+        persistLibrary()
+        dropFavoritesForTracksNoLongerPresent()
+        dropPinnedTracksNoLongerPresent()
+        dropTrackRatingsNoLongerPresent()
+            dropTrackTagsNoLongerPresent()
+        dropListeningHistoryForTracksNoLongerPresent()
+        dropListeningStatusesForTracksNoLongerPresent()
+        dropPlaylistTracksNoLongerPresent()
+        dropEpisodeNotesForTracksNoLongerPresent()
+        dropUserChaptersForTracksNoLongerPresent()
+        dropSkippedChaptersForTracksNoLongerPresent()
+        dropAudioClipsForTracksNoLongerPresent()
+        dropHiddenTracksNoLongerPresent()
+        dropListenLaterTracksNoLongerPresent()
+        dropCustomTrackNamesNoLongerPresent()
+        dropListeningRemindersForTracksNoLongerPresent()
+        dropListeningJournalTracksNoLongerPresent()
+        dropEpisodeLinksForTracksNoLongerPresent()
+        touch()
+        return removed
+    }
+
+    @discardableResult
+    public func refreshLibrary(recursive: Bool = true) async -> LibraryRefreshResult {
+        let result = await LibraryRefresh.refresh(
+            library: library,
+            sourceFolders: librarySourceFolders,
+            recursive: recursive
+        )
+        library = result.library
+        lastRefreshResult = result
+        if !result.removed.isEmpty || !result.added.isEmpty {
+            persistLibrary()
+        }
+        persistSourceFolders()
+        dropFavoritesForTracksNoLongerPresent()
+        dropPinnedTracksNoLongerPresent()
+        dropTrackRatingsNoLongerPresent()
+            dropTrackTagsNoLongerPresent()
+        dropListeningHistoryForTracksNoLongerPresent()
+        dropListeningStatusesForTracksNoLongerPresent()
+        dropPlaylistTracksNoLongerPresent()
+        dropEpisodeNotesForTracksNoLongerPresent()
+        dropUserChaptersForTracksNoLongerPresent()
+        dropSkippedChaptersForTracksNoLongerPresent()
+        dropAudioClipsForTracksNoLongerPresent()
+        dropHiddenTracksNoLongerPresent()
+        dropListenLaterTracksNoLongerPresent()
+        dropCustomTrackNamesNoLongerPresent()
+        dropListeningRemindersForTracksNoLongerPresent()
+        dropListeningJournalTracksNoLongerPresent()
+        dropEpisodeLinksForTracksNoLongerPresent()
+        touch()
+        return result
+    }
+
+    public var sourceFolderItems: [SourceFolderItem] {
+        librarySourceFolders.map { SourceFolderItem(url: $0, isPresent: Self.sourceFolderIsPresent($0)) }
+    }
+
+    public var missingSourceFolders: [URL] {
+        librarySourceFolders.filter { !Self.sourceFolderIsPresent($0) }
+    }
+
+    public var missingSourceFolderCount: Int {
+        missingSourceFolders.count
+    }
+
+    public var sourceFoldersSectionTitle: String {
+        let missing = missingSourceFolderCount
+        if missing == 0 {
+            return "Source Folders"
+        }
+        return "Source Folders (\(missing) missing)"
+    }
+
+    public func isSourceFolderPresent(_ folder: URL) -> Bool {
+        Self.sourceFolderIsPresent(folder)
+    }
+
+    @discardableResult
+    public func removeMissingSourceFolders() -> [URL] {
+        let missing = missingSourceFolders
+        guard !missing.isEmpty else { return [] }
+        let missingKeys = Set(missing.map { LibrarySourceFolders.normalizedKey($0) })
+        librarySourceFolders.removeAll { missingKeys.contains(LibrarySourceFolders.normalizedKey($0)) }
+        persistSourceFolders()
+        touch()
+        return missing
+    }
+
+    private static func sourceFolderIsPresent(_ folder: URL) -> Bool {
+        var isDirectory: ObjCBool = false
+        let exists = FileManager.default.fileExists(atPath: folder.path, isDirectory: &isDirectory)
+        return exists && isDirectory.boolValue
+    }
+
+    public var libraryCorruptionBackupURL: URL? {
+        libraryStore?.corruptionBackupURL
+    }
+
+    public func dismissLibraryRecoveryWarning() {
+        isLibraryRecoveryWarningDismissed = true
+        touch()
+    }
+
+    public var libraryRecoveryWarningText: String? {
+        guard let backup = libraryCorruptionBackupURL else { return nil }
+        return "Library file was damaged and backed up as \(backup.lastPathComponent)"
+    }
+
+    public var resumeCorruptionBackupURL: URL? {
+        controller.resumeStore?.corruptionBackupURL
+    }
+
+    public var resumeRecoveryWarningText: String? {
+        guard let backup = resumeCorruptionBackupURL else { return nil }
+        return "Resume positions file was damaged and backed up as \(backup.lastPathComponent)"
+    }
+
+    public func dismissResumeRecoveryWarning() {
+        isResumeRecoveryWarningDismissed = true
+        touch()
+    }
+
+    public var preferencesCorruptionBackupURL: URL? {
+        preferencesStore?.corruptionBackupURL
+    }
+
+    public var preferencesRecoveryWarningText: String? {
+        guard let backup = preferencesCorruptionBackupURL else { return nil }
+        return "Playback preferences file was damaged and backed up as \(backup.lastPathComponent)"
+    }
+
+    public func dismissPreferencesRecoveryWarning() {
+        isPreferencesRecoveryWarningDismissed = true
+        touch()
+    }
+
+    public var refreshSummaryText: String? {
+        guard let result = lastRefreshResult else { return nil }
+        return "Removed \(result.removed.count), added \(result.added.count)"
+    }
+
+    public func persistSourceFolders() {
+        libraryStore?.saveSourceFolders(librarySourceFolders)
+    }
+
+    @discardableResult
+    public func addLibrarySourceFolder(_ folder: URL) -> Bool {
+        guard rememberSourceFolder(folder) else { return false }
+        persistSourceFolders()
+        touch()
+        return true
+    }
+
+    @discardableResult
+    public func removeLibrarySourceFolder(_ folder: URL) -> Bool {
+        let key = LibrarySourceFolders.normalizedKey(folder)
+        let before = librarySourceFolders.count
+        librarySourceFolders.removeAll { LibrarySourceFolders.normalizedKey($0) == key }
+        guard librarySourceFolders.count != before else { return false }
+        persistSourceFolders()
+        touch()
+        return true
+    }
+
+    @discardableResult
+    private func rememberSourceFolder(_ folder: URL) -> Bool {
+        guard !LibrarySourceFolders.contains(librarySourceFolders, folder) else { return false }
+        librarySourceFolders.append(folder)
+        return true
+    }
+
+    public var importSummaryText: String? {
+        guard let result = lastImportResult else { return nil }
+        var parts = ["Imported \(result.tracks.count)"]
+        if result.duplicateCount > 0 {
+            parts.append("duplicates skipped \(result.duplicateCount)")
+        }
+        if !result.rejections.isEmpty {
+            parts.append("rejected \(result.rejections.count)")
+        }
+        return parts.joined(separator: ", ")
+    }
+
+    public func clearImportSummary() {
+        lastImportResult = nil
+        touch()
+    }
+
+    @discardableResult
+    public func enqueueImportedTracks() -> Int {
+        guard let result = lastImportResult else { return 0 }
+        var added = 0
+        for track in result.tracks where controller.enqueue(track) {
+            added += 1
+        }
+        touch()
+        return added
+    }
+
+    public func refresh() {
+        touch()
+    }
+
+    public func isFavorite(_ trackID: UUID) -> Bool {
+        favoriteTrackIDs.contains(trackID)
+    }
+
+    public var favoriteTracks: [AudioTrack] {
+        LibrarySection.favorites.tracks(
+            library: library,
+            queue: controller.queue,
+            search: "",
+            favoriteIDs: Set(favoriteTrackIDs)
+        )
+    }
+
+    public var favoriteTrackCount: Int {
+        favoriteTracks.count
+    }
+
+    public var favoritesSectionTitle: String {
+        let count = favoriteTrackCount
+        return count == 0 ? LibrarySection.favorites.title : "Favorites (\(count))"
+    }
+
+    public func favoriteToggleTitle(for trackID: UUID) -> String {
+        isFavorite(trackID) ? "Remove from Favorites" : "Add to Favorites"
+    }
+
+    public var isCurrentTrackFavorite: Bool {
+        guard let currentTrack else { return false }
+        return isFavorite(currentTrack.id)
+    }
+
+    public var currentTrackFavoriteHelp: String {
+        guard let currentTrack else { return "Favorite" }
+        return isFavorite(currentTrack.id) ? "Remove current track from Favorites" : "Add current track to Favorites"
+    }
+
+    @discardableResult
+    public func toggleCurrentTrackFavorite() -> Bool {
+        guard let currentTrack else { return false }
+        return toggleFavorite(trackID: currentTrack.id)
+    }
+
+    @discardableResult
+    public func toggleFavorite(trackID: UUID) -> Bool {
+        setFavorite(!isFavorite(trackID), trackID: trackID)
+    }
+
+    @discardableResult
+    public func setFavorite(_ isFavorite: Bool, trackID: UUID) -> Bool {
+        guard isKnownTrack(trackID) else { return false }
+        let alreadyFavorite = favoriteTrackIDs.contains(trackID)
+        guard alreadyFavorite != isFavorite else { return false }
+        if isFavorite {
+            favoriteTrackIDs.append(trackID)
+        } else {
+            favoriteTrackIDs.removeAll { $0 == trackID }
+        }
+        persistFavorites()
+        touch()
+        return true
+    }
+
+    @discardableResult
+    public func clearFavorites() -> Int {
+        let removed = favoriteTrackIDs.count
+        guard removed > 0 else { return 0 }
+        favoriteTrackIDs = []
+        persistFavorites()
+        touch()
+        return removed
+    }
+
+    public var canClearFavorites: Bool {
+        !favoriteTrackIDs.isEmpty
+    }
+
+    public var emptyTrackListText: String {
+        if isHiddenTracksSelected, visibleTracks.isEmpty {
+            return hiddenTracksEmptyText
+        }
+        if isListenLaterSelected, visibleTracks.isEmpty {
+            return listenLaterEmptyText
+        }
+        if isRenamedTracksSelected, visibleTracks.isEmpty {
+            return renamedTracksEmptyText
+        }
+        if !searchText.isEmpty || isFailedTrackFilterActive {
+            return "No matches"
+        }
+        if showsOnlyTracksWithNotes {
+            return "No tracks with notes"
+        }
+        if libraryDurationFilter.isActive, !tracksMatchingFiltersExceptDuration.isEmpty {
+            return "No tracks in this length range"
+        }
+        if libraryRatingFilter.isActive, visibleTracks.isEmpty {
+            return "No tracks match \(libraryRatingFilter.title)"
+        }
+        if let tagName = selectedTrackTagName, visibleTracks.isEmpty {
+            return "No tracks tagged \(tagName)"
+        }
+        if let smartPlaylist = selectedSmartPlaylist, visibleTracks.isEmpty {
+            return "No tracks match \(smartPlaylist.name)"
+        }
+        if let playlist = selectedUserPlaylist, playlist.trackIDs.isEmpty, listeningStatusFilter == .all {
+            return "This playlist is empty"
+        }
+        if listeningStatusFilter != .all, !tracksBeforeListeningStatusFilter.isEmpty {
+            return "No \(listeningStatusFilter.title.lowercased()) tracks"
+        }
+        if selectedSection == .unplayed {
+            return "No unplayed tracks"
+        }
+        if selectedSection == .inProgress {
+            return "No tracks in progress"
+        }
+        if selectedSection == .favorites {
+            return "No favorites yet"
+        }
+        if selectedSection == .recentlyPlayed {
+            return "Nothing played yet"
+        }
+        return "No tracks"
+    }
+
+    private func isKnownTrack(_ trackID: UUID) -> Bool {
+        library.contains { $0.id == trackID } || controller.queue.contains { $0.id == trackID }
+    }
+
+    private func persistFavorites() {
+        libraryStore?.saveFavoriteTrackIDs(favoriteTrackIDs)
+    }
+
+    public func isPinned(_ trackID: UUID) -> Bool {
+        pinnedTrackIDs.contains(trackID)
+    }
+
+    public func pinToggleTitle(for trackID: UUID) -> String {
+        isPinned(trackID) ? "Unpin from Top" : "Pin to Top"
+    }
+
+    public var pinnedTrackCount: Int {
+        let present = Set(library.map(\.id) + controller.queue.map(\.id))
+        return pinnedTrackIDs.filter { present.contains($0) }.count
+    }
+
+    public var visiblePinnedTrackCount: Int {
+        guard isPinningAvailable else { return 0 }
+        return visibleTracks.filter { pinnedTrackIDs.contains($0.id) }.count
+    }
+
+    public var pinnedTracksSummaryText: String {
+        let count = visiblePinnedTrackCount
+        return count == 1 ? "1 pinned track at the top" : "\(count) pinned tracks at the top"
+    }
+
+    public var showsPinnedTracksSummary: Bool {
+        visiblePinnedTrackCount > 0
+    }
+
+    public var canUnpinAllTracks: Bool {
+        !pinnedTrackIDs.isEmpty
+    }
+
+    public var unpinAllTracksButtonTitle: String {
+        pinnedTrackIDs.count == 1 ? "Unpin" : "Unpin All"
+    }
+
+    @discardableResult
+    public func setPinned(_ pinned: Bool, trackID: UUID) -> Bool {
+        guard isKnownTrack(trackID) else { return false }
+        guard isPinned(trackID) != pinned else { return false }
+        if pinned {
+            pinnedTrackIDs = PinnedTrackIDs.pinning(trackID, in: pinnedTrackIDs)
+        } else {
+            pinnedTrackIDs = PinnedTrackIDs.unpinning(trackID, in: pinnedTrackIDs)
+        }
+        persistPinnedTracks()
+        touch()
+        return true
+    }
+
+    @discardableResult
+    public func togglePinned(trackID: UUID) -> Bool {
+        setPinned(!isPinned(trackID), trackID: trackID)
+    }
+
+    @discardableResult
+    public func unpinAllTracks() -> Int {
+        let removed = pinnedTrackIDs.count
+        guard removed > 0 else { return 0 }
+        pinnedTrackIDs = []
+        persistPinnedTracks()
+        touch()
+        return removed
+    }
+
+    private func persistPinnedTracks() {
+        libraryStore?.savePinnedTrackIDs(pinnedTrackIDs)
+    }
+
+    private func dropPinnedTracksNoLongerPresent() {
+        let present = Set(library.map(\.id) + controller.queue.map(\.id))
+        let kept = pinnedTrackIDs.filter { present.contains($0) }
+        guard kept.count != pinnedTrackIDs.count else { return }
+        pinnedTrackIDs = kept
+        persistPinnedTracks()
+    }
+
+    private func dropFavoritesForTracksNoLongerPresent() {
+        let present = Set(library.map(\.id) + controller.queue.map(\.id))
+        let kept = favoriteTrackIDs.filter { present.contains($0) }
+        guard kept.count != favoriteTrackIDs.count else { return }
+        favoriteTrackIDs = kept
+        persistFavorites()
+    }
+
+    public var recentlyPlayedTracks: [AudioTrack] {
+        var known: [UUID: AudioTrack] = [:]
+        for track in library + controller.queue where known[track.id] == nil {
+            known[track.id] = track
+        }
+        return listeningHistory.compactMap { known[$0.trackID] }
+    }
+
+    public var recentlyPlayedTrackCount: Int {
+        recentlyPlayedTracks.count
+    }
+
+    public var recentlyPlayedSectionTitle: String {
+        let count = recentlyPlayedTrackCount
+        return count == 0 ? LibrarySection.recentlyPlayed.title : "Recently Played (\(count))"
+    }
+
+    public func listeningHistoryEntry(for trackID: UUID) -> ListeningHistoryEntry? {
+        listeningHistory.first { $0.trackID == trackID }
+    }
+
+    public func playCount(for trackID: UUID) -> Int {
+        listeningHistoryEntry(for: trackID)?.playCount ?? 0
+    }
+
+    public func listeningDetailText(for trackID: UUID) -> String? {
+        guard selectedSection == .recentlyPlayed, let entry = listeningHistoryEntry(for: trackID) else { return nil }
+        return ListeningHistoryFormatting.detailText(playCount: entry.playCount, lastPlayedAt: entry.lastPlayedAt, now: currentDate())
+    }
+
+    public var mostRecentlyPlayedTrack: AudioTrack? {
+        recentlyPlayedTracks.first
+    }
+
+    public var canClearListeningHistory: Bool {
+        !listeningHistory.isEmpty
+    }
+
+    public func isInListeningHistory(_ trackID: UUID) -> Bool {
+        listeningHistory.contains { $0.trackID == trackID }
+    }
+
+    @discardableResult
+    public func removeFromListeningHistory(trackID: UUID) -> Bool {
+        guard isInListeningHistory(trackID) else { return false }
+        listeningHistory = ListeningHistory.removing(trackID: trackID, from: listeningHistory)
+        persistListeningHistory()
+        touch()
+        return true
+    }
+
+    @discardableResult
+    public func clearListeningHistory() -> Int {
+        let removed = listeningHistory.count
+        guard removed > 0 else { return 0 }
+        listeningHistory = []
+        persistListeningHistory()
+        touch()
+        return removed
+    }
+
+    @discardableResult
+    public func playMostRecentlyPlayedTrack() -> Bool {
+        guard let track = mostRecentlyPlayedTrack else { return false }
+        return playFromLibrary(trackID: track.id)
+    }
+
+    public func listeningStatus(for trackID: UUID) -> ListeningStatus {
+        ListeningStatusLog.status(of: trackID, in: listeningStatuses)
+    }
+
+    public func listeningStatusBadgeText(for trackID: UUID) -> String? {
+        let status = listeningStatus(for: trackID)
+        guard status == .inProgress else {
+            return ListeningStatusFormatting.badgeText(for: status, remaining: nil)
+        }
+        return ListeningStatusFormatting.badgeText(for: status, remaining: remainingListeningTime(for: trackID))
+    }
+
+    public func listeningStatusBadgeSystemImage(for trackID: UUID) -> String? {
+        let status = listeningStatus(for: trackID)
+        return status == .unplayed ? nil : status.badgeSystemImage
+    }
+
+    private func remainingListeningTime(for trackID: UUID) -> TimeInterval? {
+        if controller.currentTrack?.id == trackID, controller.duration > 0 {
+            return controller.duration - controller.currentTime
+        }
+        guard let track = (library + controller.queue).first(where: { $0.id == trackID }),
+              track.duration > 0,
+              let position = controller.resumeStore?.position(for: trackID) else { return nil }
+        return track.duration - position
+    }
+
+    public func listeningStatusCount(_ status: ListeningStatus) -> Int {
+        libraryAndQueueOnlyTracks.filter { listeningStatus(for: $0.id) == status }.count
+    }
+
+    public var unplayedSectionTitle: String {
+        let count = listeningStatusCount(.unplayed)
+        return count == 0 ? LibrarySection.unplayed.title : "Unplayed (\(count))"
+    }
+
+    public var inProgressSectionTitle: String {
+        let count = listeningStatusCount(.inProgress)
+        return count == 0 ? LibrarySection.inProgress.title : "In Progress (\(count))"
+    }
+
+    public func listeningStatusFilterTitle(_ filter: ListeningStatusFilter) -> String {
+        guard filter != .all else { return "All" }
+        let status: ListeningStatus
+        switch filter {
+        case .all: return "All"
+        case .unplayed: status = .unplayed
+        case .inProgress: status = .inProgress
+        case .played: status = .played
+        }
+        let count = tracksBeforeListeningStatusFilter.filter { listeningStatus(for: $0.id) == status }.count
+        return "\(filter.title) (\(count))"
+    }
+
+    public var isListeningStatusFilterActive: Bool {
+        listeningStatusFilter != .all
+    }
+
+    @discardableResult
+    public func resetListeningStatusFilter() -> Bool {
+        guard isListeningStatusFilterActive else { return false }
+        listeningStatusFilter = .all
+        return true
+    }
+
+    public func canMarkPlayed(trackID: UUID) -> Bool {
+        isKnownTrack(trackID) && listeningStatus(for: trackID) != .played
+    }
+
+    public func canMarkUnplayed(trackID: UUID) -> Bool {
+        isKnownTrack(trackID) && listeningStatus(for: trackID) != .unplayed
+    }
+
+    @discardableResult
+    public func markPlayed(trackID: UUID) -> Bool {
+        guard canMarkPlayed(trackID: trackID) else { return false }
+        setListeningStatus(.played, for: trackID)
+        discardResumePosition(for: trackID)
+        touch()
+        return true
+    }
+
+    @discardableResult
+    public func markUnplayed(trackID: UUID) -> Bool {
+        guard canMarkUnplayed(trackID: trackID) else { return false }
+        setListeningStatus(.unplayed, for: trackID)
+        discardResumePosition(for: trackID)
+        touch()
+        return true
+    }
+
+    public var visibleUnplayedTrackCount: Int {
+        visibleTracks.filter { listeningStatus(for: $0.id) == .unplayed }.count
+    }
+
+    public var canMarkVisibleTracksPlayed: Bool {
+        visibleTracks.contains { listeningStatus(for: $0.id) != .played }
+    }
+
+    @discardableResult
+    public func markVisibleTracksPlayed() -> Int {
+        let targets = visibleTracks.map(\.id).filter { listeningStatus(for: $0) != .played }
+        guard !targets.isEmpty else { return 0 }
+        for id in targets {
+            setListeningStatus(.played, for: id)
+            discardResumePosition(for: id)
+        }
+        touch()
+        return targets.count
+    }
+
+    private func setListeningStatus(_ status: ListeningStatus, for trackID: UUID) {
+        listeningStatuses = ListeningStatusLog.setting(status, for: trackID, in: listeningStatuses)
+        persistListeningStatuses()
+    }
+
+    private func discardResumePosition(for trackID: UUID) {
+        controller.resumeStore?.remove(trackID: trackID)
+        trackIDsWithDiscardedResumePosition.insert(trackID)
+    }
+
+    private func dropDiscardedResumePositions() {
+        guard let resumeStore = controller.resumeStore else { return }
+        let present = Set(library.map(\.id) + controller.queue.map(\.id))
+        trackIDsWithDiscardedResumePosition.formIntersection(present)
+        for trackID in trackIDsWithDiscardedResumePosition {
+            resumeStore.remove(trackID: trackID)
+        }
+    }
+
+    private func persistListeningStatuses() {
+        libraryStore?.saveListeningStatuses(listeningStatuses)
+    }
+
+    private func recordFinishedTracksIfNeeded() {
+        guard controller.finishedPlaybackCount != observedFinishedPlaybackCount else { return }
+        observedFinishedPlaybackCount = controller.finishedPlaybackCount
+        guard let finished = controller.lastFinishedTrackID else { return }
+        guard listeningStatus(for: finished) != .played else { return }
+        setListeningStatus(.played, for: finished)
+        revision += 1
+    }
+
+    private func dropListeningStatusesForTracksNoLongerPresent() {
+        let present = Set(library.map(\.id) + controller.queue.map(\.id))
+        let kept = ListeningStatusLog.keeping(trackIDs: present, in: listeningStatuses)
+        guard kept != listeningStatuses else { return }
+        listeningStatuses = kept
+        persistListeningStatuses()
+    }
+
+    private func recordListeningPlay(trackID: UUID) {
+        let started = ListeningStatusLog.markingStarted(trackID, in: listeningStatuses)
+        if started != listeningStatuses {
+            listeningStatuses = started
+            persistListeningStatuses()
+        }
+        trackIDsWithDiscardedResumePosition.remove(trackID)
+        activeListeningTrackID = trackID
+        listeningSessionStopCount = controller.playbackStopCount
+        listeningHistory = ListeningHistory.recordingPlay(of: trackID, at: currentDate(), in: listeningHistory)
+        persistListeningHistory()
+    }
+
+    private func endListeningSessionIfPlaybackStopped() {
+        guard activeListeningTrackID != nil else { return }
+        guard controller.playbackStopCount != listeningSessionStopCount else { return }
+        activeListeningTrackID = nil
+        listeningSessionStopCount = controller.playbackStopCount
+    }
+
+    private func recordListeningStartIfNeeded() {
+        endListeningSessionIfPlaybackStopped()
+        guard controller.isPlaying, let track = controller.currentTrack else { return }
+        guard activeListeningTrackID != track.id else { return }
+        recordListeningPlay(trackID: track.id)
+    }
+
+    private func persistListeningHistory() {
+        libraryStore?.saveListeningHistory(listeningHistory)
+    }
+
+    private func dropListeningHistoryForTracksNoLongerPresent() {
+        let present = Set(library.map(\.id) + controller.queue.map(\.id))
+        let kept = ListeningHistory.keeping(trackIDs: present, in: listeningHistory)
+        guard kept != listeningHistory else { return }
+        listeningHistory = kept
+        persistListeningHistory()
+    }
+
+    private func recordListeningTimeIfPlaying(_ elapsed: TimeInterval, wasPlaying: Bool) {
+        guard wasPlaying, controller.isPlaying, elapsed.isFinite, elapsed > 0 else { return }
+        guard let track = controller.currentTrack else { return }
+        listeningStatistics = ListeningStatisticsLog.addingListeningTime(
+            elapsed,
+            on: currentDate(),
+            showKey: ShowIdentity.key(for: track),
+            showName: ShowIdentity.name(for: track),
+            to: listeningStatistics,
+            calendar: statisticsCalendar
+        )
+        unsavedListeningSeconds += elapsed
+        if unsavedListeningSeconds >= Self.statisticsSaveInterval {
+            persistListeningStatistics()
+        }
+    }
+
+    private func recordStatisticsCompletionsIfNeeded() {
+        let finished = controller.finishedPlaybackCount
+        guard finished != observedStatisticsFinishedCount else { return }
+        let delta = finished - observedStatisticsFinishedCount
+        observedStatisticsFinishedCount = finished
+        guard delta > 0, let trackID = controller.lastFinishedTrackID else { return }
+        let track = (library + controller.queue).first { $0.id == trackID }
+        for _ in 0..<delta {
+            listeningStatistics = ListeningStatisticsLog.recordingCompletion(
+                of: trackID,
+                on: currentDate(),
+                showKey: track.flatMap { ShowIdentity.key(for: $0) },
+                showName: track.flatMap { ShowIdentity.name(for: $0) },
+                in: listeningStatistics,
+                calendar: statisticsCalendar
+            )
+        }
+        persistListeningStatistics()
+    }
+
+    private func persistListeningStatistics() {
+        unsavedListeningSeconds = 0
+        libraryStore?.saveListeningStatistics(listeningStatistics)
+    }
+
+    public func flushListeningStatistics() {
+        guard unsavedListeningSeconds > 0 else { return }
+        persistListeningStatistics()
+    }
+
+    public var totalListenedSeconds: TimeInterval {
+        ListeningStatisticsLog.totalListenedSeconds(in: listeningStatistics)
+    }
+
+    public var totalListenedText: String {
+        ListeningStatisticsFormatting.durationText(totalListenedSeconds)
+    }
+
+    public var listenedTodaySeconds: TimeInterval {
+        ListeningStatisticsLog.listenedSeconds(on: currentDate(), in: listeningStatistics, calendar: statisticsCalendar)
+    }
+
+    public var listenedTodayText: String {
+        ListeningStatisticsFormatting.durationText(listenedTodaySeconds)
+    }
+
+    public var listenedLastSevenDaysSeconds: TimeInterval {
+        ListeningStatisticsLog.listenedSeconds(inLast: 7, endingOn: currentDate(), in: listeningStatistics, calendar: statisticsCalendar)
+    }
+
+    public var listenedLastSevenDaysText: String {
+        ListeningStatisticsFormatting.durationText(listenedLastSevenDaysSeconds)
+    }
+
+    public var completedEpisodeCount: Int {
+        ListeningStatisticsLog.totalCompletedCount(in: listeningStatistics)
+    }
+
+    public var completedEpisodeText: String {
+        ListeningStatisticsFormatting.completedText(completedEpisodeCount)
+    }
+
+    public var uniqueCompletedTrackCount: Int {
+        listeningStatistics.completedTrackIDs.count
+    }
+
+    public var activeListeningDayCount: Int {
+        ListeningStatisticsLog.activeDayCount(in: listeningStatistics)
+    }
+
+    public var currentListeningStreak: Int {
+        ListeningStatisticsLog.currentStreak(endingOn: currentDate(), in: listeningStatistics, calendar: statisticsCalendar)
+    }
+
+    public var currentListeningStreakText: String {
+        ListeningStatisticsFormatting.streakText(currentListeningStreak)
+    }
+
+    public var longestListeningStreak: Int {
+        ListeningStatisticsLog.longestStreak(in: listeningStatistics, calendar: statisticsCalendar)
+    }
+
+    public var longestListeningStreakText: String {
+        ListeningStatisticsFormatting.streakText(longestListeningStreak)
+    }
+
+    public var lastSevenDaysListening: [DailyListeningRecord] {
+        ListeningStatisticsLog.recentDays(count: 7, endingOn: currentDate(), in: listeningStatistics, calendar: statisticsCalendar)
+    }
+
+    public var lastSevenDaysPeakSeconds: TimeInterval {
+        lastSevenDaysListening.map(\.listenedSeconds).max() ?? 0
+    }
+
+    public func lastSevenDaysFraction(for record: DailyListeningRecord) -> Double {
+        let peak = lastSevenDaysPeakSeconds
+        guard peak > 0 else { return 0 }
+        return min(1, max(0, record.listenedSeconds / peak))
+    }
+
+    public func weekdayLabel(for record: DailyListeningRecord) -> String {
+        ListeningStatisticsFormatting.weekdayLabel(forDayKey: record.day, calendar: statisticsCalendar)
+    }
+
+    public var topListenedShows: [ShowListeningRecord] {
+        ListeningStatisticsLog.topShows(limit: 5, in: listeningStatistics)
+    }
+
+    public func showListeningDetailText(for show: ShowListeningRecord) -> String {
+        "\(ListeningStatisticsFormatting.durationText(show.listenedSeconds)), \(ListeningStatisticsFormatting.completedText(show.completedCount)) finished"
+    }
+
+    public var hasListeningStatistics: Bool {
+        !listeningStatistics.isEmpty
+    }
+
+    public var listeningStatisticsEmptyText: String? {
+        hasListeningStatistics ? nil : "Play something to start tracking your listening"
+    }
+
+    public var canClearListeningStatistics: Bool {
+        hasListeningStatistics
+    }
+
+    @discardableResult
+    public func clearListeningStatistics() -> Bool {
+        guard hasListeningStatistics else { return false }
+        listeningStatistics = .empty
+        persistListeningStatistics()
+        revision += 1
+        return true
+    }
+
+    public var listeningStatisticsSummaryText: String {
+        "\(totalListenedText) listened, \(completedEpisodeText) finished, \(currentListeningStreakText) streak"
+    }
+
+
+    public var selectedUserPlaylist: UserPlaylist? {
+        guard let selectedPlaylistID else { return nil }
+        return userPlaylists.first { $0.id == selectedPlaylistID }
+    }
+
+    public var trackListNavigationTitle: String {
+        if let tagName = selectedTrackTagName { return tagName }
+        if let smartPlaylist = selectedSmartPlaylist { return smartPlaylist.name }
+        if let savedSearch = selectedSavedLibrarySearch { return savedSearch.name }
+        if isHiddenTracksSelected { return "Hidden Tracks" }
+        if isListenLaterSelected { return "Listen Later" }
+        if isRenamedTracksSelected { return "Renamed Tracks" }
+        return selectedUserPlaylist?.name ?? selectedSection.title
+    }
+
+    public func userPlaylist(id: UUID) -> UserPlaylist? {
+        userPlaylists.first { $0.id == id }
+    }
+
+    public func userPlaylistTracks(_ playlist: UserPlaylist) -> [AudioTrack] {
+        var known: [UUID: AudioTrack] = [:]
+        for track in library + controller.queue where known[track.id] == nil {
+            known[track.id] = track
+        }
+        return playlist.trackIDs.compactMap { known[$0] }
+    }
+
+    public func userPlaylistSidebarTitle(_ playlist: UserPlaylist) -> String {
+        "\(playlist.name) (\(userPlaylistTracks(playlist).count))"
+    }
+
+    public func userPlaylistContains(trackID: UUID, playlistID: UUID) -> Bool {
+        userPlaylist(id: playlistID)?.trackIDs.contains(trackID) ?? false
+    }
+
+    @discardableResult
+    public func selectUserPlaylist(id: UUID) -> Bool {
+        guard userPlaylist(id: id) != nil else { return false }
+        selectedPlaylistID = id
+        selectedTrackTagKey = nil
+        selectedSmartPlaylistID = nil
+        podcastFeedSelection = nil
+        selectedSavedLibrarySearchID = nil
+        isAudioClipLibrarySelected = false
+        isHiddenTracksSelected = false
+        isListenLaterSelected = false
+        isRenamedTracksSelected = false
+        isListeningRemindersSelected = false
+        isEpisodeLinksSelected = false
+        isListeningProfilesSelected = false
+        isTimeBudgetsSelected = false
+        touch()
+        return true
+    }
+
+    @discardableResult
+    public func createUserPlaylist(named name: String, adding trackID: UUID? = nil) -> UUID? {
+        guard let normalized = UserPlaylist.normalizedName(name) else { return nil }
+        guard !UserPlaylistCollection.containsName(normalized, in: userPlaylists) else { return nil }
+        if let trackID, !isKnownTrack(trackID) { return nil }
+        let playlist = UserPlaylist(name: normalized, trackIDs: trackID.map { [$0] } ?? [])
+        userPlaylists.append(playlist)
+        persistUserPlaylists()
+        touch()
+        return playlist.id
+    }
+
+    public func canUseUserPlaylistName(_ name: String, excluding playlistID: UUID? = nil) -> Bool {
+        guard UserPlaylist.normalizedName(name) != nil else { return false }
+        return !UserPlaylistCollection.containsName(name, in: userPlaylists, excluding: playlistID)
+    }
+
+    @discardableResult
+    public func renameUserPlaylist(id: UUID, to name: String) -> Bool {
+        guard let index = userPlaylists.firstIndex(where: { $0.id == id }) else { return false }
+        guard let normalized = UserPlaylist.normalizedName(name) else { return false }
+        guard !UserPlaylistCollection.containsName(normalized, in: userPlaylists, excluding: id) else { return false }
+        guard userPlaylists[index].name != normalized else { return false }
+        userPlaylists[index].name = normalized
+        persistUserPlaylists()
+        touch()
+        return true
+    }
+
+    @discardableResult
+    public func deleteUserPlaylist(id: UUID) -> Bool {
+        guard userPlaylists.contains(where: { $0.id == id }) else { return false }
+        userPlaylists.removeAll { $0.id == id }
+        if selectedPlaylistID == id {
+            selectedPlaylistID = nil
+        }
+        persistUserPlaylists()
+        touch()
+        return true
+    }
+
+    @discardableResult
+    public func addTrack(_ trackID: UUID, toUserPlaylist playlistID: UUID) -> Bool {
+        guard isKnownTrack(trackID) else { return false }
+        guard let index = userPlaylists.firstIndex(where: { $0.id == playlistID }) else { return false }
+        guard !userPlaylists[index].trackIDs.contains(trackID) else { return false }
+        userPlaylists[index].trackIDs.append(trackID)
+        persistUserPlaylists()
+        touch()
+        return true
+    }
+
+    @discardableResult
+    public func removeTrack(_ trackID: UUID, fromUserPlaylist playlistID: UUID) -> Bool {
+        guard let index = userPlaylists.firstIndex(where: { $0.id == playlistID }) else { return false }
+        guard userPlaylists[index].trackIDs.contains(trackID) else { return false }
+        userPlaylists[index].trackIDs.removeAll { $0 == trackID }
+        persistUserPlaylists()
+        touch()
+        return true
+    }
+
+    public func canMoveTrack(_ trackID: UUID, inUserPlaylist playlistID: UUID, direction: UserPlaylistMoveDirection) -> Bool {
+        guard let playlist = userPlaylist(id: playlistID) else { return false }
+        return UserPlaylistCollection.moving(trackID, direction, in: playlist.trackIDs) != nil
+    }
+
+    @discardableResult
+    public func moveTrack(_ trackID: UUID, inUserPlaylist playlistID: UUID, direction: UserPlaylistMoveDirection) -> Bool {
+        guard let index = userPlaylists.firstIndex(where: { $0.id == playlistID }) else { return false }
+        guard let moved = UserPlaylistCollection.moving(trackID, direction, in: userPlaylists[index].trackIDs) else { return false }
+        userPlaylists[index].trackIDs = moved
+        persistUserPlaylists()
+        touch()
+        return true
+    }
+
+    @discardableResult
+    public func addUserPlaylistToQueue(_ playlistID: UUID) -> Int {
+        guard let playlist = userPlaylist(id: playlistID) else { return 0 }
+        var added = 0
+        for track in userPlaylistTracks(playlist) where controller.enqueue(track) {
+            added += 1
+        }
+        touch()
+        return added
+    }
+
+    @discardableResult
+    public func playUserPlaylist(_ playlistID: UUID) -> Bool {
+        guard let playlist = userPlaylist(id: playlistID) else { return false }
+        let tracks = userPlaylistTracks(playlist)
+        for track in tracks {
+            controller.enqueue(track)
+        }
+        for track in tracks where playFromLibrary(trackID: track.id) {
+            return true
+        }
+        return false
+    }
+
+    private func persistUserPlaylists() {
+        libraryStore?.saveUserPlaylists(userPlaylists)
+    }
+
+    private func dropPlaylistTracksNoLongerPresent() {
+        let present = Set(library.map(\.id) + controller.queue.map(\.id))
+        let kept = UserPlaylistCollection.droppingTracks(notIn: present, from: userPlaylists)
+        guard kept != userPlaylists else { return }
+        userPlaylists = kept
+        persistUserPlaylists()
+    }
+
+    func touch() {
+        loadEmbeddedChaptersForCurrentTrackIfNeeded()
+        applyRememberedShowSpeedIfTrackChanged()
+        applyRememberedShowSilenceIfTrackChanged()
+        applyRememberedShowSkipIntervalsIfTrackChanged()
+        applyRememberedShowVolumeIfTrackChanged()
+        applyShowTrimForCurrentTrack()
+        recordListeningStartIfNeeded()
+        recordFinishedTracksIfNeeded()
+        recordStatisticsCompletionsIfNeeded()
+        if !controller.isPlaying, unsavedListeningSeconds > 0 {
+            persistListeningStatistics()
+        }
+        dropDiscardedResumePositions()
+        revision += 1
+    }
+}
+
+public enum TimeFormatting {
+    public static func clock(_ time: TimeInterval) -> String {
+        guard time.isFinite, time > 0 else { return "0:00" }
+        let total = Int(time.rounded(.down))
+        let hours = total / 3600
+        let minutes = (total % 3600) / 60
+        let seconds = total % 60
+        if hours > 0 {
+            return String(format: "%d:%02d:%02d", hours, minutes, seconds)
+        }
+        return String(format: "%d:%02d", minutes, seconds)
+    }
+
+    public static func rateLabel(_ rate: PlaybackRate) -> String {
+        let value = rate.value
+        if value == value.rounded() {
+            return String(format: "%.1fx", value)
+        }
+        return String(format: "%gx", value)
+    }
+}
+
+public enum SilenceThresholdOption {
+    public static let presets: [Double] = [-60, -50, -45, -40, -35, -30, -25, -20]
+
+    public static func label(for dBFS: Double) -> String {
+        let rounded = (dBFS * 10).rounded() / 10
+        if rounded == rounded.rounded() {
+            return "\(Int(rounded)) dB"
+        }
+        return String(format: "%.1f dB", rounded)
+    }
+
+    public static func options(including current: Double) -> [Double] {
+        guard current.isFinite, !presets.contains(current) else { return presets }
+        return (presets + [current]).sorted()
+    }
+}
+
+public enum SleepTimerInputResult: Equatable, Sendable {
+    case valid(Double)
+    case invalid(String)
+}
+
+public enum SleepTimerInput {
+    public static let minimumMinutes = 1.0
+    public static let maximumMinutes = 720.0
+    public static let extensionMinutes: [Double] = [5, 15]
+    public static let rangeMessage = "Enter minutes from 1 to 720"
+
+    public static func validate(_ text: String) -> SleepTimerInputResult {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return .invalid("Enter minutes") }
+        guard let minutes = Double(trimmed), minutes.isFinite else { return .invalid("Enter a number of minutes") }
+        guard minutes >= minimumMinutes, minutes <= maximumMinutes else { return .invalid(rangeMessage) }
+        return .valid(minutes)
+    }
+}
