@@ -53,11 +53,11 @@ public final class PlayerViewModel: ObservableObject {
     @Published public private(set) var listeningHistory: [ListeningHistoryEntry] = []
     @Published public private(set) var listeningStatuses: [ListeningStatusRecord] = []
     @Published public var listeningStatusFilter: ListeningStatusFilter = .all
-    @Published public private(set) var backwardSkipSeconds = SkipInterval.defaultSeconds
+    @Published public internal(set) var backwardSkipSeconds = SkipInterval.defaultSeconds
     @Published public internal(set) var shortcutAssignments: [PlaybackShortcutAction: PlaybackShortcutAssignment] = [:]
     @Published public var isShortcutListPresented = false
     @Published public var shortcutSearchText = ""
-    @Published public private(set) var forwardSkipSeconds = SkipInterval.defaultSeconds
+    @Published public internal(set) var forwardSkipSeconds = SkipInterval.defaultSeconds
     public var currentDate: () -> Date = { Date() }
     private var activeListeningTrackID: UUID?
     private var listeningSessionStopCount = 0
@@ -75,6 +75,13 @@ public final class PlayerViewModel: ObservableObject {
     var hasAppliedSilenceForCurrentTrack = false
     var defaultSilenceSkippingBeforeCurrentTrackChanges = false
     var defaultSilenceThresholdBeforeCurrentTrackChanges: Double = -40
+    @Published public internal(set) var showSkipIntervals: [ShowSkipInterval] = []
+    @Published public internal(set) var defaultBackwardSkipSeconds = SkipInterval.defaultSeconds
+    @Published public internal(set) var defaultForwardSkipSeconds = SkipInterval.defaultSeconds
+    var skipIntervalsAppliedForTrackID: UUID?
+    var hasAppliedSkipIntervalsForCurrentTrack = false
+    var defaultBackwardSkipBeforeCurrentTrackChanges = SkipInterval.defaultSeconds
+    var defaultForwardSkipBeforeCurrentTrackChanges = SkipInterval.defaultSeconds
     private var currentTrackHasManualRateChange = false
     @Published public private(set) var showTrims: [ShowTrim] = []
     @Published public private(set) var listeningStatistics: ListeningStatistics = .empty
@@ -138,6 +145,9 @@ public final class PlayerViewModel: ObservableObject {
         if let libraryStore {
             self.showSilenceSettings = ShowSilenceSkippingLog.normalized(libraryStore.loadShowSilenceSettings())
         }
+        if let libraryStore {
+            self.showSkipIntervals = ShowSkipIntervalLog.normalized(libraryStore.loadShowSkipIntervals())
+        }
         if let storedStatistics = libraryStore?.loadListeningStatistics() {
             self.listeningStatistics = storedStatistics
         }
@@ -167,6 +177,8 @@ public final class PlayerViewModel: ObservableObject {
             )
             backwardSkipSeconds = storedPreferences.backwardSkipSeconds
             forwardSkipSeconds = storedPreferences.forwardSkipSeconds
+            defaultBackwardSkipSeconds = storedPreferences.backwardSkipSeconds
+            defaultForwardSkipSeconds = storedPreferences.forwardSkipSeconds
             controller.setVolume(storedPreferences.volume)
             controller.setMuted(storedPreferences.isMuted)
             controller.setRepeatMode(storedPreferences.repeatMode)
@@ -188,6 +200,9 @@ public final class PlayerViewModel: ObservableObject {
         defaultSilenceThresholdDBFS = controller.silenceSettings.thresholdDBFS
         applyRememberedShowSpeedIfTrackChanged()
         applyRememberedShowSilenceIfTrackChanged()
+        defaultBackwardSkipSeconds = backwardSkipSeconds
+        defaultForwardSkipSeconds = forwardSkipSeconds
+        applyRememberedShowSkipIntervalsIfTrackChanged()
         controller.showTrimProvider = { [weak self] track in
             guard let self, let key = ShowIdentity.key(for: track) else { return nil }
             return ShowTrimLog.entry(forShowKey: key, in: self.showTrims)
@@ -472,6 +487,7 @@ public final class PlayerViewModel: ObservableObject {
         showPlaybackSpeeds = ShowPlaybackSpeedLog.normalized(libraryStore.loadShowPlaybackSpeeds())
         showTrims = ShowTrimLog.normalized(libraryStore.loadShowTrims())
         showSilenceSettings = ShowSilenceSkippingLog.normalized(libraryStore.loadShowSilenceSettings())
+        showSkipIntervals = ShowSkipIntervalLog.normalized(libraryStore.loadShowSkipIntervals())
         userPlaylists = UserPlaylistCollection.normalized(libraryStore.loadUserPlaylists())
         episodeNotes = EpisodeNoteLog.normalized(libraryStore.loadEpisodeNotes())
         userChapters = UserChapterLog.normalized(libraryStore.loadUserChapters())
@@ -481,6 +497,7 @@ public final class PlayerViewModel: ObservableObject {
         }
         hasAppliedSpeedForCurrentTrack = false
         hasAppliedSilenceForCurrentTrack = false
+        hasAppliedSkipIntervalsForCurrentTrack = false
         touch()
         return true
     }
@@ -652,6 +669,7 @@ public final class PlayerViewModel: ObservableObject {
         let normalized = SkipInterval.normalized(seconds)
         guard normalized == seconds, normalized != backwardSkipSeconds else { return }
         backwardSkipSeconds = normalized
+        recordSkipIntervalChangeForDefaults()
         persistPlaybackPreferences()
         touch()
     }
@@ -660,6 +678,7 @@ public final class PlayerViewModel: ObservableObject {
         let normalized = SkipInterval.normalized(seconds)
         guard normalized == seconds, normalized != forwardSkipSeconds else { return }
         forwardSkipSeconds = normalized
+        recordSkipIntervalChangeForDefaults()
         persistPlaybackPreferences()
         touch()
     }
@@ -670,6 +689,7 @@ public final class PlayerViewModel: ObservableObject {
         guard backwardSkipSeconds != normalized || forwardSkipSeconds != normalized else { return }
         backwardSkipSeconds = normalized
         forwardSkipSeconds = normalized
+        recordSkipIntervalChangeForDefaults()
         persistPlaybackPreferences()
         touch()
     }
@@ -678,6 +698,7 @@ public final class PlayerViewModel: ObservableObject {
         guard !usesDefaultSkipIntervals else { return }
         backwardSkipSeconds = SkipInterval.defaultSeconds
         forwardSkipSeconds = SkipInterval.defaultSeconds
+        recordSkipIntervalChangeForDefaults()
         persistPlaybackPreferences()
         touch()
     }
@@ -1315,8 +1336,8 @@ public final class PlayerViewModel: ObservableObject {
             lastCustomSleepMinutes: lastCustomSleepMinutes,
             automaticallySkipsFailedTracks: controller.errorRecoveryPolicy.automaticallySkipsToNextPlayableTrack,
             consecutiveFailureLimit: controller.errorRecoveryPolicy.consecutiveFailureLimit,
-            backwardSkipSeconds: backwardSkipSeconds,
-            forwardSkipSeconds: forwardSkipSeconds,
+            backwardSkipSeconds: defaultBackwardSkipSeconds,
+            forwardSkipSeconds: defaultForwardSkipSeconds,
             volume: controller.volume,
             isMuted: controller.isMuted,
             repeatMode: controller.repeatMode,
@@ -3375,6 +3396,7 @@ public final class PlayerViewModel: ObservableObject {
         loadEmbeddedChaptersForCurrentTrackIfNeeded()
         applyRememberedShowSpeedIfTrackChanged()
         applyRememberedShowSilenceIfTrackChanged()
+        applyRememberedShowSkipIntervalsIfTrackChanged()
         applyShowTrimForCurrentTrack()
         recordListeningStartIfNeeded()
         recordFinishedTracksIfNeeded()
