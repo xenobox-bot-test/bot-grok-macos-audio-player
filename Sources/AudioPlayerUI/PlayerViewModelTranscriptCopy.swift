@@ -16,7 +16,10 @@ extension PlayerViewModel {
     }
 
     public var copyVisibleTranscriptLinesTitle: String {
-        isTranscriptSearchActive ? "Copy Matching Lines" : "Copy Transcript"
+        if showsBookmarkedTranscriptLinesOnly {
+            return isTranscriptSearchActive ? "Copy Matching Bookmarked Lines" : "Copy Bookmarked Lines"
+        }
+        return isTranscriptSearchActive ? "Copy Matching Lines" : "Copy Transcript"
     }
 
     public func transcriptExportText(style: TranscriptQuoteStyle) -> String {
@@ -53,7 +56,7 @@ extension PlayerViewModel {
         }
         return writeTranscriptCopy(
             visibleTranscriptLinesExportText(style: style),
-            status: TranscriptQuoteExport.copiedLinesStatus(count: cues.count, matchingOnly: isTranscriptSearchActive, style: style),
+            status: TranscriptQuoteExport.copiedLinesStatus(count: cues.count, matchingOnly: isTranscriptLineFilterActive, style: style),
             to: pasteboard
         )
     }

@@ -28,6 +28,7 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var chapterRepeatChangeStatus: String?
     @Published public var isTranscriptPanelPresented = false
     @Published public var transcriptSearchText = ""
+    @Published public var showsBookmarkedTranscriptLinesOnly = false
     @Published public internal(set) var transcriptMatchCursor: Int?
     @Published var transcriptCopyRecord: (trackID: UUID, text: String)?
     var seekReturnHistory = SeekReturnHistory()
