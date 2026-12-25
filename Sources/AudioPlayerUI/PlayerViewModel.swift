@@ -157,6 +157,8 @@ public final class PlayerViewModel: ObservableObject {
             controller.setShuffleEnabled(storedPreferences.shuffleEnabled)
             controller.setResumeRewind(seconds: storedPreferences.resumeRewindSeconds)
             controller.setSleepFadeOut(enabled: storedPreferences.sleepFadeOutEnabled)
+            controller.setCrossfadeLength(TrackCrossfadeLength.stored(storedPreferences.crossfadeSeconds))
+            controller.setCrossfade(enabled: storedPreferences.crossfadeEnabled)
             shortcutAssignments = PlaybackShortcutMap.normalized(storedPreferences.shortcutAssignments)
             librarySortOrder = LibrarySortOrder.stored(storedPreferences.librarySortOrder)
             groupsLibraryByShow = storedPreferences.groupsLibraryByShow
@@ -1294,7 +1296,9 @@ public final class PlayerViewModel: ObservableObject {
             librarySortOrder: librarySortOrder.rawValue,
             groupsLibraryByShow: groupsLibraryByShow,
             libraryDurationFilter: libraryDurationFilter.rawValue,
-            sleepFadeOutEnabled: controller.isSleepFadeOutEnabled
+            sleepFadeOutEnabled: controller.isSleepFadeOutEnabled,
+            crossfadeEnabled: controller.crossfade.isEnabled,
+            crossfadeSeconds: controller.crossfade.length.rawValue
         )
     }
 

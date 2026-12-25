@@ -296,6 +296,38 @@ public struct PlayerControlBar: View {
                 ShowTrimMenu(model: model)
                 VolumeControl(model: model)
                 Menu {
+                    Toggle("Crossfade between tracks", isOn: Binding(
+                        get: { model.isCrossfadeEnabled },
+                        set: { model.setCrossfade(enabled: $0) }
+                    ))
+                    .accessibilityIdentifier("crossfadeToggle")
+                    Divider()
+                    ForEach(model.crossfadeLengthOptions, id: \.self) { length in
+                        Button {
+                            model.setCrossfadeLength(length)
+                        } label: {
+                            if model.isCrossfadeLengthSelected(length) {
+                                Label(length.title, systemImage: "checkmark")
+                            } else {
+                                Text(length.title)
+                            }
+                        }
+                    }
+                } label: {
+                    Image(systemName: model.isCrossfadeEnabled ? "wave.3.right.circle.fill" : "wave.3.right.circle")
+                        .foregroundStyle(model.isCrossfadeEnabled ? Color.accentColor : Color.secondary)
+                }
+                .frame(width: 36)
+                .help(model.crossfadeMenuHelp)
+                .accessibilityLabel(model.crossfadeMenuTitle)
+                .accessibilityIdentifier("crossfadeMenu")
+                if let status = model.crossfadeStatusText {
+                    Text(status)
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("crossfadeStatus")
+                }
+                Menu {
                     SkipIntervalMenuContent(model: model, direction: .backward)
                     Divider()
                     SkipIntervalMenuContent(model: model, direction: .forward)

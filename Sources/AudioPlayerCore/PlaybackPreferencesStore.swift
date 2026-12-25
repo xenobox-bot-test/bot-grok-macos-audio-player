@@ -21,6 +21,8 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
     public var groupsLibraryByShow: Bool
     public var libraryDurationFilter: String
     public var sleepFadeOutEnabled: Bool
+    public var crossfadeEnabled: Bool
+    public var crossfadeSeconds: Int
 
     public init(
         rate: Float = 1.0,
@@ -40,7 +42,9 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         librarySortOrder: String = LibrarySortOrder.libraryOrder.rawValue,
         groupsLibraryByShow: Bool = false,
         libraryDurationFilter: String = LibraryDurationFilter.anyLength.rawValue,
-        sleepFadeOutEnabled: Bool = false
+        sleepFadeOutEnabled: Bool = false,
+        crossfadeEnabled: Bool = false,
+        crossfadeSeconds: Int = TrackCrossfadeLength.default.rawValue
     ) {
         self.rate = PlaybackRate(rate).value
         self.silenceSkippingEnabled = silenceSkippingEnabled
@@ -60,6 +64,8 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         self.groupsLibraryByShow = groupsLibraryByShow
         self.libraryDurationFilter = LibraryDurationFilter.stored(libraryDurationFilter).rawValue
         self.sleepFadeOutEnabled = sleepFadeOutEnabled
+        self.crossfadeEnabled = crossfadeEnabled
+        self.crossfadeSeconds = TrackCrossfadeLength.stored(crossfadeSeconds).rawValue
     }
 
     public static func normalizedConsecutiveFailureLimit(_ limit: Int) -> Int {
@@ -90,6 +96,8 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         case groupsLibraryByShow
         case libraryDurationFilter
         case sleepFadeOutEnabled
+        case crossfadeEnabled
+        case crossfadeSeconds
     }
 
     public init(from decoder: Decoder) throws {
@@ -112,6 +120,8 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         let groupsLibraryByShow = (try? container.decodeIfPresent(Bool.self, forKey: .groupsLibraryByShow)) ?? false
         let libraryDurationFilter = (try? container.decodeIfPresent(String.self, forKey: .libraryDurationFilter)) ?? LibraryDurationFilter.anyLength.rawValue
         let sleepFadeOutEnabled = (try? container.decodeIfPresent(Bool.self, forKey: .sleepFadeOutEnabled)) ?? false
+        let crossfadeEnabled = (try? container.decodeIfPresent(Bool.self, forKey: .crossfadeEnabled)) ?? false
+        let crossfadeSeconds = (try? container.decodeIfPresent(Int.self, forKey: .crossfadeSeconds)) ?? TrackCrossfadeLength.default.rawValue
         self.init(
             rate: rate,
             silenceSkippingEnabled: silenceSkippingEnabled,
@@ -130,7 +140,9 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
             librarySortOrder: librarySortOrder,
             groupsLibraryByShow: groupsLibraryByShow,
             libraryDurationFilter: libraryDurationFilter,
-            sleepFadeOutEnabled: sleepFadeOutEnabled
+            sleepFadeOutEnabled: sleepFadeOutEnabled,
+            crossfadeEnabled: crossfadeEnabled,
+            crossfadeSeconds: crossfadeSeconds
         )
     }
 
@@ -163,6 +175,12 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         }
         if sleepFadeOutEnabled {
             try container.encode(sleepFadeOutEnabled, forKey: .sleepFadeOutEnabled)
+        }
+        if crossfadeEnabled {
+            try container.encode(crossfadeEnabled, forKey: .crossfadeEnabled)
+        }
+        if crossfadeSeconds != TrackCrossfadeLength.default.rawValue {
+            try container.encode(crossfadeSeconds, forKey: .crossfadeSeconds)
         }
     }
 }
