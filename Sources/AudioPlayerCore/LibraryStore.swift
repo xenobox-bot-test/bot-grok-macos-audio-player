@@ -65,6 +65,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
     public var showPlaybackVolumes: [ShowPlaybackVolume]
     public var ignoredDuplicateGroupIDs: [String]
     public var listeningJournal: [ListeningJournalEntry]
+    public var listeningCalendarPreferences: ListeningCalendarPreferences
 
     public init(
         tracks: [AudioTrack],
@@ -98,7 +99,8 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         timeBudgetPresets: [TimeBudgetPreset] = [],
         showPlaybackVolumes: [ShowPlaybackVolume] = [],
         ignoredDuplicateGroupIDs: [String] = [],
-        listeningJournal: [ListeningJournalEntry] = []
+        listeningJournal: [ListeningJournalEntry] = [],
+        listeningCalendarPreferences: ListeningCalendarPreferences = .standard
     ) {
         self.version = version
         self.tracks = tracks.map(StoredTrack.init)
@@ -132,6 +134,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         self.showPlaybackVolumes = ShowPlaybackVolumeLog.normalized(showPlaybackVolumes)
         self.ignoredDuplicateGroupIDs = DuplicateTrackLog.normalizedIgnored(ignoredDuplicateGroupIDs)
         self.listeningJournal = ListeningJournalLog.normalized(listeningJournal)
+        self.listeningCalendarPreferences = listeningCalendarPreferences
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -167,6 +170,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         case showPlaybackVolumes
         case ignoredDuplicateGroupIDs
         case listeningJournal
+        case listeningCalendarPreferences
     }
 
     public init(from decoder: Decoder) throws {
@@ -203,6 +207,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
             showPlaybackVolumes = []
             ignoredDuplicateGroupIDs = []
             listeningJournal = []
+            listeningCalendarPreferences = .standard
             return
         }
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -238,6 +243,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         showPlaybackVolumes = LibrarySnapshot.decodeShowPlaybackVolumes(from: decoder)
         ignoredDuplicateGroupIDs = LibrarySnapshot.decodeIgnoredDuplicateGroupIDs(from: decoder)
         listeningJournal = LibrarySnapshot.decodeListeningJournal(from: decoder)
+        listeningCalendarPreferences = LibrarySnapshot.decodeListeningCalendarPreferences(from: decoder)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -274,6 +280,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         try container.encode(showPlaybackVolumes, forKey: .showPlaybackVolumes)
         try container.encode(ignoredDuplicateGroupIDs, forKey: .ignoredDuplicateGroupIDs)
         try container.encode(listeningJournal, forKey: .listeningJournal)
+        try container.encode(listeningCalendarPreferences, forKey: .listeningCalendarPreferences)
     }
 
     static func decodeTrackTags(from decoder: Decoder) -> [TrackTagAssignment] {
@@ -406,6 +413,8 @@ public protocol LibraryStore: AnyObject {
     func saveIgnoredDuplicateGroupIDs(_ values: [String])
     func loadListeningJournal() -> [ListeningJournalEntry]
     func saveListeningJournal(_ values: [ListeningJournalEntry])
+    func loadListeningCalendarPreferences() -> ListeningCalendarPreferences
+    func saveListeningCalendarPreferences(_ value: ListeningCalendarPreferences)
     var corruptionBackupURL: URL? { get }
 }
 
@@ -470,6 +479,8 @@ public extension LibraryStore {
     func saveIgnoredDuplicateGroupIDs(_ values: [String]) {}
     func loadListeningJournal() -> [ListeningJournalEntry] { [] }
     func saveListeningJournal(_ values: [ListeningJournalEntry]) {}
+    func loadListeningCalendarPreferences() -> ListeningCalendarPreferences { .standard }
+    func saveListeningCalendarPreferences(_ value: ListeningCalendarPreferences) {}
     var corruptionBackupURL: URL? { nil }
 }
 
@@ -506,6 +517,7 @@ public final class InMemoryLibraryStore: LibraryStore {
     private var showPlaybackVolumes: [ShowPlaybackVolume]
     private var ignoredDuplicateGroupIDs: [String]
     private var listeningJournal: [ListeningJournalEntry]
+    private var listeningCalendarPreferences: ListeningCalendarPreferences
     public private(set) var saveCount = 0
 
     public init(
@@ -539,7 +551,8 @@ public final class InMemoryLibraryStore: LibraryStore {
         timeBudgetPresets: [TimeBudgetPreset] = [],
         showPlaybackVolumes: [ShowPlaybackVolume] = [],
         ignoredDuplicateGroupIDs: [String] = [],
-        listeningJournal: [ListeningJournalEntry] = []
+        listeningJournal: [ListeningJournalEntry] = [],
+        listeningCalendarPreferences: ListeningCalendarPreferences = .standard
     ) {
         self.tracks = tracks
         self.sourceFolders = LibrarySourceFolders.deduplicated(sourceFolders)
@@ -572,6 +585,7 @@ public final class InMemoryLibraryStore: LibraryStore {
         self.showPlaybackVolumes = ShowPlaybackVolumeLog.normalized(showPlaybackVolumes)
         self.ignoredDuplicateGroupIDs = DuplicateTrackLog.normalizedIgnored(ignoredDuplicateGroupIDs)
         self.listeningJournal = ListeningJournalLog.normalized(listeningJournal)
+        self.listeningCalendarPreferences = listeningCalendarPreferences
     }
 
     public func loadLibrary() -> [AudioTrack] {
@@ -1312,6 +1326,30 @@ extension FileLibraryStore {
     public func saveListeningJournal(_ values: [ListeningJournalEntry]) {
         var snapshot = existingSnapshotForSaving()
         snapshot.listeningJournal = ListeningJournalLog.normalized(values)
+        writeSnapshot(snapshot)
+    }
+}
+
+extension InMemoryLibraryStore {
+    public func loadListeningCalendarPreferences() -> ListeningCalendarPreferences {
+        listeningCalendarPreferences
+    }
+
+    public func saveListeningCalendarPreferences(_ value: ListeningCalendarPreferences) {
+        listeningCalendarPreferences = value
+        saveCount += 1
+    }
+}
+
+extension FileLibraryStore {
+    public func loadListeningCalendarPreferences() -> ListeningCalendarPreferences {
+        guard case .decoded(let snapshot) = readSnapshot() else { return .standard }
+        return snapshot.listeningCalendarPreferences
+    }
+
+    public func saveListeningCalendarPreferences(_ value: ListeningCalendarPreferences) {
+        var snapshot = existingSnapshotForSaving()
+        snapshot.listeningCalendarPreferences = value
         writeSnapshot(snapshot)
     }
 }
