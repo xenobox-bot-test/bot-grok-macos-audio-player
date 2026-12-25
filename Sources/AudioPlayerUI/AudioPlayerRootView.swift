@@ -71,6 +71,9 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isListeningCalendarPresented) {
             ListeningCalendarView(model: model) { model.isListeningCalendarPresented = false }
         }
+        .sheet(isPresented: $model.isCatchUpPlannerPresented) {
+            CatchUpPlannerView(model: model) { model.closeCatchUpPlanner() }
+        }
         .toolbar {
             ToolbarItemGroup {
                 Button { onRequestImportFolder?() } label: { Label("Import Folder", systemImage: "folder.badge.plus") }
@@ -92,6 +95,9 @@ public struct AudioPlayerRootView: View {
                 Button { model.presentListeningCalendar() } label: { Label(model.listeningCalendarButtonTitle, systemImage: "calendar") }
                     .help("Listening Calendar")
                     .accessibilityIdentifier("listeningCalendarButton")
+                Button { model.presentCatchUpPlanner() } label: { Label(model.catchUpPlannerButtonTitle, systemImage: "calendar.badge.clock") }
+                    .help("Catch-Up Planner")
+                    .accessibilityIdentifier("catchUpPlannerButton")
                 Button { model.presentEpisodeNoteEditorForCurrentTrack() } label: { Label("Note", systemImage: "note.text") }
                     .disabled(!model.canOpenEpisodeNoteForCurrentTrack)
                     .help("Episode Note")
