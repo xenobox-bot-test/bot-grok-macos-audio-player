@@ -146,9 +146,6 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var customTrackNameStatusText: String?
     @Published public internal(set) var listeningReminders: [ListeningReminder] = []
     @Published public internal(set) var isListeningRemindersSelected = false
-        isEpisodeLinksSelected = false
-        isListeningProfilesSelected = false
-        isTimeBudgetsSelected = false
     @Published public var listeningReminderFilter: ListeningReminderFilter = .open
     @Published public var listeningReminderSearchText = ""
     @Published public internal(set) var listeningReminderErrorText: String?
@@ -156,8 +153,6 @@ public final class PlayerViewModel: ObservableObject {
     @Published public var listeningReminderEditorTarget: ListeningReminderEditorTarget?
     @Published public internal(set) var episodeLinks: [EpisodeLink] = []
     @Published public internal(set) var isEpisodeLinksSelected = false
-        isListeningProfilesSelected = false
-        isTimeBudgetsSelected = false
     @Published public var episodeLinkFilter: EpisodeLinkFilter = .all
     @Published public var episodeLinkSortOrder: EpisodeLinkSortOrder = .newestFirst
     @Published public var episodeLinkSearchText = ""
@@ -167,7 +162,6 @@ public final class PlayerViewModel: ObservableObject {
     @Published public var episodeLinkImportTargetTrackID: UUID?
     @Published public internal(set) var listeningProfiles: [ListeningProfile] = []
     @Published public internal(set) var isListeningProfilesSelected = false
-        isTimeBudgetsSelected = false
     @Published public internal(set) var activeListeningProfileID: UUID?
     @Published public internal(set) var previousSettingsBeforeProfile: ListeningProfileSettings?
     @Published public var listeningProfileSearchText = ""
