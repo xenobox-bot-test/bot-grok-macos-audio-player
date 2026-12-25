@@ -115,6 +115,30 @@ public struct ShuffleOrder: Equatable, Sendable {
         }
     }
 
+    @discardableResult
+    public mutating func placeAtEnd(_ id: UUID, currentID: UUID?) -> Bool {
+        guard id != currentID, order.contains(id) else { return false }
+        let alreadyLast = order.last == id
+        if !alreadyLast {
+            order.removeAll { $0 == id }
+            order.append(id)
+        }
+        if let currentID, let index = order.firstIndex(of: currentID) {
+            position = index
+        }
+        return !alreadyLast
+    }
+
+    public func upcomingIDs(currentID: UUID?) -> [UUID] {
+        guard let currentID, let index = order.firstIndex(of: currentID) else { return order }
+        return Array(order[(index + 1)...])
+    }
+
+    public mutating func restore(order restoredOrder: [UUID], position restoredPosition: Int) {
+        order = restoredOrder
+        position = order.isEmpty ? 0 : min(max(0, restoredPosition), order.count - 1)
+    }
+
     public mutating func clear() {
         order = []
         position = 0

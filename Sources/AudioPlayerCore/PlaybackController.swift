@@ -328,6 +328,85 @@ public final class PlaybackController {
         return wrapsNavigation && playlist.tracks.first?.id == id
     }
 
+    public struct QueueArrangement: Equatable, Sendable {
+        public var tracks: [AudioTrack]
+        public var currentTrackID: UUID?
+        public var shuffleOrder: [UUID]
+        public var shufflePosition: Int
+        public var isShuffleEnabled: Bool
+
+        public init(tracks: [AudioTrack], currentTrackID: UUID?, shuffleOrder: [UUID], shufflePosition: Int, isShuffleEnabled: Bool) {
+            self.tracks = tracks
+            self.currentTrackID = currentTrackID
+            self.shuffleOrder = shuffleOrder
+            self.shufflePosition = shufflePosition
+            self.isShuffleEnabled = isShuffleEnabled
+        }
+    }
+
+    @discardableResult
+    public func playLast(_ track: AudioTrack) -> Bool {
+        guard playlist.currentTrackID != track.id else { return false }
+        let placed = playlist.placeAtEnd(track)
+        guard isShuffleEnabled else { return placed }
+        syncShuffleOrder()
+        let moved = shuffleOrder.placeAtEnd(track.id, currentID: playlist.currentTrackID)
+        return placed || moved
+    }
+
+    public func isLastInPlaybackOrder(_ id: UUID) -> Bool {
+        guard playlist.contains(id), playlist.currentTrackID != id else { return false }
+        if isShuffleEnabled, playlist.count > 1 {
+            syncShuffleOrder()
+            return shuffleOrder.order.last == id
+        }
+        return playlist.tracks.last?.id == id
+    }
+
+    public func upcomingTrackIDs() -> [UUID] {
+        if isShuffleEnabled, playlist.count > 1 {
+            syncShuffleOrder()
+            return shuffleOrder.upcomingIDs(currentID: playlist.currentTrackID).filter { playlist.contains($0) }
+        }
+        return playlist.upcomingTrackIDs()
+    }
+
+    public func queueArrangement() -> QueueArrangement {
+        QueueArrangement(
+            tracks: playlist.tracks,
+            currentTrackID: playlist.currentTrackID,
+            shuffleOrder: shuffleOrder.order,
+            shufflePosition: shuffleOrder.position,
+            isShuffleEnabled: isShuffleEnabled
+        )
+    }
+
+    @discardableResult
+    public func clearUpcomingTracks() -> [AudioTrack] {
+        let ids = upcomingTrackIDs()
+        var removed: [AudioTrack] = []
+        for id in ids where id != playlist.currentTrackID {
+            if let track = playlist.remove(id: id) {
+                removed.append(track)
+            }
+        }
+        if isShuffleEnabled {
+            shuffleOrder.synchronize(trackIDs: playlist.tracks.map(\.id), currentID: playlist.currentTrackID)
+        }
+        return removed
+    }
+
+    @discardableResult
+    public func restoreQueueArrangement(_ arrangement: QueueArrangement) -> Bool {
+        guard arrangement.currentTrackID == playlist.currentTrackID else { return false }
+        playlist = Playlist(tracks: arrangement.tracks, currentTrackID: arrangement.currentTrackID)
+        if isShuffleEnabled {
+            shuffleOrder.restore(order: arrangement.shuffleOrder, position: arrangement.shufflePosition)
+            shuffleOrder.synchronize(trackIDs: playlist.tracks.map(\.id), currentID: playlist.currentTrackID)
+        }
+        return true
+    }
+
     @discardableResult
     public func load(trackID: UUID) -> Bool {
         guard playlist.contains(trackID) else { return false }
