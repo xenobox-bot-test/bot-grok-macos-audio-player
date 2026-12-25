@@ -135,6 +135,7 @@ final class PlaybackShortcutTests: XCTestCase {
     }
 }
 
+@MainActor
 final class PlaybackShortcutPreferencesTests: XCTestCase {
     func testPreferencesWithoutShortcutsDecodeToNoCustomShortcuts() throws {
         let json = #"{"rate":1.25,"volume":0.5}"#
