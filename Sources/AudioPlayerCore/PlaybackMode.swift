@@ -103,6 +103,18 @@ public struct ShuffleOrder: Equatable, Sendable {
         return id
     }
 
+    public mutating func placeAfterCurrent(_ id: UUID, currentID: UUID?) {
+        guard id != currentID else { return }
+        order.removeAll { $0 == id }
+        if let currentID, let index = order.firstIndex(of: currentID) {
+            order.insert(id, at: index + 1)
+            position = index
+        } else {
+            order.insert(id, at: 0)
+            position = 0
+        }
+    }
+
     public mutating func clear() {
         order = []
         position = 0

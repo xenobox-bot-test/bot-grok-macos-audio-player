@@ -116,4 +116,20 @@ public struct Playlist: Equatable, Sendable {
         tracks.removeAll()
         currentTrackID = nil
     }
+
+    @discardableResult
+    public mutating func placeAfterCurrent(_ track: AudioTrack) -> Bool {
+        guard currentTrackID != track.id else { return false }
+        let existingIndex = tracks.firstIndex { $0.id == track.id }
+        if let existingIndex {
+            tracks.remove(at: existingIndex)
+        }
+        let insertionIndex = currentIndex.map { $0 + 1 } ?? 0
+        if existingIndex == insertionIndex {
+            tracks.insert(track, at: insertionIndex)
+            return false
+        }
+        tracks.insert(track, at: insertionIndex)
+        return true
+    }
 }

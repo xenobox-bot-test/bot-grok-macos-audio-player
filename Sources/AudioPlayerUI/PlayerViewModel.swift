@@ -381,6 +381,35 @@ public final class PlayerViewModel: ObservableObject {
     }
 
     @discardableResult
+    public func playNext(_ track: AudioTrack) -> Bool {
+        let placed = controller.playNext(track)
+        touch()
+        return placed
+    }
+
+    @discardableResult
+    public func playNextFromLibrary(trackID: UUID) -> Bool {
+        guard let track = library.first(where: { $0.id == trackID }) ?? controller.queue.first(where: { $0.id == trackID }) else {
+            return false
+        }
+        return playNext(track)
+    }
+
+    public func canPlayNext(trackID: UUID) -> Bool {
+        guard controller.currentTrack?.id != trackID else { return false }
+        guard !controller.isNextInPlaybackOrder(trackID) else { return false }
+        return library.contains(where: { $0.id == trackID }) || controller.queue.contains(where: { $0.id == trackID })
+    }
+
+    public func isNextUp(trackID: UUID) -> Bool {
+        controller.isNextInPlaybackOrder(trackID)
+    }
+
+    public func playNextMenuTitle(for trackID: UUID) -> String {
+        isNextUp(trackID: trackID) ? "Plays Next" : "Play Next"
+    }
+
+    @discardableResult
     public func removeFromQueue(trackID: UUID) -> Bool {
         let removed = controller.removeFromQueue(id: trackID)
         if removed {

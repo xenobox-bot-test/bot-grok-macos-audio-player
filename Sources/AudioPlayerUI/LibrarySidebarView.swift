@@ -98,6 +98,8 @@ public struct LibraryTrackListView: View {
                 }
                 .contextMenu {
                     Button("Play") { model.playFromLibrary(trackID: track.id) }
+                    Button(model.playNextMenuTitle(for: track.id)) { model.playNextFromLibrary(trackID: track.id) }
+                        .disabled(!model.canPlayNext(trackID: track.id))
                     Button("Add to Queue") { model.enqueueFromLibrary(trackID: track.id) }
                     Button(model.favoriteToggleTitle(for: track.id)) { model.toggleFavorite(trackID: track.id) }
                     AddToUserPlaylistMenu(model: model, trackID: track.id, nameEditor: $nameEditor)
