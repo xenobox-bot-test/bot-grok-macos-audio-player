@@ -9,6 +9,8 @@ public enum LibrarySortOrder: String, Codable, CaseIterable, Identifiable, Senda
     case shortestFirst
     case longestFirst
     case recentlyPlayedFirst
+    case highestRatedFirst
+    case lowestRatedFirst
 
     public var id: String { rawValue }
 
@@ -22,6 +24,8 @@ public enum LibrarySortOrder: String, Codable, CaseIterable, Identifiable, Senda
         case .shortestFirst: return "Shortest First"
         case .longestFirst: return "Longest First"
         case .recentlyPlayedFirst: return "Recently Played First"
+        case .highestRatedFirst: return "Highest Rated First"
+        case .lowestRatedFirst: return "Lowest Rated First"
         }
     }
 
@@ -30,8 +34,11 @@ public enum LibrarySortOrder: String, Codable, CaseIterable, Identifiable, Senda
         return order
     }
 
-    public func sorted(_ tracks: [AudioTrack], lastPlayedAt: (UUID) -> Date? = { _ in nil }) -> [AudioTrack] {
+    public func sorted(_ tracks: [AudioTrack], lastPlayedAt: (UUID) -> Date? = { _ in nil }, stars: (UUID) -> Int? = { _ in nil }) -> [AudioTrack] {
         guard self != .libraryOrder else { return tracks }
+        if self == .highestRatedFirst || self == .lowestRatedFirst {
+            return TrackRatingSort.sorted(tracks, highestFirst: self == .highestRatedFirst, stars: stars)
+        }
         return tracks.enumerated()
             .sorted { lhs, rhs in
                 if let precedes = precedes(lhs.element, rhs.element, lastPlayedAt: lastPlayedAt) {
@@ -60,6 +67,8 @@ public enum LibrarySortOrder: String, Codable, CaseIterable, Identifiable, Senda
             return LibrarySortOrder.numberPrecedes(lhs.duration, rhs.duration, ascending: false)
         case .recentlyPlayedFirst:
             return LibrarySortOrder.datePrecedesLatestFirst(lastPlayedAt(lhs.id), lastPlayedAt(rhs.id))
+        case .highestRatedFirst, .lowestRatedFirst:
+            return nil
         }
     }
 

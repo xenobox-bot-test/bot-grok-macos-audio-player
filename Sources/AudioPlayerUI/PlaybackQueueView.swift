@@ -12,7 +12,7 @@ public struct PlaybackQueueView: View {
     public var body: some View {
         List {
             ForEach(model.queue) { track in
-                TrackRowView(track: track, isCurrent: track.id == model.currentTrack?.id, isFailed: model.isFailedTrack(track.id), failureReason: model.failedTrackReason(for: track.id), isFavorite: model.isFavorite(track.id), listeningStatusText: model.listeningStatusBadgeText(for: track.id), listeningStatusSystemImage: model.listeningStatusBadgeSystemImage(for: track.id), upNextPositionText: model.upNextPositionText(for: track.id))
+                TrackRowView(track: track, isCurrent: track.id == model.currentTrack?.id, isFailed: model.isFailedTrack(track.id), failureReason: model.failedTrackReason(for: track.id), isFavorite: model.isFavorite(track.id), listeningStatusText: model.listeningStatusBadgeText(for: track.id), listeningStatusSystemImage: model.listeningStatusBadgeSystemImage(for: track.id), ratingBadgeText: model.trackRatingBadgeText(for: track.id), ratingHelp: model.trackRatingHelp(for: track.id), upNextPositionText: model.upNextPositionText(for: track.id))
                     .contentShape(Rectangle())
                     .onTapGesture {
                         model.selectQueueTrack(id: track.id)
@@ -33,6 +33,14 @@ public struct PlaybackQueueView: View {
                                 .disabled(!model.canMoveInUpNext(trackID: track.id, .down))
                         }
                         Button(model.favoriteToggleTitle(for: track.id)) { model.toggleFavorite(trackID: track.id) }
+                        Menu("Rate") {
+                            ForEach(model.trackRatingChoices, id: \.self) { stars in
+                                Button(model.trackRatingChoiceTitle(stars: stars, for: track.id)) { model.setTrackRating(stars, for: track.id) }
+                            }
+                            Divider()
+                            Button("Clear Rating") { model.clearTrackRating(for: track.id) }
+                                .disabled(!model.canClearTrackRating(for: track.id))
+                        }
                         AddToUserPlaylistMenu(model: model, trackID: track.id, nameEditor: $nameEditor)
                         ListeningStatusMenuButtons(model: model, trackID: track.id)
                         if model.isFailedTrack(track.id) {

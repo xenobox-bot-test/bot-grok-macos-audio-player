@@ -19,7 +19,9 @@ final class LibrarySortOrderTests: XCTestCase {
             "Show or Artist Z to A",
             "Shortest First",
             "Longest First",
-            "Recently Played First"
+            "Recently Played First",
+            "Highest Rated First",
+            "Lowest Rated First"
         ])
     }
 

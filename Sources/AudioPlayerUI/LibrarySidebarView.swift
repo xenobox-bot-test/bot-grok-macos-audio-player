@@ -148,6 +148,33 @@ public struct LibraryTrackListView: View {
                 .fixedSize()
                 .help("Shows only tracks whose length falls in the chosen range")
                 .accessibilityIdentifier("libraryDurationFilterMenu")
+                Menu(model.libraryRatingFilterMenuTitle) {
+                    ForEach(LibraryRatingFilter.allCases) { filter in
+                        Button {
+                            model.setLibraryRatingFilter(filter)
+                        } label: {
+                            if model.libraryRatingFilter == filter {
+                                Label(model.libraryRatingFilterOptionTitle(filter), systemImage: "checkmark")
+                            } else {
+                                Text(model.libraryRatingFilterOptionTitle(filter))
+                            }
+                        }
+                    }
+                    Divider()
+                    Button("Show Any Rating") { model.resetLibraryRatingFilter() }
+                        .disabled(!model.isLibraryRatingFilterActive)
+                    Button("Clear All Ratings", role: .destructive) { model.clearAllTrackRatings() }
+                        .disabled(!model.canClearAllTrackRatings)
+                }
+                .fixedSize()
+                .help("Shows only tracks with the chosen star rating")
+                .accessibilityIdentifier("libraryRatingFilterMenu")
+                if let error = model.trackRatingErrorText {
+                    Text(error)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                        .accessibilityIdentifier("trackRatingError")
+                }
                 Menu(model.librarySortMenuTitle) {
                     ForEach(LibrarySortOrder.allCases) { order in
                         Button {
@@ -318,7 +345,7 @@ public struct LibraryTrackListView: View {
 
     @ViewBuilder
     private func libraryTrackRow(_ track: AudioTrack) -> some View {
-        TrackRowView(track: track, isCurrent: track.id == model.currentTrack?.id, isFailed: model.isFailedTrack(track.id), failureReason: model.failedTrackReason(for: track.id), isFavorite: model.isFavorite(track.id), isPinned: model.isPinned(track.id), listeningDetail: model.listeningDetailText(for: track.id), listeningStatusText: model.listeningStatusBadgeText(for: track.id), listeningStatusSystemImage: model.listeningStatusBadgeSystemImage(for: track.id), hasNote: model.hasEpisodeNote(for: track.id), noteHelp: model.episodeNoteBadgeHelp(for: track.id))
+        TrackRowView(track: track, isCurrent: track.id == model.currentTrack?.id, isFailed: model.isFailedTrack(track.id), failureReason: model.failedTrackReason(for: track.id), isFavorite: model.isFavorite(track.id), isPinned: model.isPinned(track.id), listeningDetail: model.listeningDetailText(for: track.id), listeningStatusText: model.listeningStatusBadgeText(for: track.id), listeningStatusSystemImage: model.listeningStatusBadgeSystemImage(for: track.id), hasNote: model.hasEpisodeNote(for: track.id), noteHelp: model.episodeNoteBadgeHelp(for: track.id), ratingBadgeText: model.trackRatingBadgeText(for: track.id), ratingHelp: model.trackRatingHelp(for: track.id))
             .contentShape(Rectangle())
             .onTapGesture(count: 2) {
                 model.playFromLibrary(trackID: track.id)
@@ -332,6 +359,14 @@ public struct LibraryTrackListView: View {
                 Button("Add to Queue") { model.enqueueFromLibrary(trackID: track.id) }
                 Button(model.favoriteToggleTitle(for: track.id)) { model.toggleFavorite(trackID: track.id) }
                 Button(model.pinToggleTitle(for: track.id)) { model.togglePinned(trackID: track.id) }
+                Menu("Rate") {
+                    ForEach(model.trackRatingChoices, id: \.self) { stars in
+                        Button(model.trackRatingChoiceTitle(stars: stars, for: track.id)) { model.setTrackRating(stars, for: track.id) }
+                    }
+                    Divider()
+                    Button("Clear Rating") { model.clearTrackRating(for: track.id) }
+                        .disabled(!model.canClearTrackRating(for: track.id))
+                }
                 AddToUserPlaylistMenu(model: model, trackID: track.id, nameEditor: $nameEditor)
                 UserPlaylistTrackMenuButtons(model: model, trackID: track.id)
                 ListeningStatusMenuButtons(model: model, trackID: track.id)
@@ -405,6 +440,8 @@ struct TrackRowView: View {
     var listeningStatusSystemImage: String? = nil
     var hasNote: Bool = false
     var noteHelp: String? = nil
+    var ratingBadgeText: String? = nil
+    var ratingHelp: String? = nil
     var upNextPositionText: String? = nil
 
     var body: some View {
@@ -455,6 +492,16 @@ struct TrackRowView: View {
                     .help("Pinned to top")
                     .accessibilityLabel("Pinned to top")
                     .accessibilityIdentifier("pinnedTrackBadge")
+            }
+            if let ratingBadgeText {
+                Text(ratingBadgeText)
+                    .font(.caption)
+                    .foregroundStyle(.yellow)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .help(ratingHelp ?? ratingBadgeText)
+                    .accessibilityLabel(ratingHelp ?? ratingBadgeText)
+                    .accessibilityIdentifier("trackRatingBadge")
             }
             if isFavorite {
                 Image(systemName: "star.fill")
