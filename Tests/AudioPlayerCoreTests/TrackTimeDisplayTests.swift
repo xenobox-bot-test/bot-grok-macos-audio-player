@@ -57,4 +57,27 @@ final class TrackTimeDisplayTests: XCTestCase {
         XCTAssertEqual(TrackTimeDisplay.position(forScrubProgress: nil, currentTime: 10, duration: 300), 10)
         XCTAssertEqual(TrackTimeDisplay.position(forScrubProgress: .nan, currentTime: 10, duration: 300), 10)
     }
+
+    func testRemainingStopsAtTheShowOutroSkipInsteadOfTheTrackEnd() {
+        let end = TrackTimeDisplay.playbackEnd(duration: 600, introSeconds: 0, outroSeconds: 60, keepsPlayingThroughOutro: false)
+        XCTAssertEqual(end, 540)
+        XCTAssertEqual(TrackTimeDisplay.displayedTime(mode: .remaining, currentTime: 480, duration: 600, rate: 1, playbackEnd: end), 60)
+        XCTAssertEqual(TrackTimeDisplay.displayedTime(mode: .remainingAtCurrentSpeed, currentTime: 480, duration: 600, rate: 2, playbackEnd: end), 30)
+    }
+
+    func testTrackLengthModeIgnoresTheShowOutroSkip() {
+        XCTAssertEqual(TrackTimeDisplay.displayedTime(mode: .duration, currentTime: 480, duration: 600, rate: 1, playbackEnd: 540), 600)
+    }
+
+    func testPlaybackEndIsTheTrackEndWithoutAnOutroSkipOrWhenTheOutroKeepsPlaying() {
+        XCTAssertEqual(TrackTimeDisplay.playbackEnd(duration: 600, introSeconds: 0, outroSeconds: 0, keepsPlayingThroughOutro: false), 600)
+        XCTAssertEqual(TrackTimeDisplay.playbackEnd(duration: 600, introSeconds: 0, outroSeconds: 60, keepsPlayingThroughOutro: true), 600)
+        XCTAssertEqual(TrackTimeDisplay.playbackEnd(duration: 600, introSeconds: 560, outroSeconds: 60, keepsPlayingThroughOutro: false), 600)
+        XCTAssertEqual(TrackTimeDisplay.playbackEnd(duration: 0, introSeconds: 0, outroSeconds: 60, keepsPlayingThroughOutro: false), 0)
+    }
+
+    func testRemainingInsideTheOutroCountsToTheTrackEnd() {
+        XCTAssertEqual(TrackTimeDisplay.displayedTime(mode: .remaining, currentTime: 570, duration: 600, rate: 1, playbackEnd: 540), 30)
+        XCTAssertEqual(TrackTimeDisplay.displayedTime(mode: .remaining, currentTime: 540, duration: 600, rate: 1, playbackEnd: 540), 60)
+    }
 }

@@ -33,17 +33,18 @@ public enum TrackTimeDisplay {
         mode: TrackTimeDisplayMode,
         currentTime: TimeInterval,
         duration: TimeInterval,
-        rate: Float
+        rate: Float,
+        playbackEnd: TimeInterval? = nil
     ) -> TimeInterval {
         guard duration.isFinite, duration > 0 else { return 0 }
         switch mode {
         case .duration:
             return duration
         case .remaining:
-            return remaining(currentTime: currentTime, duration: duration)
+            return remaining(currentTime: currentTime, duration: duration, playbackEnd: playbackEnd)
         case .remainingAtCurrentSpeed:
             let speed = rate.isFinite && rate > 0 ? Double(rate) : 1
-            return remaining(currentTime: currentTime, duration: duration) / speed
+            return remaining(currentTime: currentTime, duration: duration, playbackEnd: playbackEnd) / speed
         }
     }
 
@@ -56,8 +57,23 @@ public enum TrackTimeDisplay {
         return min(max(progress, 0), 1) * duration
     }
 
-    private static func remaining(currentTime: TimeInterval, duration: TimeInterval) -> TimeInterval {
+    public static func playbackEnd(
+        duration: TimeInterval,
+        introSeconds: TimeInterval,
+        outroSeconds: TimeInterval,
+        keepsPlayingThroughOutro: Bool
+    ) -> TimeInterval {
+        guard duration.isFinite, duration > 0 else { return 0 }
+        guard !keepsPlayingThroughOutro else { return duration }
+        return ShowTrimTiming.outroStart(outroSeconds: outroSeconds, introSeconds: introSeconds, duration: duration) ?? duration
+    }
+
+    private static func remaining(currentTime: TimeInterval, duration: TimeInterval, playbackEnd: TimeInterval?) -> TimeInterval {
         let position = currentTime.isFinite ? min(max(currentTime, 0), duration) : 0
-        return max(0, duration - position)
+        var end = duration
+        if let playbackEnd, playbackEnd.isFinite, playbackEnd > position, playbackEnd < duration {
+            end = playbackEnd
+        }
+        return max(0, end - position)
     }
 }

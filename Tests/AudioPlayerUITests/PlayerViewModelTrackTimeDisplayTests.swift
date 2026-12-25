@@ -102,4 +102,57 @@ final class PlayerViewModelTrackTimeDisplayTests: XCTestCase {
         makeModel(store: store)
         XCTAssertEqual(model.trackTimeDisplayMode, .duration)
     }
+
+    private func loadShowTrack() {
+        let showTrack = AudioTrack(url: URL(fileURLWithPath: "/lib/show.m4a"), title: "Show Episode", artist: "Host", album: "Daily Tech", duration: 300, kind: .podcast)
+        let controller = PlaybackController(
+            playlist: Playlist(tracks: [showTrack], currentTrackID: showTrack.id),
+            engine: engine
+        )
+        model = PlayerViewModel(library: [showTrack], controller: controller)
+        model.playFromLibrary(trackID: showTrack.id)
+        XCTAssertEqual(model.duration, 300)
+    }
+
+    func testRemainingLabelCountsDownToTheShowOutroSkip() {
+        loadShowTrack()
+        XCTAssertTrue(model.setOutroSkipForCurrentShow(30))
+        XCTAssertTrue(model.seek(to: 240))
+        model.setTrackTimeDisplayMode(.remaining)
+        XCTAssertEqual(model.trailingTimeText(), "-0:30")
+        model.setRate(2)
+        model.setTrackTimeDisplayMode(.remainingAtCurrentSpeed)
+        XCTAssertEqual(model.trailingTimeText(), "-0:15")
+        model.setTrackTimeDisplayMode(.duration)
+        XCTAssertEqual(model.trailingTimeText(), "5:00")
+    }
+
+    func testRemainingLabelFollowsAScrubIntoTheSkippedOutroToTheTrackEnd() {
+        loadShowTrack()
+        XCTAssertTrue(model.setOutroSkipForCurrentShow(30))
+        XCTAssertTrue(model.seek(to: 240))
+        model.setTrackTimeDisplayMode(.remaining)
+        XCTAssertEqual(model.trailingTimeText(scrubProgress: 0.5), "-2:00")
+        XCTAssertEqual(model.trailingTimeText(scrubProgress: 0.95), "-0:15")
+    }
+
+    func testRemainingLabelCountsToTheTrackEndAfterSeekingIntoTheOutro() {
+        loadShowTrack()
+        XCTAssertTrue(model.setOutroSkipForCurrentShow(30))
+        XCTAssertTrue(model.seek(to: 285))
+        model.setTrackTimeDisplayMode(.remaining)
+        XCTAssertEqual(model.trailingTimeText(), "-0:15")
+    }
+
+    func testRemainingLabelCountsToTheTrackEndWhileASegmentLoopIsOn() {
+        loadShowTrack()
+        XCTAssertTrue(model.setOutroSkipForCurrentShow(30))
+        XCTAssertTrue(model.seek(to: 100))
+        XCTAssertTrue(model.markSegmentLoopStart())
+        XCTAssertTrue(model.seek(to: 240))
+        XCTAssertTrue(model.markSegmentLoopEnd())
+        XCTAssertTrue(model.isSegmentLoopActive)
+        model.setTrackTimeDisplayMode(.remaining)
+        XCTAssertEqual(model.trailingTimeText(), "-1:00")
+    }
 }
