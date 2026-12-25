@@ -103,6 +103,9 @@ public final class PlayerViewModel: ObservableObject {
     @Published public var episodeNoteDraft = ""
     @Published public internal(set) var episodeNoteCopyStatus: String?
     var clearedUpNextSnapshot: PlaybackController.QueueArrangement?
+    var queueBeforePlaylistLoad: PlaybackController.QueueArrangement?
+    var queueAfterPlaylistLoad: PlaybackController.QueueArrangement?
+    @Published public internal(set) var queuePlaylistStatusText: String?
     var queueAfterClearingUpNext: PlaybackController.QueueArrangement?
     var upNextOrderBeforeLastMove: PlaybackController.QueueArrangement?
     var upNextOrderAfterLastMove: PlaybackController.QueueArrangement?

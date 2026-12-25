@@ -95,6 +95,22 @@ public struct PlaybackQueueView: View {
                     Button("Undo Move") { model.undoUpNextMove() }
                         .accessibilityIdentifier("undoUpNextMoveButton")
                 }
+                if model.canUndoLoadPlaylistIntoQueue {
+                    Button("Undo Load") { model.undoLoadPlaylistIntoQueue() }
+                        .accessibilityIdentifier("undoLoadPlaylistIntoQueueButton")
+                }
+                Button("Save Queue as Playlist") { nameEditor = .saveQueue }
+                    .disabled(!model.canSaveQueueAsPlaylist)
+                    .accessibilityIdentifier("saveQueueAsPlaylistButton")
+                Menu("Load Playlist") {
+                    ForEach(model.userPlaylists) { playlist in
+                        Button(playlist.name) { model.loadUserPlaylistIntoQueue(playlist.id) }
+                            .disabled(!model.canLoadUserPlaylistIntoQueue(playlist.id))
+                    }
+                }
+                .disabled(model.userPlaylists.isEmpty)
+                .fixedSize()
+                .accessibilityIdentifier("loadPlaylistIntoQueueMenu")
                 Button(model.clearUpNextButtonTitle) { model.clearUpNext() }
                     .disabled(!model.canClearUpNext)
                     .accessibilityIdentifier("clearUpNextButton")
@@ -104,6 +120,27 @@ public struct PlaybackQueueView: View {
             .background(.bar)
         }
         .navigationTitle("Playback Queue")
+        .safeAreaInset(edge: .bottom) {
+            if let status = model.queuePlaylistStatusText {
+                HStack {
+                    Text(status)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("queuePlaylistStatusText")
+                    Spacer()
+                    Button {
+                        model.clearQueuePlaylistStatus()
+                    } label: {
+                        Image(systemName: "xmark")
+                    }
+                    .buttonStyle(.plain)
+                    .help("Dismiss queue status")
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(.bar)
+            }
+        }
         .sheet(item: $nameEditor) { target in
             UserPlaylistNameForm(model: model, target: target) { nameEditor = nil }
         }
