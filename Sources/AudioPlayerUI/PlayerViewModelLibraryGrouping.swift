@@ -13,7 +13,12 @@ extension PlayerViewModel {
 
     public var visibleShowGroups: [LibraryShowGroup] {
         guard isLibraryGroupingActive else { return [] }
-        return LibraryShowGrouping.groups(from: visibleTracks)
+        let tracks = visibleTracks
+        let pinned = tracks.filter { isPinned($0.id) }
+        guard !pinned.isEmpty else { return LibraryShowGrouping.groups(from: tracks) }
+        let rest = tracks.filter { !isPinned($0.id) }
+        let pinnedGroup = LibraryShowGroup(id: LibraryShowGrouping.pinnedGroupID, title: LibraryShowGrouping.pinnedGroupTitle, tracks: pinned)
+        return [pinnedGroup] + LibraryShowGrouping.groups(from: rest)
     }
 
     public var libraryGroupingToggleTitle: String {

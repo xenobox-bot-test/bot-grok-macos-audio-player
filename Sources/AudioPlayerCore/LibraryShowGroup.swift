@@ -25,6 +25,8 @@ public struct LibraryShowGroup: Identifiable, Equatable, Sendable {
 public enum LibraryShowGrouping {
     public static let unknownShowID = "unknown-show"
     public static let unknownShowTitle = "No Show or Artist"
+    public static let pinnedGroupID = "pinned-tracks"
+    public static let pinnedGroupTitle = "Pinned"
 
     public static func groups(from tracks: [AudioTrack]) -> [LibraryShowGroup] {
         var order: [String] = []

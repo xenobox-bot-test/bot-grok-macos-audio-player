@@ -25,6 +25,7 @@ public final class PlayerViewModel: ObservableObject {
     @Published public private(set) var isPreferencesRecoveryWarningDismissed = false
     @Published public private(set) var lastCustomSleepMinutes: Double?
     @Published public private(set) var favoriteTrackIDs: [UUID] = []
+    @Published public private(set) var pinnedTrackIDs: [UUID] = []
     @Published public private(set) var listeningHistory: [ListeningHistoryEntry] = []
     @Published public private(set) var listeningStatuses: [ListeningStatusRecord] = []
     @Published public var listeningStatusFilter: ListeningStatusFilter = .all
@@ -85,6 +86,9 @@ public final class PlayerViewModel: ObservableObject {
         }
         if let storedFavorites = libraryStore?.loadFavoriteTrackIDs() {
             self.favoriteTrackIDs = FavoriteTrackIDs.deduplicated(storedFavorites)
+        }
+        if let storedPins = libraryStore?.loadPinnedTrackIDs() {
+            self.pinnedTrackIDs = PinnedTrackIDs.deduplicated(storedPins)
         }
         if let storedHistory = libraryStore?.loadListeningHistory() {
             self.listeningHistory = ListeningHistory.normalized(storedHistory)
@@ -180,12 +184,21 @@ public final class PlayerViewModel: ObservableObject {
 
     public var visibleTracks: [AudioTrack] {
         let filtered = tracksBeforeListeningStatusFilter.filter { listeningStatusFilter.includes(listeningStatus(for: $0.id)) }
-        guard isLibrarySortAvailable else { return filtered }
-        var lastPlayed: [UUID: Date] = [:]
-        for entry in listeningHistory where lastPlayed[entry.trackID] == nil {
-            lastPlayed[entry.trackID] = entry.lastPlayedAt
+        var ordered = filtered
+        if isLibrarySortAvailable {
+            var lastPlayed: [UUID: Date] = [:]
+            for entry in listeningHistory where lastPlayed[entry.trackID] == nil {
+                lastPlayed[entry.trackID] = entry.lastPlayedAt
+            }
+            ordered = librarySortOrder.sorted(filtered) { lastPlayed[$0] }
         }
-        return librarySortOrder.sorted(filtered) { lastPlayed[$0] }
+        guard isPinningAvailable else { return ordered }
+        return PinnedTrackIDs.pinnedFirst(ordered, pinnedIDs: pinnedTrackIDs)
+    }
+
+    public var isPinningAvailable: Bool {
+        guard selectedPlaylistID == nil else { return false }
+        return selectedSection != .queue
     }
 
     public var isLibrarySortAvailable: Bool {
@@ -377,6 +390,7 @@ public final class PlayerViewModel: ObservableObject {
         library.remove(at: index)
         persistLibrary()
         dropFavoritesForTracksNoLongerPresent()
+        dropPinnedTracksNoLongerPresent()
         dropListeningHistoryForTracksNoLongerPresent()
         dropListeningStatusesForTracksNoLongerPresent()
         dropPlaylistTracksNoLongerPresent()
@@ -394,6 +408,7 @@ public final class PlayerViewModel: ObservableObject {
         guard let libraryStore else { return false }
         library = libraryStore.loadLibrary()
         favoriteTrackIDs = FavoriteTrackIDs.deduplicated(libraryStore.loadFavoriteTrackIDs())
+        pinnedTrackIDs = PinnedTrackIDs.deduplicated(libraryStore.loadPinnedTrackIDs())
         listeningHistory = ListeningHistory.normalized(libraryStore.loadListeningHistory())
         listeningStatuses = ListeningStatusLog.normalized(libraryStore.loadListeningStatuses())
         showPlaybackSpeeds = ShowPlaybackSpeedLog.normalized(libraryStore.loadShowPlaybackSpeeds())
@@ -455,6 +470,7 @@ public final class PlayerViewModel: ObservableObject {
         let removed = controller.removeFromQueue(id: trackID)
         if removed {
             dropFavoritesForTracksNoLongerPresent()
+            dropPinnedTracksNoLongerPresent()
             dropListeningHistoryForTracksNoLongerPresent()
             dropListeningStatusesForTracksNoLongerPresent()
             dropPlaylistTracksNoLongerPresent()
@@ -2280,6 +2296,7 @@ public final class PlayerViewModel: ObservableObject {
         library.removeAll { removedIDs.contains($0.id) }
         persistLibrary()
         dropFavoritesForTracksNoLongerPresent()
+        dropPinnedTracksNoLongerPresent()
         dropListeningHistoryForTracksNoLongerPresent()
         dropListeningStatusesForTracksNoLongerPresent()
         dropPlaylistTracksNoLongerPresent()
@@ -2302,6 +2319,7 @@ public final class PlayerViewModel: ObservableObject {
         }
         persistSourceFolders()
         dropFavoritesForTracksNoLongerPresent()
+        dropPinnedTracksNoLongerPresent()
         dropListeningHistoryForTracksNoLongerPresent()
         dropListeningStatusesForTracksNoLongerPresent()
         dropPlaylistTracksNoLongerPresent()
@@ -2570,6 +2588,82 @@ public final class PlayerViewModel: ObservableObject {
 
     private func persistFavorites() {
         libraryStore?.saveFavoriteTrackIDs(favoriteTrackIDs)
+    }
+
+    public func isPinned(_ trackID: UUID) -> Bool {
+        pinnedTrackIDs.contains(trackID)
+    }
+
+    public func pinToggleTitle(for trackID: UUID) -> String {
+        isPinned(trackID) ? "Unpin from Top" : "Pin to Top"
+    }
+
+    public var pinnedTrackCount: Int {
+        let present = Set(library.map(\.id) + controller.queue.map(\.id))
+        return pinnedTrackIDs.filter { present.contains($0) }.count
+    }
+
+    public var visiblePinnedTrackCount: Int {
+        guard isPinningAvailable else { return 0 }
+        return visibleTracks.filter { pinnedTrackIDs.contains($0.id) }.count
+    }
+
+    public var pinnedTracksSummaryText: String {
+        let count = visiblePinnedTrackCount
+        return count == 1 ? "1 pinned track at the top" : "\(count) pinned tracks at the top"
+    }
+
+    public var showsPinnedTracksSummary: Bool {
+        visiblePinnedTrackCount > 0
+    }
+
+    public var canUnpinAllTracks: Bool {
+        !pinnedTrackIDs.isEmpty
+    }
+
+    public var unpinAllTracksButtonTitle: String {
+        pinnedTrackIDs.count == 1 ? "Unpin" : "Unpin All"
+    }
+
+    @discardableResult
+    public func setPinned(_ pinned: Bool, trackID: UUID) -> Bool {
+        guard isKnownTrack(trackID) else { return false }
+        guard isPinned(trackID) != pinned else { return false }
+        if pinned {
+            pinnedTrackIDs = PinnedTrackIDs.pinning(trackID, in: pinnedTrackIDs)
+        } else {
+            pinnedTrackIDs = PinnedTrackIDs.unpinning(trackID, in: pinnedTrackIDs)
+        }
+        persistPinnedTracks()
+        touch()
+        return true
+    }
+
+    @discardableResult
+    public func togglePinned(trackID: UUID) -> Bool {
+        setPinned(!isPinned(trackID), trackID: trackID)
+    }
+
+    @discardableResult
+    public func unpinAllTracks() -> Int {
+        let removed = pinnedTrackIDs.count
+        guard removed > 0 else { return 0 }
+        pinnedTrackIDs = []
+        persistPinnedTracks()
+        touch()
+        return removed
+    }
+
+    private func persistPinnedTracks() {
+        libraryStore?.savePinnedTrackIDs(pinnedTrackIDs)
+    }
+
+    private func dropPinnedTracksNoLongerPresent() {
+        let present = Set(library.map(\.id) + controller.queue.map(\.id))
+        let kept = pinnedTrackIDs.filter { present.contains($0) }
+        guard kept.count != pinnedTrackIDs.count else { return }
+        pinnedTrackIDs = kept
+        persistPinnedTracks()
     }
 
     private func dropFavoritesForTracksNoLongerPresent() {

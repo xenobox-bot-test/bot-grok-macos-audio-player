@@ -159,6 +159,17 @@ public struct LibraryTrackListView: View {
                         .disabled(!model.canCollapseOrExpandAllShowGroups)
                         .accessibilityIdentifier("collapseOrExpandAllShowGroupsButton")
                 }
+                if model.showsPinnedTracksSummary {
+                    Label(model.pinnedTracksSummaryText, systemImage: "pin.fill")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .accessibilityIdentifier("pinnedTracksSummaryText")
+                    Button(model.unpinAllTracksButtonTitle) { model.unpinAllTracks() }
+                        .disabled(!model.canUnpinAllTracks)
+                        .help("Removes every pin so the list goes back to its sort order")
+                        .accessibilityIdentifier("unpinAllTracksButton")
+                }
                 Spacer()
                 Button("Mark All Played") { model.markVisibleTracksPlayed() }
                     .disabled(!model.canMarkVisibleTracksPlayed)
@@ -284,7 +295,7 @@ public struct LibraryTrackListView: View {
 
     @ViewBuilder
     private func libraryTrackRow(_ track: AudioTrack) -> some View {
-        TrackRowView(track: track, isCurrent: track.id == model.currentTrack?.id, isFailed: model.isFailedTrack(track.id), failureReason: model.failedTrackReason(for: track.id), isFavorite: model.isFavorite(track.id), listeningDetail: model.listeningDetailText(for: track.id), listeningStatusText: model.listeningStatusBadgeText(for: track.id), listeningStatusSystemImage: model.listeningStatusBadgeSystemImage(for: track.id), hasNote: model.hasEpisodeNote(for: track.id), noteHelp: model.episodeNoteBadgeHelp(for: track.id))
+        TrackRowView(track: track, isCurrent: track.id == model.currentTrack?.id, isFailed: model.isFailedTrack(track.id), failureReason: model.failedTrackReason(for: track.id), isFavorite: model.isFavorite(track.id), isPinned: model.isPinned(track.id), listeningDetail: model.listeningDetailText(for: track.id), listeningStatusText: model.listeningStatusBadgeText(for: track.id), listeningStatusSystemImage: model.listeningStatusBadgeSystemImage(for: track.id), hasNote: model.hasEpisodeNote(for: track.id), noteHelp: model.episodeNoteBadgeHelp(for: track.id))
             .contentShape(Rectangle())
             .onTapGesture(count: 2) {
                 model.playFromLibrary(trackID: track.id)
@@ -297,6 +308,7 @@ public struct LibraryTrackListView: View {
                     .disabled(!model.canPlayLast(trackID: track.id))
                 Button("Add to Queue") { model.enqueueFromLibrary(trackID: track.id) }
                 Button(model.favoriteToggleTitle(for: track.id)) { model.toggleFavorite(trackID: track.id) }
+                Button(model.pinToggleTitle(for: track.id)) { model.togglePinned(trackID: track.id) }
                 AddToUserPlaylistMenu(model: model, trackID: track.id, nameEditor: $nameEditor)
                 UserPlaylistTrackMenuButtons(model: model, trackID: track.id)
                 ListeningStatusMenuButtons(model: model, trackID: track.id)
@@ -364,6 +376,7 @@ struct TrackRowView: View {
     var isFailed: Bool = false
     var failureReason: String? = nil
     var isFavorite: Bool = false
+    var isPinned: Bool = false
     var listeningDetail: String? = nil
     var listeningStatusText: String? = nil
     var listeningStatusSystemImage: String? = nil
@@ -412,6 +425,13 @@ struct TrackRowView: View {
                     .help(noteHelp ?? "Has note")
                     .accessibilityLabel(noteHelp ?? "Has note")
                     .accessibilityIdentifier("episodeNoteBadge")
+            }
+            if isPinned {
+                Image(systemName: "pin.fill")
+                    .foregroundStyle(.orange)
+                    .help("Pinned to top")
+                    .accessibilityLabel("Pinned to top")
+                    .accessibilityIdentifier("pinnedTrackBadge")
             }
             if isFavorite {
                 Image(systemName: "star.fill")
