@@ -217,6 +217,7 @@ extension PlayerViewModel {
     public func openListeningJournalFromCalendar() {
         guard let cell = selectedListeningCalendarCell else { return }
         listeningJournalSearchText = cell.dayKey
+        listeningJournalCalendarDayFilter = cell.dayKey
         listeningJournalShowsTodayOnly = false
         isListeningCalendarPresented = false
         isListeningJournalPresented = true

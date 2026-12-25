@@ -4,7 +4,13 @@ import AudioPlayerCore
 
 extension PlayerViewModel {
     public var visibleListeningJournalEntries: [ListeningJournalEntry] {
-        let entries = ListeningJournalLog.matching(search: listeningJournalSearchText, in: listeningJournal) { [self] trackID in
+        let source: [ListeningJournalEntry]
+        if let day = listeningJournalCalendarDayFilter, day == listeningJournalSearchText {
+            source = ListeningJournalLog.entries(onDay: day, in: listeningJournal)
+        } else {
+            source = listeningJournal
+        }
+        let entries = ListeningJournalLog.matching(search: listeningJournalSearchText, in: source) { [self] trackID in
             journalTrackTitle(trackID)
         }
         guard listeningJournalShowsTodayOnly else { return entries }
@@ -187,6 +193,14 @@ extension PlayerViewModel {
         guard kept != listeningJournal else { return }
         listeningJournal = kept
         persistListeningJournal()
+    }
+
+    func clearListeningJournalDayFilterLeftByCalendar() {
+        guard let day = listeningJournalCalendarDayFilter else { return }
+        listeningJournalCalendarDayFilter = nil
+        if listeningJournalSearchText == day {
+            listeningJournalSearchText = ""
+        }
     }
 
     private func persistListeningJournal() {
