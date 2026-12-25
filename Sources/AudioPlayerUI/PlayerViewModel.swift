@@ -49,7 +49,7 @@ public final class PlayerViewModel: ObservableObject {
     @Published public private(set) var isPreferencesRecoveryWarningDismissed = false
     @Published public private(set) var lastCustomSleepMinutes: Double?
     @Published public internal(set) var storedLastSleepClockTimeText = ""
-    @Published public private(set) var sleepClockTimeInputError: String?
+    @Published public internal(set) var sleepClockTimeInputError: String?
     @Published public private(set) var favoriteTrackIDs: [UUID] = []
     @Published public private(set) var pinnedTrackIDs: [UUID] = []
     @Published public private(set) var listeningHistory: [ListeningHistoryEntry] = []
