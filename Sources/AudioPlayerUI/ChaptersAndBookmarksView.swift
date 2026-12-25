@@ -33,12 +33,19 @@ public struct ChaptersAndBookmarksView: View {
                         .foregroundStyle(.secondary)
                         .accessibilityIdentifier("chapterEditStatusText")
                 }
+                if let status = model.chapterSkipStatus {
+                    Text(status)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("chapterSkipStatusText")
+                }
                 if let emptyText = model.chaptersSectionEmptyText {
                     Text(emptyText)
                         .foregroundStyle(.secondary)
                         .accessibilityIdentifier("chaptersEmptyText")
                 }
                 ForEach(model.visibleCurrentTrackChapters) { chapter in
+                  HStack(spacing: 6) {
                     Button {
                         model.jump(toChapter: chapter)
                     } label: {
@@ -47,6 +54,14 @@ public struct ChaptersAndBookmarksView: View {
                                 .foregroundStyle(chapter.id == model.activeChapter?.id ? Color.accentColor : Color.secondary)
                             Text(chapter.title)
                                 .lineLimit(1)
+                                .strikethrough(model.isChapterSkipped(chapter))
+                                .foregroundStyle(model.isChapterSkipped(chapter) ? Color.secondary : Color.primary)
+                            if model.isChapterSkipped(chapter) {
+                                Text("Skipped")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                    .accessibilityIdentifier("skippedChapterBadge")
+                            }
                             Spacer()
                             if chapter.id == model.activeChapter?.id, let left = model.activeChapterRemainingRowText {
                                 Text(left)
@@ -60,7 +75,20 @@ public struct ChaptersAndBookmarksView: View {
                         }
                     }
                     .buttonStyle(.plain)
+                    Button {
+                        model.toggleChapterSkip(chapter)
+                    } label: {
+                        Image(systemName: model.isChapterSkipped(chapter) ? "forward.end.fill" : "forward.end")
+                            .foregroundStyle(model.isChapterSkipped(chapter) ? Color.accentColor : Color.secondary)
+                    }
+                    .buttonStyle(.borderless)
+                    .help(model.chapterSkipButtonHelp(chapter))
+                    .accessibilityIdentifier("chapterSkipToggle")
+                  }
                     .contextMenu {
+                        Button(model.chapterSkipMenuTitle(chapter)) {
+                            model.toggleChapterSkip(chapter)
+                        }
                         if model.isUserChapter(chapter) {
                             Button("Rename Chapter") {
                                 draftChapterTitle = chapter.title
@@ -75,6 +103,12 @@ public struct ChaptersAndBookmarksView: View {
             } header: {
                 HStack(spacing: 8) {
                     Text("Chapters")
+                    if let skippedText = model.skippedChapterCountText {
+                        Text(skippedText)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .accessibilityIdentifier("skippedChapterCountText")
+                    }
                     Spacer()
                     Button {
                         newChapterTitle = ""

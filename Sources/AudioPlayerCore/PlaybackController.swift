@@ -260,6 +260,22 @@ public final class PlaybackController {
     }
 
     @discardableResult
+    public func movePlayheadForAutomaticSkip(to time: TimeInterval) -> Bool {
+        guard stateMachine.isPlaying, engine.isLoaded, time.isFinite else { return false }
+        let duration = engine.duration
+        if duration > 0, time >= duration - 0.001 {
+            trackDidFinish()
+            return true
+        }
+        let clamped = PlaybackTime.clamped(time, duration: duration)
+        guard clamped > engine.currentTime else { return false }
+        engine.currentTime = clamped
+        saveCurrentPosition()
+        updateSleepFade()
+        return true
+    }
+
+    @discardableResult
     public func tick(elapsed: TimeInterval) -> Bool {
         skipIntroIfArmed()
         skipSilenceIfNeeded()

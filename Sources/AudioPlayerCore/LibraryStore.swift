@@ -46,6 +46,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
     public var episodeNotes: [EpisodeNote]
     public var pinnedTrackIDs: [UUID]
     public var userChapters: [Chapter]
+    public var skippedChapters: [SkippedChapterMark]
 
     public init(
         tracks: [AudioTrack],
@@ -60,7 +61,8 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         userPlaylists: [UserPlaylist] = [],
         episodeNotes: [EpisodeNote] = [],
         pinnedTrackIDs: [UUID] = [],
-        userChapters: [Chapter] = []
+        userChapters: [Chapter] = [],
+        skippedChapters: [SkippedChapterMark] = []
     ) {
         self.version = version
         self.tracks = tracks.map(StoredTrack.init)
@@ -75,6 +77,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         self.episodeNotes = EpisodeNoteLog.normalized(episodeNotes)
         self.pinnedTrackIDs = PinnedTrackIDs.deduplicated(pinnedTrackIDs)
         self.userChapters = UserChapterLog.normalized(userChapters)
+        self.skippedChapters = SkippedChapterLog.normalized(skippedChapters)
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -91,6 +94,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         case episodeNotes
         case pinnedTrackIDs
         case userChapters
+        case skippedChapters
     }
 
     public init(from decoder: Decoder) throws {
@@ -108,6 +112,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
             episodeNotes = []
             pinnedTrackIDs = []
             userChapters = []
+            skippedChapters = []
             return
         }
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -124,6 +129,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         episodeNotes = LibrarySnapshot.decodeEpisodeNotes(from: decoder)
         pinnedTrackIDs = PinnedTrackIDs.deduplicated(((try? container.decodeIfPresent([UUID].self, forKey: .pinnedTrackIDs)) ?? nil) ?? [])
         userChapters = UserChapterLog.normalized(((try? container.decodeIfPresent([Chapter].self, forKey: .userChapters)) ?? nil) ?? [])
+        skippedChapters = SkippedChapterLog.normalized(((try? container.decodeIfPresent([SkippedChapterMark].self, forKey: .skippedChapters)) ?? nil) ?? [])
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -141,6 +147,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         try container.encode(episodeNotes, forKey: .episodeNotes)
         try container.encode(pinnedTrackIDs, forKey: .pinnedTrackIDs)
         try container.encode(userChapters, forKey: .userChapters)
+        try container.encode(skippedChapters, forKey: .skippedChapters)
     }
 
     static func decodeEpisodeNotes(from decoder: Decoder) -> [EpisodeNote] {
@@ -207,6 +214,8 @@ public protocol LibraryStore: AnyObject {
     func savePinnedTrackIDs(_ ids: [UUID])
     func loadUserChapters() -> [Chapter]
     func saveUserChapters(_ chapters: [Chapter])
+    func loadSkippedChapters() -> [SkippedChapterMark]
+    func saveSkippedChapters(_ marks: [SkippedChapterMark])
     var corruptionBackupURL: URL? { get }
 }
 
@@ -233,6 +242,8 @@ public extension LibraryStore {
     func savePinnedTrackIDs(_ ids: [UUID]) {}
     func loadUserChapters() -> [Chapter] { [] }
     func saveUserChapters(_ chapters: [Chapter]) {}
+    func loadSkippedChapters() -> [SkippedChapterMark] { [] }
+    func saveSkippedChapters(_ marks: [SkippedChapterMark]) {}
     var corruptionBackupURL: URL? { nil }
 }
 
@@ -250,6 +261,7 @@ public final class InMemoryLibraryStore: LibraryStore {
     private var episodeNotes: [EpisodeNote]
     private var pinnedTrackIDs: [UUID]
     private var userChapters: [Chapter]
+    private var skippedChapters: [SkippedChapterMark]
     public private(set) var saveCount = 0
 
     public init(
@@ -264,7 +276,8 @@ public final class InMemoryLibraryStore: LibraryStore {
         userPlaylists: [UserPlaylist] = [],
         episodeNotes: [EpisodeNote] = [],
         pinnedTrackIDs: [UUID] = [],
-        userChapters: [Chapter] = []
+        userChapters: [Chapter] = [],
+        skippedChapters: [SkippedChapterMark] = []
     ) {
         self.tracks = tracks
         self.sourceFolders = LibrarySourceFolders.deduplicated(sourceFolders)
@@ -278,6 +291,7 @@ public final class InMemoryLibraryStore: LibraryStore {
         self.episodeNotes = EpisodeNoteLog.normalized(episodeNotes)
         self.pinnedTrackIDs = PinnedTrackIDs.deduplicated(pinnedTrackIDs)
         self.userChapters = UserChapterLog.normalized(userChapters)
+        self.skippedChapters = SkippedChapterLog.normalized(skippedChapters)
     }
 
     public func loadLibrary() -> [AudioTrack] {
@@ -385,6 +399,15 @@ public final class InMemoryLibraryStore: LibraryStore {
 
     public func saveUserChapters(_ chapters: [Chapter]) {
         userChapters = UserChapterLog.normalized(chapters)
+        saveCount += 1
+    }
+
+    public func loadSkippedChapters() -> [SkippedChapterMark] {
+        skippedChapters
+    }
+
+    public func saveSkippedChapters(_ marks: [SkippedChapterMark]) {
+        skippedChapters = SkippedChapterLog.normalized(marks)
         saveCount += 1
     }
 }
@@ -584,6 +607,17 @@ public final class FileLibraryStore: LibraryStore {
     public func saveUserChapters(_ chapters: [Chapter]) {
         var snapshot = existingSnapshotForSaving()
         snapshot.userChapters = UserChapterLog.normalized(chapters)
+        writeSnapshot(snapshot)
+    }
+
+    public func loadSkippedChapters() -> [SkippedChapterMark] {
+        guard case .decoded(let snapshot) = readSnapshot() else { return [] }
+        return snapshot.skippedChapters
+    }
+
+    public func saveSkippedChapters(_ marks: [SkippedChapterMark]) {
+        var snapshot = existingSnapshotForSaving()
+        snapshot.skippedChapters = SkippedChapterLog.normalized(marks)
         writeSnapshot(snapshot)
     }
 }
