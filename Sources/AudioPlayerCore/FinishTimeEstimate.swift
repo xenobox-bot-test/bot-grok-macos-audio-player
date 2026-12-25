@@ -59,7 +59,7 @@ public struct FinishTimeEstimate: Equatable, Sendable {
             currentTrackListeningSeconds = nil
         }
         self.repeatsCurrentTrack = repeatsCurrentTrack
-        let upcoming = repeatsCurrentTrack ? [] : upcomingTracks.filter { $0.listeningSeconds > 0 }
+        let upcoming = repeatsCurrentTrack || currentTrack == nil ? [] : upcomingTracks.filter { $0.listeningSeconds > 0 }
         upcomingTrackCount = upcoming.count
         queueListeningSeconds = (currentTrackListeningSeconds ?? 0) + upcoming.reduce(0) { $0 + $1.listeningSeconds }
     }
