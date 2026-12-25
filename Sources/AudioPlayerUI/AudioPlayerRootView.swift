@@ -65,6 +65,9 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isDuplicateTracksPresented) {
             DuplicateTracksView(model: model) { model.isDuplicateTracksPresented = false }
         }
+        .sheet(isPresented: $model.isListeningJournalPresented) {
+            ListeningJournalView(model: model) { model.isListeningJournalPresented = false }
+        }
         .toolbar {
             ToolbarItemGroup {
                 Button { onRequestImportFolder?() } label: { Label("Import Folder", systemImage: "folder.badge.plus") }
@@ -80,6 +83,9 @@ public struct AudioPlayerRootView: View {
                 Button { model.isDuplicateTracksPresented = true } label: { Label(model.duplicateTracksButtonTitle, systemImage: "doc.on.doc") }
                     .help("Find duplicate tracks")
                     .accessibilityIdentifier("duplicateTracksButton")
+                Button { model.isListeningJournalPresented = true } label: { Label(model.listeningJournalButtonTitle, systemImage: "book") }
+                    .help("Listening Journal")
+                    .accessibilityIdentifier("listeningJournalButton")
                 Button { model.presentEpisodeNoteEditorForCurrentTrack() } label: { Label("Note", systemImage: "note.text") }
                     .disabled(!model.canOpenEpisodeNoteForCurrentTrack)
                     .help("Episode Note")

@@ -77,6 +77,12 @@ public final class PlayerViewModel: ObservableObject {
     @Published public var showsIgnoredDuplicateGroups = false
     @Published public internal(set) var duplicateTrackErrorText: String?
     @Published public internal(set) var duplicateTrackStatusText: String?
+    @Published public internal(set) var listeningJournal: [ListeningJournalEntry] = []
+    @Published public var isListeningJournalPresented = false
+    @Published public var listeningJournalSearchText = ""
+    @Published public var listeningJournalShowsTodayOnly = false
+    @Published public internal(set) var listeningJournalErrorText: String?
+    @Published public internal(set) var listeningJournalStatusText: String?
     var volumeAppliedForTrackID: UUID?
     var hasAppliedVolumeForCurrentTrack = false
     @Published public private(set) var defaultPlaybackRate = PlaybackRate.normal
@@ -250,6 +256,7 @@ public final class PlayerViewModel: ObservableObject {
             self.timeBudgetPresets = TimeBudgetPresetLog.normalized(libraryStore.loadTimeBudgetPresets())
             self.showPlaybackVolumes = ShowPlaybackVolumeLog.normalized(libraryStore.loadShowPlaybackVolumes())
             self.ignoredDuplicateGroupIDs = DuplicateTrackLog.normalizedIgnored(libraryStore.loadIgnoredDuplicateGroupIDs())
+            self.listeningJournal = ListeningJournalLog.normalized(libraryStore.loadListeningJournal())
         }
         if let storedPins = libraryStore?.loadPinnedTrackIDs() {
             self.pinnedTrackIDs = PinnedTrackIDs.deduplicated(storedPins)
@@ -660,6 +667,7 @@ public final class PlayerViewModel: ObservableObject {
         dropListenLaterTracksNoLongerPresent()
         dropCustomTrackNamesNoLongerPresent()
         dropListeningRemindersForTracksNoLongerPresent()
+        dropListeningJournalTracksNoLongerPresent()
         dropEpisodeLinksForTracksNoLongerPresent()
         touch()
         return true
@@ -684,6 +692,8 @@ public final class PlayerViewModel: ObservableObject {
         showSkipIntervals = ShowSkipIntervalLog.normalized(libraryStore.loadShowSkipIntervals())
         showPlaybackVolumes = ShowPlaybackVolumeLog.normalized(libraryStore.loadShowPlaybackVolumes())
         ignoredDuplicateGroupIDs = DuplicateTrackLog.normalizedIgnored(libraryStore.loadIgnoredDuplicateGroupIDs())
+        listeningJournal = ListeningJournalLog.normalized(libraryStore.loadListeningJournal())
+        dropListeningJournalTracksNoLongerPresent()
         userPlaylists = UserPlaylistCollection.normalized(libraryStore.loadUserPlaylists())
         episodeNotes = EpisodeNoteLog.normalized(libraryStore.loadEpisodeNotes())
         userChapters = UserChapterLog.normalized(libraryStore.loadUserChapters())
@@ -713,6 +723,7 @@ public final class PlayerViewModel: ObservableObject {
         dropListenLaterTracksNoLongerPresent()
         dropCustomTrackNamesNoLongerPresent()
         dropListeningRemindersForTracksNoLongerPresent()
+        dropListeningJournalTracksNoLongerPresent()
         dropEpisodeLinksForTracksNoLongerPresent()
         hasAppliedSpeedForCurrentTrack = false
         hasAppliedSilenceForCurrentTrack = false
@@ -782,6 +793,7 @@ public final class PlayerViewModel: ObservableObject {
         dropListenLaterTracksNoLongerPresent()
         dropCustomTrackNamesNoLongerPresent()
         dropListeningRemindersForTracksNoLongerPresent()
+        dropListeningJournalTracksNoLongerPresent()
         dropEpisodeLinksForTracksNoLongerPresent()
         }
         touch()
@@ -2696,6 +2708,7 @@ public final class PlayerViewModel: ObservableObject {
         dropListenLaterTracksNoLongerPresent()
         dropCustomTrackNamesNoLongerPresent()
         dropListeningRemindersForTracksNoLongerPresent()
+        dropListeningJournalTracksNoLongerPresent()
         dropEpisodeLinksForTracksNoLongerPresent()
         touch()
         return removed
@@ -2729,6 +2742,7 @@ public final class PlayerViewModel: ObservableObject {
         dropListenLaterTracksNoLongerPresent()
         dropCustomTrackNamesNoLongerPresent()
         dropListeningRemindersForTracksNoLongerPresent()
+        dropListeningJournalTracksNoLongerPresent()
         dropEpisodeLinksForTracksNoLongerPresent()
         touch()
         return result
