@@ -20,12 +20,23 @@ final class PlayerViewModelGoToTimeTests: XCTestCase {
         model = PlayerViewModel(library: tracks, controller: controller)
     }
 
-    func testGoToTimeIsUnavailableBeforeATrackIsLoaded() {
+    func testGoToTimeIsUnavailableWhileTheSelectedTrackIsNotLoaded() {
+        XCTAssertEqual(model.currentTrack?.title, "One")
         XCTAssertFalse(model.canGoToTime)
-        XCTAssertEqual(model.goToTimeButtonHelp, "Load a track to go to a time")
+        XCTAssertEqual(model.goToTimeButtonHelp, "One has no known length")
         XCTAssertFalse(model.goToTime("1:00"))
-        XCTAssertEqual(model.goToTimeError, "Load a track to go to a time")
+        XCTAssertEqual(model.goToTimeError, "This track has no known length")
         XCTAssertNil(model.goToTimeStatus)
+    }
+
+    func testGoToTimeAsksToLoadATrackWhenTheLibraryIsEmpty() {
+        let empty = PlayerViewModel(library: [], controller: PlaybackController(playlist: Playlist(tracks: []), engine: StubAudioEngine()))
+        XCTAssertNil(empty.currentTrack)
+        XCTAssertFalse(empty.canGoToTime)
+        XCTAssertEqual(empty.goToTimeButtonHelp, "Load a track to go to a time")
+        XCTAssertFalse(empty.goToTime("1:00"))
+        XCTAssertEqual(empty.goToTimeError, "Load a track to go to a time")
+        XCTAssertNil(empty.goToTimeStatus)
     }
 
     func testGoToTimeBecomesAvailableAfterPlaybackStarts() {
