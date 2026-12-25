@@ -36,6 +36,7 @@ public final class PlayerViewModel: ObservableObject {
     @Published public private(set) var defaultPlaybackRate = PlaybackRate.normal
     private var speedAppliedForTrackID: UUID?
     private var hasAppliedSpeedForCurrentTrack = false
+    private var defaultPlaybackRateWhenCurrentTrackStarted = PlaybackRate.normal
 
     public init(
         library: [AudioTrack] = [],
@@ -540,10 +541,15 @@ public final class PlayerViewModel: ObservableObject {
         guard let track = currentTrack,
               let key = ShowIdentity.key(for: track),
               let name = ShowIdentity.name(for: track) else { return false }
+        let hadRememberedSpeed = currentShowHasRememberedSpeed
         let updated = ShowPlaybackSpeedLog.setting(controller.rate, showKey: key, showName: name, in: showPlaybackSpeeds)
         guard updated != showPlaybackSpeeds else { return false }
         showPlaybackSpeeds = updated
         persistShowPlaybackSpeeds()
+        if !hadRememberedSpeed, defaultPlaybackRate != defaultPlaybackRateWhenCurrentTrackStarted {
+            defaultPlaybackRate = defaultPlaybackRateWhenCurrentTrackStarted
+            persistPlaybackPreferences()
+        }
         touch()
         return true
     }
@@ -588,6 +594,7 @@ public final class PlayerViewModel: ObservableObject {
         guard !hasAppliedSpeedForCurrentTrack || id != speedAppliedForTrackID else { return }
         hasAppliedSpeedForCurrentTrack = true
         speedAppliedForTrackID = id
+        defaultPlaybackRateWhenCurrentTrackStarted = defaultPlaybackRate
         applySpeedForCurrentTrack()
     }
 
