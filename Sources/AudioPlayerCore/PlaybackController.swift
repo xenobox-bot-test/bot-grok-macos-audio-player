@@ -407,6 +407,48 @@ public final class PlaybackController {
         return true
     }
 
+    public enum UpNextMove: Equatable, Sendable {
+        case up
+        case down
+        case top
+    }
+
+    public func upNextIndex(of id: UUID) -> Int? {
+        upcomingTrackIDs().firstIndex(of: id)
+    }
+
+    public func canMoveInUpNext(_ id: UUID, _ move: UpNextMove) -> Bool {
+        let upcoming = upcomingTrackIDs()
+        guard let index = upcoming.firstIndex(of: id) else { return false }
+        switch move {
+        case .up, .top:
+            return index > 0
+        case .down:
+            return index + 1 < upcoming.count
+        }
+    }
+
+    @discardableResult
+    public func moveInUpNext(_ id: UUID, _ move: UpNextMove) -> Bool {
+        guard canMoveInUpNext(id, move), let index = upNextIndex(of: id) else { return false }
+        var upcoming = upcomingTrackIDs()
+        upcoming.remove(at: index)
+        let destination: Int
+        switch move {
+        case .up:
+            destination = index - 1
+        case .down:
+            destination = index + 1
+        case .top:
+            destination = 0
+        }
+        upcoming.insert(id, at: destination)
+        if isShuffleEnabled, playlist.count > 1 {
+            return shuffleOrder.reorderUpcoming(upcoming, currentID: playlist.currentTrackID)
+        }
+        return playlist.reorderUpcoming(upcoming)
+    }
+
     @discardableResult
     public func load(trackID: UUID) -> Bool {
         guard playlist.contains(trackID) else { return false }

@@ -143,4 +143,14 @@ public struct ShuffleOrder: Equatable, Sendable {
         order = []
         position = 0
     }
+
+    @discardableResult
+    public mutating func reorderUpcoming(_ orderedUpcomingIDs: [UUID], currentID: UUID?) -> Bool {
+        let upcoming = upcomingIDs(currentID: currentID)
+        guard orderedUpcomingIDs.count == upcoming.count, Set(orderedUpcomingIDs) == Set(upcoming) else { return false }
+        guard orderedUpcomingIDs != upcoming else { return false }
+        let start = order.count - upcoming.count
+        order.replaceSubrange(start..., with: orderedUpcomingIDs)
+        return true
+    }
 }

@@ -17,12 +17,30 @@ public struct PlaybackQueueView: View {
                     .onTapGesture {
                         model.selectQueueTrack(id: track.id)
                     }
+                    .overlay(alignment: .trailing) {
+                        if let positionText = model.upNextPositionText(for: track.id) {
+                            Text(positionText)
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .padding(.trailing, 8)
+                                .accessibilityIdentifier("upNextPositionText")
+                        }
+                    }
                     .contextMenu {
                         Button("Play") { model.selectQueueTrack(id: track.id) }
                         Button(model.playNextMenuTitle(for: track.id)) { model.playNextFromLibrary(trackID: track.id) }
                             .disabled(!model.canPlayNext(trackID: track.id))
                         Button(model.playLastMenuTitle(for: track.id)) { model.playLastFromLibrary(trackID: track.id) }
                             .disabled(!model.canPlayLast(trackID: track.id))
+                        if model.upNextPosition(of: track.id) != nil {
+                            Divider()
+                            Button("Move to Top of Up Next") { model.moveInUpNext(trackID: track.id, .top) }
+                                .disabled(!model.canMoveInUpNext(trackID: track.id, .top))
+                            Button("Move Up in Up Next") { model.moveInUpNext(trackID: track.id, .up) }
+                                .disabled(!model.canMoveInUpNext(trackID: track.id, .up))
+                            Button("Move Down in Up Next") { model.moveInUpNext(trackID: track.id, .down) }
+                                .disabled(!model.canMoveInUpNext(trackID: track.id, .down))
+                        }
                         Button(model.favoriteToggleTitle(for: track.id)) { model.toggleFavorite(trackID: track.id) }
                         AddToUserPlaylistMenu(model: model, trackID: track.id, nameEditor: $nameEditor)
                         ListeningStatusMenuButtons(model: model, trackID: track.id)
@@ -61,6 +79,10 @@ public struct PlaybackQueueView: View {
                 if model.canUndoClearUpNext {
                     Button(model.undoClearUpNextButtonTitle) { model.undoClearUpNext() }
                         .accessibilityIdentifier("undoClearUpNextButton")
+                }
+                if model.canUndoUpNextMove {
+                    Button("Undo Move") { model.undoUpNextMove() }
+                        .accessibilityIdentifier("undoUpNextMoveButton")
                 }
                 Button(model.clearUpNextButtonTitle) { model.clearUpNext() }
                     .disabled(!model.canClearUpNext)
