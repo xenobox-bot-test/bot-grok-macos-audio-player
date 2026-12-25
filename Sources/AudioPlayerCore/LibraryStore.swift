@@ -66,6 +66,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
     public var ignoredDuplicateGroupIDs: [String]
     public var listeningJournal: [ListeningJournalEntry]
     public var listeningCalendarPreferences: ListeningCalendarPreferences
+    public var catchUpPlannerPreferences: CatchUpPlannerPreferences
 
     public init(
         tracks: [AudioTrack],
@@ -100,7 +101,8 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         showPlaybackVolumes: [ShowPlaybackVolume] = [],
         ignoredDuplicateGroupIDs: [String] = [],
         listeningJournal: [ListeningJournalEntry] = [],
-        listeningCalendarPreferences: ListeningCalendarPreferences = .standard
+        listeningCalendarPreferences: ListeningCalendarPreferences = .standard,
+        catchUpPlannerPreferences: CatchUpPlannerPreferences = .standard
     ) {
         self.version = version
         self.tracks = tracks.map(StoredTrack.init)
@@ -135,6 +137,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         self.ignoredDuplicateGroupIDs = DuplicateTrackLog.normalizedIgnored(ignoredDuplicateGroupIDs)
         self.listeningJournal = ListeningJournalLog.normalized(listeningJournal)
         self.listeningCalendarPreferences = listeningCalendarPreferences
+        self.catchUpPlannerPreferences = catchUpPlannerPreferences
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -171,6 +174,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         case ignoredDuplicateGroupIDs
         case listeningJournal
         case listeningCalendarPreferences
+        case catchUpPlannerPreferences
     }
 
     public init(from decoder: Decoder) throws {
@@ -208,6 +212,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
             ignoredDuplicateGroupIDs = []
             listeningJournal = []
             listeningCalendarPreferences = .standard
+            catchUpPlannerPreferences = .standard
             return
         }
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -244,6 +249,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         ignoredDuplicateGroupIDs = LibrarySnapshot.decodeIgnoredDuplicateGroupIDs(from: decoder)
         listeningJournal = LibrarySnapshot.decodeListeningJournal(from: decoder)
         listeningCalendarPreferences = LibrarySnapshot.decodeListeningCalendarPreferences(from: decoder)
+        catchUpPlannerPreferences = LibrarySnapshot.decodeCatchUpPlannerPreferences(from: decoder)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -281,6 +287,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         try container.encode(ignoredDuplicateGroupIDs, forKey: .ignoredDuplicateGroupIDs)
         try container.encode(listeningJournal, forKey: .listeningJournal)
         try container.encode(listeningCalendarPreferences, forKey: .listeningCalendarPreferences)
+        try container.encode(catchUpPlannerPreferences, forKey: .catchUpPlannerPreferences)
     }
 
     static func decodeTrackTags(from decoder: Decoder) -> [TrackTagAssignment] {
@@ -415,6 +422,8 @@ public protocol LibraryStore: AnyObject {
     func saveListeningJournal(_ values: [ListeningJournalEntry])
     func loadListeningCalendarPreferences() -> ListeningCalendarPreferences
     func saveListeningCalendarPreferences(_ value: ListeningCalendarPreferences)
+    func loadCatchUpPlannerPreferences() -> CatchUpPlannerPreferences
+    func saveCatchUpPlannerPreferences(_ value: CatchUpPlannerPreferences)
     var corruptionBackupURL: URL? { get }
 }
 
@@ -481,6 +490,8 @@ public extension LibraryStore {
     func saveListeningJournal(_ values: [ListeningJournalEntry]) {}
     func loadListeningCalendarPreferences() -> ListeningCalendarPreferences { .standard }
     func saveListeningCalendarPreferences(_ value: ListeningCalendarPreferences) {}
+    func loadCatchUpPlannerPreferences() -> CatchUpPlannerPreferences { .standard }
+    func saveCatchUpPlannerPreferences(_ value: CatchUpPlannerPreferences) {}
     var corruptionBackupURL: URL? { nil }
 }
 
@@ -518,6 +529,7 @@ public final class InMemoryLibraryStore: LibraryStore {
     private var ignoredDuplicateGroupIDs: [String]
     private var listeningJournal: [ListeningJournalEntry]
     private var listeningCalendarPreferences: ListeningCalendarPreferences
+    private var catchUpPlannerPreferences: CatchUpPlannerPreferences
     public private(set) var saveCount = 0
 
     public init(
@@ -552,7 +564,8 @@ public final class InMemoryLibraryStore: LibraryStore {
         showPlaybackVolumes: [ShowPlaybackVolume] = [],
         ignoredDuplicateGroupIDs: [String] = [],
         listeningJournal: [ListeningJournalEntry] = [],
-        listeningCalendarPreferences: ListeningCalendarPreferences = .standard
+        listeningCalendarPreferences: ListeningCalendarPreferences = .standard,
+        catchUpPlannerPreferences: CatchUpPlannerPreferences = .standard
     ) {
         self.tracks = tracks
         self.sourceFolders = LibrarySourceFolders.deduplicated(sourceFolders)
@@ -586,6 +599,7 @@ public final class InMemoryLibraryStore: LibraryStore {
         self.ignoredDuplicateGroupIDs = DuplicateTrackLog.normalizedIgnored(ignoredDuplicateGroupIDs)
         self.listeningJournal = ListeningJournalLog.normalized(listeningJournal)
         self.listeningCalendarPreferences = listeningCalendarPreferences
+        self.catchUpPlannerPreferences = catchUpPlannerPreferences
     }
 
     public func loadLibrary() -> [AudioTrack] {
@@ -1350,6 +1364,30 @@ extension FileLibraryStore {
     public func saveListeningCalendarPreferences(_ value: ListeningCalendarPreferences) {
         var snapshot = existingSnapshotForSaving()
         snapshot.listeningCalendarPreferences = value
+        writeSnapshot(snapshot)
+    }
+}
+
+extension InMemoryLibraryStore {
+    public func loadCatchUpPlannerPreferences() -> CatchUpPlannerPreferences {
+        catchUpPlannerPreferences
+    }
+
+    public func saveCatchUpPlannerPreferences(_ value: CatchUpPlannerPreferences) {
+        catchUpPlannerPreferences = value
+        saveCount += 1
+    }
+}
+
+extension FileLibraryStore {
+    public func loadCatchUpPlannerPreferences() -> CatchUpPlannerPreferences {
+        guard case .decoded(let snapshot) = readSnapshot() else { return .standard }
+        return snapshot.catchUpPlannerPreferences
+    }
+
+    public func saveCatchUpPlannerPreferences(_ value: CatchUpPlannerPreferences) {
+        var snapshot = existingSnapshotForSaving()
+        snapshot.catchUpPlannerPreferences = value
         writeSnapshot(snapshot)
     }
 }

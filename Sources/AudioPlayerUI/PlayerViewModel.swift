@@ -96,6 +96,11 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var listeningCalendarSelectedDayKey: String?
     @Published public internal(set) var listeningCalendarErrorText: String?
     @Published public internal(set) var listeningCalendarStatusText: String?
+    @Published public var isCatchUpPlannerPresented = false
+    @Published public internal(set) var catchUpPlannerPreferences = CatchUpPlannerPreferences.standard
+    @Published public internal(set) var catchUpPlannerSelectedShowKey: String?
+    @Published public internal(set) var catchUpPlannerErrorText: String?
+    @Published public internal(set) var catchUpPlannerStatusText: String?
     var volumeAppliedForTrackID: UUID?
     var hasAppliedVolumeForCurrentTrack = false
     var defaultPlaybackVolumeBeforeLastManualChange = PlaybackVolume.default
@@ -273,6 +278,7 @@ public final class PlayerViewModel: ObservableObject {
             self.ignoredDuplicateGroupIDs = DuplicateTrackLog.normalizedIgnored(libraryStore.loadIgnoredDuplicateGroupIDs())
             self.listeningJournal = ListeningJournalLog.normalized(libraryStore.loadListeningJournal())
             self.listeningCalendarPreferences = libraryStore.loadListeningCalendarPreferences()
+            self.catchUpPlannerPreferences = libraryStore.loadCatchUpPlannerPreferences()
         }
         if let storedPins = libraryStore?.loadPinnedTrackIDs() {
             self.pinnedTrackIDs = PinnedTrackIDs.deduplicated(storedPins)
@@ -710,6 +716,7 @@ public final class PlayerViewModel: ObservableObject {
         ignoredDuplicateGroupIDs = DuplicateTrackLog.normalizedIgnored(libraryStore.loadIgnoredDuplicateGroupIDs())
         listeningJournal = ListeningJournalLog.normalized(libraryStore.loadListeningJournal())
         listeningCalendarPreferences = libraryStore.loadListeningCalendarPreferences()
+        catchUpPlannerPreferences = libraryStore.loadCatchUpPlannerPreferences()
         dropListeningJournalTracksNoLongerPresent()
         userPlaylists = UserPlaylistCollection.normalized(libraryStore.loadUserPlaylists())
         episodeNotes = EpisodeNoteLog.normalized(libraryStore.loadEpisodeNotes())
