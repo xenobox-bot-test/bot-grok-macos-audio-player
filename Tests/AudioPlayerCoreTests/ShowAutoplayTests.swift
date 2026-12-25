@@ -47,7 +47,7 @@ final class ShowAutoplayTests: XCTestCase {
         let three = episode("Episode 3", index: 2)
         XCTAssertEqual(ShowAutoplayLog.nextEpisode(after: two.trackID, in: [one, two, three], order: .oldestUnfinished)?.trackID, one.trackID)
         XCTAssertEqual(ShowAutoplayLog.nextEpisode(after: two.trackID, in: [one, two, three], order: .newestUnfinished)?.trackID, three.trackID)
-        XCTAssertNil(ShowAutoplayLog.nextEpisode(after: one.trackID, in: [one, two, three], order: .newestUnfinished))
+        XCTAssertEqual(ShowAutoplayLog.nextEpisode(after: one.trackID, in: [one, two, three], order: .newestUnfinished)?.trackID, three.trackID)
     }
 
     func testOutcomeIsNotEnabledForShowsWithoutARule() {

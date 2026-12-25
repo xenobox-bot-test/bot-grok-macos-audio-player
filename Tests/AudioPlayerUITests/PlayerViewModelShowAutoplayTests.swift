@@ -190,10 +190,14 @@ final class PlayerViewModelShowAutoplayTests: XCTestCase {
         let fileStore = FileLibraryStore(fileURL: url)
         let controller = PlaybackController(playlist: Playlist(tracks: []), engine: StubAudioEngine())
         controller.analyzesSilenceOnLoad = false
-        let model = PlayerViewModel(library: [dailyOne, dailyTwo], controller: controller, libraryStore: fileStore)
+        let model = PlayerViewModel(controller: controller, libraryStore: fileStore)
         XCTAssertNotNil(fileStore.corruptionBackupURL)
-        model.setShowAutoplay(true, forShow: dailyKey)
-        model.setShowAutoplayContinuesAcrossFollowedShows(true)
+        model.showAutoplay = ShowAutoplaySettings(
+            rules: [ShowAutoplayRule(showKey: dailyKey, showName: "Daily News")],
+            continuesAcrossFollowedShows: true
+        )
+        model.persistShowAutoplay()
+        model.setShowAutoplayContinuesAcrossFollowedShows(false)
         XCTAssertEqual(try Data(contentsOf: url), broken)
     }
 }
