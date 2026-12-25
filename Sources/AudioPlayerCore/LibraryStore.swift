@@ -68,6 +68,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
     public var listeningCalendarPreferences: ListeningCalendarPreferences
     public var catchUpPlannerPreferences: CatchUpPlannerPreferences
     public var bingeBuilderPreferences: BingeBuilderPreferences
+    public var weeklyListeningTargetPreferences: WeeklyListeningTargetPreferences
 
     public init(
         tracks: [AudioTrack],
@@ -104,7 +105,8 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         listeningJournal: [ListeningJournalEntry] = [],
         listeningCalendarPreferences: ListeningCalendarPreferences = .standard,
         catchUpPlannerPreferences: CatchUpPlannerPreferences = .standard,
-        bingeBuilderPreferences: BingeBuilderPreferences = .standard
+        bingeBuilderPreferences: BingeBuilderPreferences = .standard,
+        weeklyListeningTargetPreferences: WeeklyListeningTargetPreferences = .standard
     ) {
         self.version = version
         self.tracks = tracks.map(StoredTrack.init)
@@ -141,6 +143,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         self.listeningCalendarPreferences = listeningCalendarPreferences
         self.catchUpPlannerPreferences = catchUpPlannerPreferences
         self.bingeBuilderPreferences = bingeBuilderPreferences
+        self.weeklyListeningTargetPreferences = weeklyListeningTargetPreferences
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -179,6 +182,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         case listeningCalendarPreferences
         case catchUpPlannerPreferences
         case bingeBuilderPreferences
+        case weeklyListeningTargetPreferences
     }
 
     public init(from decoder: Decoder) throws {
@@ -218,6 +222,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
             listeningCalendarPreferences = .standard
             catchUpPlannerPreferences = .standard
             bingeBuilderPreferences = .standard
+            weeklyListeningTargetPreferences = .standard
             return
         }
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -256,6 +261,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         listeningCalendarPreferences = LibrarySnapshot.decodeListeningCalendarPreferences(from: decoder)
         catchUpPlannerPreferences = LibrarySnapshot.decodeCatchUpPlannerPreferences(from: decoder)
         bingeBuilderPreferences = LibrarySnapshot.decodeBingeBuilderPreferences(from: decoder)
+        weeklyListeningTargetPreferences = LibrarySnapshot.decodeWeeklyListeningTargetPreferences(from: decoder)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -295,6 +301,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         try container.encode(listeningCalendarPreferences, forKey: .listeningCalendarPreferences)
         try container.encode(catchUpPlannerPreferences, forKey: .catchUpPlannerPreferences)
         try container.encode(bingeBuilderPreferences, forKey: .bingeBuilderPreferences)
+        try container.encode(weeklyListeningTargetPreferences, forKey: .weeklyListeningTargetPreferences)
     }
 
     static func decodeTrackTags(from decoder: Decoder) -> [TrackTagAssignment] {
@@ -540,6 +547,7 @@ public final class InMemoryLibraryStore: LibraryStore {
     private var listeningCalendarPreferences: ListeningCalendarPreferences
     private var catchUpPlannerPreferences: CatchUpPlannerPreferences
     private var bingeBuilderPreferences: BingeBuilderPreferences
+    private var weeklyListeningTargetPreferences: WeeklyListeningTargetPreferences
     public private(set) var saveCount = 0
 
     public init(
@@ -576,7 +584,8 @@ public final class InMemoryLibraryStore: LibraryStore {
         listeningJournal: [ListeningJournalEntry] = [],
         listeningCalendarPreferences: ListeningCalendarPreferences = .standard,
         catchUpPlannerPreferences: CatchUpPlannerPreferences = .standard,
-        bingeBuilderPreferences: BingeBuilderPreferences = .standard
+        bingeBuilderPreferences: BingeBuilderPreferences = .standard,
+        weeklyListeningTargetPreferences: WeeklyListeningTargetPreferences = .standard
     ) {
         self.tracks = tracks
         self.sourceFolders = LibrarySourceFolders.deduplicated(sourceFolders)
@@ -612,6 +621,7 @@ public final class InMemoryLibraryStore: LibraryStore {
         self.listeningCalendarPreferences = listeningCalendarPreferences
         self.catchUpPlannerPreferences = catchUpPlannerPreferences
         self.bingeBuilderPreferences = bingeBuilderPreferences
+        self.weeklyListeningTargetPreferences = weeklyListeningTargetPreferences
     }
 
     public func loadLibrary() -> [AudioTrack] {
@@ -1443,6 +1453,49 @@ extension FileLibraryStore {
     public func saveBingeBuilderPreferences(_ value: BingeBuilderPreferences) {
         var snapshot = existingSnapshotForSaving()
         snapshot.bingeBuilderPreferences = value
+        writeSnapshot(snapshot)
+    }
+}
+
+extension LibrarySnapshot {
+    private enum WeeklyListeningTargetCodingKeys: String, CodingKey {
+        case weeklyListeningTargetPreferences
+    }
+
+    static func decodeWeeklyListeningTargetPreferences(from decoder: Decoder) -> WeeklyListeningTargetPreferences {
+        guard let container = try? decoder.container(keyedBy: WeeklyListeningTargetCodingKeys.self),
+              let value = try? container.decodeIfPresent(WeeklyListeningTargetPreferences.self, forKey: .weeklyListeningTargetPreferences) else {
+            return .standard
+        }
+        return value
+    }
+}
+
+extension LibraryStore {
+    public func loadWeeklyListeningTargetPreferences() -> WeeklyListeningTargetPreferences { .standard }
+    public func saveWeeklyListeningTargetPreferences(_ value: WeeklyListeningTargetPreferences) {}
+}
+
+extension InMemoryLibraryStore {
+    public func loadWeeklyListeningTargetPreferences() -> WeeklyListeningTargetPreferences {
+        weeklyListeningTargetPreferences
+    }
+
+    public func saveWeeklyListeningTargetPreferences(_ value: WeeklyListeningTargetPreferences) {
+        weeklyListeningTargetPreferences = value
+        saveCount += 1
+    }
+}
+
+extension FileLibraryStore {
+    public func loadWeeklyListeningTargetPreferences() -> WeeklyListeningTargetPreferences {
+        guard case .decoded(let snapshot) = readSnapshot() else { return .standard }
+        return snapshot.weeklyListeningTargetPreferences
+    }
+
+    public func saveWeeklyListeningTargetPreferences(_ value: WeeklyListeningTargetPreferences) {
+        var snapshot = existingSnapshotForSaving()
+        snapshot.weeklyListeningTargetPreferences = value
         writeSnapshot(snapshot)
     }
 }

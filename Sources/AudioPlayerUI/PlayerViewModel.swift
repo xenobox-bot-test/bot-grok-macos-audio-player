@@ -106,6 +106,9 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var bingeStartFromTrackID: UUID?
     @Published public internal(set) var bingeBuilderErrorText: String?
     @Published public internal(set) var bingeBuilderStatusText: String?
+    @Published public internal(set) var weeklyListeningTargetPreferences = WeeklyListeningTargetPreferences.standard
+    @Published public internal(set) var weeklyListeningTargetErrorText: String?
+    @Published public internal(set) var weeklyListeningTargetStatusMessage: String?
     var volumeAppliedForTrackID: UUID?
     var hasAppliedVolumeForCurrentTrack = false
     var defaultPlaybackVolumeBeforeLastManualChange = PlaybackVolume.default
@@ -285,6 +288,7 @@ public final class PlayerViewModel: ObservableObject {
             self.listeningCalendarPreferences = libraryStore.loadListeningCalendarPreferences()
             self.catchUpPlannerPreferences = libraryStore.loadCatchUpPlannerPreferences()
             self.bingeBuilderPreferences = libraryStore.loadBingeBuilderPreferences()
+            self.weeklyListeningTargetPreferences = libraryStore.loadWeeklyListeningTargetPreferences()
         }
         if let storedPins = libraryStore?.loadPinnedTrackIDs() {
             self.pinnedTrackIDs = PinnedTrackIDs.deduplicated(storedPins)
@@ -724,6 +728,7 @@ public final class PlayerViewModel: ObservableObject {
         listeningCalendarPreferences = libraryStore.loadListeningCalendarPreferences()
         catchUpPlannerPreferences = libraryStore.loadCatchUpPlannerPreferences()
         bingeBuilderPreferences = libraryStore.loadBingeBuilderPreferences()
+        weeklyListeningTargetPreferences = libraryStore.loadWeeklyListeningTargetPreferences()
         dropListeningJournalTracksNoLongerPresent()
         userPlaylists = UserPlaylistCollection.normalized(libraryStore.loadUserPlaylists())
         episodeNotes = EpisodeNoteLog.normalized(libraryStore.loadEpisodeNotes())
