@@ -18,6 +18,7 @@ public final class PlaybackController {
     public private(set) var isShuffleEnabled = false
     public private(set) var shuffleOrder = ShuffleOrder()
     public private(set) var segmentLoop = SegmentLoop()
+    public private(set) var chapterRepeat = ChapterRepeat()
     public private(set) var introSkipSeconds: TimeInterval = 0
     public private(set) var outroSkipSeconds: TimeInterval = 0
     public private(set) var introSkipCount = 0
@@ -92,7 +93,7 @@ public final class PlaybackController {
 
     @discardableResult
     public func skipOutroIfNeeded() -> Bool {
-        guard stateMachine.isPlaying, engine.isLoaded, !segmentLoop.isActive else { return false }
+        guard stateMachine.isPlaying, engine.isLoaded, !segmentLoop.isActive, !chapterRepeat.isActive else { return false }
         guard !outroSkipHeldForChosenPosition else { return false }
         guard ShowTrimTiming.reachedOutro(currentTime: engine.currentTime, outroSeconds: outroSkipSeconds, introSeconds: introSkipSeconds, duration: engine.duration) else { return false }
         outroSkipCount += 1
@@ -238,6 +239,7 @@ public final class PlaybackController {
     public func markSegmentLoopStart() -> Bool {
         guard canMarkSegmentLoop, let trackID = loadedTrackID else { return false }
         segmentLoop.markStart(at: engine.currentTime, trackID: trackID)
+        chapterRepeat.clear()
         return segmentLoop.start != nil
     }
 
@@ -249,6 +251,49 @@ public final class PlaybackController {
 
     public func clearSegmentLoop() {
         segmentLoop.clear()
+    }
+
+    @discardableResult
+    public func startChapterRepeat(_ range: ChapterRepeatRange) -> Bool {
+        guard engine.isLoaded, loadedTrackID == range.trackID else { return false }
+        if case .failed = stateMachine.state { return false }
+        segmentLoop.clear()
+        chapterRepeat.clear()
+        return chapterRepeat.start(range)
+    }
+
+    public func updateChapterRepeatBounds(_ range: ChapterRepeatRange) {
+        chapterRepeat.updateBounds(range)
+    }
+
+    public func clearChapterRepeat() {
+        chapterRepeat.clear()
+    }
+
+    @discardableResult
+    public func enforceChapterRepeat() -> Bool {
+        guard stateMachine.isPlaying, engine.isLoaded else { return false }
+        guard let target = chapterRepeat.loopBackTarget(at: engine.currentTime, trackID: loadedTrackID) else { return false }
+        engine.currentTime = PlaybackTime.clamped(target, duration: engine.duration)
+        chapterRepeat.recordLoop()
+        saveCurrentPosition()
+        updateSleepFade()
+        return true
+    }
+
+    private func restartChapterRepeatAfterTrackEnd() -> Bool {
+        guard engine.isLoaded else { return false }
+        guard chapterRepeat.restartsAfterTrackEnd(trackID: loadedTrackID, duration: engine.duration) else { return false }
+        guard let start = chapterRepeat.range?.chapterStart else { return false }
+        if sleepTimer.isActive, sleepTimer.mode == .endOfTrack || sleepTimer.mode == .endOfChapter {
+            return false
+        }
+        engine.currentTime = PlaybackTime.clamped(start, duration: engine.duration)
+        _ = engine.play()
+        chapterRepeat.recordLoop()
+        saveCurrentPosition()
+        updateSleepFade()
+        return true
     }
 
     @discardableResult
@@ -315,6 +360,7 @@ public final class PlaybackController {
         saveCurrentPosition()
         playlist = newPlaylist
         segmentLoop.clear()
+        chapterRepeat.clear()
         silenceRanges = []
         engine.stop()
         _ = try? stateMachine.handle(.reset)
@@ -346,6 +392,7 @@ public final class PlaybackController {
         }
         guard wasCurrent else { return true }
         segmentLoop.clear()
+        chapterRepeat.clear()
         resumeStore?.remove(trackID: id)
         engine.stop()
         silenceRanges = []
@@ -699,6 +746,7 @@ public final class PlaybackController {
 
     public func trackDidFinish() {
         guard stateMachine.canHandle(.finished) else { return }
+        if restartChapterRepeatAfterTrackEnd() { return }
         if let track = stateMachine.currentTrackID {
             resumeStore?.remove(trackID: track)
             lastFinishedTrackID = track
@@ -787,6 +835,7 @@ public final class PlaybackController {
 
     private func loadTrack(_ track: AudioTrack) -> Bool {
         segmentLoop.clearIfTrackChanged(to: track.id)
+        chapterRepeat.clearIfTrackChanged(to: track.id)
         do {
             try stateMachine.handle(.load(trackID: track.id))
         } catch {

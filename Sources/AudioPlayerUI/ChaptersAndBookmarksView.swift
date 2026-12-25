@@ -62,6 +62,12 @@ public struct ChaptersAndBookmarksView: View {
                                     .foregroundStyle(.secondary)
                                     .accessibilityIdentifier("skippedChapterBadge")
                             }
+                            if model.isChapterBeingRepeated(chapter) {
+                                Label("Repeating", systemImage: "repeat.1")
+                                    .font(.caption2)
+                                    .foregroundStyle(Color.accentColor)
+                                    .accessibilityIdentifier("repeatingChapterBadge")
+                            }
                             Spacer()
                             if chapter.id == model.activeChapter?.id, let left = model.activeChapterRemainingRowText {
                                 Text(left)
@@ -89,6 +95,10 @@ public struct ChaptersAndBookmarksView: View {
                         Button(model.chapterSkipMenuTitle(chapter)) {
                             model.toggleChapterSkip(chapter)
                         }
+                        Button(model.chapterRepeatMenuTitle(chapter)) {
+                            model.toggleChapterRepeat(for: chapter)
+                        }
+                        .disabled(!model.canRepeatChapter(chapter))
                         if model.isUserChapter(chapter) {
                             Button("Rename Chapter") {
                                 draftChapterTitle = chapter.title

@@ -95,7 +95,7 @@ extension PlayerViewModel {
             }
             heldSkippedChapterRun = nil
         }
-        guard controller.isPlaying, !controller.segmentLoop.isActive else { return false }
+        guard controller.isPlaying, !controller.segmentLoop.isActive, !controller.chapterRepeat.isActive else { return false }
         guard controller.movePlayheadForAutomaticSkip(to: target.destination) else { return false }
         chapterSkipStatus = target.statusText
         chapterSkipCount += 1
