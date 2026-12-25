@@ -196,6 +196,10 @@ public struct ChaptersAndBookmarksView: View {
                             editingBookmark = bookmark
                         }
                         Button("Delete", role: .destructive) { model.removeBookmark(id: bookmark.id) }
+                        if model.canShowBookmarkInTranscript(bookmark) {
+                            Divider()
+                            Button("Show in Transcript") { model.showBookmarkInTranscript(bookmark) }
+                        }
                     }
                 }
             } header: {

@@ -194,6 +194,7 @@ struct TranscriptCueList: View {
                         cue: cue,
                         isActive: cue.id == model.activeTranscriptCue?.id,
                         isFocusedMatch: cue.id == model.focusedTranscriptMatchCueID,
+                        isRevealedFromBookmark: cue.id == model.revealedTranscriptCueID,
                         matchRanges: model.transcriptMatchRanges(in: cue),
                         isBookmarked: model.bookmarkedTranscriptCueIDs.contains(cue.id)
                     ) {
@@ -217,6 +218,11 @@ struct TranscriptCueList: View {
                     }
                 }
             }
+            .onChange(of: model.transcriptRevealRequest) { _ in
+                if let revealed = model.revealedTranscriptCueID {
+                    withAnimation { proxy.scrollTo(revealed, anchor: .center) }
+                }
+            }
             .onChange(of: model.focusedTranscriptMatchCueID) { focused in
                 if let focused {
                     withAnimation { proxy.scrollTo(focused, anchor: .center) }
@@ -228,7 +234,9 @@ struct TranscriptCueList: View {
                 }
             }
             .onAppear {
-                if let followed = model.followedTranscriptCueID {
+                if let revealed = model.revealedTranscriptCueID {
+                    proxy.scrollTo(revealed, anchor: .center)
+                } else if let followed = model.followedTranscriptCueID {
                     proxy.scrollTo(followed, anchor: .center)
                 }
             }
@@ -240,6 +248,7 @@ struct TranscriptCueRow: View {
     let cue: TranscriptCue
     let isActive: Bool
     let isFocusedMatch: Bool
+    let isRevealedFromBookmark: Bool
     let matchRanges: [Range<String.Index>]
     let isBookmarked: Bool
     let action: () -> Void
@@ -271,6 +280,10 @@ struct TranscriptCueRow: View {
             )
             .contentShape(Rectangle())
         }
+        .overlay(
+            RoundedRectangle(cornerRadius: 6)
+                .stroke(isRevealedFromBookmark ? Color.accentColor : Color.clear, lineWidth: 2)
+        )
         .buttonStyle(.plain)
         .help("Jump to \(TimeFormatting.clock(cue.startTime))")
         .accessibilityIdentifier("transcriptCueRow-\(cue.id)")

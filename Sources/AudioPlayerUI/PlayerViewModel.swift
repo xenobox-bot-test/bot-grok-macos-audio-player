@@ -30,6 +30,8 @@ public final class PlayerViewModel: ObservableObject {
     @Published public var transcriptSearchText = ""
     @Published public var showsBookmarkedTranscriptLinesOnly = false
     @Published public var showsTranscriptChapterHeaders = true
+    @Published var transcriptReveal: (trackID: UUID, cueID: Int)?
+    @Published public internal(set) var transcriptRevealRequest = 0
     @Published public internal(set) var transcriptMatchCursor: Int?
     @Published var transcriptCopyRecord: (trackID: UUID, text: String)?
     var seekReturnHistory = SeekReturnHistory()
