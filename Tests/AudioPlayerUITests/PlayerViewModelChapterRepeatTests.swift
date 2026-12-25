@@ -224,6 +224,69 @@ final class PlayerViewModelChapterRepeatTests: XCTestCase {
         XCTAssertEqual(engine.currentTime, 60)
     }
 
+    func testPlayingAgainAfterStopReturnsToTheRepeatedChapterStart() {
+        startPlaying()
+        XCTAssertTrue(model.seek(to: 90))
+        XCTAssertTrue(model.toggleChapterRepeat())
+        XCTAssertTrue(model.stop())
+        XCTAssertEqual(engine.currentTime, 0)
+        startPlaying()
+        model.refreshPlaybackProgress(elapsed: 0.25)
+        XCTAssertEqual(engine.currentTime, 60)
+        XCTAssertEqual(model.chapterRepeatRange?.chapterTitle, "Interview")
+        XCTAssertEqual(model.chapterRepeatLoopCount, 0)
+        advancePlayback(to: 240)
+        XCTAssertEqual(engine.currentTime, 60)
+        XCTAssertEqual(model.chapterRepeatLoopCount, 1)
+    }
+
+    func testStoppedPlayheadBehindTheRepeatedChapterReturnsToItsStartBeforePlaying() {
+        startPlaying()
+        XCTAssertTrue(model.seek(to: 90))
+        XCTAssertTrue(model.toggleChapterRepeat())
+        XCTAssertTrue(model.stop())
+        model.refreshPlaybackProgress(elapsed: 0.25)
+        XCTAssertEqual(engine.currentTime, 60)
+        XCTAssertFalse(model.isPlaying)
+        XCTAssertTrue(model.isChapterBeingRepeated(interview))
+    }
+
+    func testResumeRewindAcrossTheRepeatedChapterStartReturnsToItsStart() {
+        startPlaying()
+        XCTAssertTrue(model.setResumeRewind(seconds: 15))
+        XCTAssertTrue(model.seek(to: 65))
+        XCTAssertTrue(model.toggleChapterRepeat())
+        XCTAssertTrue(model.togglePlayPause())
+        XCTAssertTrue(model.togglePlayPause())
+        XCTAssertEqual(engine.currentTime, 50)
+        model.refreshPlaybackProgress(elapsed: 0.25)
+        XCTAssertEqual(engine.currentTime, 60)
+        XCTAssertEqual(model.chapterRepeatRange?.chapterTitle, "Interview")
+        XCTAssertEqual(model.chapterRepeatLoopCount, 0)
+    }
+
+    func testResumeRewindInsideTheRepeatedChapterKeepsTheRewoundPosition() {
+        startPlaying()
+        XCTAssertTrue(model.setResumeRewind(seconds: 15))
+        XCTAssertTrue(model.seek(to: 120))
+        XCTAssertTrue(model.toggleChapterRepeat())
+        XCTAssertTrue(model.togglePlayPause())
+        XCTAssertTrue(model.togglePlayPause())
+        model.refreshPlaybackProgress(elapsed: 0.25)
+        XCTAssertEqual(engine.currentTime, 105)
+        XCTAssertEqual(model.chapterRepeatRange?.chapterTitle, "Interview")
+    }
+
+    func testSeekingBackBeforeTheRepeatedChapterStillMovesTheRepeatInsteadOfReturning() {
+        startPlaying()
+        XCTAssertTrue(model.seek(to: 90))
+        XCTAssertTrue(model.toggleChapterRepeat())
+        XCTAssertTrue(model.seek(to: 10))
+        model.refreshPlaybackProgress(elapsed: 0.25)
+        XCTAssertEqual(engine.currentTime, 10)
+        XCTAssertEqual(model.chapterRepeatRange?.chapterTitle, "Intro")
+    }
+
     func testTimelineProgressMarksTheRepeatedChapterRange() {
         startPlaying()
         XCTAssertTrue(model.seek(to: 90))

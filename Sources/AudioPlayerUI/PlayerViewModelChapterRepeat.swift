@@ -160,7 +160,9 @@ extension PlayerViewModel {
     func repeatChapterIfNeeded() -> Bool {
         guard isChapterRepeatActive else { return false }
         followChapterRepeatAfterSeekOrEdit()
-        guard isChapterRepeatActive, controller.isPlaying else { return false }
+        guard isChapterRepeatActive else { return false }
+        let returned = controller.returnPlayheadToChapterRepeatStartIfBehind()
+        guard controller.isPlaying else { return returned }
         if controller.segmentLoop.isActive {
             controller.clearChapterRepeat()
             return false
@@ -170,6 +172,6 @@ extension PlayerViewModel {
         if looped, let range = controller.chapterRepeat.range, controller.chapterRepeat.completedLoopCount != before {
             chapterRepeatChangeStatus = "Repeated \(range.displayTitle)"
         }
-        return looped
+        return looped || returned
     }
 }
