@@ -45,6 +45,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
     public var userPlaylists: [UserPlaylist]
     public var episodeNotes: [EpisodeNote]
     public var pinnedTrackIDs: [UUID]
+    public var userChapters: [Chapter]
 
     public init(
         tracks: [AudioTrack],
@@ -58,7 +59,8 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         listeningStatistics: ListeningStatistics = .empty,
         userPlaylists: [UserPlaylist] = [],
         episodeNotes: [EpisodeNote] = [],
-        pinnedTrackIDs: [UUID] = []
+        pinnedTrackIDs: [UUID] = [],
+        userChapters: [Chapter] = []
     ) {
         self.version = version
         self.tracks = tracks.map(StoredTrack.init)
@@ -72,6 +74,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         self.userPlaylists = UserPlaylistCollection.normalized(userPlaylists)
         self.episodeNotes = EpisodeNoteLog.normalized(episodeNotes)
         self.pinnedTrackIDs = PinnedTrackIDs.deduplicated(pinnedTrackIDs)
+        self.userChapters = UserChapterLog.normalized(userChapters)
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -87,6 +90,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         case userPlaylists
         case episodeNotes
         case pinnedTrackIDs
+        case userChapters
     }
 
     public init(from decoder: Decoder) throws {
@@ -103,6 +107,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
             userPlaylists = []
             episodeNotes = []
             pinnedTrackIDs = []
+            userChapters = []
             return
         }
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -118,6 +123,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         userPlaylists = UserPlaylistCollection.normalized(((try? container.decodeIfPresent([UserPlaylist].self, forKey: .userPlaylists)) ?? nil) ?? [])
         episodeNotes = LibrarySnapshot.decodeEpisodeNotes(from: decoder)
         pinnedTrackIDs = PinnedTrackIDs.deduplicated(((try? container.decodeIfPresent([UUID].self, forKey: .pinnedTrackIDs)) ?? nil) ?? [])
+        userChapters = UserChapterLog.normalized(((try? container.decodeIfPresent([Chapter].self, forKey: .userChapters)) ?? nil) ?? [])
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -134,6 +140,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         try container.encode(userPlaylists, forKey: .userPlaylists)
         try container.encode(episodeNotes, forKey: .episodeNotes)
         try container.encode(pinnedTrackIDs, forKey: .pinnedTrackIDs)
+        try container.encode(userChapters, forKey: .userChapters)
     }
 
     static func decodeEpisodeNotes(from decoder: Decoder) -> [EpisodeNote] {
@@ -198,6 +205,8 @@ public protocol LibraryStore: AnyObject {
     func saveEpisodeNotes(_ notes: [EpisodeNote])
     func loadPinnedTrackIDs() -> [UUID]
     func savePinnedTrackIDs(_ ids: [UUID])
+    func loadUserChapters() -> [Chapter]
+    func saveUserChapters(_ chapters: [Chapter])
     var corruptionBackupURL: URL? { get }
 }
 
@@ -222,6 +231,8 @@ public extension LibraryStore {
     func saveEpisodeNotes(_ notes: [EpisodeNote]) {}
     func loadPinnedTrackIDs() -> [UUID] { [] }
     func savePinnedTrackIDs(_ ids: [UUID]) {}
+    func loadUserChapters() -> [Chapter] { [] }
+    func saveUserChapters(_ chapters: [Chapter]) {}
     var corruptionBackupURL: URL? { nil }
 }
 
@@ -238,6 +249,7 @@ public final class InMemoryLibraryStore: LibraryStore {
     private var userPlaylists: [UserPlaylist]
     private var episodeNotes: [EpisodeNote]
     private var pinnedTrackIDs: [UUID]
+    private var userChapters: [Chapter]
     public private(set) var saveCount = 0
 
     public init(
@@ -251,7 +263,8 @@ public final class InMemoryLibraryStore: LibraryStore {
         listeningStatistics: ListeningStatistics = .empty,
         userPlaylists: [UserPlaylist] = [],
         episodeNotes: [EpisodeNote] = [],
-        pinnedTrackIDs: [UUID] = []
+        pinnedTrackIDs: [UUID] = [],
+        userChapters: [Chapter] = []
     ) {
         self.tracks = tracks
         self.sourceFolders = LibrarySourceFolders.deduplicated(sourceFolders)
@@ -264,6 +277,7 @@ public final class InMemoryLibraryStore: LibraryStore {
         self.userPlaylists = UserPlaylistCollection.normalized(userPlaylists)
         self.episodeNotes = EpisodeNoteLog.normalized(episodeNotes)
         self.pinnedTrackIDs = PinnedTrackIDs.deduplicated(pinnedTrackIDs)
+        self.userChapters = UserChapterLog.normalized(userChapters)
     }
 
     public func loadLibrary() -> [AudioTrack] {
@@ -362,6 +376,15 @@ public final class InMemoryLibraryStore: LibraryStore {
 
     public func savePinnedTrackIDs(_ ids: [UUID]) {
         pinnedTrackIDs = PinnedTrackIDs.deduplicated(ids)
+        saveCount += 1
+    }
+
+    public func loadUserChapters() -> [Chapter] {
+        userChapters
+    }
+
+    public func saveUserChapters(_ chapters: [Chapter]) {
+        userChapters = UserChapterLog.normalized(chapters)
         saveCount += 1
     }
 }
@@ -550,6 +573,17 @@ public final class FileLibraryStore: LibraryStore {
     public func savePinnedTrackIDs(_ ids: [UUID]) {
         var snapshot = existingSnapshotForSaving()
         snapshot.pinnedTrackIDs = PinnedTrackIDs.deduplicated(ids)
+        writeSnapshot(snapshot)
+    }
+
+    public func loadUserChapters() -> [Chapter] {
+        guard case .decoded(let snapshot) = readSnapshot() else { return [] }
+        return snapshot.userChapters
+    }
+
+    public func saveUserChapters(_ chapters: [Chapter]) {
+        var snapshot = existingSnapshotForSaving()
+        snapshot.userChapters = UserChapterLog.normalized(chapters)
         writeSnapshot(snapshot)
     }
 }

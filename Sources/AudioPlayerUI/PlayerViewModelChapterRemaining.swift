@@ -15,7 +15,7 @@ extension PlayerViewModel {
             duration: duration
         )
         return ChapterRemaining.calculate(
-            chapters: chapters,
+            chapters: allKnownChapters,
             trackID: current.id,
             position: position,
             duration: duration,

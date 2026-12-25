@@ -13,6 +13,12 @@ public struct ChaptersAndBookmarksView: View {
     @State private var newBookmarkNote = ""
     @State private var newBookmarkTrackID: UUID?
     @State private var newBookmarkTime: TimeInterval = 0
+    @State private var isAddingChapter = false
+    @State private var newChapterTitle = ""
+    @State private var newChapterTrackID: UUID?
+    @State private var newChapterTime: TimeInterval = 0
+    @State private var renamingChapter: Chapter?
+    @State private var draftChapterTitle = ""
 
     public init(model: PlayerViewModel) {
         self.model = model
@@ -21,6 +27,12 @@ public struct ChaptersAndBookmarksView: View {
     public var body: some View {
         List {
             Section {
+                if let status = model.chapterEditStatus {
+                    Text(status)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("chapterEditStatusText")
+                }
                 if let emptyText = model.chaptersSectionEmptyText {
                     Text(emptyText)
                         .foregroundStyle(.secondary)
@@ -48,11 +60,34 @@ public struct ChaptersAndBookmarksView: View {
                         }
                     }
                     .buttonStyle(.plain)
+                    .contextMenu {
+                        if model.isUserChapter(chapter) {
+                            Button("Rename Chapter") {
+                                draftChapterTitle = chapter.title
+                                renamingChapter = chapter
+                            }
+                            Button("Delete Chapter", role: .destructive) {
+                                model.removeUserChapter(id: chapter.id)
+                            }
+                        }
+                    }
                 }
             } header: {
                 HStack(spacing: 8) {
                     Text("Chapters")
                     Spacer()
+                    Button {
+                        newChapterTitle = ""
+                        newChapterTrackID = model.currentTrack?.id
+                        newChapterTime = model.controller.currentTime
+                        isAddingChapter = model.canAddChapterAtCurrentTime
+                    } label: {
+                        Image(systemName: "text.badge.plus")
+                    }
+                    .buttonStyle(.borderless)
+                    .disabled(!model.canAddChapterAtCurrentTime)
+                    .help(model.addChapterButtonHelp)
+                    .accessibilityIdentifier("addChapterButton")
                     Button {
                         model.jumpToPreviousChapter()
                     } label: {
@@ -179,6 +214,12 @@ public struct ChaptersAndBookmarksView: View {
             if isAddingBookmark, trackID != newBookmarkTrackID {
                 dismissAddBookmarkForm()
             }
+            if isAddingChapter, trackID != newChapterTrackID {
+                dismissAddChapterForm()
+            }
+            if let renaming = renamingChapter, renaming.trackID != trackID {
+                renamingChapter = nil
+            }
         }
         .confirmationDialog(
             "Clear all bookmarks for this track?",
@@ -200,6 +241,28 @@ public struct ChaptersAndBookmarksView: View {
                 onFinished: { editingBookmark = nil }
             )
         }
+        .sheet(isPresented: $isAddingChapter) {
+            ChapterTitleForm(
+                heading: "Add chapter at \(TimeFormatting.clock(newChapterTime))",
+                titleText: $newChapterTitle,
+                confirmTitle: "Add",
+                onConfirm: {
+                    model.addChapterAtCurrentTime(title: newChapterTitle, at: newChapterTime)
+                },
+                onFinished: dismissAddChapterForm
+            )
+        }
+        .sheet(item: $renamingChapter) { chapter in
+            ChapterTitleForm(
+                heading: "Rename chapter",
+                titleText: $draftChapterTitle,
+                confirmTitle: "Save",
+                onConfirm: {
+                    model.renameUserChapter(id: chapter.id, title: draftChapterTitle)
+                },
+                onFinished: { renamingChapter = nil }
+            )
+        }
         .sheet(isPresented: $isAddingBookmark) {
             AddBookmarkForm(
                 model: model,
@@ -210,6 +273,12 @@ public struct ChaptersAndBookmarksView: View {
                 onFinished: dismissAddBookmarkForm
             )
         }
+    }
+
+    private func dismissAddChapterForm() {
+        isAddingChapter = false
+        newChapterTrackID = nil
+        newChapterTitle = ""
     }
 
     private func dismissAddBookmarkForm() {
@@ -368,5 +437,51 @@ public struct ChapterBookmarkSearchBar: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
         .background(.bar)
+    }
+}
+
+public struct ChapterTitleForm: View {
+    private let heading: String
+    @Binding private var titleText: String
+    private let confirmTitle: String
+    private let onConfirm: () -> Void
+    private let onFinished: () -> Void
+
+    public init(
+        heading: String,
+        titleText: Binding<String>,
+        confirmTitle: String,
+        onConfirm: @escaping () -> Void,
+        onFinished: @escaping () -> Void
+    ) {
+        self.heading = heading
+        self._titleText = titleText
+        self.confirmTitle = confirmTitle
+        self.onConfirm = onConfirm
+        self.onFinished = onFinished
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(heading)
+                .font(.headline)
+            TextField("Chapter title (optional)", text: $titleText)
+                .textFieldStyle(.roundedBorder)
+                .onSubmit(confirm)
+                .accessibilityIdentifier("chapterTitleField")
+            HStack {
+                Spacer()
+                Button("Cancel", role: .cancel, action: onFinished)
+                Button(confirmTitle, action: confirm)
+                    .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(16)
+        .frame(minWidth: 280)
+    }
+
+    private func confirm() {
+        onConfirm()
+        onFinished()
     }
 }

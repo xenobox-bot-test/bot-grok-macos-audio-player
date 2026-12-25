@@ -12,6 +12,10 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var collapsedShowGroupIDs: Set<String> = []
     @Published public private(set) var library: [AudioTrack]
     @Published public private(set) var chapters: [Chapter]
+    @Published public internal(set) var userChapters: [Chapter] = []
+    @Published public internal(set) var chapterEditStatus: String?
+    var embeddedChaptersByTrackID: [UUID: [Chapter]] = [:]
+    var embeddedChapterLoadsInFlight: Set<UUID> = []
     var seekReturnHistory = SeekReturnHistory()
     var seekReturnStopCount = 0
     @Published public private(set) var bookmarkStore: BookmarkStore
@@ -113,6 +117,9 @@ public final class PlayerViewModel: ObservableObject {
         }
         if let storedNotes = libraryStore?.loadEpisodeNotes() {
             self.episodeNotes = EpisodeNoteLog.normalized(storedNotes)
+        }
+        if let storedChapters = libraryStore?.loadUserChapters() {
+            self.userChapters = UserChapterLog.normalized(storedChapters)
         }
         self.observedStatisticsFinishedCount = controller.finishedPlaybackCount
         if let storedPreferences = preferencesStore?.loadPreferences() {
@@ -297,12 +304,12 @@ public final class PlayerViewModel: ObservableObject {
 
     public var currentTrackChapters: [Chapter] {
         guard let track = currentTrack else { return [] }
-        return ChapterIndex.chapters(chapters, for: track.id)
+        return UserChapterLog.merged(base: baseChaptersForCurrentTrack, user: userChapters, trackID: track.id)
     }
 
     public var activeChapter: Chapter? {
         guard let track = currentTrack else { return nil }
-        return ChapterIndex.activeChapter(in: chapters, trackID: track.id, at: controller.currentTime)
+        return ChapterIndex.activeChapter(in: allKnownChapters, trackID: track.id, at: controller.currentTime)
     }
 
     public var currentTrackBookmarks: [Bookmark] {
@@ -404,6 +411,7 @@ public final class PlayerViewModel: ObservableObject {
         dropListeningStatusesForTracksNoLongerPresent()
         dropPlaylistTracksNoLongerPresent()
         dropEpisodeNotesForTracksNoLongerPresent()
+        dropUserChaptersForTracksNoLongerPresent()
         touch()
         return true
     }
@@ -424,6 +432,7 @@ public final class PlayerViewModel: ObservableObject {
         showTrims = ShowTrimLog.normalized(libraryStore.loadShowTrims())
         userPlaylists = UserPlaylistCollection.normalized(libraryStore.loadUserPlaylists())
         episodeNotes = EpisodeNoteLog.normalized(libraryStore.loadEpisodeNotes())
+        userChapters = UserChapterLog.normalized(libraryStore.loadUserChapters())
         if let selectedPlaylistID, !userPlaylists.contains(where: { $0.id == selectedPlaylistID }) {
             self.selectedPlaylistID = nil
         }
@@ -484,6 +493,7 @@ public final class PlayerViewModel: ObservableObject {
             dropListeningStatusesForTracksNoLongerPresent()
             dropPlaylistTracksNoLongerPresent()
         dropEpisodeNotesForTracksNoLongerPresent()
+        dropUserChaptersForTracksNoLongerPresent()
         }
         touch()
         return removed
@@ -1044,18 +1054,18 @@ public final class PlayerViewModel: ObservableObject {
 
     public var canJumpToNextChapter: Bool {
         guard let track = currentTrack else { return false }
-        return ChapterIndex.nextChapter(in: chapters, trackID: track.id, after: controller.currentTime) != nil
+        return ChapterIndex.nextChapter(in: allKnownChapters, trackID: track.id, after: controller.currentTime) != nil
     }
 
     public var canJumpToPreviousChapter: Bool {
         guard let track = currentTrack else { return false }
-        return ChapterIndex.previousChapter(in: chapters, trackID: track.id, before: controller.currentTime) != nil
+        return ChapterIndex.previousChapter(in: allKnownChapters, trackID: track.id, before: controller.currentTime) != nil
     }
 
     @discardableResult
     public func jumpToNextChapter() -> Bool {
         guard let track = currentTrack,
-              let chapter = ChapterIndex.nextChapter(in: chapters, trackID: track.id, after: controller.currentTime) else {
+              let chapter = ChapterIndex.nextChapter(in: allKnownChapters, trackID: track.id, after: controller.currentTime) else {
             return false
         }
         return seek(to: chapter.startTime)
@@ -1064,7 +1074,7 @@ public final class PlayerViewModel: ObservableObject {
     @discardableResult
     public func jumpToPreviousChapter() -> Bool {
         guard let track = currentTrack,
-              let chapter = ChapterIndex.previousChapter(in: chapters, trackID: track.id, before: controller.currentTime) else {
+              let chapter = ChapterIndex.previousChapter(in: allKnownChapters, trackID: track.id, before: controller.currentTime) else {
             return false
         }
         return seek(to: chapter.startTime)
@@ -1384,6 +1394,7 @@ public final class PlayerViewModel: ObservableObject {
     @discardableResult
     public func refreshPlaybackProgress(elapsed: TimeInterval) -> Bool {
         let wasPlaying = controller.isPlaying
+        loadEmbeddedChaptersForCurrentTrackIfNeeded()
         let loopedBack = controller.enforceSegmentLoop()
         let expired = controller.tick(elapsed: elapsed)
         recordListeningTimeIfPlaying(elapsed, wasPlaying: wasPlaying)
@@ -2339,6 +2350,7 @@ public final class PlayerViewModel: ObservableObject {
         dropListeningStatusesForTracksNoLongerPresent()
         dropPlaylistTracksNoLongerPresent()
         dropEpisodeNotesForTracksNoLongerPresent()
+        dropUserChaptersForTracksNoLongerPresent()
         touch()
         return removed
     }
@@ -2362,6 +2374,7 @@ public final class PlayerViewModel: ObservableObject {
         dropListeningStatusesForTracksNoLongerPresent()
         dropPlaylistTracksNoLongerPresent()
         dropEpisodeNotesForTracksNoLongerPresent()
+        dropUserChaptersForTracksNoLongerPresent()
         touch()
         return result
     }
@@ -3278,6 +3291,7 @@ public final class PlayerViewModel: ObservableObject {
     }
 
     func touch() {
+        loadEmbeddedChaptersForCurrentTrackIfNeeded()
         applyRememberedShowSpeedIfTrackChanged()
         applyShowTrimForCurrentTrack()
         recordListeningStartIfNeeded()
