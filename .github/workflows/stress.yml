@@ -1,0 +1,52 @@
+name: Stress
+
+on: pull_request
+
+jobs:
+  build-and-test:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test
+        run: |
+          set -euo pipefail
+          swift build
+          swift test
+
+  cache-roundtrip:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore stress cache
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: .stress-cache
+          key: stress-cache-r7-${{ github.sha }}
+          restore-keys: stress-cache-r7-
+      - name: Write or verify stress cache payload
+        run: |
+          set -euo pipefail
+          echo "cache-hit=${{ steps.cache.outputs.cache-hit }}"
+          echo "cache-matched-key=${{ steps.cache.outputs.cache-matched-key }}"
+          if [ "${{ steps.cache.outputs.cache-hit }}" = "true" ] || [ -n "${{ steps.cache.outputs.cache-matched-key }}" ]; then
+            test -f .stress-cache/payload.txt
+            cat .stress-cache/payload.txt
+            grep -q '^stress-cache-r7-payload' .stress-cache/payload.txt
+            echo "CACHE_RESTORE_VERIFIED=true"
+          else
+            mkdir -p .stress-cache
+            echo "stress-cache-r7-payload" > .stress-cache/payload.txt
+            echo "CACHE_PAYLOAD_WRITTEN=true"
+          fi
+
+  intentional-failure:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - name: Intentional failure
+        run: |
+          echo "INTENTIONAL_STRESS_FAILURE_MARKER_R7"
+          exit 1
