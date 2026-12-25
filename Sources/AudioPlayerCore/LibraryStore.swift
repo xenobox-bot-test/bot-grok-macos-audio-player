@@ -75,6 +75,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
     public var followedShowsPreferences: FollowedShowsPreferences
     public var followedShowInbox: FollowedShowInboxState
     public var showAutoplay: ShowAutoplaySettings
+    public var showPriorities: ShowPrioritySettings
 
     public init(
         tracks: [AudioTrack],
@@ -118,7 +119,8 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         followedShows: [FollowedShow] = [],
         followedShowsPreferences: FollowedShowsPreferences = .standard,
         followedShowInbox: FollowedShowInboxState = .empty,
-        showAutoplay: ShowAutoplaySettings = .empty
+        showAutoplay: ShowAutoplaySettings = .empty,
+        showPriorities: ShowPrioritySettings = .empty
     ) {
         self.version = version
         self.tracks = tracks.map(StoredTrack.init)
@@ -162,6 +164,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         self.followedShowsPreferences = followedShowsPreferences
         self.followedShowInbox = followedShowInbox
         self.showAutoplay = showAutoplay
+        self.showPriorities = showPriorities
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -207,6 +210,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         case followedShowsPreferences
         case followedShowInbox
         case showAutoplay
+        case showPriorities
     }
 
     public init(from decoder: Decoder) throws {
@@ -253,6 +257,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
             followedShowsPreferences = .standard
             followedShowInbox = .empty
             showAutoplay = .empty
+            showPriorities = .empty
             return
         }
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -298,6 +303,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         followedShowsPreferences = ((try? container.decodeIfPresent(FollowedShowsPreferences.self, forKey: .followedShowsPreferences)) ?? nil) ?? .standard
         followedShowInbox = ((try? container.decodeIfPresent(FollowedShowInboxState.self, forKey: .followedShowInbox)) ?? nil) ?? .empty
         showAutoplay = ((try? container.decodeIfPresent(ShowAutoplaySettings.self, forKey: .showAutoplay)) ?? nil) ?? .empty
+        showPriorities = ((try? container.decodeIfPresent(ShowPrioritySettings.self, forKey: .showPriorities)) ?? nil) ?? .empty
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -344,6 +350,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         try container.encode(followedShowsPreferences, forKey: .followedShowsPreferences)
         try container.encode(followedShowInbox, forKey: .followedShowInbox)
         try container.encode(showAutoplay, forKey: .showAutoplay)
+        try container.encode(showPriorities, forKey: .showPriorities)
     }
 
     static func decodeTrackTags(from decoder: Decoder) -> [TrackTagAssignment] {
@@ -496,6 +503,8 @@ public protocol LibraryStore: AnyObject {
     func saveFollowedShowInbox(_ value: FollowedShowInboxState)
     func loadShowAutoplay() -> ShowAutoplaySettings
     func saveShowAutoplay(_ value: ShowAutoplaySettings)
+    func loadShowPriorities() -> ShowPrioritySettings
+    func saveShowPriorities(_ value: ShowPrioritySettings)
     var corruptionBackupURL: URL? { get }
 }
 
@@ -610,6 +619,7 @@ public final class InMemoryLibraryStore: LibraryStore {
     private var followedShowsPreferences: FollowedShowsPreferences
     private var followedShowInbox: FollowedShowInboxState
     private var showAutoplay: ShowAutoplaySettings
+    private var showPriorities: ShowPrioritySettings
     public private(set) var saveCount = 0
 
     public init(
@@ -653,7 +663,8 @@ public final class InMemoryLibraryStore: LibraryStore {
         followedShows: [FollowedShow] = [],
         followedShowsPreferences: FollowedShowsPreferences = .standard,
         followedShowInbox: FollowedShowInboxState = .empty,
-        showAutoplay: ShowAutoplaySettings = .empty
+        showAutoplay: ShowAutoplaySettings = .empty,
+        showPriorities: ShowPrioritySettings = .empty
     ) {
         self.tracks = tracks
         self.sourceFolders = LibrarySourceFolders.deduplicated(sourceFolders)
@@ -696,6 +707,7 @@ public final class InMemoryLibraryStore: LibraryStore {
         self.followedShowsPreferences = followedShowsPreferences
         self.followedShowInbox = followedShowInbox
         self.showAutoplay = showAutoplay
+        self.showPriorities = showPriorities
     }
 
     public func loadLibrary() -> [AudioTrack] {
@@ -1841,6 +1853,35 @@ extension FileLibraryStore {
     public func saveShowAutoplay(_ value: ShowAutoplaySettings) {
         var snapshot = existingSnapshotForSaving()
         snapshot.showAutoplay = value
+        writeSnapshot(snapshot)
+    }
+}
+
+extension LibraryStore {
+    public func loadShowPriorities() -> ShowPrioritySettings { .empty }
+    public func saveShowPriorities(_ value: ShowPrioritySettings) {}
+}
+
+extension InMemoryLibraryStore {
+    public func loadShowPriorities() -> ShowPrioritySettings {
+        showPriorities
+    }
+
+    public func saveShowPriorities(_ value: ShowPrioritySettings) {
+        showPriorities = value
+        saveCount += 1
+    }
+}
+
+extension FileLibraryStore {
+    public func loadShowPriorities() -> ShowPrioritySettings {
+        guard case .decoded(let snapshot) = readSnapshot() else { return .empty }
+        return snapshot.showPriorities
+    }
+
+    public func saveShowPriorities(_ value: ShowPrioritySettings) {
+        var snapshot = existingSnapshotForSaving()
+        snapshot.showPriorities = value
         writeSnapshot(snapshot)
     }
 }

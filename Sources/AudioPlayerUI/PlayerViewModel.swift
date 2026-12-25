@@ -138,6 +138,12 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var showAutoplayErrorText: String?
     @Published public internal(set) var showAutoplayStatusText: String?
     @Published public internal(set) var showAutoplayStartedCount = 0
+    @Published public var isShowPriorityPresented = false
+    @Published public var showPrioritySearchText = ""
+    @Published public var showPriorityTierFilter: ShowPriorityTierFilter = .all
+    @Published public internal(set) var showPriorities = ShowPrioritySettings.empty
+    @Published public internal(set) var showPriorityErrorText: String?
+    @Published public internal(set) var showPriorityStatusText: String?
     var showAutoplayLastEventText: String?
     var showAutoplayLastStartedTrackID: UUID?
     var observedShowAutoplayFinishedCount = 0
@@ -328,6 +334,7 @@ public final class PlayerViewModel: ObservableObject {
             self.followedShowsPreferences = libraryStore.loadFollowedShowsPreferences()
             self.followedShowInbox = libraryStore.loadFollowedShowInbox()
             self.showAutoplay = libraryStore.loadShowAutoplay()
+            self.showPriorities = libraryStore.loadShowPriorities()
         }
         if let storedPins = libraryStore?.loadPinnedTrackIDs() {
             self.pinnedTrackIDs = PinnedTrackIDs.deduplicated(storedPins)

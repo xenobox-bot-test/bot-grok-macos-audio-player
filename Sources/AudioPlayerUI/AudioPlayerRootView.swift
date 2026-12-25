@@ -92,6 +92,9 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isShowAutoplayPresented) {
             ShowAutoplayView(model: model) { model.closeShowAutoplay() }
         }
+        .sheet(isPresented: $model.isShowPriorityPresented) {
+            ShowPriorityView(model: model) { model.closeShowPriority() }
+        }
         .toolbar {
             ToolbarItemGroup {
                 Button { onRequestImportFolder?() } label: { Label("Import Folder", systemImage: "folder.badge.plus") }
@@ -134,6 +137,9 @@ public struct AudioPlayerRootView: View {
                 Button { model.presentShowAutoplay() } label: { Label(model.showAutoplayButtonTitle, systemImage: "play.circle") }
                     .help("Show Autoplay")
                     .accessibilityIdentifier("showAutoplayButton")
+                Button { model.presentShowPriority() } label: { Label(model.showPriorityButtonTitle, systemImage: "line.3.horizontal.decrease.circle") }
+                    .help("Show Priorities")
+                    .accessibilityIdentifier("showPriorityButton")
                 Button { model.presentEpisodeNoteEditorForCurrentTrack() } label: { Label("Note", systemImage: "note.text") }
                     .disabled(!model.canOpenEpisodeNoteForCurrentTrack)
                     .help("Episode Note")
