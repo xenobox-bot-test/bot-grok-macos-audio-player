@@ -1,0 +1,45 @@
+name: Stress
+
+on: pull_request
+
+jobs:
+  build-and-test:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test project
+        run: |
+          set -euo pipefail
+          swift build
+          swift test
+
+  cache-roundtrip:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare stress cache marker
+        run: |
+          mkdir -p .stress-cache
+          echo "stress-cache-marker-v1" > .stress-cache/marker.txt
+      - name: Restore stress cache
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: .stress-cache
+          key: stress-cache-marker-v1
+      - name: Report stress cache state
+        run: |
+          echo "cache-hit=${{ steps.cache.outputs.cache-hit }}"
+          cat .stress-cache/marker.txt
+
+  intentional-failure:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Intentional failure
+        run: |
+          echo "INTENTIONAL_STRESS_FAILURE"
+          exit 1
