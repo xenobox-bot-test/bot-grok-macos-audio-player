@@ -425,6 +425,7 @@ public struct PlayerControlBar: View {
                 .disabled(!model.isSilenceSkippingEnabled)
                 .help("Silence threshold")
                 .accessibilityIdentifier("silenceThresholdMenu")
+                ShowSilenceSkippingMenu(model: model)
                 Menu {
                     Button {
                         model.setAutomaticallySkipsFailedTracks(true)
@@ -1112,6 +1113,61 @@ public struct ShowSpeedMenu: View {
         .fixedSize()
         .help("Remember playback speed for this show")
         .accessibilityIdentifier("showSpeedMenu")
+    }
+}
+
+public struct ShowSilenceSkippingMenu: View {
+    @ObservedObject var model: PlayerViewModel
+
+    public init(model: PlayerViewModel) {
+        self.model = model
+    }
+
+    public var body: some View {
+        Menu {
+            if model.currentShowName != nil {
+                Button(model.rememberSilenceSkippingForCurrentShowTitle) {
+                    model.rememberCurrentSilenceSkippingForCurrentShow()
+                }
+                .disabled(!model.canRememberSilenceSkippingForCurrentShow)
+                Button(model.clearSilenceSkippingForCurrentShowTitle) {
+                    model.clearSilenceSkippingForCurrentShow()
+                }
+                .disabled(!model.currentShowHasRememberedSilenceSkipping)
+            } else {
+                Text("Play a track with an album or artist to remember its skip silence")
+            }
+            if let status = model.showSilenceSkippingStatusText {
+                Divider()
+                Text(status)
+            }
+            Divider()
+            Text(model.defaultSilenceSkippingLabel)
+            if !model.showSilenceSettings.isEmpty {
+                Divider()
+                Menu("Remembered shows") {
+                    ForEach(model.showSilenceSettings) { entry in
+                        Button(model.showSilenceSkippingSummary(for: entry)) {
+                            model.clearSilenceSkipping(forShowKey: entry.showKey)
+                        }
+                    }
+                    Divider()
+                    Button("Forget all show skip silence settings") {
+                        model.clearAllShowSilenceSettings()
+                    }
+                }
+            }
+        } label: {
+            if let badge = model.showSilenceSkippingBadgeText {
+                Label(badge, systemImage: "waveform.badge.minus")
+            } else {
+                Image(systemName: "waveform.circle")
+            }
+        }
+        .menuIndicator(model.showSilenceSkippingBadgeText == nil ? .hidden : .visible)
+        .fixedSize()
+        .help("Remember skip silence for this show")
+        .accessibilityIdentifier("showSilenceSkippingMenu")
     }
 }
 

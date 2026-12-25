@@ -68,6 +68,13 @@ public final class PlayerViewModel: ObservableObject {
     private var speedAppliedForTrackID: UUID?
     private var hasAppliedSpeedForCurrentTrack = false
     private var defaultPlaybackRateBeforeLastManualChange = PlaybackRate.normal
+    @Published public internal(set) var showSilenceSettings: [ShowSilenceSkipping] = []
+    @Published public internal(set) var defaultSilenceSkippingEnabled = false
+    @Published public internal(set) var defaultSilenceThresholdDBFS: Double = -40
+    var silenceAppliedForTrackID: UUID?
+    var hasAppliedSilenceForCurrentTrack = false
+    var defaultSilenceSkippingBeforeCurrentTrackChanges = false
+    var defaultSilenceThresholdBeforeCurrentTrackChanges: Double = -40
     private var currentTrackHasManualRateChange = false
     @Published public private(set) var showTrims: [ShowTrim] = []
     @Published public private(set) var listeningStatistics: ListeningStatistics = .empty
@@ -128,6 +135,9 @@ public final class PlayerViewModel: ObservableObject {
         if let storedShowTrims = libraryStore?.loadShowTrims() {
             self.showTrims = ShowTrimLog.normalized(storedShowTrims)
         }
+        if let libraryStore {
+            self.showSilenceSettings = ShowSilenceSkippingLog.normalized(libraryStore.loadShowSilenceSettings())
+        }
         if let storedStatistics = libraryStore?.loadListeningStatistics() {
             self.listeningStatistics = storedStatistics
         }
@@ -174,7 +184,10 @@ public final class PlayerViewModel: ObservableObject {
         } else {
             defaultPlaybackRate = controller.rate
         }
+        defaultSilenceSkippingEnabled = controller.isSilenceSkippingEnabled
+        defaultSilenceThresholdDBFS = controller.silenceSettings.thresholdDBFS
         applyRememberedShowSpeedIfTrackChanged()
+        applyRememberedShowSilenceIfTrackChanged()
         controller.showTrimProvider = { [weak self] track in
             guard let self, let key = ShowIdentity.key(for: track) else { return nil }
             return ShowTrimLog.entry(forShowKey: key, in: self.showTrims)
@@ -458,6 +471,7 @@ public final class PlayerViewModel: ObservableObject {
         listeningStatuses = ListeningStatusLog.normalized(libraryStore.loadListeningStatuses())
         showPlaybackSpeeds = ShowPlaybackSpeedLog.normalized(libraryStore.loadShowPlaybackSpeeds())
         showTrims = ShowTrimLog.normalized(libraryStore.loadShowTrims())
+        showSilenceSettings = ShowSilenceSkippingLog.normalized(libraryStore.loadShowSilenceSettings())
         userPlaylists = UserPlaylistCollection.normalized(libraryStore.loadUserPlaylists())
         episodeNotes = EpisodeNoteLog.normalized(libraryStore.loadEpisodeNotes())
         userChapters = UserChapterLog.normalized(libraryStore.loadUserChapters())
@@ -466,6 +480,7 @@ public final class PlayerViewModel: ObservableObject {
             self.selectedPlaylistID = nil
         }
         hasAppliedSpeedForCurrentTrack = false
+        hasAppliedSilenceForCurrentTrack = false
         touch()
         return true
     }
@@ -1266,6 +1281,9 @@ public final class PlayerViewModel: ObservableObject {
 
     public func setSilenceSkipping(enabled: Bool) {
         controller.setSilenceSkipping(enabled: enabled)
+        if !updateRememberedShowSilenceFromCurrentSettings() {
+            defaultSilenceSkippingEnabled = controller.isSilenceSkippingEnabled
+        }
         persistPlaybackPreferences()
         touch()
     }
@@ -1282,6 +1300,9 @@ public final class PlayerViewModel: ObservableObject {
 
     public func setSilenceThreshold(dBFS: Double) {
         guard controller.setSilenceThreshold(dBFS: dBFS) else { return }
+        if !updateRememberedShowSilenceFromCurrentSettings() {
+            defaultSilenceThresholdDBFS = controller.silenceSettings.thresholdDBFS
+        }
         persistPlaybackPreferences()
         touch()
     }
@@ -1289,8 +1310,8 @@ public final class PlayerViewModel: ObservableObject {
     public var playbackPreferences: PlaybackPreferences {
         PlaybackPreferences(
             rate: defaultPlaybackRate.value,
-            silenceSkippingEnabled: controller.isSilenceSkippingEnabled,
-            silenceThresholdDBFS: controller.silenceSettings.thresholdDBFS,
+            silenceSkippingEnabled: defaultSilenceSkippingEnabled,
+            silenceThresholdDBFS: defaultSilenceThresholdDBFS,
             lastCustomSleepMinutes: lastCustomSleepMinutes,
             automaticallySkipsFailedTracks: controller.errorRecoveryPolicy.automaticallySkipsToNextPlayableTrack,
             consecutiveFailureLimit: controller.errorRecoveryPolicy.consecutiveFailureLimit,
@@ -3353,6 +3374,7 @@ public final class PlayerViewModel: ObservableObject {
     func touch() {
         loadEmbeddedChaptersForCurrentTrackIfNeeded()
         applyRememberedShowSpeedIfTrackChanged()
+        applyRememberedShowSilenceIfTrackChanged()
         applyShowTrimForCurrentTrack()
         recordListeningStartIfNeeded()
         recordFinishedTracksIfNeeded()
