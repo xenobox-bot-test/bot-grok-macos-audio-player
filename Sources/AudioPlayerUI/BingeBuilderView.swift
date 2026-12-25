@@ -32,6 +32,9 @@ struct BingeBuilderView: View {
                     .disabled(!model.canQueueBinge)
                     .keyboardShortcut(.defaultAction)
                     .accessibilityIdentifier("bingePlayButton")
+                Button("Reset Order") { _ = model.resetBingeManualOrder() }
+                    .disabled(!model.bingeUsesManualOrder)
+                    .accessibilityIdentifier("bingeResetOrderButton")
                 Button("Done") { onDismiss() }
                     .keyboardShortcut(.cancelAction)
                     .accessibilityIdentifier("bingeDoneButton")
@@ -116,6 +119,31 @@ struct BingeBuilderView: View {
                     .accessibilityIdentifier("bingeSetLimitButton")
             }
 
+            if let progress = model.bingeProgressText {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(progress)
+                        .font(.callout)
+                        .accessibilityIdentifier("bingeProgressText")
+                    ProgressView(value: model.bingeProgressFraction)
+                        .accessibilityIdentifier("bingeProgressBar")
+                }
+            }
+
+            HStack(spacing: 12) {
+                Text("Order in use: \(model.bingeOrderText)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("bingeOrderInUseText")
+                if let excluded = model.bingeExcludedText {
+                    Text(excluded)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("bingeExcludedText")
+                    Button("Restore Excluded") { _ = model.restoreExcludedBingeEpisodes() }
+                        .accessibilityIdentifier("bingeRestoreExcludedButton")
+                }
+            }
+
             if let numbering = model.bingeNumberingText {
                 Text(numbering)
                     .font(.caption)
@@ -148,6 +176,17 @@ struct BingeBuilderView: View {
                                 .foregroundStyle(.secondary)
                         }
                         Spacer()
+                        Button("Up") { _ = model.moveBingeEpisodeUp(trackID: episode.trackID) }
+                            .buttonStyle(.borderless)
+                            .disabled(!model.canMoveBingeEpisodeUp(trackID: episode.trackID))
+                            .accessibilityIdentifier("bingeMoveUpButton-\(episode.trackID.uuidString)")
+                        Button("Down") { _ = model.moveBingeEpisodeDown(trackID: episode.trackID) }
+                            .buttonStyle(.borderless)
+                            .disabled(!model.canMoveBingeEpisodeDown(trackID: episode.trackID))
+                            .accessibilityIdentifier("bingeMoveDownButton-\(episode.trackID.uuidString)")
+                        Button("Exclude") { _ = model.excludeBingeEpisode(trackID: episode.trackID) }
+                            .buttonStyle(.borderless)
+                            .accessibilityIdentifier("bingeExcludeButton-\(episode.trackID.uuidString)")
                         Button("Start Here") { model.setBingeStartFrom(trackID: episode.trackID) }
                             .buttonStyle(.borderless)
                             .accessibilityIdentifier("bingeStartHereButton-\(episode.trackID.uuidString)")
@@ -164,6 +203,30 @@ struct BingeBuilderView: View {
                         .foregroundStyle(.secondary)
                         .accessibilityIdentifier("bingeEmptyText")
                 }
+            }
+
+            if !plan.excludedEpisodes.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Excluded Episodes")
+                        .font(.headline)
+                    ForEach(plan.excludedEpisodes) { episode in
+                        HStack(spacing: 10) {
+                            Text(episode.numberLabel)
+                                .font(.caption.weight(.semibold))
+                                .frame(width: 56, alignment: .leading)
+                            Text(episode.title)
+                            Text(episode.status.title)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Button("Include") { _ = model.includeBingeEpisode(trackID: episode.trackID) }
+                                .buttonStyle(.borderless)
+                                .accessibilityIdentifier("bingeIncludeButton-\(episode.trackID.uuidString)")
+                        }
+                        .accessibilityIdentifier("bingeExcludedRow-\(episode.trackID.uuidString)")
+                    }
+                }
+                .accessibilityIdentifier("bingeExcludedSection")
             }
         }
         .padding(20)

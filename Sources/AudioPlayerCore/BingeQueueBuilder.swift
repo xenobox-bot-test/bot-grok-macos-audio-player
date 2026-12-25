@@ -102,19 +102,85 @@ public enum BingeOrder: String, Codable, CaseIterable, Identifiable, Hashable, S
     }
 }
 
+public struct BingeShowEdit: Codable, Equatable, Hashable, Sendable {
+    public var showKey: String
+    public var excludedTrackIDs: [UUID]
+    public var manualOrderTrackIDs: [UUID]
+
+    public init(showKey: String, excludedTrackIDs: [UUID] = [], manualOrderTrackIDs: [UUID] = []) {
+        self.showKey = showKey
+        self.excludedTrackIDs = BingeShowEditLog.deduplicated(excludedTrackIDs)
+        self.manualOrderTrackIDs = BingeShowEditLog.deduplicated(manualOrderTrackIDs)
+    }
+
+    public var isEmpty: Bool {
+        excludedTrackIDs.isEmpty && manualOrderTrackIDs.isEmpty
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case showKey
+        case excludedTrackIDs
+        case manualOrderTrackIDs
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        showKey = ((try? container.decodeIfPresent(String.self, forKey: .showKey)) ?? nil) ?? ""
+        excludedTrackIDs = BingeShowEditLog.deduplicated(((try? container.decodeIfPresent([UUID].self, forKey: .excludedTrackIDs)) ?? nil) ?? [])
+        manualOrderTrackIDs = BingeShowEditLog.deduplicated(((try? container.decodeIfPresent([UUID].self, forKey: .manualOrderTrackIDs)) ?? nil) ?? [])
+    }
+}
+
+public enum BingeShowEditLog {
+    public static func deduplicated(_ ids: [UUID]) -> [UUID] {
+        var seen = Set<UUID>()
+        return ids.filter { seen.insert($0).inserted }
+    }
+
+    public static func normalized(_ edits: [BingeShowEdit]) -> [BingeShowEdit] {
+        var order: [String] = []
+        var merged: [String: BingeShowEdit] = [:]
+        for edit in edits where !edit.showKey.isEmpty {
+            if var existing = merged[edit.showKey] {
+                existing.excludedTrackIDs = deduplicated(existing.excludedTrackIDs + edit.excludedTrackIDs)
+                existing.manualOrderTrackIDs = deduplicated(existing.manualOrderTrackIDs + edit.manualOrderTrackIDs)
+                merged[edit.showKey] = existing
+            } else {
+                order.append(edit.showKey)
+                merged[edit.showKey] = edit
+            }
+        }
+        return order.compactMap { merged[$0] }.filter { !$0.isEmpty }
+    }
+
+    public static func edit(for showKey: String, in edits: [BingeShowEdit]) -> BingeShowEdit {
+        edits.first(where: { $0.showKey == showKey }) ?? BingeShowEdit(showKey: showKey)
+    }
+
+    public static func replacing(_ edit: BingeShowEdit, in edits: [BingeShowEdit]) -> [BingeShowEdit] {
+        var result = edits.filter { $0.showKey != edit.showKey }
+        if !edit.isEmpty {
+            result.append(edit)
+        }
+        return normalized(result)
+    }
+}
+
 public struct BingeBuilderPreferences: Codable, Equatable, Hashable, Sendable {
     public var scope: BingeScope
     public var order: BingeOrder
     public var episodeLimit: Int
     public var selectedShowKey: String?
+    public var showEdits: [BingeShowEdit]
 
     public static let standard = BingeBuilderPreferences(scope: .unfinished, order: .seriesOrder, episodeLimit: 0, selectedShowKey: nil)
 
-    public init(scope: BingeScope = .unfinished, order: BingeOrder = .seriesOrder, episodeLimit: Int = 0, selectedShowKey: String? = nil) {
+    public init(scope: BingeScope = .unfinished, order: BingeOrder = .seriesOrder, episodeLimit: Int = 0, selectedShowKey: String? = nil, showEdits: [BingeShowEdit] = []) {
         self.scope = scope
         self.order = order
         self.episodeLimit = BingeQueueBuilder.sanitizedLimit(episodeLimit)
         self.selectedShowKey = selectedShowKey
+        self.showEdits = BingeShowEditLog.normalized(showEdits)
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -122,6 +188,7 @@ public struct BingeBuilderPreferences: Codable, Equatable, Hashable, Sendable {
         case order
         case episodeLimit
         case selectedShowKey
+        case showEdits
     }
 
     public init(from decoder: Decoder) throws {
@@ -132,6 +199,7 @@ public struct BingeBuilderPreferences: Codable, Equatable, Hashable, Sendable {
         order = BingeOrder(rawValue: orderRaw) ?? .seriesOrder
         episodeLimit = BingeQueueBuilder.sanitizedLimit(((try? container.decodeIfPresent(Int.self, forKey: .episodeLimit)) ?? nil) ?? 0)
         selectedShowKey = (try? container.decodeIfPresent(String.self, forKey: .selectedShowKey)) ?? nil
+        showEdits = BingeShowEditLog.normalized(((try? container.decodeIfPresent([BingeShowEdit].self, forKey: .showEdits)) ?? nil) ?? [])
     }
 }
 
@@ -202,6 +270,33 @@ public struct BingeSeasonGap: Equatable, Sendable, Identifiable {
     public var id: String { season.map { "season-\($0)" } ?? "no-season" }
 }
 
+public struct BingeShowProgress: Equatable, Sendable {
+    public var episodeCount: Int
+    public var playedCount: Int
+    public var inProgressCount: Int
+    public var remainingSeconds: TimeInterval
+
+    public init(episodeCount: Int, playedCount: Int, inProgressCount: Int, remainingSeconds: TimeInterval) {
+        self.episodeCount = episodeCount
+        self.playedCount = playedCount
+        self.inProgressCount = inProgressCount
+        self.remainingSeconds = remainingSeconds
+    }
+
+    public var fraction: Double {
+        guard episodeCount > 0 else { return 0 }
+        return min(1, max(0, Double(playedCount) / Double(episodeCount)))
+    }
+
+    public var percent: Int {
+        Int((fraction * 100).rounded())
+    }
+
+    public var isComplete: Bool {
+        episodeCount > 0 && playedCount == episodeCount
+    }
+}
+
 public struct BingePlan: Equatable, Sendable {
     public var shows: [BingeShowSummary]
     public var selectedShowKey: String?
@@ -213,6 +308,9 @@ public struct BingePlan: Equatable, Sendable {
     public var totalRemainingSeconds: TimeInterval
     public var gaps: [BingeSeasonGap]
     public var numberedEpisodeCount: Int
+    public var excludedEpisodes: [BingeEpisode]
+    public var usesManualOrder: Bool
+    public var progress: BingeShowProgress
 
     public var isEmpty: Bool { episodes.isEmpty }
 }
@@ -336,6 +434,26 @@ public enum BingeQueueBuilder {
         return BingeSeasonGap(season: season, missingEpisodes: missing)
     }
 
+    public static func applyManualOrder(_ inputs: [BingeEpisodeInput], manualOrder: [UUID]) -> [BingeEpisodeInput] {
+        guard !manualOrder.isEmpty else { return inputs }
+        var ranks: [UUID: Int] = [:]
+        for (index, id) in manualOrder.enumerated() where ranks[id] == nil {
+            ranks[id] = index
+        }
+        let known = inputs.filter { ranks[$0.trackID] != nil }.sorted { (ranks[$0.trackID] ?? 0) < (ranks[$1.trackID] ?? 0) }
+        let unknown = inputs.filter { ranks[$0.trackID] == nil }
+        return known + unknown
+    }
+
+    public static func progress(in showInputs: [BingeEpisodeInput]) -> BingeShowProgress {
+        BingeShowProgress(
+            episodeCount: showInputs.count,
+            playedCount: showInputs.filter { $0.status == .played }.count,
+            inProgressCount: showInputs.filter { $0.status == .inProgress }.count,
+            remainingSeconds: showInputs.reduce(0) { $0 + remainingSeconds(for: $1) }
+        )
+    }
+
     public static func buildPlan(
         inputs: [BingeEpisodeInput],
         preferences: BingeBuilderPreferences,
@@ -359,7 +477,10 @@ public enum BingeQueueBuilder {
                 matchingCountBeforeLimit: 0,
                 totalRemainingSeconds: 0,
                 gaps: [],
-                numberedEpisodeCount: 0
+                numberedEpisodeCount: 0,
+                excludedEpisodes: [],
+                usesManualOrder: false,
+                progress: BingeShowProgress(episodeCount: 0, playedCount: 0, inProgressCount: 0, remainingSeconds: 0)
             )
         }
         let showInputs = inputs.filter { $0.showKey == selectedKey }
@@ -372,13 +493,18 @@ public enum BingeQueueBuilder {
         let validStart = startFromTrackID.flatMap { positions[$0] != nil ? $0 : nil }
         let startPosition = validStart.flatMap { positions[$0] } ?? Int.min
 
+        let edit = BingeShowEditLog.edit(for: selectedKey, in: preferences.showEdits)
+        let excludedIDs = Set(edit.excludedTrackIDs)
         let eligible = showInputs.filter { input in
             preferences.scope.includes(input.status) && (positions[input.trackID] ?? 0) >= startPosition
         }
-        let orderedEligible = ordered(eligible, by: preferences.order)
+        let kept = eligible.filter { !excludedIDs.contains($0.trackID) }
+        let orderedEligible = applyManualOrder(ordered(kept, by: preferences.order), manualOrder: edit.manualOrderTrackIDs)
         let limit = sanitizedLimit(preferences.episodeLimit)
         let limited = limit > 0 ? Array(orderedEligible.prefix(limit)) : orderedEligible
         let episodes = limited.map { episode(from: $0, position: positions[$0.trackID] ?? 0) }
+        let excludedEpisodes = seriesSorted(showInputs.filter { excludedIDs.contains($0.trackID) })
+            .map { episode(from: $0, position: positions[$0.trackID] ?? 0) }
         return BingePlan(
             shows: showList,
             selectedShowKey: selectedKey,
@@ -389,7 +515,10 @@ public enum BingeQueueBuilder {
             matchingCountBeforeLimit: orderedEligible.count,
             totalRemainingSeconds: episodes.reduce(0) { $0 + $1.remainingSeconds },
             gaps: gaps(in: showInputs),
-            numberedEpisodeCount: showInputs.filter { EpisodeNumberParser.parse($0.title) != nil }.count
+            numberedEpisodeCount: showInputs.filter { EpisodeNumberParser.parse($0.title) != nil }.count,
+            excludedEpisodes: excludedEpisodes,
+            usesManualOrder: !edit.manualOrderTrackIDs.isEmpty,
+            progress: progress(in: showInputs)
         )
     }
 
@@ -431,9 +560,25 @@ public enum BingeQueueBuilder {
         return "Missing episodes " + parts.joined(separator: "; ")
     }
 
+    public static func progressText(_ progress: BingeShowProgress) -> String {
+        guard progress.episodeCount > 0 else { return "No episodes in this show" }
+        let word = progress.episodeCount == 1 ? "episode" : "episodes"
+        var text = "\(progress.playedCount) of \(progress.episodeCount) \(word) played (\(progress.percent)%)"
+        if progress.inProgressCount > 0 {
+            text += ", \(progress.inProgressCount) in progress"
+        }
+        if progress.isComplete {
+            text += ", show complete"
+        } else {
+            text += ", \(formatDuration(progress.remainingSeconds)) left in the show"
+        }
+        return text
+    }
+
     public static func exportText(for plan: BingePlan, order: BingeOrder) -> String {
         guard let showName = plan.selectedShowName, !plan.episodes.isEmpty else { return "" }
-        var lines = ["Binge: \(showName) (\(order.title))"]
+        let orderLabel = plan.usesManualOrder ? "Custom Order" : order.title
+        var lines = ["Binge: \(showName) (\(orderLabel))"]
         for (index, episode) in plan.episodes.enumerated() {
             lines.append("\(index + 1). [\(episode.numberLabel)] \(episode.title), \(episode.status.title), \(formatDuration(episode.remainingSeconds)) left")
         }
@@ -441,6 +586,10 @@ public enum BingeQueueBuilder {
         if let gaps = gapText(plan.gaps) {
             lines.append(gaps)
         }
+        if !plan.excludedEpisodes.isEmpty {
+            lines.append("Excluded: " + plan.excludedEpisodes.map(\.title).joined(separator: ", "))
+        }
+        lines.append("Progress: \(progressText(plan.progress))")
         return lines.joined(separator: "\n")
     }
 }

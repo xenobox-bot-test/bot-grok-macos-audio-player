@@ -115,6 +115,13 @@ extension PlayerViewModel {
     public func setBingeOrder(_ order: BingeOrder) {
         guard bingeBuilderPreferences.order != order else { return }
         bingeBuilderPreferences.order = order
+        if let key = bingePlan.selectedShowKey {
+            var edit = BingeShowEditLog.edit(for: key, in: bingeBuilderPreferences.showEdits)
+            if !edit.manualOrderTrackIDs.isEmpty {
+                edit.manualOrderTrackIDs = []
+                bingeBuilderPreferences.showEdits = BingeShowEditLog.replacing(edit, in: bingeBuilderPreferences.showEdits)
+            }
+        }
         libraryStore?.saveBingeBuilderPreferences(bingeBuilderPreferences)
         bingeBuilderErrorText = nil
         bingeBuilderStatusText = "Ordered by \(order.title)"
@@ -282,5 +289,181 @@ extension PlayerViewModel {
         bingeBuilderStatusText = copied ? "Copied binge plan" : nil
         touch()
         return copied
+    }
+}
+
+extension PlayerViewModel {
+    private var selectedBingeShowEdit: BingeShowEdit? {
+        guard let key = bingePlan.selectedShowKey else { return nil }
+        return BingeShowEditLog.edit(for: key, in: bingeBuilderPreferences.showEdits)
+    }
+
+    private func saveBingeShowEdit(_ edit: BingeShowEdit) {
+        bingeBuilderPreferences.showEdits = BingeShowEditLog.replacing(edit, in: bingeBuilderPreferences.showEdits)
+        libraryStore?.saveBingeBuilderPreferences(bingeBuilderPreferences)
+    }
+
+    public var bingeExcludedEpisodes: [BingeEpisode] {
+        bingePlan.excludedEpisodes
+    }
+
+    public var bingeUsesManualOrder: Bool {
+        bingePlan.usesManualOrder
+    }
+
+    public var bingeProgress: BingeShowProgress {
+        bingePlan.progress
+    }
+
+    public var bingeProgressText: String? {
+        guard bingePlan.selectedShowKey != nil else { return nil }
+        return BingeQueueBuilder.progressText(bingePlan.progress)
+    }
+
+    public var bingeProgressFraction: Double {
+        bingePlan.progress.fraction
+    }
+
+    public var bingeExcludedText: String? {
+        let count = bingePlan.excludedEpisodes.count
+        guard count > 0 else { return nil }
+        let word = count == 1 ? "episode" : "episodes"
+        return "\(count) excluded \(word) kept out of this binge"
+    }
+
+    public var bingeOrderText: String {
+        bingePlan.usesManualOrder ? "Custom Order" : bingeBuilderPreferences.order.title
+    }
+
+    public func isBingeEpisodeExcluded(trackID: UUID) -> Bool {
+        bingePlan.excludedEpisodes.contains(where: { $0.trackID == trackID })
+    }
+
+    @discardableResult
+    public func excludeBingeEpisode(trackID: UUID) -> Bool {
+        guard var edit = selectedBingeShowEdit else {
+            bingeBuilderStatusText = nil
+            bingeBuilderErrorText = "There is no show to edit"
+            touch()
+            return false
+        }
+        guard let episode = bingePlan.episodes.first(where: { $0.trackID == trackID }) else {
+            bingeBuilderStatusText = nil
+            bingeBuilderErrorText = "That episode is not in the current binge"
+            touch()
+            return false
+        }
+        guard !edit.excludedTrackIDs.contains(trackID) else { return false }
+        edit.excludedTrackIDs.append(trackID)
+        saveBingeShowEdit(edit)
+        bingeBuilderErrorText = nil
+        bingeBuilderStatusText = "Excluded \(episode.title) from the binge"
+        touch()
+        return true
+    }
+
+    @discardableResult
+    public func includeBingeEpisode(trackID: UUID) -> Bool {
+        guard var edit = selectedBingeShowEdit,
+              let episode = bingePlan.excludedEpisodes.first(where: { $0.trackID == trackID }) else {
+            bingeBuilderStatusText = nil
+            bingeBuilderErrorText = "That episode is not excluded from this binge"
+            touch()
+            return false
+        }
+        edit.excludedTrackIDs.removeAll(where: { $0 == trackID })
+        saveBingeShowEdit(edit)
+        bingeBuilderErrorText = nil
+        bingeBuilderStatusText = "Included \(episode.title) again"
+        touch()
+        return true
+    }
+
+    @discardableResult
+    public func restoreExcludedBingeEpisodes() -> Int {
+        guard var edit = selectedBingeShowEdit else { return 0 }
+        let restored = bingePlan.excludedEpisodes.count
+        guard restored > 0 else {
+            bingeBuilderStatusText = nil
+            bingeBuilderErrorText = "No excluded episodes to restore"
+            touch()
+            return 0
+        }
+        let excludedIDs = Set(bingePlan.excludedEpisodes.map(\.trackID))
+        edit.excludedTrackIDs.removeAll(where: { excludedIDs.contains($0) })
+        saveBingeShowEdit(edit)
+        bingeBuilderErrorText = nil
+        let word = restored == 1 ? "episode" : "episodes"
+        bingeBuilderStatusText = "Restored \(restored) excluded \(word)"
+        touch()
+        return restored
+    }
+
+    public func canMoveBingeEpisodeUp(trackID: UUID) -> Bool {
+        guard let index = bingePlan.episodes.firstIndex(where: { $0.trackID == trackID }) else { return false }
+        return index > 0
+    }
+
+    public func canMoveBingeEpisodeDown(trackID: UUID) -> Bool {
+        guard let index = bingePlan.episodes.firstIndex(where: { $0.trackID == trackID }) else { return false }
+        return index < bingePlan.episodes.count - 1
+    }
+
+    @discardableResult
+    public func moveBingeEpisodeUp(trackID: UUID) -> Bool {
+        moveBingeEpisode(trackID: trackID, by: -1)
+    }
+
+    @discardableResult
+    public func moveBingeEpisodeDown(trackID: UUID) -> Bool {
+        moveBingeEpisode(trackID: trackID, by: 1)
+    }
+
+    private func moveBingeEpisode(trackID: UUID, by offset: Int) -> Bool {
+        guard var edit = selectedBingeShowEdit else {
+            bingeBuilderStatusText = nil
+            bingeBuilderErrorText = "There is no show to edit"
+            touch()
+            return false
+        }
+        var ids = bingePlan.episodes.map(\.trackID)
+        guard let index = ids.firstIndex(of: trackID) else {
+            bingeBuilderStatusText = nil
+            bingeBuilderErrorText = "That episode is not in the current binge"
+            touch()
+            return false
+        }
+        let target = index + offset
+        guard ids.indices.contains(target) else {
+            bingeBuilderStatusText = nil
+            bingeBuilderErrorText = offset < 0 ? "That episode is already first" : "That episode is already last"
+            touch()
+            return false
+        }
+        ids.swapAt(index, target)
+        let displayed = Set(ids)
+        edit.manualOrderTrackIDs = ids + edit.manualOrderTrackIDs.filter { !displayed.contains($0) }
+        saveBingeShowEdit(edit)
+        let title = bingePlan.episodes.first(where: { $0.trackID == trackID })?.title ?? "episode"
+        bingeBuilderErrorText = nil
+        bingeBuilderStatusText = "Moved \(title) to position \(target + 1)"
+        touch()
+        return true
+    }
+
+    @discardableResult
+    public func resetBingeManualOrder() -> Bool {
+        guard var edit = selectedBingeShowEdit, !edit.manualOrderTrackIDs.isEmpty else {
+            bingeBuilderStatusText = nil
+            bingeBuilderErrorText = "The binge already follows \(bingeBuilderPreferences.order.title)"
+            touch()
+            return false
+        }
+        edit.manualOrderTrackIDs = []
+        saveBingeShowEdit(edit)
+        bingeBuilderErrorText = nil
+        bingeBuilderStatusText = "Restored \(bingeBuilderPreferences.order.title)"
+        touch()
+        return true
     }
 }
