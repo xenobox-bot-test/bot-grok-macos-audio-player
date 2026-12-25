@@ -68,6 +68,16 @@ public struct PlaybackQueueView: View {
                     .lineLimit(1)
                     .help(model.upNextTimeLeftDetailText ?? model.upNextSummaryText)
                     .accessibilityIdentifier("upNextSummaryText")
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    if let queueFinish = model.queueFinishTimeText(at: context.date) ?? model.currentTrackFinishTimeText(at: context.date) {
+                        Text(queueFinish)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .help(model.finishTimeDetailText(at: context.date) ?? queueFinish)
+                            .accessibilityIdentifier("queueHeaderFinishTimeText")
+                    }
+                }
                 Spacer()
                 if model.canUndoClearUpNext {
                     Button(model.undoClearUpNextButtonTitle) { model.undoClearUpNext() }
