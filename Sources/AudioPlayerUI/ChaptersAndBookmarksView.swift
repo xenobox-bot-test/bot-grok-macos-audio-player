@@ -36,6 +36,12 @@ public struct ChaptersAndBookmarksView: View {
                             Text(chapter.title)
                                 .lineLimit(1)
                             Spacer()
+                            if chapter.id == model.activeChapter?.id, let left = model.activeChapterRemainingRowText {
+                                Text(left)
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(Color.accentColor)
+                                    .accessibilityIdentifier("activeChapterRemainingText")
+                            }
                             Text(TimeFormatting.clock(chapter.startTime))
                                 .font(.caption.monospacedDigit())
                                 .foregroundStyle(.secondary)
