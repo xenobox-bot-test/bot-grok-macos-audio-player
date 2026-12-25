@@ -108,7 +108,7 @@ final class PlayerViewModelBookmarkTranscriptRevealTests: XCTestCase {
     }
 
     func testBookmarkOfAnotherTrackCannotBeShownInTheCurrentTranscript() {
-        let foreign = model.addBookmark(forTrackID: other.id, at: 6, title: "Other track")!
+        let foreign = Bookmark(trackID: other.id, title: "Other track", time: 6)
         XCTAssertFalse(model.canShowBookmarkInTranscript(foreign))
         XCTAssertFalse(model.showBookmarkInTranscript(foreign))
     }
