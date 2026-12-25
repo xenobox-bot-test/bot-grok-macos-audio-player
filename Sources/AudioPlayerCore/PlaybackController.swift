@@ -35,6 +35,8 @@ public final class PlaybackController {
     public private(set) var isSilenceSkippingEnabled = false
     public private(set) var silenceRanges: [SilenceRange] = []
     public private(set) var sleepTimer = SleepTimer()
+    public private(set) var userSeekCount = 0
+    public var sleepChapterEndTime: TimeInterval?
     public private(set) var isSleepFadeOutEnabled = false
     public private(set) var sleepFadeGain: Float = 1
     public var analyzesSilenceOnLoad = true
@@ -154,6 +156,21 @@ public final class PlaybackController {
         updateSleepFade()
     }
 
+    public func startSleepTimerAtEndOfChapter() {
+        sleepTimer.startAtEndOfChapter()
+        updateSleepFade()
+    }
+
+    @discardableResult
+    public func expireSleepTimerAtChapterEnd() -> Bool {
+        guard sleepTimer.chapterDidEnd() else { return false }
+        pauseForSleepTimer()
+        sleepTimer.acknowledgeExpiration()
+        sleepChapterEndTime = nil
+        updateSleepFade()
+        return true
+    }
+
     @discardableResult
     public func extendSleepTimer(by seconds: TimeInterval) -> Bool {
         let extended = sleepTimer.extend(by: seconds)
@@ -163,6 +180,7 @@ public final class PlaybackController {
 
     public func cancelSleepTimer() {
         sleepTimer.cancel()
+        sleepChapterEndTime = nil
         updateSleepFade()
     }
 
@@ -181,6 +199,10 @@ public final class PlaybackController {
             return sleepTimer.remaining
         }
         guard engine.isLoaded else { return .infinity }
+        if sleepTimer.mode == .endOfChapter {
+            guard let end = sleepChapterEndTime else { return .infinity }
+            return SleepFadeOut.remainingTrackTime(currentTime: engine.currentTime, duration: end, rate: rate.value)
+        }
         return SleepFadeOut.remainingTrackTime(currentTime: engine.currentTime, duration: sleepFadeTrackEnd, rate: rate.value)
     }
 
@@ -574,6 +596,7 @@ public final class PlaybackController {
             engine.currentTime = PlaybackTime.clamped(time, duration: engine.duration)
             introSkipArmed = false
             outroSkipHeldForChosenPosition = isInsideOutro(engine.currentTime)
+            userSeekCount += 1
             saveCurrentPosition()
             updateSleepFade()
             return true

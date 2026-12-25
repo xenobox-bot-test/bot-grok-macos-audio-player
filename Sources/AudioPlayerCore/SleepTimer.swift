@@ -3,6 +3,7 @@ import Foundation
 public enum SleepTimerMode: Equatable, Sendable {
     case countdown
     case endOfTrack
+    case endOfChapter
 }
 
 public enum SleepTimerState: Equatable, Sendable {
@@ -43,6 +44,20 @@ public struct SleepTimer: Equatable, Sendable {
         state = .running
     }
 
+    public mutating func startAtEndOfChapter() {
+        mode = .endOfChapter
+        scheduledDuration = 0
+        remaining = 0
+        state = .running
+    }
+
+    @discardableResult
+    public mutating func chapterDidEnd() -> Bool {
+        guard state == .running, mode == .endOfChapter else { return false }
+        state = .expired
+        return true
+    }
+
     @discardableResult
     public mutating func advance(by seconds: TimeInterval) -> Bool {
         guard state == .running, mode == .countdown, seconds.isFinite, seconds > 0 else { return false }
@@ -56,7 +71,7 @@ public struct SleepTimer: Equatable, Sendable {
 
     @discardableResult
     public mutating func trackDidFinish() -> Bool {
-        guard state == .running, mode == .endOfTrack else { return false }
+        guard state == .running, mode == .endOfTrack || mode == .endOfChapter else { return false }
         state = .expired
         return true
     }

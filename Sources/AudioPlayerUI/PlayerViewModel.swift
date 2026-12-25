@@ -17,6 +17,8 @@ public final class PlayerViewModel: ObservableObject {
     var embeddedChaptersByTrackID: [UUID: [Chapter]] = [:]
     var embeddedChapterLoadsInFlight: Set<UUID> = []
     var transcriptsByTrackID: [UUID: TranscriptDocument] = [:]
+    var sleepChapterStop: SleepChapterStop?
+    var observedSleepSeekCount = 0
     @Published public var isTranscriptPanelPresented = false
     @Published public var transcriptSearchText = ""
     @Published public internal(set) var transcriptMatchCursor: Int?
@@ -1233,6 +1235,7 @@ public final class PlayerViewModel: ObservableObject {
     public var sleepTimerRemainingText: String? {
         guard controller.sleepTimer.isActive else { return nil }
         if controller.sleepTimer.mode == .endOfTrack { return "End of track" }
+        if controller.sleepTimer.mode == .endOfChapter { return sleepChapterStopText ?? "End of chapter" }
         return TimeFormatting.clock(controller.sleepTimer.remaining.rounded(.up))
     }
 
@@ -1389,7 +1392,8 @@ public final class PlayerViewModel: ObservableObject {
     @discardableResult
     public func synchronizePlayback(elapsed: TimeInterval) -> Bool {
         let wasPlaying = controller.isPlaying
-        let expired = controller.tick(elapsed: elapsed)
+        let ticked = controller.tick(elapsed: elapsed)
+        let expired = ticked || enforceSleepAtChapterEnd()
         recordListeningTimeIfPlaying(elapsed, wasPlaying: wasPlaying)
         touch()
         return expired
@@ -1400,7 +1404,9 @@ public final class PlayerViewModel: ObservableObject {
         let wasPlaying = controller.isPlaying
         loadEmbeddedChaptersForCurrentTrackIfNeeded()
         let loopedBack = controller.enforceSegmentLoop()
-        let expired = controller.tick(elapsed: elapsed)
+        let ticked = controller.tick(elapsed: elapsed)
+        let chapterEnded = enforceSleepAtChapterEnd()
+        let expired = ticked || chapterEnded
         recordListeningTimeIfPlaying(elapsed, wasPlaying: wasPlaying)
         if loopedBack || controller.isPlaying || controller.sleepTimer.isActive {
             touch()
