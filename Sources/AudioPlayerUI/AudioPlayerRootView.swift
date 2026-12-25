@@ -212,6 +212,7 @@ public struct PlayerControlBar: View {
                 }
                 .frame(width: 90)
                 ShowSpeedMenu(model: model)
+                ShowTrimMenu(model: model)
                 VolumeControl(model: model)
                 Menu {
                     SkipIntervalMenuContent(model: model, direction: .backward)
@@ -896,5 +897,99 @@ public struct ShowSpeedMenu: View {
         .fixedSize()
         .help("Remember playback speed for this show")
         .accessibilityIdentifier("showSpeedMenu")
+    }
+}
+
+public struct ShowTrimMenu: View {
+    @ObservedObject var model: PlayerViewModel
+
+    public init(model: PlayerViewModel) {
+        self.model = model
+    }
+
+    public var body: some View {
+        Menu {
+            if model.canEditTrimForCurrentShow {
+                Menu("Intro skip") {
+                    ForEach(model.showTrimPresets, id: \.self) { seconds in
+                        Button {
+                            model.setIntroSkipForCurrentShow(seconds)
+                        } label: {
+                            if model.currentShowIntroSeconds == seconds {
+                                Label(model.showTrimPresetTitle(seconds), systemImage: "checkmark")
+                            } else {
+                                Text(model.showTrimPresetTitle(seconds))
+                            }
+                        }
+                    }
+                    Divider()
+                    Button(model.setIntroFromCurrentTimeTitle) {
+                        model.setIntroSkipForCurrentShowFromCurrentTime()
+                    }
+                    .disabled(!model.canUseCurrentTimeForIntro)
+                    Button("No intro skip") {
+                        model.clearIntroSkipForCurrentShow()
+                    }
+                    .disabled(model.currentShowIntroSeconds <= 0)
+                }
+                Menu("Outro skip") {
+                    ForEach(model.showTrimPresets, id: \.self) { seconds in
+                        Button {
+                            model.setOutroSkipForCurrentShow(seconds)
+                        } label: {
+                            if model.currentShowOutroSeconds == seconds {
+                                Label(model.showTrimPresetTitle(seconds), systemImage: "checkmark")
+                            } else {
+                                Text(model.showTrimPresetTitle(seconds))
+                            }
+                        }
+                    }
+                    Divider()
+                    Button(model.setOutroFromCurrentTimeTitle) {
+                        model.setOutroSkipForCurrentShowFromCurrentTime()
+                    }
+                    .disabled(!model.canUseCurrentTimeForOutro)
+                    Button("No outro skip") {
+                        model.clearOutroSkipForCurrentShow()
+                    }
+                    .disabled(model.currentShowOutroSeconds <= 0)
+                }
+                Divider()
+                Button(model.clearTrimForCurrentShowTitle) {
+                    model.clearTrimForCurrentShow()
+                }
+                .disabled(!model.currentShowHasTrim)
+            } else {
+                Text("Play a track with an album or artist to skip its intro and outro")
+            }
+            if let status = model.showTrimStatusText {
+                Divider()
+                Text(status)
+            }
+            if !model.showTrims.isEmpty {
+                Divider()
+                Menu("Shows with intro or outro skip") {
+                    ForEach(model.showTrims) { entry in
+                        Button("Clear \(entry.showName) (\(model.showTrimSummary(for: entry)))") {
+                            model.clearTrim(forShowKey: entry.showKey)
+                        }
+                    }
+                    Divider()
+                    Button("Clear intro and outro skip for all shows") {
+                        model.clearAllShowTrims()
+                    }
+                }
+            }
+        } label: {
+            if let badge = model.showTrimBadgeText {
+                Label(badge, systemImage: "scissors")
+            } else {
+                Image(systemName: "scissors")
+            }
+        }
+        .menuIndicator(model.showTrimBadgeText == nil ? .hidden : .visible)
+        .fixedSize()
+        .help("Skip intro and outro for this show")
+        .accessibilityIdentifier("showTrimMenu")
     }
 }

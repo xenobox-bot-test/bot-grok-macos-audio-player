@@ -18,6 +18,12 @@ public final class PlaybackController {
     public private(set) var isShuffleEnabled = false
     public private(set) var shuffleOrder = ShuffleOrder()
     public private(set) var segmentLoop = SegmentLoop()
+    public private(set) var introSkipSeconds: TimeInterval = 0
+    public private(set) var outroSkipSeconds: TimeInterval = 0
+    public private(set) var introSkipCount = 0
+    public private(set) var outroSkipCount = 0
+    private var introSkipArmed = false
+    public var showTrimProvider: ((AudioTrack) -> ShowTrim?)?
 
     private let engine: any AudioEngine
     private var loadedTrackID: UUID?
@@ -58,6 +64,31 @@ public final class PlaybackController {
         if case .failed = stateMachine.state { return }
         guard loadedTrackID == track else { return }
         resumeStore.save(position: engine.currentTime, duration: engine.duration, for: track)
+    }
+
+    public func setShowTrim(introSeconds: TimeInterval, outroSeconds: TimeInterval) {
+        introSkipSeconds = ShowTrim.sanitized(introSeconds)
+        outroSkipSeconds = ShowTrim.sanitized(outroSeconds)
+    }
+
+    @discardableResult
+    public func skipIntroIfArmed() -> Bool {
+        guard introSkipArmed, stateMachine.isPlaying, engine.isLoaded else { return false }
+        introSkipArmed = false
+        guard let target = ShowTrimTiming.introTarget(introSeconds: introSkipSeconds, outroSeconds: outroSkipSeconds, duration: engine.duration) else { return false }
+        guard engine.currentTime < target else { return false }
+        engine.currentTime = target
+        introSkipCount += 1
+        return true
+    }
+
+    @discardableResult
+    public func skipOutroIfNeeded() -> Bool {
+        guard stateMachine.isPlaying, engine.isLoaded, !segmentLoop.isActive else { return false }
+        guard ShowTrimTiming.reachedOutro(currentTime: engine.currentTime, outroSeconds: outroSkipSeconds, introSeconds: introSkipSeconds, duration: engine.duration) else { return false }
+        outroSkipCount += 1
+        trackDidFinish()
+        return true
     }
 
     public func setSilenceSkipping(enabled: Bool) {
@@ -160,8 +191,10 @@ public final class PlaybackController {
 
     @discardableResult
     public func tick(elapsed: TimeInterval) -> Bool {
+        skipIntroIfArmed()
         skipSilenceIfNeeded()
         enforceSegmentLoop()
+        skipOutroIfNeeded()
         return advanceSleepTimer(by: elapsed)
     }
 
@@ -277,6 +310,7 @@ public final class PlaybackController {
         guard stateMachine.canHandle(.play) else { return false }
         let started = engine.play()
         _ = try? stateMachine.handle(.play)
+        skipIntroIfArmed()
         return started
     }
 
@@ -310,6 +344,7 @@ public final class PlaybackController {
         switch stateMachine.state {
         case .paused, .playing, .stopped:
             engine.currentTime = PlaybackTime.clamped(time, duration: engine.duration)
+            introSkipArmed = false
             saveCurrentPosition()
             return true
         case .idle, .loading, .failed:
@@ -488,6 +523,11 @@ public final class PlaybackController {
             return false
         }
         loadedTrackID = track.id
+        introSkipArmed = true
+        if let showTrimProvider {
+            let trim = showTrimProvider(track)
+            setShowTrim(introSeconds: trim?.introSeconds ?? 0, outroSeconds: trim?.outroSeconds ?? 0)
+        }
         if isShuffleEnabled {
             shuffleOrder.synchronize(trackIDs: playlist.tracks.map(\.id), currentID: track.id)
         }
@@ -497,6 +537,9 @@ public final class PlaybackController {
         clearCurrentError()
         if let resume = resumeStore?.position(for: track.id), resume < engine.duration {
             engine.currentTime = PlaybackTime.clamped(resume, duration: engine.duration)
+            if !ShowTrimTiming.startsAtBeginning(engine.currentTime) {
+                introSkipArmed = false
+            }
         }
         analyzeSilence(for: track)
         return true
