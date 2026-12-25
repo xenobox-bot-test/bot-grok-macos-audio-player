@@ -39,6 +39,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
     public var favoriteTrackIDs: [UUID]
     public var listeningHistory: [ListeningHistoryEntry]
     public var listeningStatuses: [ListeningStatusRecord]
+    public var showPlaybackSpeeds: [ShowPlaybackSpeed]
 
     public init(
         tracks: [AudioTrack],
@@ -46,7 +47,8 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         sourceFolders: [URL] = [],
         favoriteTrackIDs: [UUID] = [],
         listeningHistory: [ListeningHistoryEntry] = [],
-        listeningStatuses: [ListeningStatusRecord] = []
+        listeningStatuses: [ListeningStatusRecord] = [],
+        showPlaybackSpeeds: [ShowPlaybackSpeed] = []
     ) {
         self.version = version
         self.tracks = tracks.map(StoredTrack.init)
@@ -54,6 +56,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         self.favoriteTrackIDs = FavoriteTrackIDs.deduplicated(favoriteTrackIDs)
         self.listeningHistory = ListeningHistory.normalized(listeningHistory)
         self.listeningStatuses = ListeningStatusLog.normalized(listeningStatuses)
+        self.showPlaybackSpeeds = ShowPlaybackSpeedLog.normalized(showPlaybackSpeeds)
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -63,6 +66,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         case favoriteTrackIDs
         case listeningHistory
         case listeningStatuses
+        case showPlaybackSpeeds
     }
 
     public init(from decoder: Decoder) throws {
@@ -73,6 +77,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
             favoriteTrackIDs = []
             listeningHistory = []
             listeningStatuses = []
+            showPlaybackSpeeds = []
             return
         }
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -82,6 +87,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         favoriteTrackIDs = FavoriteTrackIDs.deduplicated(try container.decodeIfPresent([UUID].self, forKey: .favoriteTrackIDs) ?? [])
         listeningHistory = ListeningHistory.normalized((try? container.decodeIfPresent([ListeningHistoryEntry].self, forKey: .listeningHistory)) ?? [])
         listeningStatuses = ListeningStatusLog.normalized((try? container.decodeIfPresent([ListeningStatusRecord].self, forKey: .listeningStatuses)) ?? [])
+        showPlaybackSpeeds = ShowPlaybackSpeedLog.normalized((try? container.decodeIfPresent([ShowPlaybackSpeed].self, forKey: .showPlaybackSpeeds)) ?? [])
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -92,6 +98,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         try container.encode(favoriteTrackIDs, forKey: .favoriteTrackIDs)
         try container.encode(listeningHistory, forKey: .listeningHistory)
         try container.encode(listeningStatuses, forKey: .listeningStatuses)
+        try container.encode(showPlaybackSpeeds, forKey: .showPlaybackSpeeds)
     }
 }
 
@@ -130,6 +137,8 @@ public protocol LibraryStore: AnyObject {
     func saveListeningHistory(_ entries: [ListeningHistoryEntry])
     func loadListeningStatuses() -> [ListeningStatusRecord]
     func saveListeningStatuses(_ records: [ListeningStatusRecord])
+    func loadShowPlaybackSpeeds() -> [ShowPlaybackSpeed]
+    func saveShowPlaybackSpeeds(_ entries: [ShowPlaybackSpeed])
     var corruptionBackupURL: URL? { get }
 }
 
@@ -142,6 +151,8 @@ public extension LibraryStore {
     func saveListeningHistory(_ entries: [ListeningHistoryEntry]) {}
     func loadListeningStatuses() -> [ListeningStatusRecord] { [] }
     func saveListeningStatuses(_ records: [ListeningStatusRecord]) {}
+    func loadShowPlaybackSpeeds() -> [ShowPlaybackSpeed] { [] }
+    func saveShowPlaybackSpeeds(_ entries: [ShowPlaybackSpeed]) {}
     var corruptionBackupURL: URL? { nil }
 }
 
@@ -152,6 +163,7 @@ public final class InMemoryLibraryStore: LibraryStore {
     private var favoriteTrackIDs: [UUID]
     private var listeningHistory: [ListeningHistoryEntry]
     private var listeningStatuses: [ListeningStatusRecord]
+    private var showPlaybackSpeeds: [ShowPlaybackSpeed]
     public private(set) var saveCount = 0
 
     public init(
@@ -159,13 +171,15 @@ public final class InMemoryLibraryStore: LibraryStore {
         sourceFolders: [URL] = [],
         favoriteTrackIDs: [UUID] = [],
         listeningHistory: [ListeningHistoryEntry] = [],
-        listeningStatuses: [ListeningStatusRecord] = []
+        listeningStatuses: [ListeningStatusRecord] = [],
+        showPlaybackSpeeds: [ShowPlaybackSpeed] = []
     ) {
         self.tracks = tracks
         self.sourceFolders = LibrarySourceFolders.deduplicated(sourceFolders)
         self.favoriteTrackIDs = FavoriteTrackIDs.deduplicated(favoriteTrackIDs)
         self.listeningHistory = ListeningHistory.normalized(listeningHistory)
         self.listeningStatuses = ListeningStatusLog.normalized(listeningStatuses)
+        self.showPlaybackSpeeds = ShowPlaybackSpeedLog.normalized(showPlaybackSpeeds)
     }
 
     public func loadLibrary() -> [AudioTrack] {
@@ -210,6 +224,15 @@ public final class InMemoryLibraryStore: LibraryStore {
 
     public func saveListeningStatuses(_ records: [ListeningStatusRecord]) {
         listeningStatuses = ListeningStatusLog.normalized(records)
+        saveCount += 1
+    }
+
+    public func loadShowPlaybackSpeeds() -> [ShowPlaybackSpeed] {
+        showPlaybackSpeeds
+    }
+
+    public func saveShowPlaybackSpeeds(_ entries: [ShowPlaybackSpeed]) {
+        showPlaybackSpeeds = ShowPlaybackSpeedLog.normalized(entries)
         saveCount += 1
     }
 }
@@ -332,6 +355,17 @@ public final class FileLibraryStore: LibraryStore {
     public func saveListeningStatuses(_ records: [ListeningStatusRecord]) {
         var snapshot = existingSnapshotForSaving()
         snapshot.listeningStatuses = ListeningStatusLog.normalized(records)
+        writeSnapshot(snapshot)
+    }
+
+    public func loadShowPlaybackSpeeds() -> [ShowPlaybackSpeed] {
+        guard case .decoded(let snapshot) = readSnapshot() else { return [] }
+        return snapshot.showPlaybackSpeeds
+    }
+
+    public func saveShowPlaybackSpeeds(_ entries: [ShowPlaybackSpeed]) {
+        var snapshot = existingSnapshotForSaving()
+        snapshot.showPlaybackSpeeds = ShowPlaybackSpeedLog.normalized(entries)
         writeSnapshot(snapshot)
     }
 }
