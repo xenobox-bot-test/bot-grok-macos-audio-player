@@ -1370,13 +1370,13 @@ public final class PlayerViewModel: ObservableObject {
             librarySortOrder: librarySortOrder.rawValue,
             groupsLibraryByShow: groupsLibraryByShow,
             libraryDurationFilter: libraryDurationFilter.rawValue,
-            libraryRatingFilter: libraryRatingFilter.rawValue,
             sleepFadeOutEnabled: controller.isSleepFadeOutEnabled,
             crossfadeEnabled: controller.crossfade.isEnabled,
             crossfadeSeconds: controller.crossfade.length.rawValue,
             trackTimeDisplayMode: trackTimeDisplayMode.rawValue,
             stereoBalance: controller.stereoBalance,
-            dailyListeningGoalMinutes: dailyListeningGoalMinutes
+            dailyListeningGoalMinutes: dailyListeningGoalMinutes,
+            libraryRatingFilter: libraryRatingFilter.rawValue
         )
     }
 
