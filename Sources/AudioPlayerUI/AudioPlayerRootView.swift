@@ -362,8 +362,43 @@ public struct PlayerControlBar: View {
                     }
                     Button("Reset to 15s") { model.resetSkipIntervals() }
                         .disabled(model.usesDefaultSkipIntervals)
+                    Divider()
+                    if model.currentShowName != nil {
+                        Button(model.rememberSkipIntervalsForCurrentShowTitle) {
+                            model.rememberCurrentSkipIntervalsForCurrentShow()
+                        }
+                        .disabled(!model.canRememberSkipIntervalsForCurrentShow)
+                        Button(model.clearSkipIntervalsForCurrentShowTitle) {
+                            model.clearSkipIntervalsForCurrentShow()
+                        }
+                        .disabled(!model.currentShowHasRememberedSkipIntervals)
+                    } else {
+                        Text("Play a track with an album or artist to remember its skip intervals")
+                    }
+                    if let status = model.showSkipIntervalStatusText {
+                        Text(status)
+                    }
+                    Divider()
+                    Text(model.defaultSkipIntervalsLabel)
+                    if !model.showSkipIntervals.isEmpty {
+                        Menu("Shows with their own skip intervals") {
+                            ForEach(model.showSkipIntervals) { entry in
+                                Button(model.showSkipIntervalSummary(for: entry)) {
+                                    model.clearSkipIntervals(forShowKey: entry.showKey)
+                                }
+                            }
+                            Divider()
+                            Button("Forget all show skip intervals") {
+                                model.clearAllShowSkipIntervals()
+                            }
+                        }
+                    }
                 } label: {
-                    Image(systemName: "arrow.left.and.right.circle")
+                    if let badge = model.showSkipIntervalBadgeText {
+                        Label(badge, systemImage: "arrow.left.and.right.circle")
+                    } else {
+                        Image(systemName: "arrow.left.and.right.circle")
+                    }
                 }
                 .frame(width: 44)
                 .help("Skip intervals")

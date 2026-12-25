@@ -48,6 +48,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
     public var userChapters: [Chapter]
     public var skippedChapters: [SkippedChapterMark]
     public var showSilenceSettings: [ShowSilenceSkipping]
+    public var showSkipIntervals: [ShowSkipInterval]
 
     public init(
         tracks: [AudioTrack],
@@ -64,7 +65,8 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         pinnedTrackIDs: [UUID] = [],
         userChapters: [Chapter] = [],
         skippedChapters: [SkippedChapterMark] = [],
-        showSilenceSettings: [ShowSilenceSkipping] = []
+        showSilenceSettings: [ShowSilenceSkipping] = [],
+        showSkipIntervals: [ShowSkipInterval] = []
     ) {
         self.version = version
         self.tracks = tracks.map(StoredTrack.init)
@@ -81,6 +83,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         self.userChapters = UserChapterLog.normalized(userChapters)
         self.skippedChapters = SkippedChapterLog.normalized(skippedChapters)
         self.showSilenceSettings = ShowSilenceSkippingLog.normalized(showSilenceSettings)
+        self.showSkipIntervals = ShowSkipIntervalLog.normalized(showSkipIntervals)
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -99,6 +102,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         case userChapters
         case skippedChapters
         case showSilenceSettings
+        case showSkipIntervals
     }
 
     public init(from decoder: Decoder) throws {
@@ -118,6 +122,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
             userChapters = []
             skippedChapters = []
             showSilenceSettings = []
+            showSkipIntervals = []
             return
         }
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -136,6 +141,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         userChapters = UserChapterLog.normalized(((try? container.decodeIfPresent([Chapter].self, forKey: .userChapters)) ?? nil) ?? [])
         skippedChapters = SkippedChapterLog.normalized(((try? container.decodeIfPresent([SkippedChapterMark].self, forKey: .skippedChapters)) ?? nil) ?? [])
         showSilenceSettings = ShowSilenceSkippingLog.normalized(((try? container.decodeIfPresent([ShowSilenceSkipping].self, forKey: .showSilenceSettings)) ?? nil) ?? [])
+        showSkipIntervals = ShowSkipIntervalLog.normalized(((try? container.decodeIfPresent([ShowSkipInterval].self, forKey: .showSkipIntervals)) ?? nil) ?? [])
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -155,6 +161,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         try container.encode(userChapters, forKey: .userChapters)
         try container.encode(skippedChapters, forKey: .skippedChapters)
         try container.encode(showSilenceSettings, forKey: .showSilenceSettings)
+        try container.encode(showSkipIntervals, forKey: .showSkipIntervals)
     }
 
     static func decodeEpisodeNotes(from decoder: Decoder) -> [EpisodeNote] {
@@ -213,6 +220,8 @@ public protocol LibraryStore: AnyObject {
     func saveShowTrims(_ entries: [ShowTrim])
     func loadShowSilenceSettings() -> [ShowSilenceSkipping]
     func saveShowSilenceSettings(_ entries: [ShowSilenceSkipping])
+    func loadShowSkipIntervals() -> [ShowSkipInterval]
+    func saveShowSkipIntervals(_ entries: [ShowSkipInterval])
     func loadListeningStatistics() -> ListeningStatistics
     func saveListeningStatistics(_ statistics: ListeningStatistics)
     func loadUserPlaylists() -> [UserPlaylist]
@@ -243,6 +252,8 @@ public extension LibraryStore {
     func saveShowTrims(_ entries: [ShowTrim]) {}
     func loadShowSilenceSettings() -> [ShowSilenceSkipping] { [] }
     func saveShowSilenceSettings(_ entries: [ShowSilenceSkipping]) {}
+    func loadShowSkipIntervals() -> [ShowSkipInterval] { [] }
+    func saveShowSkipIntervals(_ entries: [ShowSkipInterval]) {}
     func loadListeningStatistics() -> ListeningStatistics { .empty }
     func saveListeningStatistics(_ statistics: ListeningStatistics) {}
     func loadUserPlaylists() -> [UserPlaylist] { [] }
@@ -274,6 +285,7 @@ public final class InMemoryLibraryStore: LibraryStore {
     private var userChapters: [Chapter]
     private var skippedChapters: [SkippedChapterMark]
     private var showSilenceSettings: [ShowSilenceSkipping]
+    private var showSkipIntervals: [ShowSkipInterval]
     public private(set) var saveCount = 0
 
     public init(
@@ -290,7 +302,8 @@ public final class InMemoryLibraryStore: LibraryStore {
         pinnedTrackIDs: [UUID] = [],
         userChapters: [Chapter] = [],
         skippedChapters: [SkippedChapterMark] = [],
-        showSilenceSettings: [ShowSilenceSkipping] = []
+        showSilenceSettings: [ShowSilenceSkipping] = [],
+        showSkipIntervals: [ShowSkipInterval] = []
     ) {
         self.tracks = tracks
         self.sourceFolders = LibrarySourceFolders.deduplicated(sourceFolders)
@@ -306,6 +319,7 @@ public final class InMemoryLibraryStore: LibraryStore {
         self.userChapters = UserChapterLog.normalized(userChapters)
         self.skippedChapters = SkippedChapterLog.normalized(skippedChapters)
         self.showSilenceSettings = ShowSilenceSkippingLog.normalized(showSilenceSettings)
+        self.showSkipIntervals = ShowSkipIntervalLog.normalized(showSkipIntervals)
     }
 
     public func loadLibrary() -> [AudioTrack] {
@@ -377,6 +391,15 @@ public final class InMemoryLibraryStore: LibraryStore {
 
     public func saveShowSilenceSettings(_ entries: [ShowSilenceSkipping]) {
         showSilenceSettings = ShowSilenceSkippingLog.normalized(entries)
+        saveCount += 1
+    }
+
+    public func loadShowSkipIntervals() -> [ShowSkipInterval] {
+        showSkipIntervals
+    }
+
+    public func saveShowSkipIntervals(_ entries: [ShowSkipInterval]) {
+        showSkipIntervals = ShowSkipIntervalLog.normalized(entries)
         saveCount += 1
     }
 
@@ -586,6 +609,17 @@ public final class FileLibraryStore: LibraryStore {
     public func saveShowSilenceSettings(_ entries: [ShowSilenceSkipping]) {
         var snapshot = existingSnapshotForSaving()
         snapshot.showSilenceSettings = ShowSilenceSkippingLog.normalized(entries)
+        writeSnapshot(snapshot)
+    }
+
+    public func loadShowSkipIntervals() -> [ShowSkipInterval] {
+        guard case .decoded(let snapshot) = readSnapshot() else { return [] }
+        return snapshot.showSkipIntervals
+    }
+
+    public func saveShowSkipIntervals(_ entries: [ShowSkipInterval]) {
+        var snapshot = existingSnapshotForSaving()
+        snapshot.showSkipIntervals = ShowSkipIntervalLog.normalized(entries)
         writeSnapshot(snapshot)
     }
 
