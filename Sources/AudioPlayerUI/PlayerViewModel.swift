@@ -51,7 +51,7 @@ public final class PlayerViewModel: ObservableObject {
     @Published public private(set) var selectedPlaylistID: UUID?
     @Published public internal(set) var episodeNotes: [EpisodeNote] = []
     @Published public var showsOnlyTracksWithNotes = false
-    @Published public private(set) var libraryDurationFilter: LibraryDurationFilter = .anyLength
+    @Published public internal(set) var libraryDurationFilter: LibraryDurationFilter = .anyLength
     @Published public var episodeNoteEditorTrackID: UUID?
     @Published public var episodeNoteDraft = ""
     @Published public internal(set) var episodeNoteCopyStatus: String?
