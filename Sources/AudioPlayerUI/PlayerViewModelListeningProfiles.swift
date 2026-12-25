@@ -65,6 +65,7 @@ extension PlayerViewModel {
     @discardableResult
     public func selectListeningProfiles() -> Bool {
         isListeningProfilesSelected = true
+        isTimeBudgetsSelected = false
         selectedPlaylistID = nil
         selectedTrackTagKey = nil
         selectedSmartPlaylistID = nil

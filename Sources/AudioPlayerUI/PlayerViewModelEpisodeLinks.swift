@@ -82,6 +82,7 @@ extension PlayerViewModel {
     public func selectEpisodeLinks() -> Bool {
         isEpisodeLinksSelected = true
         isListeningProfilesSelected = false
+        isTimeBudgetsSelected = false
         selectedPlaylistID = nil
         selectedTrackTagKey = nil
         selectedSmartPlaylistID = nil

@@ -94,6 +94,7 @@ extension PlayerViewModel {
         isListeningRemindersSelected = false
         isEpisodeLinksSelected = false
         isListeningProfilesSelected = false
+        isTimeBudgetsSelected = false
         playlistTransferStatusText = PlaylistM3U.importStatusText(
             playlistName: playlist.name,
             addedCount: match.trackIDs.count,

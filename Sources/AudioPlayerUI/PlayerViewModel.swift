@@ -148,6 +148,7 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var isListeningRemindersSelected = false
         isEpisodeLinksSelected = false
         isListeningProfilesSelected = false
+        isTimeBudgetsSelected = false
     @Published public var listeningReminderFilter: ListeningReminderFilter = .open
     @Published public var listeningReminderSearchText = ""
     @Published public internal(set) var listeningReminderErrorText: String?
@@ -156,6 +157,7 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var episodeLinks: [EpisodeLink] = []
     @Published public internal(set) var isEpisodeLinksSelected = false
         isListeningProfilesSelected = false
+        isTimeBudgetsSelected = false
     @Published public var episodeLinkFilter: EpisodeLinkFilter = .all
     @Published public var episodeLinkSortOrder: EpisodeLinkSortOrder = .newestFirst
     @Published public var episodeLinkSearchText = ""
@@ -165,12 +167,24 @@ public final class PlayerViewModel: ObservableObject {
     @Published public var episodeLinkImportTargetTrackID: UUID?
     @Published public internal(set) var listeningProfiles: [ListeningProfile] = []
     @Published public internal(set) var isListeningProfilesSelected = false
+        isTimeBudgetsSelected = false
     @Published public internal(set) var activeListeningProfileID: UUID?
     @Published public internal(set) var previousSettingsBeforeProfile: ListeningProfileSettings?
     @Published public var listeningProfileSearchText = ""
     @Published public internal(set) var listeningProfileStatusText: String?
     @Published public internal(set) var listeningProfileErrorText: String?
     @Published public var listeningProfileEditorTarget: ListeningProfileEditorTarget?
+    @Published public internal(set) var timeBudgetPresets: [TimeBudgetPreset] = []
+    @Published public internal(set) var isTimeBudgetsSelected = false
+    @Published public var activeTimeBudgetMinutes = 30
+    @Published public var activeTimeBudgetOverflowMinutes = 0
+    @Published public var activeTimeBudgetSource: TimeBudgetSource = .unplayedAndInProgress
+    @Published public var activeTimeBudgetStrategy: TimeBudgetStrategy = .bestFit
+    @Published public var activeTimeBudgetUseEffectiveSpeed = true
+    @Published public var activeTimeBudgetMaxTracks: Int?
+    @Published public internal(set) var timeBudgetStatusText: String?
+    @Published public internal(set) var timeBudgetErrorText: String?
+    @Published public var timeBudgetEditorTarget: TimeBudgetEditorTarget?
     @Published public internal(set) var trackTimeDisplayMode: TrackTimeDisplayMode = .default
     @Published public var episodeNoteEditorTrackID: UUID?
     @Published public var episodeNoteDraft = ""
@@ -226,6 +240,7 @@ public final class PlayerViewModel: ObservableObject {
             self.listeningReminders = ListeningReminderLog.normalized(libraryStore.loadListeningReminders())
             self.episodeLinks = EpisodeLinkLog.normalized(libraryStore.loadEpisodeLinks())
             self.listeningProfiles = ListeningProfileLog.normalized(libraryStore.loadListeningProfiles())
+            self.timeBudgetPresets = TimeBudgetPresetLog.normalized(libraryStore.loadTimeBudgetPresets())
         }
         if let storedPins = libraryStore?.loadPinnedTrackIDs() {
             self.pinnedTrackIDs = PinnedTrackIDs.deduplicated(storedPins)
@@ -603,6 +618,7 @@ public final class PlayerViewModel: ObservableObject {
         isListeningRemindersSelected = false
         isEpisodeLinksSelected = false
         isListeningProfilesSelected = false
+        isTimeBudgetsSelected = false
         touch()
     }
 
@@ -3524,6 +3540,7 @@ public final class PlayerViewModel: ObservableObject {
         isListeningRemindersSelected = false
         isEpisodeLinksSelected = false
         isListeningProfilesSelected = false
+        isTimeBudgetsSelected = false
         touch()
         return true
     }

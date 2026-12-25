@@ -81,6 +81,7 @@ extension PlayerViewModel {
         isListeningRemindersSelected = false
         isEpisodeLinksSelected = false
         isListeningProfilesSelected = false
+        isTimeBudgetsSelected = false
         selectedPlaylistID = nil
         selectedTrackTagKey = nil
         selectedSmartPlaylistID = nil
@@ -100,6 +101,7 @@ extension PlayerViewModel {
         isListeningRemindersSelected = false
         isEpisodeLinksSelected = false
         isListeningProfilesSelected = false
+        isTimeBudgetsSelected = false
         selectedPlaylistID = nil
         selectedTrackTagKey = nil
         selectedSmartPlaylistID = nil

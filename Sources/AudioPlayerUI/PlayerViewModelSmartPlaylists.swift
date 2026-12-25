@@ -237,6 +237,7 @@ extension PlayerViewModel {
         isListeningRemindersSelected = false
         isEpisodeLinksSelected = false
         isListeningProfilesSelected = false
+        isTimeBudgetsSelected = false
         touch()
         return true
     }
