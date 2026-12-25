@@ -1,4 +1,6 @@
 import SwiftUI
+import AppKit
+import UniformTypeIdentifiers
 import AudioPlayerCore
 
 enum LibrarySidebarSelection: Hashable {
@@ -34,6 +36,11 @@ struct UserPlaylistsSidebarSection: View {
                         Button("Add Playlist to Queue") { model.addUserPlaylistToQueue(playlist.id) }
                             .disabled(model.userPlaylistTracks(playlist).isEmpty)
                         Divider()
+                        Button("Export Playlist as M3U…") { PlaylistTransferPanels.exportPlaylist(playlist.id, model: model) }
+                            .disabled(!model.canExportUserPlaylist(playlist.id))
+                        Button("Copy Playlist as M3U") { model.copyUserPlaylistAsM3U(playlist.id) }
+                            .disabled(!model.canExportUserPlaylist(playlist.id))
+                        Divider()
                         Button("Rename Playlist") { nameEditor = .rename(playlistID: playlist.id) }
                         Button("Delete Playlist", role: .destructive) { playlistPendingDeletion = playlist.id }
                     }
@@ -46,7 +53,65 @@ struct UserPlaylistsSidebarSection: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("newUserPlaylistButton")
+            Button {
+                PlaylistTransferPanels.importPlaylist(model: model)
+            } label: {
+                Label("Import Playlist…", systemImage: "square.and.arrow.down")
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("importUserPlaylistButton")
+            if let status = model.playlistTransferStatusText {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(status)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("playlistTransferStatus")
+                    Spacer()
+                    Button {
+                        model.clearPlaylistTransferStatus()
+                    } label: {
+                        Image(systemName: "xmark")
+                    }
+                    .buttonStyle(.plain)
+                    .help("Dismiss playlist status")
+                }
+            }
         }
+    }
+}
+
+enum PlaylistTransferPanels {
+    static var playlistContentTypes: [UTType] {
+        PlaylistM3U.fileExtensions.compactMap { UTType(filenameExtension: $0) }
+    }
+
+    @MainActor
+    static func exportPlaylist(_ playlistID: UUID, model: PlayerViewModel) {
+        guard model.canExportUserPlaylist(playlistID) else { return }
+        let panel = NSSavePanel()
+        let types = playlistContentTypes
+        if !types.isEmpty {
+            panel.allowedContentTypes = types
+        }
+        panel.nameFieldStringValue = model.suggestedM3UFileName(for: playlistID)
+        panel.canCreateDirectories = true
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        model.saveUserPlaylistAsM3U(playlistID, to: url)
+    }
+
+    @MainActor
+    static func importPlaylist(model: PlayerViewModel) {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.prompt = "Import"
+        let types = playlistContentTypes
+        if !types.isEmpty {
+            panel.allowedContentTypes = types
+        }
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        model.importUserPlaylist(from: url)
     }
 }
 
@@ -172,6 +237,12 @@ struct UserPlaylistActionBar: View {
             Button("Add Playlist to Queue") { model.addUserPlaylistToQueue(playlist.id) }
                 .disabled(model.userPlaylistTracks(playlist).isEmpty)
                 .accessibilityIdentifier("addUserPlaylistToQueueButton")
+            Menu("Export") {
+                Button("Save as M3U…") { PlaylistTransferPanels.exportPlaylist(playlist.id, model: model) }
+                Button("Copy as M3U") { model.copyUserPlaylistAsM3U(playlist.id) }
+            }
+            .disabled(!model.canExportUserPlaylist(playlist.id))
+            .accessibilityIdentifier("exportUserPlaylistMenu")
             Button("Rename") { nameEditor = .rename(playlistID: playlist.id) }
                 .accessibilityIdentifier("renameUserPlaylistButton")
             Button("Delete Playlist", role: .destructive) { playlistPendingDeletion = playlist.id }
@@ -186,6 +257,8 @@ struct UserPlaylistActionBar: View {
         let tracks = model.userPlaylistTracks(playlist)
         let total = tracks.reduce(0) { $0 + $1.duration }
         let countText = tracks.count == 1 ? "1 track" : "\(tracks.count) tracks"
-        return "\(playlist.name): \(countText), \(TimeFormatting.clock(total))"
+        let summary = "\(playlist.name): \(countText), \(TimeFormatting.clock(total))"
+        guard let status = model.playlistTransferStatusText else { return summary }
+        return "\(summary). \(status)"
     }
 }
