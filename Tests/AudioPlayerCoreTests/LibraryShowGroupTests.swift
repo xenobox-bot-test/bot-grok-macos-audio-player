@@ -1,6 +1,7 @@
 import XCTest
 @testable import AudioPlayerCore
 
+@MainActor
 final class LibraryShowGroupTests: XCTestCase {
     private func track(_ title: String, album: String? = nil, artist: String? = nil, duration: TimeInterval = 60) -> AudioTrack {
         AudioTrack(url: URL(fileURLWithPath: "/lib/\(title).m4a"), title: title, artist: artist, album: album, duration: duration, kind: .podcast)
