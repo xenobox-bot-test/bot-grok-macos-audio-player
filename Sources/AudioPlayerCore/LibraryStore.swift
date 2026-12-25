@@ -51,6 +51,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
     public var showSkipIntervals: [ShowSkipInterval]
     public var trackRatings: [TrackRating]
     public var trackTags: [TrackTagAssignment]
+    public var smartPlaylists: [SmartPlaylist]
 
     public init(
         tracks: [AudioTrack],
@@ -70,7 +71,8 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         showSilenceSettings: [ShowSilenceSkipping] = [],
         showSkipIntervals: [ShowSkipInterval] = [],
         trackRatings: [TrackRating] = [],
-        trackTags: [TrackTagAssignment] = []
+        trackTags: [TrackTagAssignment] = [],
+        smartPlaylists: [SmartPlaylist] = []
     ) {
         self.version = version
         self.tracks = tracks.map(StoredTrack.init)
@@ -90,6 +92,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         self.showSkipIntervals = ShowSkipIntervalLog.normalized(showSkipIntervals)
         self.trackRatings = TrackRatingLog.normalized(trackRatings)
         self.trackTags = TrackTagLog.normalized(trackTags)
+        self.smartPlaylists = SmartPlaylistCollection.normalized(smartPlaylists)
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -111,6 +114,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         case showSkipIntervals
         case trackRatings
         case trackTags
+        case smartPlaylists
     }
 
     public init(from decoder: Decoder) throws {
@@ -133,6 +137,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
             showSkipIntervals = []
             trackRatings = []
             trackTags = []
+            smartPlaylists = []
             return
         }
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -154,6 +159,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         showSkipIntervals = ShowSkipIntervalLog.normalized(((try? container.decodeIfPresent([ShowSkipInterval].self, forKey: .showSkipIntervals)) ?? nil) ?? [])
         trackRatings = TrackRatingLog.normalized(((try? container.decodeIfPresent([TrackRating].self, forKey: .trackRatings)) ?? nil) ?? [])
         trackTags = LibrarySnapshot.decodeTrackTags(from: decoder)
+        smartPlaylists = LibrarySnapshot.decodeSmartPlaylists(from: decoder)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -176,6 +182,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         try container.encode(showSkipIntervals, forKey: .showSkipIntervals)
         try container.encode(trackRatings, forKey: .trackRatings)
         try container.encode(trackTags, forKey: .trackTags)
+        try container.encode(smartPlaylists, forKey: .smartPlaylists)
     }
 
     static func decodeTrackTags(from decoder: Decoder) -> [TrackTagAssignment] {
@@ -190,6 +197,20 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
             }
         }
         return TrackTagLog.normalized(tags)
+    }
+
+    static func decodeSmartPlaylists(from decoder: Decoder) -> [SmartPlaylist] {
+        guard let container = try? decoder.container(keyedBy: CodingKeys.self),
+              var array = try? container.nestedUnkeyedContainer(forKey: .smartPlaylists) else { return [] }
+        var playlists: [SmartPlaylist] = []
+        while !array.isAtEnd {
+            if let playlist = try? array.decode(SmartPlaylist.self) {
+                playlists.append(playlist)
+            } else if (try? array.decode(SkippedSmartPlaylistEntry.self)) == nil {
+                break
+            }
+        }
+        return SmartPlaylistCollection.normalized(playlists)
     }
 
     static func decodeEpisodeNotes(from decoder: Decoder) -> [EpisodeNote] {
@@ -266,6 +287,8 @@ public protocol LibraryStore: AnyObject {
     func saveTrackRatings(_ ratings: [TrackRating])
     func loadTrackTags() -> [TrackTagAssignment]
     func saveTrackTags(_ tags: [TrackTagAssignment])
+    func loadSmartPlaylists() -> [SmartPlaylist]
+    func saveSmartPlaylists(_ playlists: [SmartPlaylist])
     var corruptionBackupURL: URL? { get }
 }
 
@@ -302,6 +325,8 @@ public extension LibraryStore {
     func saveTrackRatings(_ ratings: [TrackRating]) {}
     func loadTrackTags() -> [TrackTagAssignment] { [] }
     func saveTrackTags(_ tags: [TrackTagAssignment]) {}
+    func loadSmartPlaylists() -> [SmartPlaylist] { [] }
+    func saveSmartPlaylists(_ playlists: [SmartPlaylist]) {}
     var corruptionBackupURL: URL? { nil }
 }
 
@@ -324,6 +349,7 @@ public final class InMemoryLibraryStore: LibraryStore {
     private var showSkipIntervals: [ShowSkipInterval]
     private var trackRatings: [TrackRating]
     private var trackTags: [TrackTagAssignment]
+    private var smartPlaylists: [SmartPlaylist]
     public private(set) var saveCount = 0
 
     public init(
@@ -343,7 +369,8 @@ public final class InMemoryLibraryStore: LibraryStore {
         showSilenceSettings: [ShowSilenceSkipping] = [],
         showSkipIntervals: [ShowSkipInterval] = [],
         trackRatings: [TrackRating] = [],
-        trackTags: [TrackTagAssignment] = []
+        trackTags: [TrackTagAssignment] = [],
+        smartPlaylists: [SmartPlaylist] = []
     ) {
         self.tracks = tracks
         self.sourceFolders = LibrarySourceFolders.deduplicated(sourceFolders)
@@ -362,6 +389,7 @@ public final class InMemoryLibraryStore: LibraryStore {
         self.showSkipIntervals = ShowSkipIntervalLog.normalized(showSkipIntervals)
         self.trackRatings = TrackRatingLog.normalized(trackRatings)
         self.trackTags = TrackTagLog.normalized(trackTags)
+        self.smartPlaylists = SmartPlaylistCollection.normalized(smartPlaylists)
     }
 
     public func loadLibrary() -> [AudioTrack] {
@@ -514,6 +542,15 @@ public final class InMemoryLibraryStore: LibraryStore {
 
     public func saveTrackTags(_ tags: [TrackTagAssignment]) {
         trackTags = TrackTagLog.normalized(tags)
+        saveCount += 1
+    }
+
+    public func loadSmartPlaylists() -> [SmartPlaylist] {
+        smartPlaylists
+    }
+
+    public func saveSmartPlaylists(_ playlists: [SmartPlaylist]) {
+        smartPlaylists = SmartPlaylistCollection.normalized(playlists)
         saveCount += 1
     }
 }
@@ -770,6 +807,19 @@ extension FileLibraryStore {
     public func saveTrackTags(_ tags: [TrackTagAssignment]) {
         var snapshot = existingSnapshotForSaving()
         snapshot.trackTags = TrackTagLog.normalized(tags)
+        writeSnapshot(snapshot)
+    }
+}
+
+extension FileLibraryStore {
+    public func loadSmartPlaylists() -> [SmartPlaylist] {
+        guard case .decoded(let snapshot) = readSnapshot() else { return [] }
+        return snapshot.smartPlaylists
+    }
+
+    public func saveSmartPlaylists(_ playlists: [SmartPlaylist]) {
+        var snapshot = existingSnapshotForSaving()
+        snapshot.smartPlaylists = SmartPlaylistCollection.normalized(playlists)
         writeSnapshot(snapshot)
     }
 }

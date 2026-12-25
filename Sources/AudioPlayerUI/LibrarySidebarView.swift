@@ -8,6 +8,8 @@ public struct LibrarySidebarView: View {
     @State private var playlistPendingDeletion: UUID?
     @State private var tagRenameTarget: TrackTagEditorTarget?
     @State private var tagPendingDeletion: String?
+    @State private var smartPlaylistEditor: SmartPlaylistEditorTarget?
+    @State private var smartPlaylistPendingDeletion: UUID?
 
     public init(model: PlayerViewModel, onRequestAddFolder: (() -> Void)? = nil) {
         self.model = model
@@ -23,6 +25,7 @@ public struct LibrarySidebarView: View {
                 }
             }
             UserPlaylistsSidebarSection(model: model, nameEditor: $nameEditor, playlistPendingDeletion: $playlistPendingDeletion)
+            SmartPlaylistsSidebarSection(model: model, editorTarget: $smartPlaylistEditor, smartPlaylistPendingDeletion: $smartPlaylistPendingDeletion)
             TrackTagsSidebarSection(model: model, renameTarget: $tagRenameTarget, tagPendingDeletion: $tagPendingDeletion)
             SourceFoldersSidebarSection(model: model, onRequestAddFolder: onRequestAddFolder)
         }
@@ -33,6 +36,25 @@ public struct LibrarySidebarView: View {
         }
         .sheet(item: $tagRenameTarget) { target in
             TrackTagRenameForm(model: model, target: target) { tagRenameTarget = nil }
+        }
+        .sheet(item: $smartPlaylistEditor) { target in
+            SmartPlaylistEditorView(model: model, target: target) { smartPlaylistEditor = nil }
+        }
+        .confirmationDialog(
+            "Delete this smart playlist?",
+            isPresented: Binding(
+                get: { smartPlaylistPendingDeletion != nil },
+                set: { if !$0 { smartPlaylistPendingDeletion = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("Delete Smart Playlist", role: .destructive) {
+                if let smartPlaylistPendingDeletion {
+                    model.deleteSmartPlaylist(id: smartPlaylistPendingDeletion)
+                }
+                smartPlaylistPendingDeletion = nil
+            }
+            Button("Cancel", role: .cancel) { smartPlaylistPendingDeletion = nil }
         }
         .confirmationDialog(
             "Delete this tag from every track?",
@@ -88,6 +110,9 @@ public struct LibrarySidebarView: View {
                 if let tagKey = model.selectedTrackTagKey {
                     return .trackTag(tagKey)
                 }
+                if let smartPlaylistID = model.selectedSmartPlaylistID {
+                    return .smartPlaylist(smartPlaylistID)
+                }
                 return .section(model.selectedSection)
             },
             set: { newValue in
@@ -98,6 +123,8 @@ public struct LibrarySidebarView: View {
                     model.selectUserPlaylist(id: playlistID)
                 case .trackTag(let key):
                     model.selectTrackTag(key)
+                case .smartPlaylist(let smartPlaylistID):
+                    model.selectSmartPlaylist(id: smartPlaylistID)
                 case nil:
                     break
                 }
@@ -111,6 +138,8 @@ public struct LibraryTrackListView: View {
     @State private var nameEditor: UserPlaylistNameEditorTarget?
     @State private var playlistPendingDeletion: UUID?
     @State private var trackPendingNoteDeletion: UUID?
+    @State private var smartPlaylistEditor: SmartPlaylistEditorTarget?
+    @State private var smartPlaylistPendingDeletion: UUID?
 
     public init(model: PlayerViewModel) {
         self.model = model
@@ -263,7 +292,10 @@ public struct LibraryTrackListView: View {
             if let playlist = model.selectedUserPlaylist {
                 UserPlaylistActionBar(model: model, playlist: playlist, nameEditor: $nameEditor, playlistPendingDeletion: $playlistPendingDeletion)
             }
-            if model.selectedPlaylistID == nil, model.selectedSection == .recentlyPlayed {
+            if let smartPlaylist = model.selectedSmartPlaylist {
+                SmartPlaylistActionBar(model: model, playlist: smartPlaylist, editorTarget: $smartPlaylistEditor, smartPlaylistPendingDeletion: $smartPlaylistPendingDeletion)
+            }
+            if model.selectedPlaylistID == nil, model.selectedSmartPlaylistID == nil, model.selectedSection == .recentlyPlayed {
                 HStack {
                     Text(model.recentlyPlayedSectionTitle)
                         .font(.caption)
@@ -280,7 +312,7 @@ public struct LibraryTrackListView: View {
                 .padding(.vertical, 8)
                 .background(.bar)
             }
-            if model.selectedPlaylistID == nil, model.selectedSection == .favorites {
+            if model.selectedPlaylistID == nil, model.selectedSmartPlaylistID == nil, model.selectedSection == .favorites {
                 HStack {
                     Text(model.favoritesSectionTitle)
                         .font(.caption)
@@ -294,7 +326,7 @@ public struct LibraryTrackListView: View {
                 .padding(.vertical, 8)
                 .background(.bar)
             }
-            if model.selectedPlaylistID == nil, model.selectedSection == .failed {
+            if model.selectedPlaylistID == nil, model.selectedSmartPlaylistID == nil, model.selectedSection == .failed {
                 HStack {
                     Picker("Failure", selection: $model.failedTrackFilter) {
                         ForEach(FailedTrackFilter.allCases) { filter in
@@ -329,6 +361,25 @@ public struct LibraryTrackListView: View {
         .navigationTitle(model.trackListNavigationTitle)
         .sheet(item: $nameEditor) { target in
             UserPlaylistNameForm(model: model, target: target) { nameEditor = nil }
+        }
+        .sheet(item: $smartPlaylistEditor) { target in
+            SmartPlaylistEditorView(model: model, target: target) { smartPlaylistEditor = nil }
+        }
+        .confirmationDialog(
+            "Delete this smart playlist?",
+            isPresented: Binding(
+                get: { smartPlaylistPendingDeletion != nil },
+                set: { if !$0 { smartPlaylistPendingDeletion = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("Delete Smart Playlist", role: .destructive) {
+                if let smartPlaylistPendingDeletion {
+                    model.deleteSmartPlaylist(id: smartPlaylistPendingDeletion)
+                }
+                smartPlaylistPendingDeletion = nil
+            }
+            Button("Cancel", role: .cancel) { smartPlaylistPendingDeletion = nil }
         }
         .confirmationDialog(
             "Delete this playlist?",
@@ -411,7 +462,7 @@ public struct LibraryTrackListView: View {
                 if model.hasEpisodeNote(for: track.id) {
                     Button("Delete Note", role: .destructive) { trackPendingNoteDeletion = track.id }
                 }
-                if model.selectedPlaylistID == nil, model.selectedSection == .recentlyPlayed {
+                if model.selectedPlaylistID == nil, model.selectedSmartPlaylistID == nil, model.selectedSection == .recentlyPlayed {
                     Button("Remove from Recently Played") { model.removeFromListeningHistory(trackID: track.id) }
                 }
                 if model.isFailedTrack(track.id) {

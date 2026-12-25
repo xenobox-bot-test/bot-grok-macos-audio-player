@@ -28,6 +28,7 @@ extension PlayerViewModel {
         guard trackTagSummaries.contains(where: { $0.key == key }) else { return false }
         selectedTrackTagKey = key
         selectedPlaylistID = nil
+        selectedSmartPlaylistID = nil
         touch()
         return true
     }

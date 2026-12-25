@@ -103,6 +103,9 @@ public final class PlayerViewModel: ObservableObject {
     @Published public var trackTagEditorTrackID: UUID?
     @Published public var trackTagDraft = ""
     @Published public internal(set) var trackTagErrorText: String?
+    @Published public internal(set) var smartPlaylists: [SmartPlaylist] = []
+    @Published public internal(set) var selectedSmartPlaylistID: UUID?
+    @Published public internal(set) var smartPlaylistErrorText: String?
     @Published public internal(set) var trackTimeDisplayMode: TrackTimeDisplayMode = .default
     @Published public var episodeNoteEditorTrackID: UUID?
     @Published public var episodeNoteDraft = ""
@@ -148,6 +151,7 @@ public final class PlayerViewModel: ObservableObject {
         }
         if let libraryStore {
             self.trackTags = TrackTagLog.normalized(libraryStore.loadTrackTags())
+            self.smartPlaylists = SmartPlaylistCollection.normalized(libraryStore.loadSmartPlaylists())
         }
         if let storedPins = libraryStore?.loadPinnedTrackIDs() {
             self.pinnedTrackIDs = PinnedTrackIDs.deduplicated(storedPins)
@@ -291,7 +295,7 @@ public final class PlayerViewModel: ObservableObject {
     }
 
     public var isPinningAvailable: Bool {
-        guard selectedPlaylistID == nil else { return false }
+        guard selectedPlaylistID == nil, selectedSmartPlaylistID == nil else { return false }
         return selectedSection != .queue
     }
 
@@ -307,6 +311,7 @@ public final class PlayerViewModel: ObservableObject {
 
     public var librarySortHelp: String {
         if selectedPlaylistID != nil { return "Playlists keep the order you arranged" }
+        if selectedSmartPlaylistID != nil { return "Smart playlists follow the current sort" }
         if selectedSection == .queue { return "Up Next keeps its playback order" }
         if selectedSection == .recentlyPlayed { return "Recently Played keeps the latest play first" }
         return "Sorts the tracks shown in this list"
@@ -334,6 +339,9 @@ public final class PlayerViewModel: ObservableObject {
     private func tracksInSelectedSection(search: String) -> [AudioTrack] {
         if let playlist = selectedUserPlaylist {
             return LibrarySection.filter(userPlaylistTracks(playlist), search: search)
+        }
+        if let smartPlaylist = selectedSmartPlaylist {
+            return LibrarySection.filter(smartPlaylistTracks(smartPlaylist), search: search)
         }
         if let tagKey = selectedTrackTagKey {
             let tagged = TrackTagLog.trackIDs(tagged: tagKey, in: trackTags)
@@ -478,6 +486,7 @@ public final class PlayerViewModel: ObservableObject {
         selectedSection = section
         selectedPlaylistID = nil
         selectedTrackTagKey = nil
+        selectedSmartPlaylistID = nil
         touch()
     }
 
@@ -533,6 +542,8 @@ public final class PlayerViewModel: ObservableObject {
         }
         trackTags = TrackTagLog.normalized(libraryStore.loadTrackTags())
         clearSelectedTrackTagIfMissing()
+        smartPlaylists = SmartPlaylistCollection.normalized(libraryStore.loadSmartPlaylists())
+        clearSelectedSmartPlaylistIfMissing()
         hasAppliedSpeedForCurrentTrack = false
         hasAppliedSilenceForCurrentTrack = false
         hasAppliedSkipIntervalsForCurrentTrack = false
@@ -2770,6 +2781,9 @@ public final class PlayerViewModel: ObservableObject {
         if let tagName = selectedTrackTagName, visibleTracks.isEmpty {
             return "No tracks tagged \(tagName)"
         }
+        if let smartPlaylist = selectedSmartPlaylist, visibleTracks.isEmpty {
+            return "No tracks match \(smartPlaylist.name)"
+        }
         if let playlist = selectedUserPlaylist, playlist.trackIDs.isEmpty, listeningStatusFilter == .all {
             return "This playlist is empty"
         }
@@ -3302,6 +3316,7 @@ public final class PlayerViewModel: ObservableObject {
 
     public var trackListNavigationTitle: String {
         if let tagName = selectedTrackTagName { return tagName }
+        if let smartPlaylist = selectedSmartPlaylist { return smartPlaylist.name }
         return selectedUserPlaylist?.name ?? selectedSection.title
     }
 
@@ -3330,6 +3345,7 @@ public final class PlayerViewModel: ObservableObject {
         guard userPlaylist(id: id) != nil else { return false }
         selectedPlaylistID = id
         selectedTrackTagKey = nil
+        selectedSmartPlaylistID = nil
         touch()
         return true
     }

@@ -84,6 +84,7 @@ extension PlayerViewModel {
         userPlaylists.append(playlist)
         libraryStore?.saveUserPlaylists(userPlaylists)
         selectedPlaylistID = playlist.id
+        selectedSmartPlaylistID = nil
         playlistTransferStatusText = PlaylistM3U.importStatusText(
             playlistName: playlist.name,
             addedCount: match.trackIDs.count,
