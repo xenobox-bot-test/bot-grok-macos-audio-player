@@ -69,6 +69,8 @@ public final class PlayerViewModel: ObservableObject {
             forwardSkipSeconds = storedPreferences.forwardSkipSeconds
             controller.setVolume(storedPreferences.volume)
             controller.setMuted(storedPreferences.isMuted)
+            controller.setRepeatMode(storedPreferences.repeatMode)
+            controller.setShuffleEnabled(storedPreferences.shuffleEnabled)
         }
     }
 
@@ -500,6 +502,38 @@ public final class PlayerViewModel: ObservableObject {
         touch()
     }
 
+    public var repeatMode: RepeatMode { controller.repeatMode }
+
+    public var isShuffleEnabled: Bool { controller.isShuffleEnabled }
+
+    public var repeatButtonSymbolName: String { controller.repeatMode.symbolName }
+
+    public var repeatButtonHelp: String { controller.repeatMode.title }
+
+    public var isRepeatActive: Bool { controller.repeatMode != .off }
+
+    public var shuffleButtonHelp: String {
+        controller.isShuffleEnabled ? "Shuffle On" : "Shuffle Off"
+    }
+
+    public func cycleRepeatMode() {
+        controller.cycleRepeatMode()
+        persistPlaybackPreferences()
+        touch()
+    }
+
+    public func setRepeatMode(_ mode: RepeatMode) {
+        controller.setRepeatMode(mode)
+        persistPlaybackPreferences()
+        touch()
+    }
+
+    public func toggleShuffle() {
+        controller.toggleShuffle()
+        persistPlaybackPreferences()
+        touch()
+    }
+
     @discardableResult
     public func next() -> TrackNavigationResult {
         let result = controller.next()
@@ -733,7 +767,9 @@ public final class PlayerViewModel: ObservableObject {
             backwardSkipSeconds: backwardSkipSeconds,
             forwardSkipSeconds: forwardSkipSeconds,
             volume: controller.volume,
-            isMuted: controller.isMuted
+            isMuted: controller.isMuted,
+            repeatMode: controller.repeatMode,
+            shuffleEnabled: controller.isShuffleEnabled
         )
     }
 

@@ -13,6 +13,8 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
     public var forwardSkipSeconds: Int
     public var volume: Float
     public var isMuted: Bool
+    public var repeatMode: RepeatMode
+    public var shuffleEnabled: Bool
 
     public init(
         rate: Float = 1.0,
@@ -24,7 +26,9 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         backwardSkipSeconds: Int = SkipInterval.defaultSeconds,
         forwardSkipSeconds: Int = SkipInterval.defaultSeconds,
         volume: Float = PlaybackVolume.default,
-        isMuted: Bool = false
+        isMuted: Bool = false,
+        repeatMode: RepeatMode = .off,
+        shuffleEnabled: Bool = false
     ) {
         self.rate = PlaybackRate(rate).value
         self.silenceSkippingEnabled = silenceSkippingEnabled
@@ -36,6 +40,8 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         self.forwardSkipSeconds = SkipInterval.normalized(forwardSkipSeconds)
         self.volume = PlaybackVolume.clamped(volume)
         self.isMuted = isMuted
+        self.repeatMode = repeatMode
+        self.shuffleEnabled = shuffleEnabled
     }
 
     public static func normalizedConsecutiveFailureLimit(_ limit: Int) -> Int {
@@ -58,6 +64,8 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         case forwardSkipSeconds
         case volume
         case isMuted
+        case repeatMode
+        case shuffleEnabled
     }
 
     public init(from decoder: Decoder) throws {
@@ -72,6 +80,8 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         let forwardSkipSeconds = try? container.decodeIfPresent(Int.self, forKey: .forwardSkipSeconds)
         let volume = (try? container.decodeIfPresent(Float.self, forKey: .volume)) ?? PlaybackVolume.default
         let isMuted = (try? container.decodeIfPresent(Bool.self, forKey: .isMuted)) ?? false
+        let repeatMode = (try? container.decodeIfPresent(RepeatMode.self, forKey: .repeatMode)) ?? .off
+        let shuffleEnabled = (try? container.decodeIfPresent(Bool.self, forKey: .shuffleEnabled)) ?? false
         self.init(
             rate: rate,
             silenceSkippingEnabled: silenceSkippingEnabled,
@@ -82,7 +92,9 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
             backwardSkipSeconds: backwardSkipSeconds ?? SkipInterval.defaultSeconds,
             forwardSkipSeconds: forwardSkipSeconds ?? SkipInterval.defaultSeconds,
             volume: volume,
-            isMuted: isMuted
+            isMuted: isMuted,
+            repeatMode: repeatMode,
+            shuffleEnabled: shuffleEnabled
         )
     }
 
@@ -98,6 +110,8 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         try container.encode(forwardSkipSeconds, forKey: .forwardSkipSeconds)
         try container.encode(volume, forKey: .volume)
         try container.encode(isMuted, forKey: .isMuted)
+        try container.encode(repeatMode, forKey: .repeatMode)
+        try container.encode(shuffleEnabled, forKey: .shuffleEnabled)
     }
 }
 

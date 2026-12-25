@@ -143,6 +143,12 @@ public struct PlayerControlBar: View {
                 }
                 .frame(minWidth: 160, alignment: .leading)
                 Spacer()
+                Button { model.toggleShuffle() } label: {
+                    Image(systemName: "shuffle")
+                        .foregroundStyle(model.isShuffleEnabled ? Color.accentColor : Color.secondary)
+                }
+                .help(model.shuffleButtonHelp)
+                .accessibilityIdentifier("shuffleButton")
                 Button { model.previous() } label: { Image(systemName: "backward.end.fill") }
                 Button { model.skipBackward() } label: {
                     SkipIntervalButtonLabel(symbolName: model.backwardSkipSymbolName, seconds: model.backwardSkipSeconds, showsOverlayNumber: model.backwardSkipSeconds == 5)
@@ -161,6 +167,25 @@ public struct PlayerControlBar: View {
                     .accessibilityIdentifier("skipForwardButton")
                     .contextMenu { SkipIntervalMenuContent(model: model, direction: .forward) }
                 Button { model.next() } label: { Image(systemName: "forward.end.fill") }
+                Button { model.cycleRepeatMode() } label: {
+                    Image(systemName: model.repeatButtonSymbolName)
+                        .foregroundStyle(model.isRepeatActive ? Color.accentColor : Color.secondary)
+                }
+                .help(model.repeatButtonHelp)
+                .accessibilityIdentifier("repeatButton")
+                .contextMenu {
+                    ForEach(RepeatMode.allCases, id: \.self) { mode in
+                        Button {
+                            model.setRepeatMode(mode)
+                        } label: {
+                            if mode == model.repeatMode {
+                                Label(mode.title, systemImage: "checkmark")
+                            } else {
+                                Text(mode.title)
+                            }
+                        }
+                    }
+                }
                 Spacer()
                 Picker("Speed", selection: Binding(get: { model.rate.value }, set: { model.setRate($0) })) {
                     ForEach(PlayerControlBar.rateOptions, id: \.self) { value in
