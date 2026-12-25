@@ -116,6 +116,18 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var selectedSavedLibrarySearchID: UUID?
     @Published public internal(set) var savedLibrarySearchErrorText: String?
     @Published public internal(set) var savedLibrarySearchStatusText: String?
+    @Published public internal(set) var audioClips: [AudioClip] = []
+    @Published public internal(set) var isAudioClipLibrarySelected = false
+    @Published public internal(set) var activeAudioClipID: UUID?
+    @Published public internal(set) var repeatsAudioClips = false
+    @Published public internal(set) var audioClipErrorText: String?
+    @Published public internal(set) var audioClipStatusText: String?
+    @Published public var audioClipSearchText = ""
+    @Published public var audioClipShowsCurrentTrackOnly = false
+    @Published public internal(set) var audioClipSortOrder: AudioClipSortOrder = .trackOrder
+    var audioClipMarkTrackID: UUID?
+    var storedAudioClipMarkStart: TimeInterval?
+    var storedAudioClipMarkEnd: TimeInterval?
     @Published public internal(set) var trackTimeDisplayMode: TrackTimeDisplayMode = .default
     @Published public var episodeNoteEditorTrackID: UUID?
     @Published public var episodeNoteDraft = ""
@@ -164,6 +176,7 @@ public final class PlayerViewModel: ObservableObject {
             self.smartPlaylists = SmartPlaylistCollection.normalized(libraryStore.loadSmartPlaylists())
             self.podcastSubscriptions = PodcastSubscriptionCollection.normalized(libraryStore.loadPodcastSubscriptions())
             self.savedLibrarySearches = SavedLibrarySearchCollection.normalized(libraryStore.loadSavedLibrarySearches())
+            self.audioClips = AudioClipLog.normalized(libraryStore.loadAudioClips())
         }
         if let storedPins = libraryStore?.loadPinnedTrackIDs() {
             self.pinnedTrackIDs = PinnedTrackIDs.deduplicated(storedPins)
@@ -501,6 +514,7 @@ public final class PlayerViewModel: ObservableObject {
         selectedSmartPlaylistID = nil
         podcastFeedSelection = nil
         selectedSavedLibrarySearchID = nil
+        isAudioClipLibrarySelected = false
         touch()
     }
 
@@ -526,6 +540,7 @@ public final class PlayerViewModel: ObservableObject {
         dropEpisodeNotesForTracksNoLongerPresent()
         dropUserChaptersForTracksNoLongerPresent()
         dropSkippedChaptersForTracksNoLongerPresent()
+        dropAudioClipsForTracksNoLongerPresent()
         touch()
         return true
     }
@@ -562,6 +577,8 @@ public final class PlayerViewModel: ObservableObject {
         clearPodcastFeedSelectionIfMissing()
         savedLibrarySearches = SavedLibrarySearchCollection.normalized(libraryStore.loadSavedLibrarySearches())
         clearSelectedSavedLibrarySearchIfMissing()
+        audioClips = AudioClipLog.normalized(libraryStore.loadAudioClips())
+        dropAudioClipsForTracksNoLongerPresent()
         hasAppliedSpeedForCurrentTrack = false
         hasAppliedSilenceForCurrentTrack = false
         hasAppliedSkipIntervalsForCurrentTrack = false
@@ -625,6 +642,7 @@ public final class PlayerViewModel: ObservableObject {
         dropEpisodeNotesForTracksNoLongerPresent()
         dropUserChaptersForTracksNoLongerPresent()
         dropSkippedChaptersForTracksNoLongerPresent()
+        dropAudioClipsForTracksNoLongerPresent()
         }
         touch()
         return removed
@@ -1568,9 +1586,10 @@ public final class PlayerViewModel: ObservableObject {
         skipMarkedChapterIfNeeded()
         let chapterEnded = enforceSleepAtChapterEnd()
         let chapterLooped = repeatChapterIfNeeded()
+        let clipEnded = enforceActiveAudioClipEnd()
         let expired = ticked || chapterEnded
         recordListeningTimeIfPlaying(elapsed, wasPlaying: wasPlaying)
-        if loopedBack || chapterLooped || controller.isPlaying || controller.sleepTimer.isActive {
+        if loopedBack || chapterLooped || clipEnded || controller.isPlaying || controller.sleepTimer.isActive {
             touch()
         } else {
             recordFinishedTracksIfNeeded()
@@ -2526,6 +2545,7 @@ public final class PlayerViewModel: ObservableObject {
         dropEpisodeNotesForTracksNoLongerPresent()
         dropUserChaptersForTracksNoLongerPresent()
         dropSkippedChaptersForTracksNoLongerPresent()
+        dropAudioClipsForTracksNoLongerPresent()
         touch()
         return removed
     }
@@ -2553,6 +2573,7 @@ public final class PlayerViewModel: ObservableObject {
         dropEpisodeNotesForTracksNoLongerPresent()
         dropUserChaptersForTracksNoLongerPresent()
         dropSkippedChaptersForTracksNoLongerPresent()
+        dropAudioClipsForTracksNoLongerPresent()
         touch()
         return result
     }
@@ -3367,6 +3388,7 @@ public final class PlayerViewModel: ObservableObject {
         selectedSmartPlaylistID = nil
         podcastFeedSelection = nil
         selectedSavedLibrarySearchID = nil
+        isAudioClipLibrarySelected = false
         touch()
         return true
     }

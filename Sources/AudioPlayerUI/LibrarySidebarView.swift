@@ -33,6 +33,7 @@ public struct LibrarySidebarView: View {
             TrackTagsSidebarSection(model: model, renameTarget: $tagRenameTarget, tagPendingDeletion: $tagPendingDeletion)
             PodcastFeedsSidebarSection(model: model, renameTarget: $podcastRenameTarget, subscriptionPendingRemoval: $podcastPendingRemoval)
             SavedSearchesSidebarSection(model: model, nameEditor: $savedSearchNameEditor, savedSearchPendingDeletion: $savedSearchPendingDeletion)
+            AudioClipsSidebarSection(model: model)
             SourceFoldersSidebarSection(model: model, onRequestAddFolder: onRequestAddFolder)
         }
         .listStyle(.sidebar)
@@ -148,6 +149,9 @@ public struct LibrarySidebarView: View {
     private var sectionSelection: Binding<LibrarySidebarSelection?> {
         Binding(
             get: {
+                if model.isAudioClipLibrarySelected {
+                    return .audioClips
+                }
                 if let savedSearchID = model.selectedSavedLibrarySearchID {
                     return .savedSearch(savedSearchID)
                 }
@@ -186,6 +190,8 @@ public struct LibrarySidebarView: View {
                     model.selectPodcastSubscription(id: subscriptionID)
                 case .savedSearch(let savedSearchID):
                     model.applySavedLibrarySearch(id: savedSearchID)
+                case .audioClips:
+                    model.selectAudioClipLibrary()
                 case nil:
                     break
                 }
@@ -209,7 +215,9 @@ public struct LibraryTrackListView: View {
     }
 
     public var body: some View {
-        if model.isPodcastFeedSelectionActive {
+        if model.isAudioClipLibrarySelected {
+            AudioClipLibraryView(model: model)
+        } else if model.isPodcastFeedSelectionActive {
             PodcastFeedEpisodeListView(model: model)
         } else {
             libraryContent

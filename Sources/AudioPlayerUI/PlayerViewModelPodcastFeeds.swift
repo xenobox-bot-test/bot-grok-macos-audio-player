@@ -73,6 +73,8 @@ extension PlayerViewModel {
     @discardableResult
     public func selectPodcastInbox() -> Bool {
         podcastFeedSelection = .inbox
+        selectedSavedLibrarySearchID = nil
+        isAudioClipLibrarySelected = false
         selectedPlaylistID = nil
         selectedTrackTagKey = nil
         selectedSmartPlaylistID = nil
@@ -84,6 +86,8 @@ extension PlayerViewModel {
     public func selectPodcastSubscription(id: UUID) -> Bool {
         guard podcastSubscription(id: id) != nil else { return false }
         podcastFeedSelection = .subscription(id)
+        selectedSavedLibrarySearchID = nil
+        isAudioClipLibrarySelected = false
         selectedPlaylistID = nil
         selectedTrackTagKey = nil
         selectedSmartPlaylistID = nil

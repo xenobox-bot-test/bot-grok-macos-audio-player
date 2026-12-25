@@ -129,6 +129,7 @@ public struct PlayerControlBar: View {
     @State private var clockSleepTimeText = ""
     @State private var isShowingGoToTime = false
     @State private var goToTimeText = ""
+    @State private var audioClipEditorTarget: AudioClipEditorTarget?
 
     public init(model: PlayerViewModel) {
         self.model = model
@@ -141,6 +142,24 @@ public struct PlayerControlBar: View {
             }
             SegmentLoopRangeIndicator(model: model)
             LiveTranscriptCaption(model: model)
+            if let clipStatus = model.activeAudioClipTitle ?? model.audioClipMarksText ?? model.audioClipStatusText {
+                HStack {
+                    Label(clipStatus, systemImage: "scissors")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("audioClipPlayerBarStatus")
+                    if let error = model.audioClipErrorText {
+                        Text(error)
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                    }
+                }
+            } else if let error = model.audioClipErrorText {
+                Text(error)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .accessibilityIdentifier("audioClipPlayerBarError")
+            }
             HStack {
                 Text(TimeFormatting.clock(model.currentTime))
                 Slider(
@@ -282,6 +301,17 @@ public struct PlayerControlBar: View {
                 .frame(width: 58)
                 .help(model.segmentLoopHelp)
                 .accessibilityIdentifier("segmentLoopMenu")
+                Menu {
+                    AudioClipMenuContent(model: model, editorTarget: $audioClipEditorTarget)
+                } label: {
+                    Text(model.audioClipMenuTitle)
+                        .font(.caption.weight(model.activeAudioClipTitle != nil ? .bold : .regular))
+                        .foregroundStyle(model.hasAudioClipMarks || model.activeAudioClipTitle != nil ? Color.accentColor : Color.secondary)
+                        .lineLimit(1)
+                }
+                .frame(maxWidth: 120)
+                .help("Save and play clips of the current track")
+                .accessibilityIdentifier("audioClipMenu")
                 Button { model.toggleChapterRepeat() } label: {
                     Image(systemName: model.isChapterRepeatActive ? "repeat.1.circle.fill" : "repeat.1.circle")
                         .foregroundStyle(model.isChapterRepeatActive ? Color.accentColor : Color.primary)
@@ -589,6 +619,9 @@ public struct PlayerControlBar: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
         .background(.bar)
+        .sheet(item: $audioClipEditorTarget) { target in
+            AudioClipEditorView(model: model, target: target) { audioClipEditorTarget = nil }
+        }
         .onReceive(Timer.publish(every: 0.25, on: .main, in: .common).autoconnect()) { _ in
             model.refreshPlaybackProgress(elapsed: 0.25)
         }

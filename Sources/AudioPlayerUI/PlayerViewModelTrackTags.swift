@@ -31,6 +31,7 @@ extension PlayerViewModel {
         selectedSmartPlaylistID = nil
         podcastFeedSelection = nil
         selectedSavedLibrarySearchID = nil
+        isAudioClipLibrarySelected = false
         touch()
         return true
     }

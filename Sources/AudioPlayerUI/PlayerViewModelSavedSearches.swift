@@ -104,6 +104,11 @@ extension PlayerViewModel {
         savedLibrarySearchErrorText = nil
         savedLibrarySearchStatusText = "Saved search \(search.name)"
         selectedSavedLibrarySearchID = search.id
+        selectedPlaylistID = nil
+        selectedTrackTagKey = nil
+        selectedSmartPlaylistID = nil
+        podcastFeedSelection = nil
+        isAudioClipLibrarySelected = false
         touch()
         return search.id
     }
@@ -130,6 +135,7 @@ extension PlayerViewModel {
         }
         applyCriteria(search.criteria)
         selectedSavedLibrarySearchID = id
+        isAudioClipLibrarySelected = false
         savedLibrarySearchErrorText = nil
         touch()
         return true
@@ -151,6 +157,11 @@ extension PlayerViewModel {
         savedLibrarySearches[index].criteria = criteria
         persistSavedLibrarySearches()
         selectedSavedLibrarySearchID = id
+        selectedPlaylistID = nil
+        selectedTrackTagKey = nil
+        selectedSmartPlaylistID = nil
+        podcastFeedSelection = nil
+        isAudioClipLibrarySelected = false
         savedLibrarySearchErrorText = nil
         savedLibrarySearchStatusText = "Updated \(savedLibrarySearches[index].name) with the current search"
         touch()
