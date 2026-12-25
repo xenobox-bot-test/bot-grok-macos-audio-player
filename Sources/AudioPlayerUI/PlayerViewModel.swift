@@ -835,6 +835,85 @@ public final class PlayerViewModel: ObservableObject {
         return expired
     }
 
+    @discardableResult
+    public func refreshPlaybackProgress(elapsed: TimeInterval) -> Bool {
+        let loopedBack = controller.enforceSegmentLoop()
+        let expired = controller.tick(elapsed: elapsed)
+        if loopedBack || controller.isPlaying || controller.sleepTimer.isActive {
+            touch()
+        }
+        return expired
+    }
+
+    public var segmentLoop: SegmentLoop { controller.segmentLoop }
+
+    public var canMarkSegmentLoop: Bool { controller.canMarkSegmentLoop }
+
+    public var canMarkSegmentLoopEnd: Bool {
+        controller.canMarkSegmentLoop && controller.segmentLoop.start != nil
+    }
+
+    public var hasSegmentLoopMarks: Bool { controller.segmentLoop.hasMarks }
+
+    public var isSegmentLoopActive: Bool { controller.segmentLoop.isActive }
+
+    public var segmentLoopButtonTitle: String {
+        if controller.segmentLoop.isActive { return "A-B On" }
+        if controller.segmentLoop.start != nil { return "A Set" }
+        return "A-B"
+    }
+
+    public var segmentLoopHelp: String {
+        if let text = segmentLoopStatusText { return "A-B loop: \(text)" }
+        return "A-B loop"
+    }
+
+    public var segmentLoopStartButtonTitle: String {
+        guard let start = controller.segmentLoop.start else { return "Set Loop Start (A)" }
+        return "Set Loop Start (A) at \(TimeFormatting.clock(start))"
+    }
+
+    public var segmentLoopEndButtonTitle: String {
+        guard let end = controller.segmentLoop.end else { return "Set Loop End (B)" }
+        return "Set Loop End (B) at \(TimeFormatting.clock(end))"
+    }
+
+    public var segmentLoopStatusText: String? {
+        let loop = controller.segmentLoop
+        guard let start = loop.start else { return nil }
+        guard let end = loop.end else { return "A \(TimeFormatting.clock(start))" }
+        return "A \(TimeFormatting.clock(start))  B \(TimeFormatting.clock(end))"
+    }
+
+    public var segmentLoopStartProgress: Double? {
+        guard controller.duration > 0, let start = controller.segmentLoop.start else { return nil }
+        return min(max(start / controller.duration, 0), 1)
+    }
+
+    public var segmentLoopEndProgress: Double? {
+        guard controller.duration > 0, let end = controller.segmentLoop.end else { return nil }
+        return min(max(end / controller.duration, 0), 1)
+    }
+
+    @discardableResult
+    public func markSegmentLoopStart() -> Bool {
+        let marked = controller.markSegmentLoopStart()
+        touch()
+        return marked
+    }
+
+    @discardableResult
+    public func markSegmentLoopEnd() -> Bool {
+        let marked = controller.markSegmentLoopEnd()
+        touch()
+        return marked
+    }
+
+    public func clearSegmentLoop() {
+        controller.clearSegmentLoop()
+        touch()
+    }
+
     public func saveResumePosition() {
         controller.saveCurrentPosition()
     }
