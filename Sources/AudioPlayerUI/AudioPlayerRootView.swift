@@ -317,6 +317,7 @@ public struct PlayerControlBar: View {
                 ShowSpeedMenu(model: model)
                 ShowTrimMenu(model: model)
                 VolumeControl(model: model)
+                StereoBalanceMenu(model: model)
                 Menu {
                     Toggle("Crossfade between tracks", isOn: Binding(
                         get: { model.isCrossfadeEnabled },
@@ -1256,6 +1257,64 @@ public struct GoToTimeForm: View {
         if model.goToTime(timeText) {
             timeText = ""
             onJumped()
+        }
+    }
+}
+
+public struct StereoBalanceMenu: View {
+    @ObservedObject private var model: PlayerViewModel
+
+    public init(model: PlayerViewModel) {
+        self.model = model
+    }
+
+    public var body: some View {
+        HStack(spacing: 4) {
+            Menu {
+                ForEach(model.stereoBalancePresets, id: \.self) { preset in
+                    Button {
+                        model.applyStereoBalancePreset(preset)
+                    } label: {
+                        if model.isStereoBalancePresetSelected(preset) {
+                            Label(preset.title, systemImage: "checkmark")
+                        } else {
+                            Text(preset.title)
+                        }
+                    }
+                }
+                Divider()
+                Button("Move Left") { model.moveStereoBalanceLeft() }
+                    .disabled(!model.canMoveStereoBalanceLeft)
+                Button("Move Right") { model.moveStereoBalanceRight() }
+                    .disabled(!model.canMoveStereoBalanceRight)
+                Button("Center Balance") { model.centerStereoBalance() }
+                    .disabled(model.isStereoBalanceCentered)
+            } label: {
+                Image(systemName: model.stereoBalanceSymbolName)
+                    .foregroundStyle(model.isStereoBalanceCentered ? Color.secondary : Color.accentColor)
+            }
+            .frame(width: 36)
+            .help(model.stereoBalanceMenuHelp)
+            .accessibilityLabel(model.stereoBalanceMenuTitle)
+            .accessibilityIdentifier("stereoBalanceMenu")
+            Slider(
+                value: Binding(
+                    get: { Double(model.stereoBalance) },
+                    set: { model.setStereoBalanceFromSlider($0) }
+                ),
+                in: Double(StereoBalance.minimum)...Double(StereoBalance.maximum)
+            )
+            .frame(width: 72)
+            .help(model.stereoBalanceMenuHelp)
+            .accessibilityLabel("Stereo balance")
+            .accessibilityValue(model.stereoBalanceLabel)
+            .accessibilityIdentifier("stereoBalanceSlider")
+            if let status = model.stereoBalanceStatusText {
+                Text(status)
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("stereoBalanceStatus")
+            }
         }
     }
 }

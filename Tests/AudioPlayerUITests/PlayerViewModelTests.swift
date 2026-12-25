@@ -9,6 +9,7 @@ final class StubAudioEngine: AudioEngine {
     var duration: TimeInterval = 0
     var currentTime: TimeInterval = 0
     var rate: Float = 1
+    var pan: Float = 0
     var missingURLs: Set<URL> = []
 
     func load(url: URL) throws {

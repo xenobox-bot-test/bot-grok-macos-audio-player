@@ -8,6 +8,7 @@ public final class AVFoundationAudioEngine: NSObject, AudioEngine, AVAudioPlayer
     private var player: AVAudioPlayer?
     private var selectedRate = PlaybackRate.normal
     private var selectedVolume = PlaybackVolume.default
+    private var selectedPan = StereoBalance.center
     public private(set) var didFinishPlaying = false
     public var onFinish: (@MainActor () -> Void)?
 
@@ -45,6 +46,14 @@ public final class AVFoundationAudioEngine: NSObject, AudioEngine, AVAudioPlayer
         }
     }
 
+    public var pan: Float {
+        get { player?.pan ?? selectedPan }
+        set {
+            selectedPan = StereoBalance.clamped(newValue)
+            player?.pan = selectedPan
+        }
+    }
+
     public func load(url: URL) throws {
         guard FileManager.default.fileExists(atPath: url.path) else {
             throw AudioEngineError.fileNotFound
@@ -66,6 +75,7 @@ public final class AVFoundationAudioEngine: NSObject, AudioEngine, AVAudioPlayer
         loaded.delegate = self
         loaded.rate = selectedRate.value
         loaded.volume = selectedVolume
+        loaded.pan = selectedPan
         player?.stop()
         player = loaded
         didFinishPlaying = false
