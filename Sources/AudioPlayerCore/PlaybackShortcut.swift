@@ -300,7 +300,7 @@ public enum PlaybackShortcutMap {
         .toggleMute: .character("m", .command, .option),
         .speedUp: .character("]", .command),
         .speedDown: .character("[", .command),
-        .toggleShuffle: .character("s", .command, .shift),
+        .toggleShuffle: .character("s", .command, .option),
         .cycleRepeat: .character("r", .command, .shift),
         .toggleFavorite: .character("d", .command, .shift),
         .addBookmark: .character("b", .command, .shift),
