@@ -78,9 +78,16 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var duplicateTrackErrorText: String?
     @Published public internal(set) var duplicateTrackStatusText: String?
     @Published public internal(set) var listeningJournal: [ListeningJournalEntry] = []
-    @Published public var isListeningJournalPresented = false
+    @Published public var isListeningJournalPresented = false {
+        didSet {
+            if oldValue, !isListeningJournalPresented {
+                clearListeningJournalDayFilterLeftByCalendar()
+            }
+        }
+    }
     @Published public var listeningJournalSearchText = ""
     @Published public var listeningJournalShowsTodayOnly = false
+    var listeningJournalCalendarDayFilter: String?
     @Published public internal(set) var listeningJournalErrorText: String?
     @Published public internal(set) var listeningJournalStatusText: String?
     @Published public var isListeningCalendarPresented = false

@@ -133,4 +133,63 @@ final class PlayerViewModelListeningCalendarTests: XCTestCase {
         XCTAssertEqual(model.listeningJournalSearchText, "2026-12-23")
         XCTAssertEqual(model.visibleListeningJournalEntries.count, 1)
     }
+
+    func testJournalOpenedFromCalendarShowsOnlyThatDayEvenWhenOtherEntriesMentionTheDate() throws {
+        let model = makeModel()
+        let selected = ListeningStatisticsLog.date(forDayKey: "2026-12-23", calendar: calendar)!
+        let other = ListeningStatisticsLog.date(forDayKey: "2026-12-05", calendar: calendar)!
+        XCTAssertNotNil(model.addListeningJournalEntry(text: "Loved this episode", day: selected, trackID: nil))
+        XCTAssertNotNil(model.addListeningJournalEntry(text: "Compared with 2026-12-23 notes", day: other, trackID: nil))
+        model.presentListeningCalendar()
+        model.openListeningJournalFromCalendar()
+        XCTAssertEqual(model.visibleListeningJournalEntries.map(\.text), ["Loved this episode"])
+        XCTAssertEqual(model.listeningJournalSummaryText, "1 entry across 1 day")
+    }
+
+    func testClosingJournalOpenedFromCalendarClearsTheDayFilterForTheNextOpen() throws {
+        let model = makeModel()
+        let selected = ListeningStatisticsLog.date(forDayKey: "2026-12-23", calendar: calendar)!
+        let other = ListeningStatisticsLog.date(forDayKey: "2026-12-05", calendar: calendar)!
+        XCTAssertNotNil(model.addListeningJournalEntry(text: "Loved this episode", day: selected, trackID: nil))
+        XCTAssertNotNil(model.addListeningJournalEntry(text: "Earlier thought", day: other, trackID: nil))
+        model.presentListeningCalendar()
+        model.openListeningJournalFromCalendar()
+        XCTAssertEqual(model.visibleListeningJournalEntries.count, 1)
+        model.isListeningJournalPresented = false
+        XCTAssertEqual(model.listeningJournalSearchText, "")
+        model.isListeningJournalPresented = true
+        XCTAssertEqual(model.visibleListeningJournalEntries.count, 2)
+    }
+
+    func testClosingJournalKeepsASearchTheUserTypedAfterTheCalendarFilter() throws {
+        let model = makeModel()
+        let selected = ListeningStatisticsLog.date(forDayKey: "2026-12-23", calendar: calendar)!
+        let other = ListeningStatisticsLog.date(forDayKey: "2026-12-05", calendar: calendar)!
+        XCTAssertNotNil(model.addListeningJournalEntry(text: "Loved this episode", day: selected, trackID: nil))
+        XCTAssertNotNil(model.addListeningJournalEntry(text: "Earlier thought", day: other, trackID: nil))
+        model.presentListeningCalendar()
+        model.openListeningJournalFromCalendar()
+        model.listeningJournalSearchText = "Earlier"
+        XCTAssertEqual(model.visibleListeningJournalEntries.map(\.text), ["Earlier thought"])
+        model.isListeningJournalPresented = false
+        XCTAssertEqual(model.listeningJournalSearchText, "Earlier")
+        XCTAssertEqual(model.visibleListeningJournalEntries.map(\.text), ["Earlier thought"])
+    }
+
+    func testReopeningTheSameDayFromCalendarFiltersAgainAfterClosing() throws {
+        let model = makeModel()
+        let selected = ListeningStatisticsLog.date(forDayKey: "2026-12-23", calendar: calendar)!
+        let other = ListeningStatisticsLog.date(forDayKey: "2026-12-05", calendar: calendar)!
+        XCTAssertNotNil(model.addListeningJournalEntry(text: "Loved this episode", day: selected, trackID: nil))
+        XCTAssertNotNil(model.addListeningJournalEntry(text: "Earlier thought", day: other, trackID: nil))
+        model.presentListeningCalendar()
+        model.openListeningJournalFromCalendar()
+        model.isListeningJournalPresented = false
+        model.presentListeningCalendar()
+        XCTAssertTrue(model.selectListeningCalendarDay("2026-12-23"))
+        model.openListeningJournalFromCalendar()
+        XCTAssertEqual(model.listeningJournalSearchText, "2026-12-23")
+        XCTAssertEqual(model.visibleListeningJournalEntries.map(\.text), ["Loved this episode"])
+    }
+
 }
