@@ -323,4 +323,110 @@ final class PlaybackControllerShowTrimTests: XCTestCase {
         XCTAssertTrue(controller.isPlaying)
         XCTAssertEqual(engine.currentTime, 12)
     }
+
+    func testSeekingIntoOutroWhilePlayingKeepsChosenPositionOnNextTick() {
+        let engine = MockAudioEngine()
+        let controller = makeController(tracks: [track("one"), track("two")], engine: engine)
+        controller.setShowTrim(introSeconds: 0, outroSeconds: 30)
+        controller.loadCurrentTrack()
+        controller.play()
+        XCTAssertTrue(controller.seek(to: 80))
+        controller.tick(elapsed: 0.25)
+        XCTAssertEqual(controller.currentTrack?.title, "one")
+        XCTAssertEqual(engine.currentTime, 80)
+        XCTAssertEqual(controller.outroSkipCount, 0)
+        XCTAssertTrue(controller.isPlaying)
+    }
+
+    func testSeekingIntoOutroWhilePausedThenPlayingKeepsChosenPosition() {
+        let engine = MockAudioEngine()
+        let controller = makeController(tracks: [track("one"), track("two")], engine: engine)
+        controller.setShowTrim(introSeconds: 0, outroSeconds: 30)
+        controller.loadCurrentTrack()
+        controller.play()
+        controller.pause()
+        XCTAssertTrue(controller.seek(to: 85))
+        controller.play()
+        controller.tick(elapsed: 0.25)
+        XCTAssertEqual(controller.currentTrack?.title, "one")
+        XCTAssertEqual(engine.currentTime, 85)
+        XCTAssertEqual(controller.outroSkipCount, 0)
+    }
+
+    func testSkippingForwardIntoOutroKeepsChosenPosition() {
+        let engine = MockAudioEngine()
+        let controller = makeController(tracks: [track("one"), track("two")], engine: engine)
+        controller.setShowTrim(introSeconds: 0, outroSeconds: 30)
+        controller.loadCurrentTrack()
+        controller.play()
+        engine.currentTime = 60
+        XCTAssertTrue(controller.skip(by: 25))
+        controller.tick(elapsed: 0.25)
+        XCTAssertEqual(controller.currentTrack?.title, "one")
+        XCTAssertEqual(engine.currentTime, 85)
+        XCTAssertEqual(controller.outroSkipCount, 0)
+    }
+
+    func testSeekingBackBeforeOutroRestoresOutroSkip() {
+        let engine = MockAudioEngine()
+        let controller = makeController(tracks: [track("one"), track("two")], engine: engine)
+        controller.setRepeatMode(.all)
+        controller.setShowTrim(introSeconds: 0, outroSeconds: 30)
+        controller.loadCurrentTrack()
+        controller.play()
+        XCTAssertTrue(controller.seek(to: 85))
+        controller.tick(elapsed: 0.25)
+        XCTAssertTrue(controller.seek(to: 40))
+        engine.currentTime = 70
+        controller.tick(elapsed: 0.25)
+        XCTAssertEqual(controller.outroSkipCount, 1)
+        XCTAssertEqual(controller.currentTrack?.title, "two")
+    }
+
+    func testResumedPositionInsideOutroDoesNotFinishTrackOnPlay() {
+        let engine = MockAudioEngine()
+        let resume = InMemoryResumePositionStore()
+        let episode = track("one")
+        resume.save(position: 82, duration: 100, for: episode.id)
+        let controller = makeController(tracks: [episode, track("two")], engine: engine, resumeStore: resume)
+        controller.setShowTrim(introSeconds: 0, outroSeconds: 30)
+        controller.loadCurrentTrack()
+        XCTAssertEqual(engine.currentTime, 82)
+        controller.play()
+        controller.tick(elapsed: 0.25)
+        XCTAssertEqual(controller.currentTrack?.title, "one")
+        XCTAssertEqual(engine.currentTime, 82)
+        XCTAssertEqual(controller.outroSkipCount, 0)
+        XCTAssertTrue(controller.isPlaying)
+    }
+
+    func testChosenOutroPositionHoldDoesNotCarryToNextTrack() {
+        let engine = MockAudioEngine()
+        let controller = makeController(tracks: [track("one"), track("two")], engine: engine)
+        controller.setRepeatMode(.all)
+        controller.setShowTrim(introSeconds: 0, outroSeconds: 30)
+        controller.loadCurrentTrack()
+        controller.play()
+        XCTAssertTrue(controller.seek(to: 85))
+        XCTAssertEqual(controller.next(), .moved(controller.queue[1]))
+        XCTAssertTrue(controller.isPlaying)
+        engine.currentTime = 75
+        controller.tick(elapsed: 0.25)
+        XCTAssertEqual(controller.outroSkipCount, 1)
+        XCTAssertEqual(controller.currentTrack?.title, "one")
+    }
+
+    func testNaturalPlaybackIntoOutroStillFinishesAfterSeekBeforeOutro() {
+        let engine = MockAudioEngine()
+        let controller = makeController(tracks: [track("one"), track("two")], engine: engine)
+        controller.setRepeatMode(.all)
+        controller.setShowTrim(introSeconds: 10, outroSeconds: 30)
+        controller.loadCurrentTrack()
+        controller.play()
+        XCTAssertTrue(controller.seek(to: 50))
+        engine.currentTime = 70
+        controller.tick(elapsed: 0.25)
+        XCTAssertEqual(controller.outroSkipCount, 1)
+        XCTAssertEqual(controller.currentTrack?.title, "two")
+    }
 }
