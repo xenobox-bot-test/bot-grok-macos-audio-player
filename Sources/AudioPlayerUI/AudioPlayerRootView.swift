@@ -92,6 +92,15 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isShowAutoplayPresented) {
             ShowAutoplayView(model: model) { model.closeShowAutoplay() }
         }
+        .sheet(isPresented: $model.isShowPriorityPresented) {
+            ShowPriorityView(model: model) { model.closeShowPriority() }
+        }
+        .sheet(isPresented: $model.isLibraryFileHealthPresented) {
+            LibraryFileHealthView(model: model) { model.closeLibraryFileHealth() }
+        }
+        .sheet(isPresented: $model.isListeningRecapPresented) {
+            ListeningRecapView(model: model) { model.closeListeningRecap() }
+        }
         .toolbar {
             ToolbarItemGroup {
                 Button { onRequestImportFolder?() } label: { Label("Import Folder", systemImage: "folder.badge.plus") }
@@ -134,6 +143,15 @@ public struct AudioPlayerRootView: View {
                 Button { model.presentShowAutoplay() } label: { Label(model.showAutoplayButtonTitle, systemImage: "play.circle") }
                     .help("Show Autoplay")
                     .accessibilityIdentifier("showAutoplayButton")
+                Button { model.presentShowPriority() } label: { Label(model.showPriorityButtonTitle, systemImage: "line.3.horizontal.decrease.circle") }
+                    .help("Show Priorities")
+                    .accessibilityIdentifier("showPriorityButton")
+                Button { model.presentLibraryFileHealth() } label: { Label(model.libraryFileHealthButtonTitle, systemImage: "stethoscope") }
+                    .help("Library File Health")
+                    .accessibilityIdentifier("libraryFileHealthButton")
+                Button { model.presentListeningRecap() } label: { Label("Recap", systemImage: "chart.bar.doc.horizontal") }
+                    .help("Listening Recap")
+                    .accessibilityIdentifier("listeningRecapButton")
                 Button { model.presentEpisodeNoteEditorForCurrentTrack() } label: { Label("Note", systemImage: "note.text") }
                     .disabled(!model.canOpenEpisodeNoteForCurrentTrack)
                     .help("Episode Note")
