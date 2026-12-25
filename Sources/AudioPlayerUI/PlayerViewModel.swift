@@ -12,6 +12,7 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var collapsedShowGroupIDs: Set<String> = []
     @Published public private(set) var library: [AudioTrack]
     @Published public private(set) var chapters: [Chapter]
+    var seekReturnHistory = SeekReturnHistory()
     @Published public private(set) var bookmarkStore: BookmarkStore
     @Published public private(set) var revision = 0
 
@@ -549,7 +550,10 @@ public final class PlayerViewModel: ObservableObject {
 
     @discardableResult
     public func seek(to time: TimeInterval) -> Bool {
+        let origin = controller.currentTime
+        let originTrackID = currentTrack?.id
         let result = controller.seek(to: time)
+        rememberPositionBeforeJump(trackID: originTrackID, from: origin, succeeded: result)
         touch()
         return result
     }
@@ -562,7 +566,10 @@ public final class PlayerViewModel: ObservableObject {
 
     @discardableResult
     public func skip(by offset: TimeInterval) -> Bool {
+        let origin = controller.currentTime
+        let originTrackID = currentTrack?.id
         let result = controller.skip(by: offset)
+        rememberPositionBeforeJump(trackID: originTrackID, from: origin, succeeded: result)
         touch()
         return result
     }
