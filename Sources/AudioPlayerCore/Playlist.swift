@@ -132,4 +132,22 @@ public struct Playlist: Equatable, Sendable {
         tracks.insert(track, at: insertionIndex)
         return true
     }
+
+    @discardableResult
+    public mutating func placeAtEnd(_ track: AudioTrack) -> Bool {
+        guard currentTrackID != track.id else { return false }
+        if let index = tracks.firstIndex(where: { $0.id == track.id }) {
+            guard index != tracks.count - 1 else { return false }
+            tracks.remove(at: index)
+            tracks.append(track)
+            return true
+        }
+        tracks.append(track)
+        return true
+    }
+
+    public func upcomingTrackIDs() -> [UUID] {
+        guard let index = currentIndex else { return tracks.map(\.id) }
+        return tracks[(index + 1)...].map(\.id)
+    }
 }

@@ -21,6 +21,8 @@ public struct PlaybackQueueView: View {
                         Button("Play") { model.selectQueueTrack(id: track.id) }
                         Button(model.playNextMenuTitle(for: track.id)) { model.playNextFromLibrary(trackID: track.id) }
                             .disabled(!model.canPlayNext(trackID: track.id))
+                        Button(model.playLastMenuTitle(for: track.id)) { model.playLastFromLibrary(trackID: track.id) }
+                            .disabled(!model.canPlayLast(trackID: track.id))
                         Button(model.favoriteToggleTitle(for: track.id)) { model.toggleFavorite(trackID: track.id) }
                         AddToUserPlaylistMenu(model: model, trackID: track.id, nameEditor: $nameEditor)
                         ListeningStatusMenuButtons(model: model, trackID: track.id)
@@ -48,6 +50,25 @@ public struct PlaybackQueueView: View {
                 Text("Queue is empty")
                     .foregroundStyle(.secondary)
             }
+        }
+        .safeAreaInset(edge: .top) {
+            HStack(spacing: 8) {
+                Text(model.upNextSummaryText)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("upNextSummaryText")
+                Spacer()
+                if model.canUndoClearUpNext {
+                    Button(model.undoClearUpNextButtonTitle) { model.undoClearUpNext() }
+                        .accessibilityIdentifier("undoClearUpNextButton")
+                }
+                Button(model.clearUpNextButtonTitle) { model.clearUpNext() }
+                    .disabled(!model.canClearUpNext)
+                    .accessibilityIdentifier("clearUpNextButton")
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(.bar)
         }
         .navigationTitle("Playback Queue")
         .sheet(item: $nameEditor) { target in
