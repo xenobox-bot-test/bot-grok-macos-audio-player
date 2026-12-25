@@ -1,6 +1,7 @@
 import XCTest
 @testable import AudioPlayerCore
 
+@MainActor
 final class ShowSkipIntervalTests: XCTestCase {
     private var directory: URL!
 
