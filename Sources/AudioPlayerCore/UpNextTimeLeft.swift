@@ -5,13 +5,17 @@ public struct UpNextTimeLeft: Equatable, Sendable {
     public let upcomingMediaSeconds: TimeInterval
     public let upcomingTrackCount: Int
     public let rate: Float
+    public let currentTrackListeningSeconds: TimeInterval
+    public let upcomingListeningSeconds: TimeInterval
+    public let usesShowSpeeds: Bool
 
     public init(
         currentTrackDuration: TimeInterval,
         currentTrackPosition: TimeInterval,
         hasCurrentTrack: Bool,
         upcomingDurations: [TimeInterval],
-        rate: Float
+        rate: Float,
+        upcomingRates: [Float]? = nil
     ) {
         if hasCurrentTrack {
             let duration = Self.sanitized(currentTrackDuration)
@@ -20,9 +24,22 @@ public struct UpNextTimeLeft: Equatable, Sendable {
         } else {
             currentTrackRemaining = 0
         }
-        upcomingMediaSeconds = upcomingDurations.reduce(0) { $0 + Self.sanitized($1) }
-        upcomingTrackCount = upcomingDurations.count
-        self.rate = PlaybackRate(rate).value
+        let currentRate = PlaybackRate(rate).value
+        self.rate = currentRate
+        currentTrackListeningSeconds = currentTrackRemaining / Double(currentRate)
+        let durations = upcomingDurations.map(Self.sanitized)
+        upcomingMediaSeconds = durations.reduce(0, +)
+        upcomingTrackCount = durations.count
+        let rates: [Float]
+        if let upcomingRates, upcomingRates.count == durations.count {
+            rates = upcomingRates.map { PlaybackRate($0).value }
+        } else {
+            rates = Array(repeating: currentRate, count: durations.count)
+        }
+        upcomingListeningSeconds = zip(durations, rates).reduce(0) { $0 + $1.0 / Double($1.1) }
+        let currentRates: [Float] = hasCurrentTrack && currentTrackRemaining > 0 ? [currentRate] : []
+        let activeRates = currentRates + zip(durations, rates).filter { $0.0 > 0 }.map { $0.1 }
+        usesShowSpeeds = Set(activeRates).count > 1
     }
 
     public var mediaSeconds: TimeInterval {
@@ -30,11 +47,11 @@ public struct UpNextTimeLeft: Equatable, Sendable {
     }
 
     public var listeningSeconds: TimeInterval {
-        mediaSeconds / Double(rate)
+        currentTrackListeningSeconds + upcomingListeningSeconds
     }
 
     public var adjustsForRate: Bool {
-        rate != 1
+        usesShowSpeeds || abs(listeningSeconds - mediaSeconds) > 0.5
     }
 
     public var hasAnythingToPlay: Bool {
@@ -59,13 +76,19 @@ public struct UpNextTimeLeft: Equatable, Sendable {
         return "\(rest) sec"
     }
 
+    public var speedSuffix: String {
+        if usesShowSpeeds {
+            return " at show speeds"
+        }
+        if rate != 1 {
+            return " at " + Self.rateText(rate)
+        }
+        return ""
+    }
+
     public var summarySuffix: String? {
         guard hasAnythingToPlay else { return nil }
-        var text = Self.durationText(listeningSeconds) + " left"
-        if adjustsForRate {
-            text += " at " + Self.rateText(rate)
-        }
-        return text
+        return Self.durationText(listeningSeconds) + " left" + speedSuffix
     }
 
     public var detailText: String? {
@@ -79,7 +102,8 @@ public struct UpNextTimeLeft: Equatable, Sendable {
             parts.append(Self.durationText(upcomingMediaSeconds) + " in \(upcomingTrackCount) upcoming \(noun)")
         }
         if adjustsForRate {
-            parts.append("about " + Self.durationText(listeningSeconds) + " of listening at " + Self.rateText(rate))
+            let speed = usesShowSpeeds ? " at each show's speed" : " at " + Self.rateText(rate)
+            parts.append("about " + Self.durationText(listeningSeconds) + " of listening" + speed)
         }
         return parts.joined(separator: ", ")
     }

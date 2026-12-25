@@ -13,7 +13,8 @@ extension PlayerViewModel {
             currentTrackPosition: controller.currentTime,
             hasCurrentTrack: currentIsPlayable,
             upcomingDurations: upcoming.map(\.duration),
-            rate: controller.rate.value
+            rate: controller.rate.value,
+            upcomingRates: upcoming.map { playbackRateWhenPlayed($0).value }
         )
     }
 
@@ -24,5 +25,11 @@ extension PlayerViewModel {
 
     public var upNextTimeLeftDetailText: String? {
         upNextTimeLeft.detailText
+    }
+}
+
+extension PlayerViewModel {
+    public func playbackRateWhenPlayed(_ track: AudioTrack) -> PlaybackRate {
+        rememberedSpeed(for: track) ?? defaultPlaybackRate
     }
 }
