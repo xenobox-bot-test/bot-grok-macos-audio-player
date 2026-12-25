@@ -232,6 +232,7 @@ extension PlayerViewModel {
         selectedSavedLibrarySearchID = nil
         isAudioClipLibrarySelected = false
         isHiddenTracksSelected = false
+        isListenLaterSelected = false
         touch()
         return true
     }

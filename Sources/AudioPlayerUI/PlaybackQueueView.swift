@@ -42,6 +42,7 @@ public struct PlaybackQueueView: View {
                                 .disabled(!model.canClearTrackRating(for: track.id))
                         }
                         TrackTagsMenu(model: model, trackID: track.id)
+                        ListenLaterMenuButtons(model: model, trackID: track.id)
                         AddToUserPlaylistMenu(model: model, trackID: track.id, nameEditor: $nameEditor)
                         ListeningStatusMenuButtons(model: model, trackID: track.id)
                         if model.isFailedTrack(track.id) {

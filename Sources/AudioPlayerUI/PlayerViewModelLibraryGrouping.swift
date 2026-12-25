@@ -3,7 +3,7 @@ import AudioPlayerCore
 
 extension PlayerViewModel {
     public var isLibraryGroupingAvailable: Bool {
-        guard selectedPlaylistID == nil else { return false }
+        guard selectedPlaylistID == nil, !isListenLaterSelected else { return false }
         return selectedSection != .queue
     }
 

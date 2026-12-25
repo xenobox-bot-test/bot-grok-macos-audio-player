@@ -57,6 +57,7 @@ extension PlayerViewModel {
         podcastFeedSelection = nil
         selectedSavedLibrarySearchID = nil
         isAudioClipLibrarySelected = false
+        isListenLaterSelected = false
         touch()
         return true
     }

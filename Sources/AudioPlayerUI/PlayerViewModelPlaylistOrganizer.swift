@@ -30,6 +30,7 @@ extension PlayerViewModel {
         selectedSavedLibrarySearchID = nil
         isAudioClipLibrarySelected = false
         isHiddenTracksSelected = false
+        isListenLaterSelected = false
         playlistTransferStatusText = UserPlaylistOrganizer.duplicateStatusText(
             sourceName: playlist.name,
             copyName: copy.name,
@@ -81,6 +82,7 @@ extension PlayerViewModel {
             selectedSavedLibrarySearchID = nil
             isAudioClipLibrarySelected = false
             isHiddenTracksSelected = false
+            isListenLaterSelected = false
         }
         playlistTransferStatusText = UserPlaylistOrganizer.mergeStatusText(
             sourceName: source.name,

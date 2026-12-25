@@ -110,6 +110,7 @@ extension PlayerViewModel {
         podcastFeedSelection = nil
         isAudioClipLibrarySelected = false
         isHiddenTracksSelected = false
+        isListenLaterSelected = false
         touch()
         return search.id
     }
@@ -138,6 +139,7 @@ extension PlayerViewModel {
         selectedSavedLibrarySearchID = id
         isAudioClipLibrarySelected = false
         isHiddenTracksSelected = false
+        isListenLaterSelected = false
         savedLibrarySearchErrorText = nil
         touch()
         return true
@@ -165,6 +167,7 @@ extension PlayerViewModel {
         podcastFeedSelection = nil
         isAudioClipLibrarySelected = false
         isHiddenTracksSelected = false
+        isListenLaterSelected = false
         savedLibrarySearchErrorText = nil
         savedLibrarySearchStatusText = "Updated \(savedLibrarySearches[index].name) with the current search"
         touch()
