@@ -171,7 +171,10 @@ public enum PlaylistM3U {
     }
 
     public static func fallbackPlaylistName(for fileURL: URL) -> String {
-        UserPlaylist.normalizedName(fileURL.deletingPathExtension().lastPathComponent) ?? "Imported Playlist"
+        let fileName = fileURL.lastPathComponent
+        let isExtensionOnly = fileName.hasPrefix(".") && !fileName.dropFirst().contains(".")
+        let stem = isExtensionOnly ? "" : fileURL.deletingPathExtension().lastPathComponent
+        return UserPlaylist.normalizedName(stem) ?? "Imported Playlist"
     }
 
     public static func availableName(preferred: String, existing: [UserPlaylist]) -> String {
