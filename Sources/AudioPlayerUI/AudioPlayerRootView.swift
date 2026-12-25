@@ -62,6 +62,9 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isShowVolumeListPresented) {
             ShowVolumesView(model: model) { model.isShowVolumeListPresented = false }
         }
+        .sheet(isPresented: $model.isDuplicateTracksPresented) {
+            DuplicateTracksView(model: model) { model.isDuplicateTracksPresented = false }
+        }
         .toolbar {
             ToolbarItemGroup {
                 Button { onRequestImportFolder?() } label: { Label("Import Folder", systemImage: "folder.badge.plus") }
@@ -74,6 +77,9 @@ public struct AudioPlayerRootView: View {
                     Task { await model.refreshLibrary() }
                 } label: { Label("Refresh Library", systemImage: "arrow.clockwise") }
                 Button { isShowingListeningStatistics = true } label: { Label("Statistics", systemImage: "chart.bar.xaxis") }
+                Button { model.isDuplicateTracksPresented = true } label: { Label(model.duplicateTracksButtonTitle, systemImage: "doc.on.doc") }
+                    .help("Find duplicate tracks")
+                    .accessibilityIdentifier("duplicateTracksButton")
                 Button { model.presentEpisodeNoteEditorForCurrentTrack() } label: { Label("Note", systemImage: "note.text") }
                     .disabled(!model.canOpenEpisodeNoteForCurrentTrack)
                     .help("Episode Note")

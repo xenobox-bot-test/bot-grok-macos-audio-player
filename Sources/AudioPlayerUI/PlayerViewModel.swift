@@ -71,6 +71,12 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var showVolumeErrorText: String?
     @Published public var showVolumeSearchText = ""
     @Published public var isShowVolumeListPresented = false
+    @Published public internal(set) var ignoredDuplicateGroupIDs: [String] = []
+    @Published public var isDuplicateTracksPresented = false
+    @Published public var duplicateTrackSearchText = ""
+    @Published public var showsIgnoredDuplicateGroups = false
+    @Published public internal(set) var duplicateTrackErrorText: String?
+    @Published public internal(set) var duplicateTrackStatusText: String?
     var volumeAppliedForTrackID: UUID?
     var hasAppliedVolumeForCurrentTrack = false
     @Published public private(set) var defaultPlaybackRate = PlaybackRate.normal
@@ -243,6 +249,7 @@ public final class PlayerViewModel: ObservableObject {
             self.listeningProfiles = ListeningProfileLog.normalized(libraryStore.loadListeningProfiles())
             self.timeBudgetPresets = TimeBudgetPresetLog.normalized(libraryStore.loadTimeBudgetPresets())
             self.showPlaybackVolumes = ShowPlaybackVolumeLog.normalized(libraryStore.loadShowPlaybackVolumes())
+            self.ignoredDuplicateGroupIDs = DuplicateTrackLog.normalizedIgnored(libraryStore.loadIgnoredDuplicateGroupIDs())
         }
         if let storedPins = libraryStore?.loadPinnedTrackIDs() {
             self.pinnedTrackIDs = PinnedTrackIDs.deduplicated(storedPins)
@@ -676,6 +683,7 @@ public final class PlayerViewModel: ObservableObject {
         showSilenceSettings = ShowSilenceSkippingLog.normalized(libraryStore.loadShowSilenceSettings())
         showSkipIntervals = ShowSkipIntervalLog.normalized(libraryStore.loadShowSkipIntervals())
         showPlaybackVolumes = ShowPlaybackVolumeLog.normalized(libraryStore.loadShowPlaybackVolumes())
+        ignoredDuplicateGroupIDs = DuplicateTrackLog.normalizedIgnored(libraryStore.loadIgnoredDuplicateGroupIDs())
         userPlaylists = UserPlaylistCollection.normalized(libraryStore.loadUserPlaylists())
         episodeNotes = EpisodeNoteLog.normalized(libraryStore.loadEpisodeNotes())
         userChapters = UserChapterLog.normalized(libraryStore.loadUserChapters())

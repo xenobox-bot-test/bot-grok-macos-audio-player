@@ -63,6 +63,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
     public var listeningProfiles: [ListeningProfile]
     public var timeBudgetPresets: [TimeBudgetPreset]
     public var showPlaybackVolumes: [ShowPlaybackVolume]
+    public var ignoredDuplicateGroupIDs: [String]
 
     public init(
         tracks: [AudioTrack],
@@ -94,7 +95,8 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         episodeLinks: [EpisodeLink] = [],
         listeningProfiles: [ListeningProfile] = [],
         timeBudgetPresets: [TimeBudgetPreset] = [],
-        showPlaybackVolumes: [ShowPlaybackVolume] = []
+        showPlaybackVolumes: [ShowPlaybackVolume] = [],
+        ignoredDuplicateGroupIDs: [String] = []
     ) {
         self.version = version
         self.tracks = tracks.map(StoredTrack.init)
@@ -126,6 +128,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         self.listeningProfiles = ListeningProfileLog.normalized(listeningProfiles)
         self.timeBudgetPresets = TimeBudgetPresetLog.normalized(timeBudgetPresets)
         self.showPlaybackVolumes = ShowPlaybackVolumeLog.normalized(showPlaybackVolumes)
+        self.ignoredDuplicateGroupIDs = DuplicateTrackLog.normalizedIgnored(ignoredDuplicateGroupIDs)
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -159,6 +162,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         case listeningProfiles
         case timeBudgetPresets
         case showPlaybackVolumes
+        case ignoredDuplicateGroupIDs
     }
 
     public init(from decoder: Decoder) throws {
@@ -193,6 +197,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
             listeningProfiles = []
             timeBudgetPresets = []
             showPlaybackVolumes = []
+            ignoredDuplicateGroupIDs = []
             return
         }
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -226,6 +231,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         listeningProfiles = LibrarySnapshot.decodeListeningProfiles(from: decoder)
         timeBudgetPresets = LibrarySnapshot.decodeTimeBudgetPresets(from: decoder)
         showPlaybackVolumes = LibrarySnapshot.decodeShowPlaybackVolumes(from: decoder)
+        ignoredDuplicateGroupIDs = LibrarySnapshot.decodeIgnoredDuplicateGroupIDs(from: decoder)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -260,6 +266,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         try container.encode(listeningProfiles, forKey: .listeningProfiles)
         try container.encode(timeBudgetPresets, forKey: .timeBudgetPresets)
         try container.encode(showPlaybackVolumes, forKey: .showPlaybackVolumes)
+        try container.encode(ignoredDuplicateGroupIDs, forKey: .ignoredDuplicateGroupIDs)
     }
 
     static func decodeTrackTags(from decoder: Decoder) -> [TrackTagAssignment] {
@@ -446,6 +453,8 @@ public extension LibraryStore {
     func saveTimeBudgetPresets(_ presets: [TimeBudgetPreset]) {}
     func loadShowPlaybackVolumes() -> [ShowPlaybackVolume] { [] }
     func saveShowPlaybackVolumes(_ values: [ShowPlaybackVolume]) {}
+    func loadIgnoredDuplicateGroupIDs() -> [String] { [] }
+    func saveIgnoredDuplicateGroupIDs(_ values: [String]) {}
     var corruptionBackupURL: URL? { nil }
 }
 
@@ -480,6 +489,7 @@ public final class InMemoryLibraryStore: LibraryStore {
     private var listeningProfiles: [ListeningProfile]
     private var timeBudgetPresets: [TimeBudgetPreset]
     private var showPlaybackVolumes: [ShowPlaybackVolume]
+    private var ignoredDuplicateGroupIDs: [String]
     public private(set) var saveCount = 0
 
     public init(
@@ -511,7 +521,8 @@ public final class InMemoryLibraryStore: LibraryStore {
         episodeLinks: [EpisodeLink] = [],
         listeningProfiles: [ListeningProfile] = [],
         timeBudgetPresets: [TimeBudgetPreset] = [],
-        showPlaybackVolumes: [ShowPlaybackVolume] = []
+        showPlaybackVolumes: [ShowPlaybackVolume] = [],
+        ignoredDuplicateGroupIDs: [String] = []
     ) {
         self.tracks = tracks
         self.sourceFolders = LibrarySourceFolders.deduplicated(sourceFolders)
@@ -542,6 +553,7 @@ public final class InMemoryLibraryStore: LibraryStore {
         self.listeningProfiles = ListeningProfileLog.normalized(listeningProfiles)
         self.timeBudgetPresets = TimeBudgetPresetLog.normalized(timeBudgetPresets)
         self.showPlaybackVolumes = ShowPlaybackVolumeLog.normalized(showPlaybackVolumes)
+        self.ignoredDuplicateGroupIDs = DuplicateTrackLog.normalizedIgnored(ignoredDuplicateGroupIDs)
     }
 
     public func loadLibrary() -> [AudioTrack] {
@@ -1234,6 +1246,30 @@ extension FileLibraryStore {
     public func saveShowPlaybackVolumes(_ values: [ShowPlaybackVolume]) {
         var snapshot = existingSnapshotForSaving()
         snapshot.showPlaybackVolumes = ShowPlaybackVolumeLog.normalized(values)
+        writeSnapshot(snapshot)
+    }
+}
+
+extension InMemoryLibraryStore {
+    public func loadIgnoredDuplicateGroupIDs() -> [String] {
+        ignoredDuplicateGroupIDs
+    }
+
+    public func saveIgnoredDuplicateGroupIDs(_ values: [String]) {
+        ignoredDuplicateGroupIDs = DuplicateTrackLog.normalizedIgnored(values)
+        saveCount += 1
+    }
+}
+
+extension FileLibraryStore {
+    public func loadIgnoredDuplicateGroupIDs() -> [String] {
+        guard case .decoded(let snapshot) = readSnapshot() else { return [] }
+        return snapshot.ignoredDuplicateGroupIDs
+    }
+
+    public func saveIgnoredDuplicateGroupIDs(_ values: [String]) {
+        var snapshot = existingSnapshotForSaving()
+        snapshot.ignoredDuplicateGroupIDs = DuplicateTrackLog.normalizedIgnored(values)
         writeSnapshot(snapshot)
     }
 }
