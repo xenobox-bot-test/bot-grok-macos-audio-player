@@ -214,3 +214,79 @@ final class PlayNextControllerTests: XCTestCase {
         XCTAssertFalse(controller.isNextInPlaybackOrder(UUID()))
     }
 }
+
+@MainActor
+final class PlayNextBeforePlaybackStartsShuffleTests: XCTestCase {
+    private var engine: MockAudioEngine!
+    private var tracks: [AudioTrack] = []
+
+    override func setUp() async throws {
+        engine = MockAudioEngine()
+        tracks = ["a", "b", "c", "d"].map { AudioTrack(url: URL(fileURLWithPath: "/lib/\($0).mp3"), duration: 100) }
+    }
+
+    private func makeController(queue: [AudioTrack], current: AudioTrack? = nil) -> PlaybackController {
+        PlaybackController(playlist: Playlist(tracks: queue, currentTrackID: current?.id), engine: engine)
+    }
+
+    func testNextWhileShuffledBeforePlaybackStartsPlaysFirstShuffledTrack() {
+        for _ in 0..<20 {
+            let controller = makeController(queue: tracks)
+            controller.setShuffleEnabled(true)
+            let first = controller.shuffleOrder.order[0]
+            XCTAssertNil(controller.currentTrack)
+            XCTAssertNotEqual(controller.next(), .reachedBoundary)
+            XCTAssertEqual(controller.currentTrack?.id, first)
+        }
+    }
+
+    func testPlayNextWhileShuffledBeforePlaybackStartsMakesChosenTrackPlayOnNext() {
+        for _ in 0..<20 {
+            let controller = makeController(queue: tracks)
+            controller.setShuffleEnabled(true)
+            let target = tracks.first { !controller.isNextInPlaybackOrder($0.id) }!
+            XCTAssertTrue(controller.playNext(target))
+            XCTAssertTrue(controller.isNextInPlaybackOrder(target.id))
+            XCTAssertNotEqual(controller.next(), .reachedBoundary)
+            XCTAssertEqual(controller.currentTrack?.id, target.id)
+        }
+    }
+
+    func testPlayNextOfLibraryTrackWhileShuffledBeforePlaybackStartsPlaysItOnNext() {
+        let controller = makeController(queue: tracks)
+        controller.setShuffleEnabled(true)
+        let extra = AudioTrack(url: URL(fileURLWithPath: "/lib/extra.mp3"), duration: 100)
+        XCTAssertTrue(controller.playNext(extra))
+        XCTAssertEqual(controller.queue.first?.id, extra.id)
+        XCTAssertNotEqual(controller.next(), .reachedBoundary)
+        XCTAssertEqual(controller.currentTrack?.id, extra.id)
+    }
+
+    func testShuffledNextAfterStartingBeforePlaybackVisitsEveryTrackOnce() {
+        let controller = makeController(queue: tracks)
+        controller.setShuffleEnabled(true)
+        var visited: [UUID] = []
+        for _ in 0..<tracks.count {
+            guard case .moved(let track) = controller.next() else { break }
+            visited.append(track.id)
+        }
+        XCTAssertEqual(visited, controller.shuffleOrder.order)
+        XCTAssertEqual(Set(visited).count, tracks.count)
+        XCTAssertEqual(controller.next(), .reachedBoundary)
+    }
+
+    func testPlayNextBeforePlaybackStartsWithoutShuffleStillPlaysChosenTrackOnNext() {
+        let controller = makeController(queue: tracks)
+        XCTAssertTrue(controller.playNext(tracks[2]))
+        XCTAssertNotEqual(controller.next(), .reachedBoundary)
+        XCTAssertEqual(controller.currentTrack?.id, tracks[2].id)
+    }
+
+    func testShuffledNextWithCurrentTrackStillAdvancesToFollowingShuffledTrack() {
+        let controller = makeController(queue: tracks, current: tracks[0])
+        controller.setShuffleEnabled(true)
+        let second = controller.shuffleOrder.order[1]
+        XCTAssertNotEqual(controller.next(), .reachedBoundary)
+        XCTAssertEqual(controller.currentTrack?.id, second)
+    }
+}
