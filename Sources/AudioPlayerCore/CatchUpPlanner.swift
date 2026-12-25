@@ -682,8 +682,12 @@ public enum CatchUpPlanner {
 }
 
 extension LibrarySnapshot {
+    private enum CatchUpPlannerCodingKeys: String, CodingKey {
+        case catchUpPlannerPreferences
+    }
+
     static func decodeCatchUpPlannerPreferences(from decoder: Decoder) -> CatchUpPlannerPreferences {
-        guard let container = try? decoder.container(keyedBy: CodingKeys.self),
+        guard let container = try? decoder.container(keyedBy: CatchUpPlannerCodingKeys.self),
               let value = try? container.decodeIfPresent(CatchUpPlannerPreferences.self, forKey: .catchUpPlannerPreferences) else {
             return .standard
         }
