@@ -82,6 +82,14 @@ struct TranscriptHeader: View {
                 .help("Copy transcript lines with timestamps")
                 .accessibilityLabel("Copy transcript")
                 .accessibilityIdentifier("transcriptCopyMenu")
+                Button { model.toggleTranscriptChapterHeaders() } label: {
+                    Image(systemName: model.showsTranscriptChapterHeaders ? "list.bullet.indent" : "list.bullet")
+                }
+                .buttonStyle(.borderless)
+                .disabled(!model.canToggleTranscriptChapterHeaders)
+                .help(model.transcriptChapterHeadersButtonTitle)
+                .accessibilityLabel(model.transcriptChapterHeadersButtonTitle)
+                .accessibilityIdentifier("transcriptChapterHeadersButton")
                 Button { model.toggleBookmarkedTranscriptLinesOnly() } label: {
                     Image(systemName: model.showsBookmarkedTranscriptLinesOnly ? "bookmark.circle.fill" : "bookmark.circle")
                 }
@@ -173,6 +181,15 @@ struct TranscriptCueList: View {
                     }
                 }
                 ForEach(model.visibleTranscriptCues) { cue in
+                    ForEach(model.transcriptChapterHeaders(before: cue)) { header in
+                        TranscriptChapterHeaderRow(
+                            header: header,
+                            isCurrent: model.isCurrentTranscriptChapterHeader(header),
+                            help: model.transcriptChapterHeaderHelp(header)
+                        ) {
+                            model.seek(toTranscriptChapterHeader: header)
+                        }
+                    }
                     TranscriptCueRow(
                         cue: cue,
                         isActive: cue.id == model.activeTranscriptCue?.id,
@@ -189,6 +206,15 @@ struct TranscriptCueList: View {
                         Button(model.transcriptCueBookmarkActionTitle(for: cue)) { model.toggleBookmark(forTranscriptCue: cue) }
                     }
                     .id(cue.id)
+                }
+                ForEach(model.trailingTranscriptChapterHeaders) { header in
+                    TranscriptChapterHeaderRow(
+                        header: header,
+                        isCurrent: model.isCurrentTranscriptChapterHeader(header),
+                        help: model.transcriptChapterHeaderHelp(header)
+                    ) {
+                        model.seek(toTranscriptChapterHeader: header)
+                    }
                 }
             }
             .onChange(of: model.focusedTranscriptMatchCueID) { focused in
@@ -258,6 +284,40 @@ struct TranscriptCueRow: View {
             attributed[lower..<upper].backgroundColor = Color.yellow.opacity(0.45)
         }
         return attributed
+    }
+}
+
+struct TranscriptChapterHeaderRow: View {
+    let header: TranscriptChapterHeader
+    let isCurrent: Bool
+    let help: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: "bookmark.square")
+                    .font(.caption)
+                    .foregroundStyle(isCurrent ? Color.accentColor : Color.secondary)
+                Text(header.title)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(isCurrent ? Color.accentColor : Color.primary)
+                    .lineLimit(1)
+                Text(TimeFormatting.clock(header.startTime))
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                Rectangle()
+                    .fill(Color.secondary.opacity(0.25))
+                    .frame(height: 1)
+            }
+            .padding(.top, 6)
+            .padding(.bottom, 2)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(help)
+        .accessibilityLabel("Chapter \(header.title)")
+        .accessibilityIdentifier("transcriptChapterHeader-\(header.chapterID.uuidString)")
     }
 }
 
