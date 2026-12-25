@@ -29,6 +29,9 @@ public struct AudioPlayerRootView: View {
             HSplitView {
                 PlaybackQueueView(model: model)
                 ChaptersAndBookmarksView(model: model)
+                if model.isTranscriptPanelPresented {
+                    TranscriptView(model: model)
+                }
             }
         }
         .safeAreaInset(edge: .top) {
@@ -72,6 +75,9 @@ public struct AudioPlayerRootView: View {
                     .disabled(!model.canOpenEpisodeNoteForCurrentTrack)
                     .help("Episode Note")
                     .accessibilityIdentifier("episodeNoteButton")
+                Button { model.toggleTranscriptPanel() } label: { Label("Transcript", systemImage: "text.quote") }
+                    .help(model.isTranscriptPanelPresented ? "Hide Transcript" : "Show Transcript")
+                    .accessibilityIdentifier("transcriptToggleButton")
                 Button { model.isShortcutListPresented = true } label: { Label("Shortcuts", systemImage: "keyboard") }
                     .help("Keyboard Shortcuts")
                     .accessibilityIdentifier("keyboardShortcutsButton")
@@ -132,6 +138,7 @@ public struct PlayerControlBar: View {
                 PlaybackErrorBanner(model: model, message: message)
             }
             SegmentLoopRangeIndicator(model: model)
+            LiveTranscriptCaption(model: model)
             HStack {
                 Text(TimeFormatting.clock(model.currentTime))
                 Slider(
