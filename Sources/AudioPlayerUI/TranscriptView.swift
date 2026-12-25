@@ -57,6 +57,31 @@ struct TranscriptHeader: View {
                     .disabled(!model.canJumpToNextTranscriptCue)
                     .help("Next transcript line")
                     .accessibilityIdentifier("nextTranscriptCueButton")
+                Menu {
+                    Button(model.copyVisibleTranscriptLinesTitle) { model.copyVisibleTranscriptLines() }
+                        .disabled(!model.canCopyVisibleTranscriptLines)
+                    Button(model.copyVisibleTranscriptLinesTitle + " as Markdown") { model.copyVisibleTranscriptLines(style: .markdown) }
+                        .disabled(!model.canCopyVisibleTranscriptLines)
+                    if model.isTranscriptSearchActive {
+                        Button("Copy Full Transcript") { model.copyTranscript() }
+                            .disabled(!model.canCopyTranscript)
+                        Button("Copy Full Transcript as Markdown") { model.copyTranscript(style: .markdown) }
+                            .disabled(!model.canCopyTranscript)
+                    }
+                    Divider()
+                    Button("Copy Current Line") { model.copyCurrentTranscriptLine() }
+                        .disabled(!model.canCopyCurrentTranscriptLine)
+                    Button("Copy Current Line as Markdown") { model.copyCurrentTranscriptLine(style: .markdown) }
+                        .disabled(!model.canCopyCurrentTranscriptLine)
+                } label: {
+                    Image(systemName: "doc.on.doc")
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .disabled(!model.canCopyTranscript)
+                .help("Copy transcript lines with timestamps")
+                .accessibilityLabel("Copy transcript")
+                .accessibilityIdentifier("transcriptCopyMenu")
                 Button { model.reloadTranscriptForCurrentTrack() } label: { Image(systemName: "arrow.clockwise") }
                     .buttonStyle(.borderless)
                     .disabled(model.currentTrack == nil)
@@ -103,6 +128,12 @@ struct TranscriptHeader: View {
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("transcriptSearchSummaryText")
             }
+            if let status = model.transcriptCopyStatus {
+                Text(status)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("transcriptCopyStatus")
+            }
         }
         .padding(10)
     }
@@ -127,6 +158,10 @@ struct TranscriptCueList: View {
                         matchRanges: model.transcriptMatchRanges(in: cue)
                     ) {
                         model.seek(toTranscriptCue: cue)
+                    }
+                    .contextMenu {
+                        Button("Copy Line with Time") { model.copyTranscriptLine(cue) }
+                        Button("Copy Line as Markdown Quote") { model.copyTranscriptLine(cue, style: .markdown) }
                     }
                     .id(cue.id)
                 }
@@ -217,6 +252,10 @@ public struct LiveTranscriptCaption: View {
             .buttonStyle(.plain)
             .help("Show transcript")
             .accessibilityIdentifier("liveTranscriptCaption")
+            .contextMenu {
+                Button("Copy Current Line with Time") { model.copyCurrentTranscriptLine() }
+                Button("Copy Current Line as Markdown Quote") { model.copyCurrentTranscriptLine(style: .markdown) }
+            }
         }
     }
 }

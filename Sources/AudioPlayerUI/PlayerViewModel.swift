@@ -29,6 +29,7 @@ public final class PlayerViewModel: ObservableObject {
     @Published public var isTranscriptPanelPresented = false
     @Published public var transcriptSearchText = ""
     @Published public internal(set) var transcriptMatchCursor: Int?
+    @Published public internal(set) var transcriptCopyStatus: String?
     var seekReturnHistory = SeekReturnHistory()
     var seekReturnStopCount = 0
     @Published public private(set) var bookmarkStore: BookmarkStore
