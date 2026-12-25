@@ -71,6 +71,7 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var episodeNotes: [EpisodeNote] = []
     @Published public var showsOnlyTracksWithNotes = false
     @Published public internal(set) var libraryDurationFilter: LibraryDurationFilter = .anyLength
+    @Published public internal(set) var trackTimeDisplayMode: TrackTimeDisplayMode = .default
     @Published public var episodeNoteEditorTrackID: UUID?
     @Published public var episodeNoteDraft = ""
     @Published public internal(set) var episodeNoteCopyStatus: String?
@@ -163,6 +164,7 @@ public final class PlayerViewModel: ObservableObject {
             librarySortOrder = LibrarySortOrder.stored(storedPreferences.librarySortOrder)
             groupsLibraryByShow = storedPreferences.groupsLibraryByShow
             libraryDurationFilter = LibraryDurationFilter.stored(storedPreferences.libraryDurationFilter)
+            trackTimeDisplayMode = TrackTimeDisplayMode.stored(storedPreferences.trackTimeDisplayMode)
         } else {
             defaultPlaybackRate = controller.rate
         }
@@ -1298,7 +1300,8 @@ public final class PlayerViewModel: ObservableObject {
             libraryDurationFilter: libraryDurationFilter.rawValue,
             sleepFadeOutEnabled: controller.isSleepFadeOutEnabled,
             crossfadeEnabled: controller.crossfade.isEnabled,
-            crossfadeSeconds: controller.crossfade.length.rawValue
+            crossfadeSeconds: controller.crossfade.length.rawValue,
+            trackTimeDisplayMode: trackTimeDisplayMode.rawValue
         )
     }
 
