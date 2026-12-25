@@ -232,6 +232,25 @@ public struct PlayerControlBar: View {
                 .frame(width: 44)
                 .help("Skip intervals")
                 .accessibilityIdentifier("skipIntervalMenu")
+                Menu {
+                    ForEach(model.resumeRewindPresets, id: \.self) { seconds in
+                        Button {
+                            model.setResumeRewind(seconds: seconds)
+                        } label: {
+                            if seconds == model.resumeRewindSeconds {
+                                Label(model.resumeRewindLabel(seconds), systemImage: "checkmark")
+                            } else {
+                                Text(model.resumeRewindLabel(seconds))
+                            }
+                        }
+                    }
+                } label: {
+                    Image(systemName: "gobackward.circle")
+                        .foregroundStyle(model.isResumeRewindEnabled ? Color.accentColor : Color.secondary)
+                }
+                .frame(width: 44)
+                .help(model.resumeRewindHelp)
+                .accessibilityIdentifier("resumeRewindMenu")
                 Button { model.addBookmarkAtCurrentTime() } label: { Image(systemName: "bookmark") }
                     .disabled(model.currentTrack == nil)
                 Button { model.toggleCurrentTrackFavorite() } label: {

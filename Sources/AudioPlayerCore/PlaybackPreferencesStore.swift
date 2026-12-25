@@ -15,6 +15,7 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
     public var isMuted: Bool
     public var repeatMode: RepeatMode
     public var shuffleEnabled: Bool
+    public var resumeRewindSeconds: Int
 
     public init(
         rate: Float = 1.0,
@@ -28,7 +29,8 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         volume: Float = PlaybackVolume.default,
         isMuted: Bool = false,
         repeatMode: RepeatMode = .off,
-        shuffleEnabled: Bool = false
+        shuffleEnabled: Bool = false,
+        resumeRewindSeconds: Int = ResumeRewind.off
     ) {
         self.rate = PlaybackRate(rate).value
         self.silenceSkippingEnabled = silenceSkippingEnabled
@@ -42,6 +44,7 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         self.isMuted = isMuted
         self.repeatMode = repeatMode
         self.shuffleEnabled = shuffleEnabled
+        self.resumeRewindSeconds = ResumeRewind.normalized(resumeRewindSeconds)
     }
 
     public static func normalizedConsecutiveFailureLimit(_ limit: Int) -> Int {
@@ -66,6 +69,7 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         case isMuted
         case repeatMode
         case shuffleEnabled
+        case resumeRewindSeconds
     }
 
     public init(from decoder: Decoder) throws {
@@ -82,6 +86,7 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         let isMuted = (try? container.decodeIfPresent(Bool.self, forKey: .isMuted)) ?? false
         let repeatMode = (try? container.decodeIfPresent(RepeatMode.self, forKey: .repeatMode)) ?? .off
         let shuffleEnabled = (try? container.decodeIfPresent(Bool.self, forKey: .shuffleEnabled)) ?? false
+        let resumeRewindSeconds = (try? container.decodeIfPresent(Int.self, forKey: .resumeRewindSeconds)) ?? ResumeRewind.off
         self.init(
             rate: rate,
             silenceSkippingEnabled: silenceSkippingEnabled,
@@ -94,7 +99,8 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
             volume: volume,
             isMuted: isMuted,
             repeatMode: repeatMode,
-            shuffleEnabled: shuffleEnabled
+            shuffleEnabled: shuffleEnabled,
+            resumeRewindSeconds: resumeRewindSeconds
         )
     }
 
@@ -112,6 +118,7 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         try container.encode(isMuted, forKey: .isMuted)
         try container.encode(repeatMode, forKey: .repeatMode)
         try container.encode(shuffleEnabled, forKey: .shuffleEnabled)
+        try container.encode(resumeRewindSeconds, forKey: .resumeRewindSeconds)
     }
 }
 

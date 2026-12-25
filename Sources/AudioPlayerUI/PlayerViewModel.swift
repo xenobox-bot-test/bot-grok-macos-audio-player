@@ -92,6 +92,7 @@ public final class PlayerViewModel: ObservableObject {
             controller.setMuted(storedPreferences.isMuted)
             controller.setRepeatMode(storedPreferences.repeatMode)
             controller.setShuffleEnabled(storedPreferences.shuffleEnabled)
+            controller.setResumeRewind(seconds: storedPreferences.resumeRewindSeconds)
         } else {
             defaultPlaybackRate = controller.rate
         }
@@ -1104,8 +1105,38 @@ public final class PlayerViewModel: ObservableObject {
             volume: controller.volume,
             isMuted: controller.isMuted,
             repeatMode: controller.repeatMode,
-            shuffleEnabled: controller.isShuffleEnabled
+            shuffleEnabled: controller.isShuffleEnabled,
+            resumeRewindSeconds: controller.resumeRewindSeconds
         )
+    }
+
+    public var resumeRewindSeconds: Int { controller.resumeRewindSeconds }
+
+    public var resumeRewindPresets: [Int] { ResumeRewind.presets }
+
+    public var isResumeRewindEnabled: Bool { controller.resumeRewindSeconds > ResumeRewind.off }
+
+    public func resumeRewindLabel(_ seconds: Int) -> String {
+        ResumeRewind.label(for: seconds)
+    }
+
+    public var resumeRewindMenuTitle: String {
+        isResumeRewindEnabled ? "Resume rewind \(ResumeRewind.label(for: controller.resumeRewindSeconds))" : "Resume rewind off"
+    }
+
+    public var resumeRewindHelp: String {
+        guard isResumeRewindEnabled else { return "Resume rewind is off" }
+        return "Steps back \(controller.resumeRewindSeconds) seconds when playback resumes after a pause"
+    }
+
+    @discardableResult
+    public func setResumeRewind(seconds: Int) -> Bool {
+        let normalized = ResumeRewind.normalized(seconds)
+        guard normalized != controller.resumeRewindSeconds else { return false }
+        controller.setResumeRewind(seconds: normalized)
+        persistPlaybackPreferences()
+        touch()
+        return true
     }
 
     public func persistPlaybackPreferences() {
