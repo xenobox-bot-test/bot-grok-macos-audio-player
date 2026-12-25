@@ -1,6 +1,7 @@
 import XCTest
 @testable import AudioPlayerCore
 
+@MainActor
 final class AllBookmarksTests: XCTestCase {
     private let daily = AudioTrack(url: URL(fileURLWithPath: "/lib/daily.mp3"), title: "Daily 2", album: "Daily News", duration: 600, kind: .podcast)
     private let tech = AudioTrack(url: URL(fileURLWithPath: "/lib/tech.mp3"), title: "Alpha Tech", album: "Tech Talk", duration: 900, kind: .podcast)

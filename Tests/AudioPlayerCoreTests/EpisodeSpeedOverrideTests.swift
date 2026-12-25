@@ -1,6 +1,7 @@
 import XCTest
 @testable import AudioPlayerCore
 
+@MainActor
 final class EpisodeSpeedOverrideTests: XCTestCase {
     private let first = UUID()
     private let second = UUID()
