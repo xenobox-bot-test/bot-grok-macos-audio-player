@@ -382,6 +382,12 @@ public struct PlayerControlBar: View {
                     }
                     Button("Cancel timer") { model.cancelSleepTimer() }
                         .disabled(!model.sleepTimer.isActive)
+                    Divider()
+                    Toggle("Fade out before stopping", isOn: Binding(
+                        get: { model.isSleepFadeOutEnabled },
+                        set: { model.setSleepFadeOut(enabled: $0) }
+                    ))
+                    .accessibilityIdentifier("sleepFadeOutToggle")
                 } label: {
                     Image(systemName: model.sleepTimer.isActive ? "moon.fill" : "moon")
                 }
@@ -390,6 +396,12 @@ public struct PlayerControlBar: View {
                     Text(remaining)
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary)
+                }
+                if model.isSleepFadingOut {
+                    Text("Fading out \(model.sleepFadeOutPercentText)")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("sleepFadeOutStatus")
                 }
             }
             .buttonStyle(.borderless)

@@ -35,6 +35,8 @@ public final class PlaybackController {
     public private(set) var isSilenceSkippingEnabled = false
     public private(set) var silenceRanges: [SilenceRange] = []
     public private(set) var sleepTimer = SleepTimer()
+    public private(set) var isSleepFadeOutEnabled = false
+    public private(set) var sleepFadeGain: Float = 1
     public var analyzesSilenceOnLoad = true
     public var silenceSettings = SilenceDetectionSettings()
     public var errorRecoveryPolicy = ErrorRecoveryPolicy.automatic
@@ -139,23 +141,54 @@ public final class PlaybackController {
 
     public func startSleepTimer(duration: TimeInterval) {
         sleepTimer.start(duration: duration)
+        updateSleepFade()
     }
 
     public func startSleepTimer(minutes: Double) {
         sleepTimer.start(minutes: minutes)
+        updateSleepFade()
     }
 
     public func startSleepTimerAtEndOfTrack() {
         sleepTimer.startAtEndOfTrack()
+        updateSleepFade()
     }
 
     @discardableResult
     public func extendSleepTimer(by seconds: TimeInterval) -> Bool {
-        sleepTimer.extend(by: seconds)
+        let extended = sleepTimer.extend(by: seconds)
+        updateSleepFade()
+        return extended
     }
 
     public func cancelSleepTimer() {
         sleepTimer.cancel()
+        updateSleepFade()
+    }
+
+    public func setSleepFadeOut(enabled: Bool) {
+        isSleepFadeOutEnabled = enabled
+        updateSleepFade()
+    }
+
+    public var isSleepFadingOut: Bool {
+        sleepFadeGain < 1
+    }
+
+    public var sleepFadeRemainingTime: TimeInterval {
+        guard sleepTimer.isActive else { return .infinity }
+        if sleepTimer.mode == .countdown {
+            return sleepTimer.remaining
+        }
+        guard engine.isLoaded else { return .infinity }
+        return SleepFadeOut.remainingTrackTime(currentTime: engine.currentTime, duration: engine.duration, rate: rate.value)
+    }
+
+    public func updateSleepFade() {
+        let gain = isSleepFadeOutEnabled ? SleepFadeOut.gain(remaining: sleepFadeRemainingTime) : 1
+        guard gain != sleepFadeGain else { return }
+        sleepFadeGain = gain
+        applyVolume()
     }
 
     @discardableResult
@@ -164,6 +197,7 @@ public final class PlaybackController {
         if expired {
             pauseForSleepTimer()
         }
+        updateSleepFade()
         return expired
     }
 
@@ -536,6 +570,7 @@ public final class PlaybackController {
             introSkipArmed = false
             outroSkipHeldForChosenPosition = isInsideOutro(engine.currentTime)
             saveCurrentPosition()
+            updateSleepFade()
             return true
         case .idle, .loading, .failed:
             return false
@@ -551,6 +586,7 @@ public final class PlaybackController {
     public func setRate(_ rawValue: Float) {
         rate = PlaybackRate(rawValue)
         engine.rate = rate.value
+        updateSleepFade()
     }
 
     public var effectiveVolume: Float {
@@ -583,7 +619,7 @@ public final class PlaybackController {
     }
 
     private func applyVolume() {
-        engine.volume = effectiveVolume
+        engine.setOutputVolume(effectiveVolume * sleepFadeGain)
     }
 
     public func setRepeatMode(_ mode: RepeatMode) {
@@ -630,8 +666,10 @@ public final class PlaybackController {
         let sleepTimerStoppedPlayback = sleepTimer.trackDidFinish()
         if sleepTimerStoppedPlayback {
             sleepTimer.acknowledgeExpiration()
+            updateSleepFade()
             return
         }
+        updateSleepFade()
         continueAfterFinish()
     }
 

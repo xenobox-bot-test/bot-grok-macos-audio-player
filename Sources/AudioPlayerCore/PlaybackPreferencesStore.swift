@@ -20,6 +20,7 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
     public var librarySortOrder: String
     public var groupsLibraryByShow: Bool
     public var libraryDurationFilter: String
+    public var sleepFadeOutEnabled: Bool
 
     public init(
         rate: Float = 1.0,
@@ -38,7 +39,8 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         shortcutAssignments: [String: PlaybackShortcutAssignment] = [:],
         librarySortOrder: String = LibrarySortOrder.libraryOrder.rawValue,
         groupsLibraryByShow: Bool = false,
-        libraryDurationFilter: String = LibraryDurationFilter.anyLength.rawValue
+        libraryDurationFilter: String = LibraryDurationFilter.anyLength.rawValue,
+        sleepFadeOutEnabled: Bool = false
     ) {
         self.rate = PlaybackRate(rate).value
         self.silenceSkippingEnabled = silenceSkippingEnabled
@@ -57,6 +59,7 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         self.librarySortOrder = LibrarySortOrder.stored(librarySortOrder).rawValue
         self.groupsLibraryByShow = groupsLibraryByShow
         self.libraryDurationFilter = LibraryDurationFilter.stored(libraryDurationFilter).rawValue
+        self.sleepFadeOutEnabled = sleepFadeOutEnabled
     }
 
     public static func normalizedConsecutiveFailureLimit(_ limit: Int) -> Int {
@@ -86,6 +89,7 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         case librarySortOrder
         case groupsLibraryByShow
         case libraryDurationFilter
+        case sleepFadeOutEnabled
     }
 
     public init(from decoder: Decoder) throws {
@@ -107,6 +111,7 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         let librarySortOrder = (try? container.decodeIfPresent(String.self, forKey: .librarySortOrder)) ?? LibrarySortOrder.libraryOrder.rawValue
         let groupsLibraryByShow = (try? container.decodeIfPresent(Bool.self, forKey: .groupsLibraryByShow)) ?? false
         let libraryDurationFilter = (try? container.decodeIfPresent(String.self, forKey: .libraryDurationFilter)) ?? LibraryDurationFilter.anyLength.rawValue
+        let sleepFadeOutEnabled = (try? container.decodeIfPresent(Bool.self, forKey: .sleepFadeOutEnabled)) ?? false
         self.init(
             rate: rate,
             silenceSkippingEnabled: silenceSkippingEnabled,
@@ -124,7 +129,8 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
             shortcutAssignments: shortcutAssignments,
             librarySortOrder: librarySortOrder,
             groupsLibraryByShow: groupsLibraryByShow,
-            libraryDurationFilter: libraryDurationFilter
+            libraryDurationFilter: libraryDurationFilter,
+            sleepFadeOutEnabled: sleepFadeOutEnabled
         )
     }
 
@@ -154,6 +160,9 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         }
         if libraryDurationFilter != LibraryDurationFilter.anyLength.rawValue {
             try container.encode(libraryDurationFilter, forKey: .libraryDurationFilter)
+        }
+        if sleepFadeOutEnabled {
+            try container.encode(sleepFadeOutEnabled, forKey: .sleepFadeOutEnabled)
         }
     }
 }

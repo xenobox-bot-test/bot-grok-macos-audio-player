@@ -20,9 +20,14 @@ public protocol AudioEngine: AnyObject {
     @discardableResult func play() -> Bool
     func pause()
     func stop()
+    func setOutputVolume(_ volume: Float)
 }
 
 public extension AudioEngine {
+    func setOutputVolume(_ volume: Float) {
+        self.volume = volume
+    }
+
     var volume: Float {
         get { PlaybackVolume.default }
         set {}

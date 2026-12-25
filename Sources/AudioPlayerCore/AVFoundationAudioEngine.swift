@@ -79,6 +79,10 @@ public final class AVFoundationAudioEngine: NSObject, AudioEngine, AVAudioPlayer
         return player.play()
     }
 
+    public func setOutputVolume(_ volume: Float) {
+        player?.volume = PlaybackVolume.clamped(volume)
+    }
+
     public func pause() {
         player?.pause()
     }
