@@ -38,6 +38,7 @@ public final class PlayerViewModel: ObservableObject {
     private var hasAppliedSpeedForCurrentTrack = false
     private var defaultPlaybackRateBeforeLastManualChange = PlaybackRate.normal
     private var currentTrackHasManualRateChange = false
+    @Published public private(set) var showTrims: [ShowTrim] = []
 
     public init(
         library: [AudioTrack] = [],
@@ -72,6 +73,9 @@ public final class PlayerViewModel: ObservableObject {
         if let storedShowSpeeds = libraryStore?.loadShowPlaybackSpeeds() {
             self.showPlaybackSpeeds = ShowPlaybackSpeedLog.normalized(storedShowSpeeds)
         }
+        if let storedShowTrims = libraryStore?.loadShowTrims() {
+            self.showTrims = ShowTrimLog.normalized(storedShowTrims)
+        }
         if let storedPreferences = preferencesStore?.loadPreferences() {
             controller.setRate(storedPreferences.rate)
             defaultPlaybackRate = PlaybackRate(storedPreferences.rate)
@@ -92,6 +96,7 @@ public final class PlayerViewModel: ObservableObject {
             defaultPlaybackRate = controller.rate
         }
         applyRememberedShowSpeedIfTrackChanged()
+        applyShowTrimForCurrentTrack()
     }
 
     public var lastCustomSleepMinutesText: String {
@@ -302,6 +307,7 @@ public final class PlayerViewModel: ObservableObject {
         listeningHistory = ListeningHistory.normalized(libraryStore.loadListeningHistory())
         listeningStatuses = ListeningStatusLog.normalized(libraryStore.loadListeningStatuses())
         showPlaybackSpeeds = ShowPlaybackSpeedLog.normalized(libraryStore.loadShowPlaybackSpeeds())
+        showTrims = ShowTrimLog.normalized(libraryStore.loadShowTrims())
         hasAppliedSpeedForCurrentTrack = false
         touch()
         return true
@@ -591,6 +597,165 @@ public final class PlayerViewModel: ObservableObject {
 
     private func persistShowPlaybackSpeeds() {
         libraryStore?.saveShowPlaybackSpeeds(showPlaybackSpeeds)
+    }
+
+    public var showTrimPresets: [TimeInterval] { ShowTrimLog.presets }
+
+    public var currentShowTrim: ShowTrim? {
+        guard let key = currentShowKey else { return nil }
+        return ShowTrimLog.entry(forShowKey: key, in: showTrims)
+    }
+
+    public var currentShowIntroSeconds: TimeInterval {
+        currentShowTrim?.introSeconds ?? 0
+    }
+
+    public var currentShowOutroSeconds: TimeInterval {
+        currentShowTrim?.outroSeconds ?? 0
+    }
+
+    public var currentShowHasTrim: Bool {
+        currentShowTrim != nil
+    }
+
+    public var canEditTrimForCurrentShow: Bool {
+        currentShowKey != nil
+    }
+
+    public var canUseCurrentTimeForIntro: Bool {
+        guard currentShowKey != nil, controller.duration > 0 else { return false }
+        let time = controller.currentTime
+        return time > ShowTrimTiming.startTolerance && time < controller.duration && time != currentShowIntroSeconds
+    }
+
+    public var canUseCurrentTimeForOutro: Bool {
+        guard currentShowKey != nil, controller.duration > 0 else { return false }
+        let remaining = controller.duration - controller.currentTime
+        return controller.currentTime > 0 && remaining > ShowTrimTiming.startTolerance && abs(remaining - currentShowOutroSeconds) > ShowTrimTiming.startTolerance
+    }
+
+    public var setIntroFromCurrentTimeTitle: String {
+        guard canUseCurrentTimeForIntro else { return "Skip intro up to current position" }
+        return "Skip intro up to \(TimeFormatting.clock(controller.currentTime))"
+    }
+
+    public var setOutroFromCurrentTimeTitle: String {
+        guard canUseCurrentTimeForOutro else { return "Skip outro from current position" }
+        return "Skip outro from \(TimeFormatting.clock(controller.currentTime)) (\(TimeFormatting.clock(controller.duration - controller.currentTime)) before the end)"
+    }
+
+    public func showTrimPresetTitle(_ seconds: TimeInterval) -> String {
+        "\(TimeFormatting.clock(seconds))"
+    }
+
+    public func showTrimSummary(for entry: ShowTrim) -> String {
+        var parts: [String] = []
+        if entry.introSeconds > 0 {
+            parts.append("intro \(TimeFormatting.clock(entry.introSeconds))")
+        }
+        if entry.outroSeconds > 0 {
+            parts.append("outro \(TimeFormatting.clock(entry.outroSeconds))")
+        }
+        return parts.joined(separator: ", ")
+    }
+
+    public var showTrimBadgeText: String? {
+        guard let trim = currentShowTrim else { return nil }
+        var parts: [String] = []
+        if trim.introSeconds > 0 {
+            parts.append("Intro \(TimeFormatting.clock(trim.introSeconds))")
+        }
+        if trim.outroSeconds > 0 {
+            parts.append("Outro \(TimeFormatting.clock(trim.outroSeconds))")
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: ", ")
+    }
+
+    public var showTrimStatusText: String? {
+        guard let name = currentShowName else { return nil }
+        guard let trim = currentShowTrim else { return "\(name) plays without intro or outro skip" }
+        return "\(name) skips \(showTrimSummary(for: trim))"
+    }
+
+    public var clearTrimForCurrentShowTitle: String {
+        guard let name = currentShowName else { return "Clear intro and outro skip for this show" }
+        return "Clear intro and outro skip for \(name)"
+    }
+
+    @discardableResult
+    public func setIntroSkipForCurrentShow(_ seconds: TimeInterval) -> Bool {
+        guard let track = currentTrack,
+              let key = ShowIdentity.key(for: track),
+              let name = ShowIdentity.name(for: track),
+              seconds.isFinite else { return false }
+        let updated = ShowTrimLog.settingIntro(seconds, showKey: key, showName: name, in: showTrims)
+        return storeShowTrims(updated)
+    }
+
+    @discardableResult
+    public func setOutroSkipForCurrentShow(_ seconds: TimeInterval) -> Bool {
+        guard let track = currentTrack,
+              let key = ShowIdentity.key(for: track),
+              let name = ShowIdentity.name(for: track),
+              seconds.isFinite else { return false }
+        let updated = ShowTrimLog.settingOutro(seconds, showKey: key, showName: name, in: showTrims)
+        return storeShowTrims(updated)
+    }
+
+    @discardableResult
+    public func setIntroSkipForCurrentShowFromCurrentTime() -> Bool {
+        guard canUseCurrentTimeForIntro else { return false }
+        return setIntroSkipForCurrentShow(controller.currentTime.rounded())
+    }
+
+    @discardableResult
+    public func setOutroSkipForCurrentShowFromCurrentTime() -> Bool {
+        guard canUseCurrentTimeForOutro else { return false }
+        return setOutroSkipForCurrentShow((controller.duration - controller.currentTime).rounded())
+    }
+
+    @discardableResult
+    public func clearIntroSkipForCurrentShow() -> Bool {
+        setIntroSkipForCurrentShow(0)
+    }
+
+    @discardableResult
+    public func clearOutroSkipForCurrentShow() -> Bool {
+        setOutroSkipForCurrentShow(0)
+    }
+
+    @discardableResult
+    public func clearTrimForCurrentShow() -> Bool {
+        guard let key = currentShowKey, currentShowHasTrim else { return false }
+        return clearTrim(forShowKey: key)
+    }
+
+    @discardableResult
+    public func clearTrim(forShowKey key: String) -> Bool {
+        storeShowTrims(ShowTrimLog.removing(showKey: key, in: showTrims))
+    }
+
+    @discardableResult
+    public func clearAllShowTrims() -> Bool {
+        guard !showTrims.isEmpty else { return false }
+        return storeShowTrims([])
+    }
+
+    private func storeShowTrims(_ updated: [ShowTrim]) -> Bool {
+        guard updated != showTrims else { return false }
+        showTrims = updated
+        libraryStore?.saveShowTrims(showTrims)
+        applyShowTrimForCurrentTrack()
+        touch()
+        return true
+    }
+
+    private func applyShowTrimForCurrentTrack() {
+        let trim = currentShowTrim
+        let intro = trim?.introSeconds ?? 0
+        let outro = trim?.outroSeconds ?? 0
+        guard controller.introSkipSeconds != intro || controller.outroSkipSeconds != outro else { return }
+        controller.setShowTrim(introSeconds: intro, outroSeconds: outro)
     }
 
     private func applyRememberedShowSpeedIfTrackChanged() {
@@ -2497,6 +2662,7 @@ public final class PlayerViewModel: ObservableObject {
 
     private func touch() {
         applyRememberedShowSpeedIfTrackChanged()
+        applyShowTrimForCurrentTrack()
         recordListeningStartIfNeeded()
         recordFinishedTracksIfNeeded()
         dropDiscardedResumePositions()
