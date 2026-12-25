@@ -62,9 +62,11 @@ public struct PlaybackQueueView: View {
         }
         .safeAreaInset(edge: .top) {
             HStack(spacing: 8) {
-                Text(model.upNextSummaryText)
+                Text(model.upNextSummaryWithTimeLeftText)
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .help(model.upNextTimeLeftDetailText ?? model.upNextSummaryText)
                     .accessibilityIdentifier("upNextSummaryText")
                 Spacer()
                 if model.canUndoClearUpNext {
