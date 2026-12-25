@@ -417,6 +417,9 @@ public struct PlayerControlBar: View {
                     }
                     .disabled(!model.canStartLastCustomSleepTimer)
                     Button("End of track") { model.startSleepTimerAtEndOfTrack() }
+                    Button("End of chapter") { model.startSleepTimerAtEndOfChapter() }
+                        .disabled(!model.canStartSleepTimerAtEndOfChapter)
+                        .accessibilityIdentifier("endOfChapterSleepButton")
                     Divider()
                     ForEach(SleepTimerInput.extensionMinutes, id: \.self) { minutes in
                         Button("Add \(Int(minutes)) minutes") { model.extendSleepTimer(byMinutes: minutes) }
