@@ -41,7 +41,10 @@ final class PlayerViewModelFollowedShowInboxTests: XCTestCase {
         XCTAssertEqual(model.followedShowInboxSidebarTitle, "New Episodes (1)")
         XCTAssertEqual(store.loadFollowedShowInbox().entries.map(\.trackID), [added.id])
 
-        let reloaded = makeModel()
+        let reloaded = PlayerViewModel(
+            controller: PlaybackController(playlist: Playlist(tracks: []), engine: StubAudioEngine()),
+            libraryStore: store
+        )
         XCTAssertEqual(reloaded.followedShowInboxRows.map(\.trackID), [added.id])
     }
 
@@ -111,7 +114,10 @@ final class PlayerViewModelFollowedShowInboxTests: XCTestCase {
         XCTAssertEqual(model.visibleFollowedShowInboxRows.map(\.trackID), [techTwo.id])
         XCTAssertEqual(model.followedShowInboxSummaryText, "Showing 1 of 2 new episodes from 2 shows, 20 min")
         model.setFollowedShowInboxSort(.showName)
-        let reloaded = makeModel()
+        let reloaded = PlayerViewModel(
+            controller: PlaybackController(playlist: Playlist(tracks: []), engine: StubAudioEngine()),
+            libraryStore: store
+        )
         XCTAssertEqual(reloaded.followedShowInboxSelectedShowFilter, techKey)
         XCTAssertEqual(reloaded.followedShowInbox.preferences.sort, .showName)
         XCTAssertEqual(reloaded.markVisibleNewFollowedEpisodesSeen(), 1)

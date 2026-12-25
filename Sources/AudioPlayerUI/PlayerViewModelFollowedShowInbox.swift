@@ -30,6 +30,7 @@ extension PlayerViewModel {
         )
         guard next != followedShowInbox else { return }
         followedShowInbox = next
+        guard libraryStore?.corruptionBackupURL == nil else { return }
         libraryStore?.saveFollowedShowInbox(next)
     }
 
@@ -93,7 +94,7 @@ extension PlayerViewModel {
     public func setFollowedShowInboxSort(_ sort: FollowedShowInboxSort) {
         guard sort != followedShowInbox.preferences.sort else { return }
         followedShowInbox.preferences.sort = sort
-        libraryStore?.saveFollowedShowInbox(followedShowInbox)
+        persistFollowedShowInbox()
         touch()
     }
 
@@ -101,7 +102,7 @@ extension PlayerViewModel {
         let value = showKey.flatMap { $0.isEmpty ? nil : $0 }
         guard value != followedShowInbox.preferences.showFilter else { return }
         followedShowInbox.preferences.showFilter = value
-        libraryStore?.saveFollowedShowInbox(followedShowInbox)
+        persistFollowedShowInbox()
         touch()
     }
 
@@ -118,7 +119,7 @@ extension PlayerViewModel {
             return failFollowedShowInbox(.couldNotPlay)
         }
         followedShowInbox = FollowedShowInboxLog.markingSeen([trackID], in: followedShowInbox)
-        libraryStore?.saveFollowedShowInbox(followedShowInbox)
+        persistFollowedShowInbox()
         followedShowInboxErrorText = nil
         followedShowInboxStatusText = "Playing \(row.title)"
         touch()
@@ -139,7 +140,7 @@ extension PlayerViewModel {
             return failFollowedShowInbox(.episodeNotNew)
         }
         followedShowInbox = FollowedShowInboxLog.markingSeen([trackID], in: followedShowInbox)
-        libraryStore?.saveFollowedShowInbox(followedShowInbox)
+        persistFollowedShowInbox()
         followedShowInboxErrorText = nil
         followedShowInboxStatusText = "Marked \(row.title) as seen"
         touch()
@@ -158,7 +159,7 @@ extension PlayerViewModel {
             return 0
         }
         followedShowInbox = FollowedShowInboxLog.markingSeen(Set(rows.map(\.trackID)), in: followedShowInbox)
-        libraryStore?.saveFollowedShowInbox(followedShowInbox)
+        persistFollowedShowInbox()
         followedShowInboxErrorText = nil
         followedShowInboxStatusText = "Marked \(FollowedShowInboxLog.countText(rows.count)) as seen"
         touch()
@@ -173,7 +174,7 @@ extension PlayerViewModel {
             return 0
         }
         followedShowInbox = FollowedShowInboxLog.markingSeen(ids, in: followedShowInbox)
-        libraryStore?.saveFollowedShowInbox(followedShowInbox)
+        persistFollowedShowInbox()
         followedShowInboxErrorText = nil
         followedShowInboxStatusText = "Marked \(FollowedShowInboxLog.countText(ids.count)) as seen"
         touch()
@@ -231,5 +232,12 @@ extension PlayerViewModel {
         followedShowInboxStatusText = nil
         touch()
         return false
+    }
+}
+
+extension PlayerViewModel {
+    func persistFollowedShowInbox() {
+        guard libraryStore?.corruptionBackupURL == nil else { return }
+        libraryStore?.saveFollowedShowInbox(followedShowInbox)
     }
 }
