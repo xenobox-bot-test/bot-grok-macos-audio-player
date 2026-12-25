@@ -45,6 +45,9 @@ public struct PlaybackQueueView: View {
                         ListenLaterMenuButtons(model: model, trackID: track.id)
                         CustomTrackNameMenuButtons(model: model, trackID: track.id)
                         ListeningReminderMenuButtons(model: model, trackID: track.id, editorTarget: $model.listeningReminderEditorTarget)
+                Button("Add Link…") {
+                    model.openEpisodeLinkEditor(for: track.id)
+                }
                         AddToUserPlaylistMenu(model: model, trackID: track.id, nameEditor: $nameEditor)
                         ListeningStatusMenuButtons(model: model, trackID: track.id)
                         if model.isFailedTrack(track.id) {

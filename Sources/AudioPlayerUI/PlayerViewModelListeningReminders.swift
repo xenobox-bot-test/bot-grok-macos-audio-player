@@ -73,6 +73,7 @@ extension PlayerViewModel {
     @discardableResult
     public func selectListeningReminders() -> Bool {
         isListeningRemindersSelected = true
+        isEpisodeLinksSelected = false
         selectedPlaylistID = nil
         selectedTrackTagKey = nil
         selectedSmartPlaylistID = nil

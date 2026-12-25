@@ -41,6 +41,7 @@ public struct LibrarySidebarView: View {
             ListenLaterSidebarSection(model: model, clearPending: $listenLaterClearPending)
             RenamedTracksSidebarSection(model: model, resetAllPending: $resetAllCustomNamesPending)
             ListeningRemindersSidebarSection(model: model)
+            EpisodeLinksSidebarSection(model: model)
             SourceFoldersSidebarSection(model: model, onRequestAddFolder: onRequestAddFolder)
         }
         .listStyle(.sidebar)
@@ -189,6 +190,9 @@ public struct LibrarySidebarView: View {
     private var sectionSelection: Binding<LibrarySidebarSelection?> {
         Binding(
             get: {
+                if model.isEpisodeLinksSelected {
+                    return .episodeLinks
+                }
                 if model.isListeningRemindersSelected {
                     return .listeningReminders
                 }
@@ -252,6 +256,8 @@ public struct LibrarySidebarView: View {
                     model.selectRenamedTracks()
                 case .listeningReminders:
                     model.selectListeningReminders()
+                case .episodeLinks:
+                    model.selectEpisodeLinks()
                 case nil:
                     break
                 }
@@ -278,7 +284,9 @@ public struct LibraryTrackListView: View {
     }
 
     public var body: some View {
-        if model.isListeningRemindersSelected {
+        if model.isEpisodeLinksSelected {
+            EpisodeLinksView(model: model, editorTarget: $model.episodeLinkEditorTarget, importTrackID: $model.episodeLinkImportTargetTrackID)
+        } else if model.isListeningRemindersSelected {
             ListeningRemindersView(model: model, editorTarget: $model.listeningReminderEditorTarget)
         } else if model.isAudioClipLibrarySelected {
             AudioClipLibraryView(model: model)
@@ -633,6 +641,21 @@ public struct LibraryTrackListView: View {
         .sheet(item: $model.listeningReminderEditorTarget) { target in
             ListeningReminderEditorView(model: model, target: target) { model.listeningReminderEditorTarget = nil }
         }
+        .sheet(item: $model.episodeLinkEditorTarget) { target in
+            EpisodeLinkEditorSheet(model: model, target: target) { model.episodeLinkEditorTarget = nil }
+        }
+        .sheet(
+            isPresented: Binding(
+                get: { model.episodeLinkImportTargetTrackID != nil },
+                set: { if !$0 { model.episodeLinkImportTargetTrackID = nil } }
+            )
+        ) {
+            if let trackID = model.episodeLinkImportTargetTrackID {
+                EpisodeLinkImportSheet(model: model, initialTrackID: trackID) {
+                    model.episodeLinkImportTargetTrackID = nil
+                }
+            }
+        }
         .sheet(isPresented: Binding(
             get: { model.customTrackNameEditorTrackID != nil },
             set: { if !$0 { model.dismissCustomTrackNameEditor() } }
@@ -676,6 +699,12 @@ public struct LibraryTrackListView: View {
                 ListenLaterMenuButtons(model: model, trackID: track.id)
                 CustomTrackNameMenuButtons(model: model, trackID: track.id)
                 ListeningReminderMenuButtons(model: model, trackID: track.id, editorTarget: $model.listeningReminderEditorTarget)
+            Button("Add Link…") {
+                model.openEpisodeLinkEditor(for: track.id)
+            }
+            Button("Import Show Notes Links…") {
+                model.openEpisodeLinkImportSheet(for: track.id)
+            }
                 AddToUserPlaylistMenu(model: model, trackID: track.id, nameEditor: $nameEditor)
                 UserPlaylistTrackMenuButtons(model: model, trackID: track.id)
                 ListeningStatusMenuButtons(model: model, trackID: track.id)

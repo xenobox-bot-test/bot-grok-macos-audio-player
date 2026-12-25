@@ -146,11 +146,21 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var customTrackNameStatusText: String?
     @Published public internal(set) var listeningReminders: [ListeningReminder] = []
     @Published public internal(set) var isListeningRemindersSelected = false
+        isEpisodeLinksSelected = false
     @Published public var listeningReminderFilter: ListeningReminderFilter = .open
     @Published public var listeningReminderSearchText = ""
     @Published public internal(set) var listeningReminderErrorText: String?
     @Published public internal(set) var listeningReminderStatusText: String?
     @Published public var listeningReminderEditorTarget: ListeningReminderEditorTarget?
+    @Published public internal(set) var episodeLinks: [EpisodeLink] = []
+    @Published public internal(set) var isEpisodeLinksSelected = false
+    @Published public var episodeLinkFilter: EpisodeLinkFilter = .all
+    @Published public var episodeLinkSortOrder: EpisodeLinkSortOrder = .newestFirst
+    @Published public var episodeLinkSearchText = ""
+    @Published public internal(set) var episodeLinkStatusText: String?
+    @Published public internal(set) var episodeLinkErrorText: String?
+    @Published public var episodeLinkEditorTarget: EpisodeLinkEditorTarget?
+    @Published public var episodeLinkImportTargetTrackID: UUID?
     @Published public internal(set) var trackTimeDisplayMode: TrackTimeDisplayMode = .default
     @Published public var episodeNoteEditorTrackID: UUID?
     @Published public var episodeNoteDraft = ""
@@ -204,6 +214,7 @@ public final class PlayerViewModel: ObservableObject {
             self.listenLater = ListenLaterLog.normalized(libraryStore.loadListenLater())
             self.customTrackNames = CustomTrackNameLog.normalized(libraryStore.loadCustomTrackNames())
             self.listeningReminders = ListeningReminderLog.normalized(libraryStore.loadListeningReminders())
+            self.episodeLinks = EpisodeLinkLog.normalized(libraryStore.loadEpisodeLinks())
         }
         if let storedPins = libraryStore?.loadPinnedTrackIDs() {
             self.pinnedTrackIDs = PinnedTrackIDs.deduplicated(storedPins)
@@ -579,6 +590,7 @@ public final class PlayerViewModel: ObservableObject {
         isListenLaterSelected = false
         isRenamedTracksSelected = false
         isListeningRemindersSelected = false
+        isEpisodeLinksSelected = false
         touch()
     }
 
@@ -609,6 +621,7 @@ public final class PlayerViewModel: ObservableObject {
         dropListenLaterTracksNoLongerPresent()
         dropCustomTrackNamesNoLongerPresent()
         dropListeningRemindersForTracksNoLongerPresent()
+        dropEpisodeLinksForTracksNoLongerPresent()
         touch()
         return true
     }
@@ -655,6 +668,7 @@ public final class PlayerViewModel: ObservableObject {
         dropListenLaterTracksNoLongerPresent()
         dropCustomTrackNamesNoLongerPresent()
         dropListeningRemindersForTracksNoLongerPresent()
+        dropEpisodeLinksForTracksNoLongerPresent()
         hasAppliedSpeedForCurrentTrack = false
         hasAppliedSilenceForCurrentTrack = false
         hasAppliedSkipIntervalsForCurrentTrack = false
@@ -723,6 +737,7 @@ public final class PlayerViewModel: ObservableObject {
         dropListenLaterTracksNoLongerPresent()
         dropCustomTrackNamesNoLongerPresent()
         dropListeningRemindersForTracksNoLongerPresent()
+        dropEpisodeLinksForTracksNoLongerPresent()
         }
         touch()
         return removed
@@ -2630,6 +2645,7 @@ public final class PlayerViewModel: ObservableObject {
         dropListenLaterTracksNoLongerPresent()
         dropCustomTrackNamesNoLongerPresent()
         dropListeningRemindersForTracksNoLongerPresent()
+        dropEpisodeLinksForTracksNoLongerPresent()
         touch()
         return removed
     }
@@ -2662,6 +2678,7 @@ public final class PlayerViewModel: ObservableObject {
         dropListenLaterTracksNoLongerPresent()
         dropCustomTrackNamesNoLongerPresent()
         dropListeningRemindersForTracksNoLongerPresent()
+        dropEpisodeLinksForTracksNoLongerPresent()
         touch()
         return result
     }
@@ -3493,6 +3510,7 @@ public final class PlayerViewModel: ObservableObject {
         isListenLaterSelected = false
         isRenamedTracksSelected = false
         isListeningRemindersSelected = false
+        isEpisodeLinksSelected = false
         touch()
         return true
     }

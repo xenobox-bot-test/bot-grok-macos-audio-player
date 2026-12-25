@@ -59,6 +59,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
     public var listenLater: [ListenLaterEntry]
     public var customTrackNames: [CustomTrackName]
     public var listeningReminders: [ListeningReminder]
+    public var episodeLinks: [EpisodeLink]
 
     public init(
         tracks: [AudioTrack],
@@ -86,7 +87,8 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         hiddenTracks: [HiddenTrackRecord] = [],
         listenLater: [ListenLaterEntry] = [],
         customTrackNames: [CustomTrackName] = [],
-        listeningReminders: [ListeningReminder] = []
+        listeningReminders: [ListeningReminder] = [],
+        episodeLinks: [EpisodeLink] = []
     ) {
         self.version = version
         self.tracks = tracks.map(StoredTrack.init)
@@ -114,6 +116,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         self.listenLater = ListenLaterLog.normalized(listenLater)
         self.customTrackNames = CustomTrackNameLog.normalized(customTrackNames)
         self.listeningReminders = ListeningReminderLog.normalized(listeningReminders)
+        self.episodeLinks = EpisodeLinkLog.normalized(episodeLinks)
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -143,6 +146,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         case listenLater
         case customTrackNames
         case listeningReminders
+        case episodeLinks
     }
 
     public init(from decoder: Decoder) throws {
@@ -173,6 +177,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
             listenLater = []
             customTrackNames = []
             listeningReminders = []
+            episodeLinks = []
             return
         }
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -202,6 +207,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         listenLater = LibrarySnapshot.decodeListenLater(from: decoder)
         customTrackNames = LibrarySnapshot.decodeCustomTrackNames(from: decoder)
         listeningReminders = LibrarySnapshot.decodeListeningReminders(from: decoder)
+        episodeLinks = LibrarySnapshot.decodeEpisodeLinks(from: decoder)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -232,6 +238,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         try container.encode(listenLater, forKey: .listenLater)
         try container.encode(customTrackNames, forKey: .customTrackNames)
         try container.encode(listeningReminders, forKey: .listeningReminders)
+        try container.encode(episodeLinks, forKey: .episodeLinks)
     }
 
     static func decodeTrackTags(from decoder: Decoder) -> [TrackTagAssignment] {
@@ -352,6 +359,8 @@ public protocol LibraryStore: AnyObject {
     func saveCustomTrackNames(_ names: [CustomTrackName])
     func loadListeningReminders() -> [ListeningReminder]
     func saveListeningReminders(_ reminders: [ListeningReminder])
+    func loadEpisodeLinks() -> [EpisodeLink]
+    func saveEpisodeLinks(_ links: [EpisodeLink])
     var corruptionBackupURL: URL? { get }
 }
 
@@ -404,6 +413,8 @@ public extension LibraryStore {
     func saveCustomTrackNames(_ names: [CustomTrackName]) {}
     func loadListeningReminders() -> [ListeningReminder] { [] }
     func saveListeningReminders(_ reminders: [ListeningReminder]) {}
+    func loadEpisodeLinks() -> [EpisodeLink] { [] }
+    func saveEpisodeLinks(_ links: [EpisodeLink]) {}
     var corruptionBackupURL: URL? { nil }
 }
 
@@ -434,6 +445,7 @@ public final class InMemoryLibraryStore: LibraryStore {
     private var listenLater: [ListenLaterEntry]
     private var customTrackNames: [CustomTrackName]
     private var listeningReminders: [ListeningReminder]
+    private var episodeLinks: [EpisodeLink]
     public private(set) var saveCount = 0
 
     public init(
@@ -461,7 +473,8 @@ public final class InMemoryLibraryStore: LibraryStore {
         hiddenTracks: [HiddenTrackRecord] = [],
         listenLater: [ListenLaterEntry] = [],
         customTrackNames: [CustomTrackName] = [],
-        listeningReminders: [ListeningReminder] = []
+        listeningReminders: [ListeningReminder] = [],
+        episodeLinks: [EpisodeLink] = []
     ) {
         self.tracks = tracks
         self.sourceFolders = LibrarySourceFolders.deduplicated(sourceFolders)
@@ -488,6 +501,7 @@ public final class InMemoryLibraryStore: LibraryStore {
         self.listenLater = ListenLaterLog.normalized(listenLater)
         self.customTrackNames = CustomTrackNameLog.normalized(customTrackNames)
         self.listeningReminders = ListeningReminderLog.normalized(listeningReminders)
+        self.episodeLinks = EpisodeLinkLog.normalized(episodeLinks)
     }
 
     public func loadLibrary() -> [AudioTrack] {
@@ -1084,6 +1098,30 @@ extension FileLibraryStore {
     public func saveListeningReminders(_ reminders: [ListeningReminder]) {
         var snapshot = existingSnapshotForSaving()
         snapshot.listeningReminders = ListeningReminderLog.normalized(reminders)
+        writeSnapshot(snapshot)
+    }
+}
+
+extension InMemoryLibraryStore {
+    public func loadEpisodeLinks() -> [EpisodeLink] {
+        episodeLinks
+    }
+
+    public func saveEpisodeLinks(_ links: [EpisodeLink]) {
+        episodeLinks = EpisodeLinkLog.normalized(links)
+        saveCount += 1
+    }
+}
+
+extension FileLibraryStore {
+    public func loadEpisodeLinks() -> [EpisodeLink] {
+        guard case .decoded(let snapshot) = readSnapshot() else { return [] }
+        return snapshot.episodeLinks
+    }
+
+    public func saveEpisodeLinks(_ links: [EpisodeLink]) {
+        var snapshot = existingSnapshotForSaving()
+        snapshot.episodeLinks = EpisodeLinkLog.normalized(links)
         writeSnapshot(snapshot)
     }
 }

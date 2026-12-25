@@ -254,6 +254,7 @@ extension PlayerViewModel {
         isHiddenTracksSelected = false
         isListenLaterSelected = false
         isListeningRemindersSelected = false
+        isEpisodeLinksSelected = false
         touch()
         return true
     }

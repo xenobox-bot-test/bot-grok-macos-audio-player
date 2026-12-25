@@ -16,6 +16,7 @@ enum LibrarySidebarSelection: Hashable {
     case listenLater
     case renamedTracks
     case listeningReminders
+    case episodeLinks
 }
 
 enum UserPlaylistNameEditorTarget: Identifiable, Equatable {

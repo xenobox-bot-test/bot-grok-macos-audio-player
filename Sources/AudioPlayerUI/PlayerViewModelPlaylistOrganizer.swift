@@ -33,6 +33,7 @@ extension PlayerViewModel {
         isListenLaterSelected = false
         isRenamedTracksSelected = false
         isListeningRemindersSelected = false
+        isEpisodeLinksSelected = false
         playlistTransferStatusText = UserPlaylistOrganizer.duplicateStatusText(
             sourceName: playlist.name,
             copyName: copy.name,
@@ -87,6 +88,7 @@ extension PlayerViewModel {
             isListenLaterSelected = false
             isRenamedTracksSelected = false
             isListeningRemindersSelected = false
+        isEpisodeLinksSelected = false
         }
         playlistTransferStatusText = UserPlaylistOrganizer.mergeStatusText(
             sourceName: source.name,
