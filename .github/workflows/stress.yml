@@ -1,0 +1,57 @@
+name: Stress
+
+on: pull_request
+
+jobs:
+  build-and-test:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test project
+        run: |
+          set -euo pipefail
+          swift build
+          swift test
+
+  cache-save-restore:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore stress cache
+        id: stress-cache
+        uses: actions/cache@v4
+        with:
+          path: .stress-cache
+          key: stress-cache-${{ github.ref_name }}-${{ github.sha }}
+          restore-keys: stress-cache-${{ github.ref_name }}-
+      - name: Report stress cache result
+        run: |
+          set -euo pipefail
+          if [ "${{ steps.stress-cache.outputs.cache-hit }}" = "true" ]; then
+            echo "STRESS_CACHE_RESULT=exact-hit"
+          elif [ -n "${{ steps.stress-cache.outputs.cache-matched-key }}" ]; then
+            echo "STRESS_CACHE_RESULT=restore-key-hit matched=${{ steps.stress-cache.outputs.cache-matched-key }}"
+          else
+            echo "STRESS_CACHE_RESULT=miss"
+          fi
+          if [ ! -f .stress-cache/marker.txt ]; then
+            mkdir -p .stress-cache
+            echo "created_by=${{ github.sha }}" > .stress-cache/marker.txt
+            echo "STRESS_CACHE_MARKER=created"
+          else
+            echo "STRESS_CACHE_MARKER=restored"
+            cat .stress-cache/marker.txt
+          fi
+
+  intentional-failure:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Intentional stress failure
+        run: |
+          sleep 20
+          echo "INTENTIONAL_STRESS_FAILURE_MARKER"
+          exit 1
