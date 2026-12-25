@@ -174,11 +174,32 @@ final class PlayerViewModelShowSilenceSkippingTests: XCTestCase {
         XCTAssertFalse(relaunched.defaultSilenceSkippingEnabled)
     }
 
-    func testRememberedShowChangeDoesNotOverwriteSavedDefaultSkipSilence() {
+    func testRememberingShowSettingRestoresDefaultChangedOnThatEpisode() {
+        model.playFromLibrary(trackID: news.id)
         model.setSilenceSkipping(enabled: true)
-        rememberSilenceSkipping(true, for: techOne)
+        model.playFromLibrary(trackID: techOne.id)
         model.setSilenceSkipping(enabled: false)
+        model.setSilenceThreshold(dBFS: -30)
+        XCTAssertTrue(model.rememberCurrentSilenceSkippingForCurrentShow())
+        XCTAssertTrue(model.defaultSilenceSkippingEnabled)
+        XCTAssertEqual(model.defaultSilenceThresholdDBFS, -40)
         XCTAssertTrue(preferences.loadPreferences().silenceSkippingEnabled)
+        model.playFromLibrary(trackID: news.id)
+        XCTAssertTrue(model.isSilenceSkippingEnabled)
+        XCTAssertEqual(model.silenceThresholdDBFS, -40)
+    }
+
+    func testRememberedShowChangeDoesNotOverwriteSavedDefaultSkipSilence() {
+        model.playFromLibrary(trackID: news.id)
+        model.setSilenceSkipping(enabled: true)
+        rememberSilenceSkipping(false, for: techOne)
+        model.setSilenceSkipping(enabled: true)
+        model.setSilenceThreshold(dBFS: -25)
+        XCTAssertTrue(preferences.loadPreferences().silenceSkippingEnabled)
+        XCTAssertEqual(preferences.loadPreferences().silenceThresholdDBFS, -40)
+        model.playFromLibrary(trackID: news.id)
+        XCTAssertTrue(model.isSilenceSkippingEnabled)
+        XCTAssertEqual(model.silenceThresholdDBFS, -40)
     }
 
     func testStatusAndMenuTitlesNameTheShow() {
