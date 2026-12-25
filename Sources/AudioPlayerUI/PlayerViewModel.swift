@@ -88,9 +88,9 @@ public final class PlayerViewModel: ObservableObject {
     private var currentTrackHasManualRateChange = false
     @Published public private(set) var showTrims: [ShowTrim] = []
     @Published public private(set) var listeningStatistics: ListeningStatistics = .empty
-    @Published public private(set) var userPlaylists: [UserPlaylist] = []
-    @Published public private(set) var selectedPlaylistID: UUID?
-    @Published public private(set) var playlistTransferStatusText: String?
+    @Published public internal(set) var userPlaylists: [UserPlaylist] = []
+    @Published public internal(set) var selectedPlaylistID: UUID?
+    @Published public internal(set) var playlistTransferStatusText: String?
     @Published public internal(set) var episodeNotes: [EpisodeNote] = []
     @Published public var showsOnlyTracksWithNotes = false
     @Published public internal(set) var libraryDurationFilter: LibraryDurationFilter = .anyLength
