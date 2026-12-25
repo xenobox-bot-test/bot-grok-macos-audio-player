@@ -21,11 +21,18 @@ extension PlayerViewModel {
 
     public func trailingTimeText(scrubProgress: Double? = nil) -> String {
         let position = TrackTimeDisplay.position(forScrubProgress: scrubProgress, currentTime: currentTime, duration: duration)
+        let playbackEnd = TrackTimeDisplay.playbackEnd(
+            duration: duration,
+            introSeconds: controller.introSkipSeconds,
+            outroSeconds: controller.outroSkipSeconds,
+            keepsPlayingThroughOutro: isSegmentLoopActive || isChapterRepeatActive
+        )
         let seconds = TrackTimeDisplay.displayedTime(
             mode: trackTimeDisplayMode,
             currentTime: position,
             duration: duration,
-            rate: rate.value
+            rate: rate.value,
+            playbackEnd: playbackEnd
         )
         let clock = TimeFormatting.clock(seconds)
         return TrackTimeDisplay.showsMinusSign(mode: trackTimeDisplayMode, duration: duration) ? "-\(clock)" : clock
