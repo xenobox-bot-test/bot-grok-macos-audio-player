@@ -25,6 +25,18 @@ extension PlayerViewModel {
         }
         libraryStore?.saveUserPlaylists(userPlaylists)
         selectedPlaylistID = copy.id
+        selectedTrackTagKey = nil
+        selectedSmartPlaylistID = nil
+        podcastFeedSelection = nil
+        selectedSavedLibrarySearchID = nil
+        isAudioClipLibrarySelected = false
+        isHiddenTracksSelected = false
+        isListenLaterSelected = false
+        isRenamedTracksSelected = false
+        isListeningRemindersSelected = false
+        isEpisodeLinksSelected = false
+        isListeningProfilesSelected = false
+        isTimeBudgetsSelected = false
         playlistTransferStatusText = UserPlaylistOrganizer.duplicateStatusText(
             sourceName: playlist.name,
             copyName: copy.name,
@@ -71,6 +83,18 @@ extension PlayerViewModel {
             userPlaylists[index].trackIDs = result.trackIDs
             libraryStore?.saveUserPlaylists(userPlaylists)
             selectedPlaylistID = destinationID
+            selectedTrackTagKey = nil
+            selectedSmartPlaylistID = nil
+            podcastFeedSelection = nil
+            selectedSavedLibrarySearchID = nil
+            isAudioClipLibrarySelected = false
+            isHiddenTracksSelected = false
+            isListenLaterSelected = false
+            isRenamedTracksSelected = false
+            isListeningRemindersSelected = false
+        isEpisodeLinksSelected = false
+        isListeningProfilesSelected = false
+        isTimeBudgetsSelected = false
         }
         playlistTransferStatusText = UserPlaylistOrganizer.mergeStatusText(
             sourceName: source.name,

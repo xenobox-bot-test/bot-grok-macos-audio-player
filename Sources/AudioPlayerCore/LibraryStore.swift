@@ -50,6 +50,18 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
     public var showSilenceSettings: [ShowSilenceSkipping]
     public var showSkipIntervals: [ShowSkipInterval]
     public var trackRatings: [TrackRating]
+    public var trackTags: [TrackTagAssignment]
+    public var smartPlaylists: [SmartPlaylist]
+    public var podcastSubscriptions: [PodcastSubscription]
+    public var savedLibrarySearches: [SavedLibrarySearch]
+    public var audioClips: [AudioClip]
+    public var hiddenTracks: [HiddenTrackRecord]
+    public var listenLater: [ListenLaterEntry]
+    public var customTrackNames: [CustomTrackName]
+    public var listeningReminders: [ListeningReminder]
+    public var episodeLinks: [EpisodeLink]
+    public var listeningProfiles: [ListeningProfile]
+    public var timeBudgetPresets: [TimeBudgetPreset]
 
     public init(
         tracks: [AudioTrack],
@@ -68,7 +80,19 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         skippedChapters: [SkippedChapterMark] = [],
         showSilenceSettings: [ShowSilenceSkipping] = [],
         showSkipIntervals: [ShowSkipInterval] = [],
-        trackRatings: [TrackRating] = []
+        trackRatings: [TrackRating] = [],
+        trackTags: [TrackTagAssignment] = [],
+        smartPlaylists: [SmartPlaylist] = [],
+        podcastSubscriptions: [PodcastSubscription] = [],
+        savedLibrarySearches: [SavedLibrarySearch] = [],
+        audioClips: [AudioClip] = [],
+        hiddenTracks: [HiddenTrackRecord] = [],
+        listenLater: [ListenLaterEntry] = [],
+        customTrackNames: [CustomTrackName] = [],
+        listeningReminders: [ListeningReminder] = [],
+        episodeLinks: [EpisodeLink] = [],
+        listeningProfiles: [ListeningProfile] = [],
+        timeBudgetPresets: [TimeBudgetPreset] = []
     ) {
         self.version = version
         self.tracks = tracks.map(StoredTrack.init)
@@ -87,6 +111,18 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         self.showSilenceSettings = ShowSilenceSkippingLog.normalized(showSilenceSettings)
         self.showSkipIntervals = ShowSkipIntervalLog.normalized(showSkipIntervals)
         self.trackRatings = TrackRatingLog.normalized(trackRatings)
+        self.trackTags = TrackTagLog.normalized(trackTags)
+        self.smartPlaylists = SmartPlaylistCollection.normalized(smartPlaylists)
+        self.podcastSubscriptions = PodcastSubscriptionCollection.normalized(podcastSubscriptions)
+        self.savedLibrarySearches = SavedLibrarySearchCollection.normalized(savedLibrarySearches)
+        self.audioClips = AudioClipLog.normalized(audioClips)
+        self.hiddenTracks = HiddenTrackLog.normalized(hiddenTracks)
+        self.listenLater = ListenLaterLog.normalized(listenLater)
+        self.customTrackNames = CustomTrackNameLog.normalized(customTrackNames)
+        self.listeningReminders = ListeningReminderLog.normalized(listeningReminders)
+        self.episodeLinks = EpisodeLinkLog.normalized(episodeLinks)
+        self.listeningProfiles = ListeningProfileLog.normalized(listeningProfiles)
+        self.timeBudgetPresets = TimeBudgetPresetLog.normalized(timeBudgetPresets)
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -107,6 +143,18 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         case showSilenceSettings
         case showSkipIntervals
         case trackRatings
+        case trackTags
+        case smartPlaylists
+        case podcastSubscriptions
+        case savedLibrarySearches
+        case audioClips
+        case hiddenTracks
+        case listenLater
+        case customTrackNames
+        case listeningReminders
+        case episodeLinks
+        case listeningProfiles
+        case timeBudgetPresets
     }
 
     public init(from decoder: Decoder) throws {
@@ -128,6 +176,18 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
             showSilenceSettings = []
             showSkipIntervals = []
             trackRatings = []
+            trackTags = []
+            smartPlaylists = []
+            podcastSubscriptions = []
+            savedLibrarySearches = []
+            audioClips = []
+            hiddenTracks = []
+            listenLater = []
+            customTrackNames = []
+            listeningReminders = []
+            episodeLinks = []
+            listeningProfiles = []
+            timeBudgetPresets = []
             return
         }
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -148,6 +208,18 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         showSilenceSettings = ShowSilenceSkippingLog.normalized(((try? container.decodeIfPresent([ShowSilenceSkipping].self, forKey: .showSilenceSettings)) ?? nil) ?? [])
         showSkipIntervals = ShowSkipIntervalLog.normalized(((try? container.decodeIfPresent([ShowSkipInterval].self, forKey: .showSkipIntervals)) ?? nil) ?? [])
         trackRatings = TrackRatingLog.normalized(((try? container.decodeIfPresent([TrackRating].self, forKey: .trackRatings)) ?? nil) ?? [])
+        trackTags = LibrarySnapshot.decodeTrackTags(from: decoder)
+        smartPlaylists = LibrarySnapshot.decodeSmartPlaylists(from: decoder)
+        podcastSubscriptions = LibrarySnapshot.decodePodcastSubscriptions(from: decoder)
+        savedLibrarySearches = LibrarySnapshot.decodeSavedLibrarySearches(from: decoder)
+        audioClips = LibrarySnapshot.decodeAudioClips(from: decoder)
+        hiddenTracks = LibrarySnapshot.decodeHiddenTracks(from: decoder)
+        listenLater = LibrarySnapshot.decodeListenLater(from: decoder)
+        customTrackNames = LibrarySnapshot.decodeCustomTrackNames(from: decoder)
+        listeningReminders = LibrarySnapshot.decodeListeningReminders(from: decoder)
+        episodeLinks = LibrarySnapshot.decodeEpisodeLinks(from: decoder)
+        listeningProfiles = LibrarySnapshot.decodeListeningProfiles(from: decoder)
+        timeBudgetPresets = LibrarySnapshot.decodeTimeBudgetPresets(from: decoder)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -169,6 +241,46 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         try container.encode(showSilenceSettings, forKey: .showSilenceSettings)
         try container.encode(showSkipIntervals, forKey: .showSkipIntervals)
         try container.encode(trackRatings, forKey: .trackRatings)
+        try container.encode(trackTags, forKey: .trackTags)
+        try container.encode(smartPlaylists, forKey: .smartPlaylists)
+        try container.encode(podcastSubscriptions, forKey: .podcastSubscriptions)
+        try container.encode(savedLibrarySearches, forKey: .savedLibrarySearches)
+        try container.encode(audioClips, forKey: .audioClips)
+        try container.encode(hiddenTracks, forKey: .hiddenTracks)
+        try container.encode(listenLater, forKey: .listenLater)
+        try container.encode(customTrackNames, forKey: .customTrackNames)
+        try container.encode(listeningReminders, forKey: .listeningReminders)
+        try container.encode(episodeLinks, forKey: .episodeLinks)
+        try container.encode(listeningProfiles, forKey: .listeningProfiles)
+        try container.encode(timeBudgetPresets, forKey: .timeBudgetPresets)
+    }
+
+    static func decodeTrackTags(from decoder: Decoder) -> [TrackTagAssignment] {
+        guard let container = try? decoder.container(keyedBy: CodingKeys.self),
+              var array = try? container.nestedUnkeyedContainer(forKey: .trackTags) else { return [] }
+        var tags: [TrackTagAssignment] = []
+        while !array.isAtEnd {
+            if let tag = try? array.decode(TrackTagAssignment.self) {
+                tags.append(tag)
+            } else if (try? array.decode(SkippedTrackTagEntry.self)) == nil {
+                break
+            }
+        }
+        return TrackTagLog.normalized(tags)
+    }
+
+    static func decodeSmartPlaylists(from decoder: Decoder) -> [SmartPlaylist] {
+        guard let container = try? decoder.container(keyedBy: CodingKeys.self),
+              var array = try? container.nestedUnkeyedContainer(forKey: .smartPlaylists) else { return [] }
+        var playlists: [SmartPlaylist] = []
+        while !array.isAtEnd {
+            if let playlist = try? array.decode(SmartPlaylist.self) {
+                playlists.append(playlist)
+            } else if (try? array.decode(SkippedSmartPlaylistEntry.self)) == nil {
+                break
+            }
+        }
+        return SmartPlaylistCollection.normalized(playlists)
     }
 
     static func decodeEpisodeNotes(from decoder: Decoder) -> [EpisodeNote] {
@@ -243,6 +355,30 @@ public protocol LibraryStore: AnyObject {
     func saveSkippedChapters(_ marks: [SkippedChapterMark])
     func loadTrackRatings() -> [TrackRating]
     func saveTrackRatings(_ ratings: [TrackRating])
+    func loadTrackTags() -> [TrackTagAssignment]
+    func saveTrackTags(_ tags: [TrackTagAssignment])
+    func loadSmartPlaylists() -> [SmartPlaylist]
+    func saveSmartPlaylists(_ playlists: [SmartPlaylist])
+    func loadPodcastSubscriptions() -> [PodcastSubscription]
+    func savePodcastSubscriptions(_ subscriptions: [PodcastSubscription])
+    func loadSavedLibrarySearches() -> [SavedLibrarySearch]
+    func saveSavedLibrarySearches(_ searches: [SavedLibrarySearch])
+    func loadAudioClips() -> [AudioClip]
+    func saveAudioClips(_ clips: [AudioClip])
+    func loadHiddenTracks() -> [HiddenTrackRecord]
+    func saveHiddenTracks(_ records: [HiddenTrackRecord])
+    func loadListenLater() -> [ListenLaterEntry]
+    func saveListenLater(_ entries: [ListenLaterEntry])
+    func loadCustomTrackNames() -> [CustomTrackName]
+    func saveCustomTrackNames(_ names: [CustomTrackName])
+    func loadListeningReminders() -> [ListeningReminder]
+    func saveListeningReminders(_ reminders: [ListeningReminder])
+    func loadEpisodeLinks() -> [EpisodeLink]
+    func saveEpisodeLinks(_ links: [EpisodeLink])
+    func loadListeningProfiles() -> [ListeningProfile]
+    func saveListeningProfiles(_ profiles: [ListeningProfile])
+    func loadTimeBudgetPresets() -> [TimeBudgetPreset]
+    func saveTimeBudgetPresets(_ presets: [TimeBudgetPreset])
     var corruptionBackupURL: URL? { get }
 }
 
@@ -277,6 +413,30 @@ public extension LibraryStore {
     func saveSkippedChapters(_ marks: [SkippedChapterMark]) {}
     func loadTrackRatings() -> [TrackRating] { [] }
     func saveTrackRatings(_ ratings: [TrackRating]) {}
+    func loadTrackTags() -> [TrackTagAssignment] { [] }
+    func saveTrackTags(_ tags: [TrackTagAssignment]) {}
+    func loadSmartPlaylists() -> [SmartPlaylist] { [] }
+    func saveSmartPlaylists(_ playlists: [SmartPlaylist]) {}
+    func loadPodcastSubscriptions() -> [PodcastSubscription] { [] }
+    func savePodcastSubscriptions(_ subscriptions: [PodcastSubscription]) {}
+    func loadSavedLibrarySearches() -> [SavedLibrarySearch] { [] }
+    func saveSavedLibrarySearches(_ searches: [SavedLibrarySearch]) {}
+    func loadAudioClips() -> [AudioClip] { [] }
+    func saveAudioClips(_ clips: [AudioClip]) {}
+    func loadHiddenTracks() -> [HiddenTrackRecord] { [] }
+    func saveHiddenTracks(_ records: [HiddenTrackRecord]) {}
+    func loadListenLater() -> [ListenLaterEntry] { [] }
+    func saveListenLater(_ entries: [ListenLaterEntry]) {}
+    func loadCustomTrackNames() -> [CustomTrackName] { [] }
+    func saveCustomTrackNames(_ names: [CustomTrackName]) {}
+    func loadListeningReminders() -> [ListeningReminder] { [] }
+    func saveListeningReminders(_ reminders: [ListeningReminder]) {}
+    func loadEpisodeLinks() -> [EpisodeLink] { [] }
+    func saveEpisodeLinks(_ links: [EpisodeLink]) {}
+    func loadListeningProfiles() -> [ListeningProfile] { [] }
+    func saveListeningProfiles(_ profiles: [ListeningProfile]) {}
+    func loadTimeBudgetPresets() -> [TimeBudgetPreset] { [] }
+    func saveTimeBudgetPresets(_ presets: [TimeBudgetPreset]) {}
     var corruptionBackupURL: URL? { nil }
 }
 
@@ -298,6 +458,18 @@ public final class InMemoryLibraryStore: LibraryStore {
     private var showSilenceSettings: [ShowSilenceSkipping]
     private var showSkipIntervals: [ShowSkipInterval]
     private var trackRatings: [TrackRating]
+    private var trackTags: [TrackTagAssignment]
+    private var smartPlaylists: [SmartPlaylist]
+    private var podcastSubscriptions: [PodcastSubscription]
+    private var savedLibrarySearches: [SavedLibrarySearch]
+    private var audioClips: [AudioClip]
+    private var hiddenTracks: [HiddenTrackRecord]
+    private var listenLater: [ListenLaterEntry]
+    private var customTrackNames: [CustomTrackName]
+    private var listeningReminders: [ListeningReminder]
+    private var episodeLinks: [EpisodeLink]
+    private var listeningProfiles: [ListeningProfile]
+    private var timeBudgetPresets: [TimeBudgetPreset]
     public private(set) var saveCount = 0
 
     public init(
@@ -316,7 +488,19 @@ public final class InMemoryLibraryStore: LibraryStore {
         skippedChapters: [SkippedChapterMark] = [],
         showSilenceSettings: [ShowSilenceSkipping] = [],
         showSkipIntervals: [ShowSkipInterval] = [],
-        trackRatings: [TrackRating] = []
+        trackRatings: [TrackRating] = [],
+        trackTags: [TrackTagAssignment] = [],
+        smartPlaylists: [SmartPlaylist] = [],
+        podcastSubscriptions: [PodcastSubscription] = [],
+        savedLibrarySearches: [SavedLibrarySearch] = [],
+        audioClips: [AudioClip] = [],
+        hiddenTracks: [HiddenTrackRecord] = [],
+        listenLater: [ListenLaterEntry] = [],
+        customTrackNames: [CustomTrackName] = [],
+        listeningReminders: [ListeningReminder] = [],
+        episodeLinks: [EpisodeLink] = [],
+        listeningProfiles: [ListeningProfile] = [],
+        timeBudgetPresets: [TimeBudgetPreset] = []
     ) {
         self.tracks = tracks
         self.sourceFolders = LibrarySourceFolders.deduplicated(sourceFolders)
@@ -334,6 +518,18 @@ public final class InMemoryLibraryStore: LibraryStore {
         self.showSilenceSettings = ShowSilenceSkippingLog.normalized(showSilenceSettings)
         self.showSkipIntervals = ShowSkipIntervalLog.normalized(showSkipIntervals)
         self.trackRatings = TrackRatingLog.normalized(trackRatings)
+        self.trackTags = TrackTagLog.normalized(trackTags)
+        self.smartPlaylists = SmartPlaylistCollection.normalized(smartPlaylists)
+        self.podcastSubscriptions = PodcastSubscriptionCollection.normalized(podcastSubscriptions)
+        self.savedLibrarySearches = SavedLibrarySearchCollection.normalized(savedLibrarySearches)
+        self.audioClips = AudioClipLog.normalized(audioClips)
+        self.hiddenTracks = HiddenTrackLog.normalized(hiddenTracks)
+        self.listenLater = ListenLaterLog.normalized(listenLater)
+        self.customTrackNames = CustomTrackNameLog.normalized(customTrackNames)
+        self.listeningReminders = ListeningReminderLog.normalized(listeningReminders)
+        self.episodeLinks = EpisodeLinkLog.normalized(episodeLinks)
+        self.listeningProfiles = ListeningProfileLog.normalized(listeningProfiles)
+        self.timeBudgetPresets = TimeBudgetPresetLog.normalized(timeBudgetPresets)
     }
 
     public func loadLibrary() -> [AudioTrack] {
@@ -477,6 +673,33 @@ public final class InMemoryLibraryStore: LibraryStore {
 
     public func saveTrackRatings(_ ratings: [TrackRating]) {
         trackRatings = TrackRatingLog.normalized(ratings)
+        saveCount += 1
+    }
+
+    public func loadTrackTags() -> [TrackTagAssignment] {
+        trackTags
+    }
+
+    public func saveTrackTags(_ tags: [TrackTagAssignment]) {
+        trackTags = TrackTagLog.normalized(tags)
+        saveCount += 1
+    }
+
+    public func loadSmartPlaylists() -> [SmartPlaylist] {
+        smartPlaylists
+    }
+
+    public func saveSmartPlaylists(_ playlists: [SmartPlaylist]) {
+        smartPlaylists = SmartPlaylistCollection.normalized(playlists)
+        saveCount += 1
+    }
+
+    public func loadPodcastSubscriptions() -> [PodcastSubscription] {
+        podcastSubscriptions
+    }
+
+    public func savePodcastSubscriptions(_ subscriptions: [PodcastSubscription]) {
+        podcastSubscriptions = PodcastSubscriptionCollection.normalized(subscriptions)
         saveCount += 1
     }
 }
@@ -722,6 +945,259 @@ extension FileLibraryStore {
     public func saveTrackRatings(_ ratings: [TrackRating]) {
         var snapshot = existingSnapshotForSaving()
         snapshot.trackRatings = TrackRatingLog.normalized(ratings)
+        writeSnapshot(snapshot)
+    }
+
+    public func loadTrackTags() -> [TrackTagAssignment] {
+        guard case .decoded(let snapshot) = readSnapshot() else { return [] }
+        return snapshot.trackTags
+    }
+
+    public func saveTrackTags(_ tags: [TrackTagAssignment]) {
+        var snapshot = existingSnapshotForSaving()
+        snapshot.trackTags = TrackTagLog.normalized(tags)
+        writeSnapshot(snapshot)
+    }
+}
+
+extension FileLibraryStore {
+    public func loadSmartPlaylists() -> [SmartPlaylist] {
+        guard case .decoded(let snapshot) = readSnapshot() else { return [] }
+        return snapshot.smartPlaylists
+    }
+
+    public func saveSmartPlaylists(_ playlists: [SmartPlaylist]) {
+        var snapshot = existingSnapshotForSaving()
+        snapshot.smartPlaylists = SmartPlaylistCollection.normalized(playlists)
+        writeSnapshot(snapshot)
+    }
+}
+
+extension FileLibraryStore {
+    public func loadPodcastSubscriptions() -> [PodcastSubscription] {
+        guard case .decoded(let snapshot) = readSnapshot() else { return [] }
+        return snapshot.podcastSubscriptions
+    }
+
+    public func savePodcastSubscriptions(_ subscriptions: [PodcastSubscription]) {
+        var snapshot = existingSnapshotForSaving()
+        snapshot.podcastSubscriptions = PodcastSubscriptionCollection.normalized(subscriptions)
+        writeSnapshot(snapshot)
+    }
+}
+
+extension InMemoryLibraryStore {
+    public func loadSavedLibrarySearches() -> [SavedLibrarySearch] {
+        savedLibrarySearches
+    }
+
+    public func saveSavedLibrarySearches(_ searches: [SavedLibrarySearch]) {
+        savedLibrarySearches = SavedLibrarySearchCollection.normalized(searches)
+        saveCount += 1
+    }
+}
+
+extension FileLibraryStore {
+    public func loadSavedLibrarySearches() -> [SavedLibrarySearch] {
+        guard case .decoded(let snapshot) = readSnapshot() else { return [] }
+        return snapshot.savedLibrarySearches
+    }
+
+    public func saveSavedLibrarySearches(_ searches: [SavedLibrarySearch]) {
+        var snapshot = existingSnapshotForSaving()
+        snapshot.savedLibrarySearches = SavedLibrarySearchCollection.normalized(searches)
+        writeSnapshot(snapshot)
+    }
+}
+
+extension InMemoryLibraryStore {
+    public func loadAudioClips() -> [AudioClip] {
+        audioClips
+    }
+
+    public func saveAudioClips(_ clips: [AudioClip]) {
+        audioClips = AudioClipLog.normalized(clips)
+        saveCount += 1
+    }
+}
+
+extension FileLibraryStore {
+    public func loadAudioClips() -> [AudioClip] {
+        guard case .decoded(let snapshot) = readSnapshot() else { return [] }
+        return snapshot.audioClips
+    }
+
+    public func saveAudioClips(_ clips: [AudioClip]) {
+        var snapshot = existingSnapshotForSaving()
+        snapshot.audioClips = AudioClipLog.normalized(clips)
+        writeSnapshot(snapshot)
+    }
+}
+
+extension InMemoryLibraryStore {
+    public func loadHiddenTracks() -> [HiddenTrackRecord] {
+        hiddenTracks
+    }
+
+    public func saveHiddenTracks(_ records: [HiddenTrackRecord]) {
+        hiddenTracks = HiddenTrackLog.normalized(records)
+        saveCount += 1
+    }
+}
+
+extension FileLibraryStore {
+    public func loadHiddenTracks() -> [HiddenTrackRecord] {
+        guard case .decoded(let snapshot) = readSnapshot() else { return [] }
+        return snapshot.hiddenTracks
+    }
+
+    public func saveHiddenTracks(_ records: [HiddenTrackRecord]) {
+        var snapshot = existingSnapshotForSaving()
+        snapshot.hiddenTracks = HiddenTrackLog.normalized(records)
+        writeSnapshot(snapshot)
+    }
+}
+
+extension InMemoryLibraryStore {
+    public func loadListenLater() -> [ListenLaterEntry] {
+        listenLater
+    }
+
+    public func saveListenLater(_ entries: [ListenLaterEntry]) {
+        listenLater = ListenLaterLog.normalized(entries)
+        saveCount += 1
+    }
+}
+
+extension FileLibraryStore {
+    public func loadListenLater() -> [ListenLaterEntry] {
+        guard case .decoded(let snapshot) = readSnapshot() else { return [] }
+        return snapshot.listenLater
+    }
+
+    public func saveListenLater(_ entries: [ListenLaterEntry]) {
+        var snapshot = existingSnapshotForSaving()
+        snapshot.listenLater = ListenLaterLog.normalized(entries)
+        writeSnapshot(snapshot)
+    }
+}
+
+extension InMemoryLibraryStore {
+    public func loadCustomTrackNames() -> [CustomTrackName] {
+        customTrackNames
+    }
+
+    public func saveCustomTrackNames(_ names: [CustomTrackName]) {
+        customTrackNames = CustomTrackNameLog.normalized(names)
+        saveCount += 1
+    }
+}
+
+extension FileLibraryStore {
+    public func loadCustomTrackNames() -> [CustomTrackName] {
+        guard case .decoded(let snapshot) = readSnapshot() else { return [] }
+        return snapshot.customTrackNames
+    }
+
+    public func saveCustomTrackNames(_ names: [CustomTrackName]) {
+        var snapshot = existingSnapshotForSaving()
+        snapshot.customTrackNames = CustomTrackNameLog.normalized(names)
+        writeSnapshot(snapshot)
+    }
+}
+
+extension InMemoryLibraryStore {
+    public func loadListeningReminders() -> [ListeningReminder] {
+        listeningReminders
+    }
+
+    public func saveListeningReminders(_ reminders: [ListeningReminder]) {
+        listeningReminders = ListeningReminderLog.normalized(reminders)
+        saveCount += 1
+    }
+}
+
+extension FileLibraryStore {
+    public func loadListeningReminders() -> [ListeningReminder] {
+        guard case .decoded(let snapshot) = readSnapshot() else { return [] }
+        return snapshot.listeningReminders
+    }
+
+    public func saveListeningReminders(_ reminders: [ListeningReminder]) {
+        var snapshot = existingSnapshotForSaving()
+        snapshot.listeningReminders = ListeningReminderLog.normalized(reminders)
+        writeSnapshot(snapshot)
+    }
+}
+
+extension InMemoryLibraryStore {
+    public func loadEpisodeLinks() -> [EpisodeLink] {
+        episodeLinks
+    }
+
+    public func saveEpisodeLinks(_ links: [EpisodeLink]) {
+        episodeLinks = EpisodeLinkLog.normalized(links)
+        saveCount += 1
+    }
+}
+
+extension FileLibraryStore {
+    public func loadEpisodeLinks() -> [EpisodeLink] {
+        guard case .decoded(let snapshot) = readSnapshot() else { return [] }
+        return snapshot.episodeLinks
+    }
+
+    public func saveEpisodeLinks(_ links: [EpisodeLink]) {
+        var snapshot = existingSnapshotForSaving()
+        snapshot.episodeLinks = EpisodeLinkLog.normalized(links)
+        writeSnapshot(snapshot)
+    }
+}
+
+extension InMemoryLibraryStore {
+    public func loadListeningProfiles() -> [ListeningProfile] {
+        listeningProfiles
+    }
+
+    public func saveListeningProfiles(_ profiles: [ListeningProfile]) {
+        listeningProfiles = ListeningProfileLog.normalized(profiles)
+        saveCount += 1
+    }
+}
+
+extension FileLibraryStore {
+    public func loadListeningProfiles() -> [ListeningProfile] {
+        guard case .decoded(let snapshot) = readSnapshot() else { return [] }
+        return snapshot.listeningProfiles
+    }
+
+    public func saveListeningProfiles(_ profiles: [ListeningProfile]) {
+        var snapshot = existingSnapshotForSaving()
+        snapshot.listeningProfiles = ListeningProfileLog.normalized(profiles)
+        writeSnapshot(snapshot)
+    }
+}
+
+extension InMemoryLibraryStore {
+    public func loadTimeBudgetPresets() -> [TimeBudgetPreset] {
+        timeBudgetPresets
+    }
+
+    public func saveTimeBudgetPresets(_ presets: [TimeBudgetPreset]) {
+        timeBudgetPresets = TimeBudgetPresetLog.normalized(presets)
+        saveCount += 1
+    }
+}
+
+extension FileLibraryStore {
+    public func loadTimeBudgetPresets() -> [TimeBudgetPreset] {
+        guard case .decoded(let snapshot) = readSnapshot() else { return [] }
+        return snapshot.timeBudgetPresets
+    }
+
+    public func saveTimeBudgetPresets(_ presets: [TimeBudgetPreset]) {
+        var snapshot = existingSnapshotForSaving()
+        snapshot.timeBudgetPresets = TimeBudgetPresetLog.normalized(presets)
         writeSnapshot(snapshot)
     }
 }

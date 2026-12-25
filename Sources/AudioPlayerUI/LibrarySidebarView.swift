@@ -6,6 +6,17 @@ public struct LibrarySidebarView: View {
     private let onRequestAddFolder: (() -> Void)?
     @State private var nameEditor: UserPlaylistNameEditorTarget?
     @State private var playlistPendingDeletion: UUID?
+    @State private var tagRenameTarget: TrackTagEditorTarget?
+    @State private var tagPendingDeletion: String?
+    @State private var smartPlaylistEditor: SmartPlaylistEditorTarget?
+    @State private var smartPlaylistPendingDeletion: UUID?
+    @State private var podcastRenameTarget: PodcastSubscriptionRenameTarget?
+    @State private var podcastPendingRemoval: UUID?
+    @State private var savedSearchNameEditor: SavedLibrarySearchNameEditorTarget?
+    @State private var savedSearchPendingDeletion: UUID?
+    @State private var unhideAllPending = false
+    @State private var listenLaterClearPending = false
+    @State private var resetAllCustomNamesPending = false
 
     public init(model: PlayerViewModel, onRequestAddFolder: (() -> Void)? = nil) {
         self.model = model
@@ -21,12 +32,133 @@ public struct LibrarySidebarView: View {
                 }
             }
             UserPlaylistsSidebarSection(model: model, nameEditor: $nameEditor, playlistPendingDeletion: $playlistPendingDeletion)
+            SmartPlaylistsSidebarSection(model: model, editorTarget: $smartPlaylistEditor, smartPlaylistPendingDeletion: $smartPlaylistPendingDeletion)
+            TrackTagsSidebarSection(model: model, renameTarget: $tagRenameTarget, tagPendingDeletion: $tagPendingDeletion)
+            PodcastFeedsSidebarSection(model: model, renameTarget: $podcastRenameTarget, subscriptionPendingRemoval: $podcastPendingRemoval)
+            SavedSearchesSidebarSection(model: model, nameEditor: $savedSearchNameEditor, savedSearchPendingDeletion: $savedSearchPendingDeletion)
+            AudioClipsSidebarSection(model: model)
+            HiddenTracksSidebarSection(model: model, unhideAllPending: $unhideAllPending)
+            ListenLaterSidebarSection(model: model, clearPending: $listenLaterClearPending)
+            RenamedTracksSidebarSection(model: model, resetAllPending: $resetAllCustomNamesPending)
+            ListeningRemindersSidebarSection(model: model)
+            EpisodeLinksSidebarSection(model: model)
+            ListeningProfilesSidebarSection(model: model)
+            TimeBudgetsSidebarSection(model: model)
             SourceFoldersSidebarSection(model: model, onRequestAddFolder: onRequestAddFolder)
         }
         .listStyle(.sidebar)
         .navigationTitle("Library")
         .sheet(item: $nameEditor) { target in
             UserPlaylistNameForm(model: model, target: target) { nameEditor = nil }
+        }
+        .sheet(item: $tagRenameTarget) { target in
+            TrackTagRenameForm(model: model, target: target) { tagRenameTarget = nil }
+        }
+        .sheet(item: $smartPlaylistEditor) { target in
+            SmartPlaylistEditorView(model: model, target: target) { smartPlaylistEditor = nil }
+        }
+        .sheet(item: $podcastRenameTarget) { target in
+            PodcastSubscriptionRenameForm(model: model, target: target) { podcastRenameTarget = nil }
+        }
+        .sheet(item: $savedSearchNameEditor) { target in
+            SavedLibrarySearchNameForm(model: model, target: target) { savedSearchNameEditor = nil }
+        }
+        .confirmationDialog(
+            "Delete this saved search?",
+            isPresented: Binding(
+                get: { savedSearchPendingDeletion != nil },
+                set: { if !$0 { savedSearchPendingDeletion = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("Delete Saved Search", role: .destructive) {
+                if let savedSearchPendingDeletion {
+                    model.deleteSavedLibrarySearch(id: savedSearchPendingDeletion)
+                }
+                savedSearchPendingDeletion = nil
+            }
+            Button("Cancel", role: .cancel) { savedSearchPendingDeletion = nil }
+        }
+        .confirmationDialog(
+            "Restore all original names?",
+            isPresented: $resetAllCustomNamesPending,
+            titleVisibility: .visible
+        ) {
+            Button("Restore All Original Names", role: .destructive) {
+                model.resetAllCustomTrackNames()
+                resetAllCustomNamesPending = false
+            }
+            Button("Cancel", role: .cancel) { resetAllCustomNamesPending = false }
+        }
+        .confirmationDialog(
+            "Clear Listen Later?",
+            isPresented: $listenLaterClearPending,
+            titleVisibility: .visible
+        ) {
+            Button("Clear Listen Later", role: .destructive) {
+                model.clearListenLater()
+                listenLaterClearPending = false
+            }
+            Button("Cancel", role: .cancel) { listenLaterClearPending = false }
+        }
+        .confirmationDialog(
+            "Unhide all hidden tracks?",
+            isPresented: $unhideAllPending,
+            titleVisibility: .visible
+        ) {
+            Button("Unhide All") {
+                model.unhideAllTracks()
+                unhideAllPending = false
+            }
+            Button("Cancel", role: .cancel) { unhideAllPending = false }
+        }
+        .confirmationDialog(
+            "Unsubscribe from this podcast?",
+            isPresented: Binding(
+                get: { podcastPendingRemoval != nil },
+                set: { if !$0 { podcastPendingRemoval = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("Unsubscribe", role: .destructive) {
+                if let podcastPendingRemoval {
+                    model.unsubscribeFromPodcast(id: podcastPendingRemoval)
+                }
+                podcastPendingRemoval = nil
+            }
+            Button("Cancel", role: .cancel) { podcastPendingRemoval = nil }
+        }
+        .confirmationDialog(
+            "Delete this smart playlist?",
+            isPresented: Binding(
+                get: { smartPlaylistPendingDeletion != nil },
+                set: { if !$0 { smartPlaylistPendingDeletion = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("Delete Smart Playlist", role: .destructive) {
+                if let smartPlaylistPendingDeletion {
+                    model.deleteSmartPlaylist(id: smartPlaylistPendingDeletion)
+                }
+                smartPlaylistPendingDeletion = nil
+            }
+            Button("Cancel", role: .cancel) { smartPlaylistPendingDeletion = nil }
+        }
+        .confirmationDialog(
+            "Delete this tag from every track?",
+            isPresented: Binding(
+                get: { tagPendingDeletion != nil },
+                set: { if !$0 { tagPendingDeletion = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("Delete Tag", role: .destructive) {
+                if let tagPendingDeletion {
+                    model.deleteTrackTag(tagPendingDeletion)
+                }
+                tagPendingDeletion = nil
+            }
+            Button("Cancel", role: .cancel) { tagPendingDeletion = nil }
         }
         .confirmationDialog(
             "Delete this playlist?",
@@ -60,8 +192,49 @@ public struct LibrarySidebarView: View {
     private var sectionSelection: Binding<LibrarySidebarSelection?> {
         Binding(
             get: {
+                if model.isTimeBudgetsSelected {
+                    return .timeBudgets
+                }
+                if model.isListeningProfilesSelected {
+                    return .listeningProfiles
+                }
+                if model.isEpisodeLinksSelected {
+                    return .episodeLinks
+                }
+                if model.isListeningRemindersSelected {
+                    return .listeningReminders
+                }
+                if model.isRenamedTracksSelected {
+                    return .renamedTracks
+                }
+                if model.isListenLaterSelected {
+                    return .listenLater
+                }
+                if model.isHiddenTracksSelected {
+                    return .hiddenTracks
+                }
+                if model.isAudioClipLibrarySelected {
+                    return .audioClips
+                }
+                if let savedSearchID = model.selectedSavedLibrarySearchID {
+                    return .savedSearch(savedSearchID)
+                }
+                switch model.podcastFeedSelection {
+                case .inbox?:
+                    return .podcastInbox
+                case .subscription(let subscriptionID)?:
+                    return .podcastSubscription(subscriptionID)
+                case nil:
+                    break
+                }
                 if let playlistID = model.selectedPlaylistID {
                     return .playlist(playlistID)
+                }
+                if let tagKey = model.selectedTrackTagKey {
+                    return .trackTag(tagKey)
+                }
+                if let smartPlaylistID = model.selectedSmartPlaylistID {
+                    return .smartPlaylist(smartPlaylistID)
                 }
                 return .section(model.selectedSection)
             },
@@ -71,6 +244,32 @@ public struct LibrarySidebarView: View {
                     model.select(section: section)
                 case .playlist(let playlistID):
                     model.selectUserPlaylist(id: playlistID)
+                case .trackTag(let key):
+                    model.selectTrackTag(key)
+                case .smartPlaylist(let smartPlaylistID):
+                    model.selectSmartPlaylist(id: smartPlaylistID)
+                case .podcastInbox:
+                    model.selectPodcastInbox()
+                case .podcastSubscription(let subscriptionID):
+                    model.selectPodcastSubscription(id: subscriptionID)
+                case .savedSearch(let savedSearchID):
+                    model.applySavedLibrarySearch(id: savedSearchID)
+                case .audioClips:
+                    model.selectAudioClipLibrary()
+                case .hiddenTracks:
+                    model.selectHiddenTracks()
+                case .listenLater:
+                    model.selectListenLater()
+                case .renamedTracks:
+                    model.selectRenamedTracks()
+                case .listeningReminders:
+                    model.selectListeningReminders()
+                case .episodeLinks:
+                    model.selectEpisodeLinks()
+                case .listeningProfiles:
+                    model.selectListeningProfiles()
+                case .timeBudgets:
+                    model.selectTimeBudgets()
                 case nil:
                     break
                 }
@@ -84,12 +283,37 @@ public struct LibraryTrackListView: View {
     @State private var nameEditor: UserPlaylistNameEditorTarget?
     @State private var playlistPendingDeletion: UUID?
     @State private var trackPendingNoteDeletion: UUID?
+    @State private var smartPlaylistEditor: SmartPlaylistEditorTarget?
+    @State private var smartPlaylistPendingDeletion: UUID?
+    @State private var savedSearchNameEditor: SavedLibrarySearchNameEditorTarget?
+    @State private var savedSearchPendingDeletion: UUID?
+    @State private var unhideAllPending = false
+    @State private var listenLaterClearPending = false
+    @State private var resetAllCustomNamesPending = false
 
     public init(model: PlayerViewModel) {
         self.model = model
     }
 
     public var body: some View {
+        if model.isTimeBudgetsSelected {
+            TimeBudgetsView(model: model, editorTarget: $model.timeBudgetEditorTarget)
+        } else if model.isListeningProfilesSelected {
+            ListeningProfilesView(model: model, editorTarget: $model.listeningProfileEditorTarget)
+        } else if model.isEpisodeLinksSelected {
+            EpisodeLinksView(model: model, editorTarget: $model.episodeLinkEditorTarget, importTrackID: $model.episodeLinkImportTargetTrackID)
+        } else if model.isListeningRemindersSelected {
+            ListeningRemindersView(model: model, editorTarget: $model.listeningReminderEditorTarget)
+        } else if model.isAudioClipLibrarySelected {
+            AudioClipLibraryView(model: model)
+        } else if model.isPodcastFeedSelectionActive {
+            PodcastFeedEpisodeListView(model: model)
+        } else {
+            libraryContent
+        }
+    }
+
+    private var libraryContent: some View {
         List {
             if model.isLibraryGroupingActive {
                 ForEach(model.visibleShowGroups) { group in
@@ -107,9 +331,12 @@ public struct LibraryTrackListView: View {
                 ForEach(model.visibleTracks) { track in
                     libraryTrackRow(track)
                 }
+                .onMove { offsets, destination in
+                    model.moveListenLater(fromOffsets: offsets, toOffset: destination)
+                }
             }
         }
-        .searchable(text: $model.searchText, prompt: "Search tracks and notes")
+        .searchable(text: $model.searchText, prompt: "Search tracks, notes and tags")
         .overlay {
             if model.visibleTracks.isEmpty {
                 Text(model.emptyTrackListText)
@@ -236,7 +463,22 @@ public struct LibraryTrackListView: View {
             if let playlist = model.selectedUserPlaylist {
                 UserPlaylistActionBar(model: model, playlist: playlist, nameEditor: $nameEditor, playlistPendingDeletion: $playlistPendingDeletion)
             }
-            if model.selectedPlaylistID == nil, model.selectedSection == .recentlyPlayed {
+            if model.isHiddenTracksSelected {
+                HiddenTracksActionBar(model: model, unhideAllPending: $unhideAllPending)
+            }
+            if model.isListenLaterSelected {
+                ListenLaterActionBar(model: model, clearPending: $listenLaterClearPending)
+            }
+            if model.isRenamedTracksSelected {
+                RenamedTracksActionBar(model: model, resetAllPending: $resetAllCustomNamesPending)
+            }
+            if let savedSearch = model.selectedSavedLibrarySearch {
+                SavedLibrarySearchActionBar(model: model, search: savedSearch, nameEditor: $savedSearchNameEditor, savedSearchPendingDeletion: $savedSearchPendingDeletion)
+            }
+            if let smartPlaylist = model.selectedSmartPlaylist {
+                SmartPlaylistActionBar(model: model, playlist: smartPlaylist, editorTarget: $smartPlaylistEditor, smartPlaylistPendingDeletion: $smartPlaylistPendingDeletion)
+            }
+            if model.selectedPlaylistID == nil, model.selectedSmartPlaylistID == nil, model.selectedSection == .recentlyPlayed {
                 HStack {
                     Text(model.recentlyPlayedSectionTitle)
                         .font(.caption)
@@ -253,7 +495,7 @@ public struct LibraryTrackListView: View {
                 .padding(.vertical, 8)
                 .background(.bar)
             }
-            if model.selectedPlaylistID == nil, model.selectedSection == .favorites {
+            if model.selectedPlaylistID == nil, model.selectedSmartPlaylistID == nil, model.selectedSection == .favorites {
                 HStack {
                     Text(model.favoritesSectionTitle)
                         .font(.caption)
@@ -267,7 +509,7 @@ public struct LibraryTrackListView: View {
                 .padding(.vertical, 8)
                 .background(.bar)
             }
-            if model.selectedPlaylistID == nil, model.selectedSection == .failed {
+            if model.selectedPlaylistID == nil, model.selectedSmartPlaylistID == nil, model.selectedSection == .failed {
                 HStack {
                     Picker("Failure", selection: $model.failedTrackFilter) {
                         ForEach(FailedTrackFilter.allCases) { filter in
@@ -302,6 +544,77 @@ public struct LibraryTrackListView: View {
         .navigationTitle(model.trackListNavigationTitle)
         .sheet(item: $nameEditor) { target in
             UserPlaylistNameForm(model: model, target: target) { nameEditor = nil }
+        }
+        .sheet(item: $smartPlaylistEditor) { target in
+            SmartPlaylistEditorView(model: model, target: target) { smartPlaylistEditor = nil }
+        }
+        .sheet(item: $savedSearchNameEditor) { target in
+            SavedLibrarySearchNameForm(model: model, target: target) { savedSearchNameEditor = nil }
+        }
+        .confirmationDialog(
+            "Delete this saved search?",
+            isPresented: Binding(
+                get: { savedSearchPendingDeletion != nil },
+                set: { if !$0 { savedSearchPendingDeletion = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("Delete Saved Search", role: .destructive) {
+                if let savedSearchPendingDeletion {
+                    model.deleteSavedLibrarySearch(id: savedSearchPendingDeletion)
+                }
+                savedSearchPendingDeletion = nil
+            }
+            Button("Cancel", role: .cancel) { savedSearchPendingDeletion = nil }
+        }
+        .confirmationDialog(
+            "Restore all original names?",
+            isPresented: $resetAllCustomNamesPending,
+            titleVisibility: .visible
+        ) {
+            Button("Restore All Original Names", role: .destructive) {
+                model.resetAllCustomTrackNames()
+                resetAllCustomNamesPending = false
+            }
+            Button("Cancel", role: .cancel) { resetAllCustomNamesPending = false }
+        }
+        .confirmationDialog(
+            "Clear Listen Later?",
+            isPresented: $listenLaterClearPending,
+            titleVisibility: .visible
+        ) {
+            Button("Clear Listen Later", role: .destructive) {
+                model.clearListenLater()
+                listenLaterClearPending = false
+            }
+            Button("Cancel", role: .cancel) { listenLaterClearPending = false }
+        }
+        .confirmationDialog(
+            "Unhide all hidden tracks?",
+            isPresented: $unhideAllPending,
+            titleVisibility: .visible
+        ) {
+            Button("Unhide All") {
+                model.unhideAllTracks()
+                unhideAllPending = false
+            }
+            Button("Cancel", role: .cancel) { unhideAllPending = false }
+        }
+        .confirmationDialog(
+            "Delete this smart playlist?",
+            isPresented: Binding(
+                get: { smartPlaylistPendingDeletion != nil },
+                set: { if !$0 { smartPlaylistPendingDeletion = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("Delete Smart Playlist", role: .destructive) {
+                if let smartPlaylistPendingDeletion {
+                    model.deleteSmartPlaylist(id: smartPlaylistPendingDeletion)
+                }
+                smartPlaylistPendingDeletion = nil
+            }
+            Button("Cancel", role: .cancel) { smartPlaylistPendingDeletion = nil }
         }
         .confirmationDialog(
             "Delete this playlist?",
@@ -341,11 +654,41 @@ public struct LibraryTrackListView: View {
         )) {
             EpisodeNoteEditorView(model: model)
         }
+        .sheet(item: $model.listeningReminderEditorTarget) { target in
+            ListeningReminderEditorView(model: model, target: target) { model.listeningReminderEditorTarget = nil }
+        }
+        .sheet(item: $model.episodeLinkEditorTarget) { target in
+            EpisodeLinkEditorSheet(model: model, target: target) { model.episodeLinkEditorTarget = nil }
+        }
+        .sheet(
+            isPresented: Binding(
+                get: { model.episodeLinkImportTargetTrackID != nil },
+                set: { if !$0 { model.episodeLinkImportTargetTrackID = nil } }
+            )
+        ) {
+            if let trackID = model.episodeLinkImportTargetTrackID {
+                EpisodeLinkImportSheet(model: model, initialTrackID: trackID) {
+                    model.episodeLinkImportTargetTrackID = nil
+                }
+            }
+        }
+        .sheet(isPresented: Binding(
+            get: { model.customTrackNameEditorTrackID != nil },
+            set: { if !$0 { model.dismissCustomTrackNameEditor() } }
+        )) {
+            CustomTrackNameEditorView(model: model)
+        }
+        .sheet(isPresented: Binding(
+            get: { model.trackTagEditorTrackID != nil },
+            set: { if !$0 { model.dismissTrackTagEditor() } }
+        )) {
+            TrackTagEditorView(model: model)
+        }
     }
 
     @ViewBuilder
     private func libraryTrackRow(_ track: AudioTrack) -> some View {
-        TrackRowView(track: track, isCurrent: track.id == model.currentTrack?.id, isFailed: model.isFailedTrack(track.id), failureReason: model.failedTrackReason(for: track.id), isFavorite: model.isFavorite(track.id), isPinned: model.isPinned(track.id), listeningDetail: model.listeningDetailText(for: track.id), listeningStatusText: model.listeningStatusBadgeText(for: track.id), listeningStatusSystemImage: model.listeningStatusBadgeSystemImage(for: track.id), hasNote: model.hasEpisodeNote(for: track.id), noteHelp: model.episodeNoteBadgeHelp(for: track.id), ratingBadgeText: model.trackRatingBadgeText(for: track.id), ratingHelp: model.trackRatingHelp(for: track.id))
+        TrackRowView(track: track, isCurrent: track.id == model.currentTrack?.id, isFailed: model.isFailedTrack(track.id), failureReason: model.failedTrackReason(for: track.id), isFavorite: model.isFavorite(track.id), isPinned: model.isPinned(track.id), listeningDetail: model.listeningDetailText(for: track.id), listeningStatusText: model.listeningStatusBadgeText(for: track.id), listeningStatusSystemImage: model.listeningStatusBadgeSystemImage(for: track.id), hasNote: model.hasEpisodeNote(for: track.id), noteHelp: model.episodeNoteBadgeHelp(for: track.id), ratingBadgeText: model.trackRatingBadgeText(for: track.id), ratingHelp: model.trackRatingHelp(for: track.id), tagBadgeText: model.trackTagBadgeText(for: track.id), tagHelp: model.trackTagHelp(for: track.id), upNextPositionText: model.listenLaterPositionText(for: track.id), displayTitle: model.displayTitle(for: track), displayArtist: model.displayArtist(for: track), renamedBadgeText: model.customTrackNameBadgeText(for: track.id), renamedHelp: model.customTrackNameHelp(for: track.id))
             .contentShape(Rectangle())
             .onTapGesture(count: 2) {
                 model.playFromLibrary(trackID: track.id)
@@ -367,6 +710,17 @@ public struct LibraryTrackListView: View {
                     Button("Clear Rating") { model.clearTrackRating(for: track.id) }
                         .disabled(!model.canClearTrackRating(for: track.id))
                 }
+                TrackTagsMenu(model: model, trackID: track.id)
+                HiddenTrackMenuButtons(model: model, trackID: track.id)
+                ListenLaterMenuButtons(model: model, trackID: track.id)
+                CustomTrackNameMenuButtons(model: model, trackID: track.id)
+                ListeningReminderMenuButtons(model: model, trackID: track.id, editorTarget: $model.listeningReminderEditorTarget)
+            Button("Add Link…") {
+                model.openEpisodeLinkEditor(for: track.id)
+            }
+            Button("Import Show Notes Links…") {
+                model.openEpisodeLinkImportSheet(for: track.id)
+            }
                 AddToUserPlaylistMenu(model: model, trackID: track.id, nameEditor: $nameEditor)
                 UserPlaylistTrackMenuButtons(model: model, trackID: track.id)
                 ListeningStatusMenuButtons(model: model, trackID: track.id)
@@ -377,7 +731,7 @@ public struct LibraryTrackListView: View {
                 if model.hasEpisodeNote(for: track.id) {
                     Button("Delete Note", role: .destructive) { trackPendingNoteDeletion = track.id }
                 }
-                if model.selectedPlaylistID == nil, model.selectedSection == .recentlyPlayed {
+                if model.selectedPlaylistID == nil, model.selectedSmartPlaylistID == nil, model.selectedSection == .recentlyPlayed {
                     Button("Remove from Recently Played") { model.removeFromListeningHistory(trackID: track.id) }
                 }
                 if model.isFailedTrack(track.id) {
@@ -442,7 +796,13 @@ struct TrackRowView: View {
     var noteHelp: String? = nil
     var ratingBadgeText: String? = nil
     var ratingHelp: String? = nil
+    var tagBadgeText: String? = nil
+    var tagHelp: String? = nil
     var upNextPositionText: String? = nil
+    var displayTitle: String? = nil
+    var displayArtist: String? = nil
+    var renamedBadgeText: String? = nil
+    var renamedHelp: String? = nil
 
     var body: some View {
         HStack(spacing: 8) {
@@ -450,9 +810,9 @@ struct TrackRowView: View {
                 .foregroundStyle(isCurrent ? Color.accentColor : Color.secondary)
                 .frame(width: 18)
             VStack(alignment: .leading, spacing: 2) {
-                Text(track.title)
+                Text(displayTitle ?? track.title)
                     .lineLimit(1)
-                Text(track.displayArtist)
+                Text(displayArtist ?? track.displayArtist)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -492,6 +852,24 @@ struct TrackRowView: View {
                     .help("Pinned to top")
                     .accessibilityLabel("Pinned to top")
                     .accessibilityIdentifier("pinnedTrackBadge")
+            }
+            if let tagBadgeText {
+                Text(tagBadgeText)
+                    .font(.caption)
+                    .foregroundStyle(.teal)
+                    .lineLimit(1)
+                    .help(tagHelp ?? tagBadgeText)
+                    .accessibilityLabel(tagHelp ?? tagBadgeText)
+                    .accessibilityIdentifier("trackTagBadge")
+            }
+            if let renamedBadgeText {
+                Text(renamedBadgeText)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .help(renamedHelp ?? renamedBadgeText)
+                    .accessibilityLabel(renamedHelp ?? renamedBadgeText)
+                    .accessibilityIdentifier("renamedTrackBadge")
             }
             if let ratingBadgeText {
                 Text(ratingBadgeText)
