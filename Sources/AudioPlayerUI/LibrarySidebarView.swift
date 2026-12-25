@@ -4,6 +4,8 @@ import AudioPlayerCore
 public struct LibrarySidebarView: View {
     @ObservedObject private var model: PlayerViewModel
     private let onRequestAddFolder: (() -> Void)?
+    @State private var nameEditor: UserPlaylistNameEditorTarget?
+    @State private var playlistPendingDeletion: UUID?
 
     public init(model: PlayerViewModel, onRequestAddFolder: (() -> Void)? = nil) {
         self.model = model
@@ -15,13 +17,33 @@ public struct LibrarySidebarView: View {
             Section("Library") {
                 ForEach(LibrarySection.allCases) { section in
                     Label(sidebarTitle(for: section), systemImage: section.systemImage)
-                        .tag(section)
+                        .tag(LibrarySidebarSelection.section(section))
                 }
             }
+            UserPlaylistsSidebarSection(model: model, nameEditor: $nameEditor, playlistPendingDeletion: $playlistPendingDeletion)
             SourceFoldersSidebarSection(model: model, onRequestAddFolder: onRequestAddFolder)
         }
         .listStyle(.sidebar)
         .navigationTitle("Library")
+        .sheet(item: $nameEditor) { target in
+            UserPlaylistNameForm(model: model, target: target) { nameEditor = nil }
+        }
+        .confirmationDialog(
+            "Delete this playlist?",
+            isPresented: Binding(
+                get: { playlistPendingDeletion != nil },
+                set: { if !$0 { playlistPendingDeletion = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("Delete Playlist", role: .destructive) {
+                if let playlistPendingDeletion {
+                    model.deleteUserPlaylist(id: playlistPendingDeletion)
+                }
+                playlistPendingDeletion = nil
+            }
+            Button("Cancel", role: .cancel) { playlistPendingDeletion = nil }
+        }
     }
 
     private func sidebarTitle(for section: LibrarySection) -> String {
@@ -35,12 +57,22 @@ public struct LibrarySidebarView: View {
         }
     }
 
-    private var sectionSelection: Binding<LibrarySection?> {
+    private var sectionSelection: Binding<LibrarySidebarSelection?> {
         Binding(
-            get: { model.selectedSection },
+            get: {
+                if let playlistID = model.selectedPlaylistID {
+                    return .playlist(playlistID)
+                }
+                return .section(model.selectedSection)
+            },
             set: { newValue in
-                if let newValue {
-                    model.select(section: newValue)
+                switch newValue {
+                case .section(let section):
+                    model.select(section: section)
+                case .playlist(let playlistID):
+                    model.selectUserPlaylist(id: playlistID)
+                case nil:
+                    break
                 }
             }
         )
@@ -49,6 +81,8 @@ public struct LibrarySidebarView: View {
 
 public struct LibraryTrackListView: View {
     @ObservedObject private var model: PlayerViewModel
+    @State private var nameEditor: UserPlaylistNameEditorTarget?
+    @State private var playlistPendingDeletion: UUID?
 
     public init(model: PlayerViewModel) {
         self.model = model
@@ -65,8 +99,10 @@ public struct LibraryTrackListView: View {
                     Button("Play") { model.playFromLibrary(trackID: track.id) }
                     Button("Add to Queue") { model.enqueueFromLibrary(trackID: track.id) }
                     Button(model.favoriteToggleTitle(for: track.id)) { model.toggleFavorite(trackID: track.id) }
+                    AddToUserPlaylistMenu(model: model, trackID: track.id, nameEditor: $nameEditor)
+                    UserPlaylistTrackMenuButtons(model: model, trackID: track.id)
                     ListeningStatusMenuButtons(model: model, trackID: track.id)
-                    if model.selectedSection == .recentlyPlayed {
+                    if model.selectedPlaylistID == nil, model.selectedSection == .recentlyPlayed {
                         Button("Remove from Recently Played") { model.removeFromListeningHistory(trackID: track.id) }
                     }
                     if model.isFailedTrack(track.id) {
@@ -106,7 +142,10 @@ public struct LibraryTrackListView: View {
             .background(.bar)
         }
         .safeAreaInset(edge: .bottom) {
-            if model.selectedSection == .recentlyPlayed {
+            if let playlist = model.selectedUserPlaylist {
+                UserPlaylistActionBar(model: model, playlist: playlist, nameEditor: $nameEditor, playlistPendingDeletion: $playlistPendingDeletion)
+            }
+            if model.selectedPlaylistID == nil, model.selectedSection == .recentlyPlayed {
                 HStack {
                     Text(model.recentlyPlayedSectionTitle)
                         .font(.caption)
@@ -123,7 +162,7 @@ public struct LibraryTrackListView: View {
                 .padding(.vertical, 8)
                 .background(.bar)
             }
-            if model.selectedSection == .favorites {
+            if model.selectedPlaylistID == nil, model.selectedSection == .favorites {
                 HStack {
                     Text(model.favoritesSectionTitle)
                         .font(.caption)
@@ -137,7 +176,7 @@ public struct LibraryTrackListView: View {
                 .padding(.vertical, 8)
                 .background(.bar)
             }
-            if model.selectedSection == .failed {
+            if model.selectedPlaylistID == nil, model.selectedSection == .failed {
                 HStack {
                     Picker("Failure", selection: $model.failedTrackFilter) {
                         ForEach(FailedTrackFilter.allCases) { filter in
@@ -169,7 +208,26 @@ public struct LibraryTrackListView: View {
                 .background(.bar)
             }
         }
-        .navigationTitle(model.selectedSection.title)
+        .navigationTitle(model.trackListNavigationTitle)
+        .sheet(item: $nameEditor) { target in
+            UserPlaylistNameForm(model: model, target: target) { nameEditor = nil }
+        }
+        .confirmationDialog(
+            "Delete this playlist?",
+            isPresented: Binding(
+                get: { playlistPendingDeletion != nil },
+                set: { if !$0 { playlistPendingDeletion = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("Delete Playlist", role: .destructive) {
+                if let playlistPendingDeletion {
+                    model.deleteUserPlaylist(id: playlistPendingDeletion)
+                }
+                playlistPendingDeletion = nil
+            }
+            Button("Cancel", role: .cancel) { playlistPendingDeletion = nil }
+        }
     }
 }
 

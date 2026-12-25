@@ -42,6 +42,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
     public var showPlaybackSpeeds: [ShowPlaybackSpeed]
     public var showTrims: [ShowTrim]
     public var listeningStatistics: ListeningStatistics
+    public var userPlaylists: [UserPlaylist]
 
     public init(
         tracks: [AudioTrack],
@@ -52,7 +53,8 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         listeningStatuses: [ListeningStatusRecord] = [],
         showPlaybackSpeeds: [ShowPlaybackSpeed] = [],
         showTrims: [ShowTrim] = [],
-        listeningStatistics: ListeningStatistics = .empty
+        listeningStatistics: ListeningStatistics = .empty,
+        userPlaylists: [UserPlaylist] = []
     ) {
         self.version = version
         self.tracks = tracks.map(StoredTrack.init)
@@ -63,6 +65,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         self.showPlaybackSpeeds = ShowPlaybackSpeedLog.normalized(showPlaybackSpeeds)
         self.showTrims = ShowTrimLog.normalized(showTrims)
         self.listeningStatistics = listeningStatistics
+        self.userPlaylists = UserPlaylistCollection.normalized(userPlaylists)
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -75,6 +78,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         case showPlaybackSpeeds
         case showTrims
         case listeningStatistics
+        case userPlaylists
     }
 
     public init(from decoder: Decoder) throws {
@@ -88,6 +92,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
             showPlaybackSpeeds = []
             showTrims = []
             listeningStatistics = .empty
+            userPlaylists = []
             return
         }
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -100,6 +105,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         showPlaybackSpeeds = ShowPlaybackSpeedLog.normalized((try? container.decodeIfPresent([ShowPlaybackSpeed].self, forKey: .showPlaybackSpeeds)) ?? [])
         showTrims = ShowTrimLog.normalized((try? container.decodeIfPresent([ShowTrim].self, forKey: .showTrims)) ?? [])
         listeningStatistics = ((try? container.decodeIfPresent(ListeningStatistics.self, forKey: .listeningStatistics)) ?? nil) ?? .empty
+        userPlaylists = UserPlaylistCollection.normalized(((try? container.decodeIfPresent([UserPlaylist].self, forKey: .userPlaylists)) ?? nil) ?? [])
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -113,6 +119,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         try container.encode(showPlaybackSpeeds, forKey: .showPlaybackSpeeds)
         try container.encode(showTrims, forKey: .showTrims)
         try container.encode(listeningStatistics, forKey: .listeningStatistics)
+        try container.encode(userPlaylists, forKey: .userPlaylists)
     }
 }
 
@@ -157,6 +164,8 @@ public protocol LibraryStore: AnyObject {
     func saveShowTrims(_ entries: [ShowTrim])
     func loadListeningStatistics() -> ListeningStatistics
     func saveListeningStatistics(_ statistics: ListeningStatistics)
+    func loadUserPlaylists() -> [UserPlaylist]
+    func saveUserPlaylists(_ playlists: [UserPlaylist])
     var corruptionBackupURL: URL? { get }
 }
 
@@ -175,6 +184,8 @@ public extension LibraryStore {
     func saveShowTrims(_ entries: [ShowTrim]) {}
     func loadListeningStatistics() -> ListeningStatistics { .empty }
     func saveListeningStatistics(_ statistics: ListeningStatistics) {}
+    func loadUserPlaylists() -> [UserPlaylist] { [] }
+    func saveUserPlaylists(_ playlists: [UserPlaylist]) {}
     var corruptionBackupURL: URL? { nil }
 }
 
@@ -188,6 +199,7 @@ public final class InMemoryLibraryStore: LibraryStore {
     private var showPlaybackSpeeds: [ShowPlaybackSpeed]
     private var showTrims: [ShowTrim]
     private var listeningStatistics: ListeningStatistics
+    private var userPlaylists: [UserPlaylist]
     public private(set) var saveCount = 0
 
     public init(
@@ -198,7 +210,8 @@ public final class InMemoryLibraryStore: LibraryStore {
         listeningStatuses: [ListeningStatusRecord] = [],
         showPlaybackSpeeds: [ShowPlaybackSpeed] = [],
         showTrims: [ShowTrim] = [],
-        listeningStatistics: ListeningStatistics = .empty
+        listeningStatistics: ListeningStatistics = .empty,
+        userPlaylists: [UserPlaylist] = []
     ) {
         self.tracks = tracks
         self.sourceFolders = LibrarySourceFolders.deduplicated(sourceFolders)
@@ -208,6 +221,7 @@ public final class InMemoryLibraryStore: LibraryStore {
         self.showPlaybackSpeeds = ShowPlaybackSpeedLog.normalized(showPlaybackSpeeds)
         self.showTrims = ShowTrimLog.normalized(showTrims)
         self.listeningStatistics = listeningStatistics
+        self.userPlaylists = UserPlaylistCollection.normalized(userPlaylists)
     }
 
     public func loadLibrary() -> [AudioTrack] {
@@ -279,6 +293,15 @@ public final class InMemoryLibraryStore: LibraryStore {
 
     public func saveListeningStatistics(_ statistics: ListeningStatistics) {
         listeningStatistics = statistics
+        saveCount += 1
+    }
+
+    public func loadUserPlaylists() -> [UserPlaylist] {
+        userPlaylists
+    }
+
+    public func saveUserPlaylists(_ playlists: [UserPlaylist]) {
+        userPlaylists = UserPlaylistCollection.normalized(playlists)
         saveCount += 1
     }
 }
@@ -434,6 +457,17 @@ public final class FileLibraryStore: LibraryStore {
     public func saveListeningStatistics(_ statistics: ListeningStatistics) {
         var snapshot = existingSnapshotForSaving()
         snapshot.listeningStatistics = statistics
+        writeSnapshot(snapshot)
+    }
+
+    public func loadUserPlaylists() -> [UserPlaylist] {
+        guard case .decoded(let snapshot) = readSnapshot() else { return [] }
+        return snapshot.userPlaylists
+    }
+
+    public func saveUserPlaylists(_ playlists: [UserPlaylist]) {
+        var snapshot = existingSnapshotForSaving()
+        snapshot.userPlaylists = UserPlaylistCollection.normalized(playlists)
         writeSnapshot(snapshot)
     }
 }

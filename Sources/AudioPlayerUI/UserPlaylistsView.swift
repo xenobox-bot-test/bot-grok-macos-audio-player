@@ -1,0 +1,191 @@
+import SwiftUI
+import AudioPlayerCore
+
+enum LibrarySidebarSelection: Hashable {
+    case section(LibrarySection)
+    case playlist(UUID)
+}
+
+enum UserPlaylistNameEditorTarget: Identifiable, Equatable {
+    case create(trackID: UUID?)
+    case rename(playlistID: UUID)
+
+    var id: String {
+        switch self {
+        case .create(let trackID): return "create-\(trackID?.uuidString ?? "none")"
+        case .rename(let playlistID): return "rename-\(playlistID.uuidString)"
+        }
+    }
+}
+
+struct UserPlaylistsSidebarSection: View {
+    @ObservedObject var model: PlayerViewModel
+    @Binding var nameEditor: UserPlaylistNameEditorTarget?
+    @Binding var playlistPendingDeletion: UUID?
+
+    var body: some View {
+        Section("Playlists") {
+            ForEach(model.userPlaylists) { playlist in
+                Label(model.userPlaylistSidebarTitle(playlist), systemImage: "music.note.list")
+                    .tag(LibrarySidebarSelection.playlist(playlist.id))
+                    .contextMenu {
+                        Button("Play Playlist") { model.playUserPlaylist(playlist.id) }
+                            .disabled(model.userPlaylistTracks(playlist).isEmpty)
+                        Button("Add Playlist to Queue") { model.addUserPlaylistToQueue(playlist.id) }
+                            .disabled(model.userPlaylistTracks(playlist).isEmpty)
+                        Divider()
+                        Button("Rename Playlist") { nameEditor = .rename(playlistID: playlist.id) }
+                        Button("Delete Playlist", role: .destructive) { playlistPendingDeletion = playlist.id }
+                    }
+                    .accessibilityIdentifier("userPlaylistSidebarRow")
+            }
+            Button {
+                nameEditor = .create(trackID: nil)
+            } label: {
+                Label("New Playlist", systemImage: "plus")
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("newUserPlaylistButton")
+        }
+    }
+}
+
+struct UserPlaylistNameForm: View {
+    @ObservedObject var model: PlayerViewModel
+    let target: UserPlaylistNameEditorTarget
+    let onFinished: () -> Void
+    @State private var nameText: String
+
+    init(model: PlayerViewModel, target: UserPlaylistNameEditorTarget, onFinished: @escaping () -> Void) {
+        self.model = model
+        self.target = target
+        self.onFinished = onFinished
+        if case .rename(let playlistID) = target {
+            _nameText = State(initialValue: model.userPlaylist(id: playlistID)?.name ?? "")
+        } else {
+            _nameText = State(initialValue: "")
+        }
+    }
+
+    private var editedPlaylistID: UUID? {
+        if case .rename(let playlistID) = target { return playlistID }
+        return nil
+    }
+
+    private var title: String {
+        editedPlaylistID == nil ? "New Playlist" : "Rename Playlist"
+    }
+
+    private var canSave: Bool {
+        model.canUseUserPlaylistName(nameText, excluding: editedPlaylistID)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title)
+                .font(.headline)
+            TextField("Playlist name", text: $nameText)
+                .textFieldStyle(.roundedBorder)
+                .onSubmit(save)
+                .accessibilityIdentifier("userPlaylistNameField")
+            if UserPlaylist.normalizedName(nameText) != nil, !canSave {
+                Text("A playlist with this name already exists")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            HStack {
+                Spacer()
+                Button("Cancel", role: .cancel, action: onFinished)
+                Button("Save", action: save)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(!canSave)
+            }
+        }
+        .padding(16)
+        .frame(minWidth: 320)
+    }
+
+    private func save() {
+        guard canSave else { return }
+        switch target {
+        case .create(let trackID):
+            if let id = model.createUserPlaylist(named: nameText, adding: trackID) {
+                model.selectUserPlaylist(id: id)
+            }
+        case .rename(let playlistID):
+            model.renameUserPlaylist(id: playlistID, to: nameText)
+        }
+        onFinished()
+    }
+}
+
+struct AddToUserPlaylistMenu: View {
+    @ObservedObject var model: PlayerViewModel
+    let trackID: UUID
+    @Binding var nameEditor: UserPlaylistNameEditorTarget?
+
+    var body: some View {
+        Menu("Add to Playlist") {
+            ForEach(model.userPlaylists) { playlist in
+                Button(playlist.name) { model.addTrack(trackID, toUserPlaylist: playlist.id) }
+                    .disabled(model.userPlaylistContains(trackID: trackID, playlistID: playlist.id))
+            }
+            if !model.userPlaylists.isEmpty {
+                Divider()
+            }
+            Button("New Playlist with This Track") { nameEditor = .create(trackID: trackID) }
+        }
+    }
+}
+
+struct UserPlaylistTrackMenuButtons: View {
+    @ObservedObject var model: PlayerViewModel
+    let trackID: UUID
+
+    var body: some View {
+        if let playlistID = model.selectedPlaylistID {
+            Divider()
+            Button("Move Up in Playlist") { model.moveTrack(trackID, inUserPlaylist: playlistID, direction: .up) }
+                .disabled(!model.canMoveTrack(trackID, inUserPlaylist: playlistID, direction: .up))
+            Button("Move Down in Playlist") { model.moveTrack(trackID, inUserPlaylist: playlistID, direction: .down) }
+                .disabled(!model.canMoveTrack(trackID, inUserPlaylist: playlistID, direction: .down))
+            Button("Remove from Playlist") { model.removeTrack(trackID, fromUserPlaylist: playlistID) }
+        }
+    }
+}
+
+struct UserPlaylistActionBar: View {
+    @ObservedObject var model: PlayerViewModel
+    let playlist: UserPlaylist
+    @Binding var nameEditor: UserPlaylistNameEditorTarget?
+    @Binding var playlistPendingDeletion: UUID?
+
+    var body: some View {
+        HStack {
+            Text(playlistSummary)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Spacer()
+            Button("Play Playlist") { model.playUserPlaylist(playlist.id) }
+                .disabled(model.userPlaylistTracks(playlist).isEmpty)
+                .accessibilityIdentifier("playUserPlaylistButton")
+            Button("Add Playlist to Queue") { model.addUserPlaylistToQueue(playlist.id) }
+                .disabled(model.userPlaylistTracks(playlist).isEmpty)
+                .accessibilityIdentifier("addUserPlaylistToQueueButton")
+            Button("Rename") { nameEditor = .rename(playlistID: playlist.id) }
+                .accessibilityIdentifier("renameUserPlaylistButton")
+            Button("Delete Playlist", role: .destructive) { playlistPendingDeletion = playlist.id }
+                .accessibilityIdentifier("deleteUserPlaylistButton")
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(.bar)
+    }
+
+    private var playlistSummary: String {
+        let tracks = model.userPlaylistTracks(playlist)
+        let total = tracks.reduce(0) { $0 + $1.duration }
+        let countText = tracks.count == 1 ? "1 track" : "\(tracks.count) tracks"
+        return "\(playlist.name): \(countText), \(TimeFormatting.clock(total))"
+    }
+}
