@@ -83,6 +83,12 @@ public final class PlayerViewModel: ObservableObject {
     @Published public var listeningJournalShowsTodayOnly = false
     @Published public internal(set) var listeningJournalErrorText: String?
     @Published public internal(set) var listeningJournalStatusText: String?
+    @Published public var isListeningCalendarPresented = false
+    @Published public internal(set) var listeningCalendarPreferences = ListeningCalendarPreferences.standard
+    @Published public internal(set) var listeningCalendarViewedMonth: ListeningCalendarMonth?
+    @Published public internal(set) var listeningCalendarSelectedDayKey: String?
+    @Published public internal(set) var listeningCalendarErrorText: String?
+    @Published public internal(set) var listeningCalendarStatusText: String?
     var volumeAppliedForTrackID: UUID?
     var hasAppliedVolumeForCurrentTrack = false
     var defaultPlaybackVolumeBeforeLastManualChange = PlaybackVolume.default
@@ -259,6 +265,7 @@ public final class PlayerViewModel: ObservableObject {
             self.showPlaybackVolumes = ShowPlaybackVolumeLog.normalized(libraryStore.loadShowPlaybackVolumes())
             self.ignoredDuplicateGroupIDs = DuplicateTrackLog.normalizedIgnored(libraryStore.loadIgnoredDuplicateGroupIDs())
             self.listeningJournal = ListeningJournalLog.normalized(libraryStore.loadListeningJournal())
+            self.listeningCalendarPreferences = libraryStore.loadListeningCalendarPreferences()
         }
         if let storedPins = libraryStore?.loadPinnedTrackIDs() {
             self.pinnedTrackIDs = PinnedTrackIDs.deduplicated(storedPins)
@@ -695,6 +702,7 @@ public final class PlayerViewModel: ObservableObject {
         showPlaybackVolumes = ShowPlaybackVolumeLog.normalized(libraryStore.loadShowPlaybackVolumes())
         ignoredDuplicateGroupIDs = DuplicateTrackLog.normalizedIgnored(libraryStore.loadIgnoredDuplicateGroupIDs())
         listeningJournal = ListeningJournalLog.normalized(libraryStore.loadListeningJournal())
+        listeningCalendarPreferences = libraryStore.loadListeningCalendarPreferences()
         dropListeningJournalTracksNoLongerPresent()
         userPlaylists = UserPlaylistCollection.normalized(libraryStore.loadUserPlaylists())
         episodeNotes = EpisodeNoteLog.normalized(libraryStore.loadEpisodeNotes())

@@ -68,6 +68,9 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isListeningJournalPresented) {
             ListeningJournalView(model: model) { model.isListeningJournalPresented = false }
         }
+        .sheet(isPresented: $model.isListeningCalendarPresented) {
+            ListeningCalendarView(model: model) { model.isListeningCalendarPresented = false }
+        }
         .toolbar {
             ToolbarItemGroup {
                 Button { onRequestImportFolder?() } label: { Label("Import Folder", systemImage: "folder.badge.plus") }
@@ -86,6 +89,9 @@ public struct AudioPlayerRootView: View {
                 Button { model.isListeningJournalPresented = true } label: { Label(model.listeningJournalButtonTitle, systemImage: "book") }
                     .help("Listening Journal")
                     .accessibilityIdentifier("listeningJournalButton")
+                Button { model.presentListeningCalendar() } label: { Label(model.listeningCalendarButtonTitle, systemImage: "calendar") }
+                    .help("Listening Calendar")
+                    .accessibilityIdentifier("listeningCalendarButton")
                 Button { model.presentEpisodeNoteEditorForCurrentTrack() } label: { Label("Note", systemImage: "note.text") }
                     .disabled(!model.canOpenEpisodeNoteForCurrentTrack)
                     .help("Episode Note")
