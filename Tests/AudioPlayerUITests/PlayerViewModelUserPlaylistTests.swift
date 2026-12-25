@@ -104,7 +104,7 @@ final class PlayerViewModelUserPlaylistTests: XCTestCase {
     func testMovingTracksChangesPlaylistOrderAndStopsAtEdges() throws {
         let id = try XCTUnwrap(model.createUserPlaylist(named: "Mix"))
         for track in allTracks {
-            model.addTrack(track.id as UUID, toUserPlaylist: id)
+            model.addTrack(track.id, toUserPlaylist: id)
         }
         XCTAssertFalse(model.canMoveTrack(episodeOne.id, inUserPlaylist: id, direction: .up))
         XCTAssertTrue(model.moveTrack(songThree.id, inUserPlaylist: id, direction: .up))
@@ -161,8 +161,8 @@ final class PlayerViewModelUserPlaylistTests: XCTestCase {
     func testAddingPlaylistToQueueSkipsTracksAlreadyQueued() throws {
         model = makeModel(queue: [songThree])
         let id = try XCTUnwrap(model.createUserPlaylist(named: "Mix"))
-        for track in [episodeOne, songThree, episodeTwo] {
-            model.addTrack(track.id as UUID, toUserPlaylist: id)
+        for trackID in [episodeOne.id, songThree.id, episodeTwo.id] {
+            model.addTrack(trackID, toUserPlaylist: id)
         }
         XCTAssertEqual(model.addUserPlaylistToQueue(id), 2)
         XCTAssertEqual(model.queue.map(\.id), [songThree.id, episodeOne.id, episodeTwo.id])
