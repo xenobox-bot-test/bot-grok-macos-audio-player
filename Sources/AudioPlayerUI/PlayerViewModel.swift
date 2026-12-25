@@ -101,6 +101,11 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var catchUpPlannerSelectedShowKey: String?
     @Published public internal(set) var catchUpPlannerErrorText: String?
     @Published public internal(set) var catchUpPlannerStatusText: String?
+    @Published public var isBingeBuilderPresented = false
+    @Published public internal(set) var bingeBuilderPreferences = BingeBuilderPreferences.standard
+    @Published public internal(set) var bingeStartFromTrackID: UUID?
+    @Published public internal(set) var bingeBuilderErrorText: String?
+    @Published public internal(set) var bingeBuilderStatusText: String?
     var volumeAppliedForTrackID: UUID?
     var hasAppliedVolumeForCurrentTrack = false
     var defaultPlaybackVolumeBeforeLastManualChange = PlaybackVolume.default
@@ -279,6 +284,7 @@ public final class PlayerViewModel: ObservableObject {
             self.listeningJournal = ListeningJournalLog.normalized(libraryStore.loadListeningJournal())
             self.listeningCalendarPreferences = libraryStore.loadListeningCalendarPreferences()
             self.catchUpPlannerPreferences = libraryStore.loadCatchUpPlannerPreferences()
+            self.bingeBuilderPreferences = libraryStore.loadBingeBuilderPreferences()
         }
         if let storedPins = libraryStore?.loadPinnedTrackIDs() {
             self.pinnedTrackIDs = PinnedTrackIDs.deduplicated(storedPins)
@@ -717,6 +723,7 @@ public final class PlayerViewModel: ObservableObject {
         listeningJournal = ListeningJournalLog.normalized(libraryStore.loadListeningJournal())
         listeningCalendarPreferences = libraryStore.loadListeningCalendarPreferences()
         catchUpPlannerPreferences = libraryStore.loadCatchUpPlannerPreferences()
+        bingeBuilderPreferences = libraryStore.loadBingeBuilderPreferences()
         dropListeningJournalTracksNoLongerPresent()
         userPlaylists = UserPlaylistCollection.normalized(libraryStore.loadUserPlaylists())
         episodeNotes = EpisodeNoteLog.normalized(libraryStore.loadEpisodeNotes())

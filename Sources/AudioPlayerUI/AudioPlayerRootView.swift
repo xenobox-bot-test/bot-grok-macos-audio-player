@@ -74,6 +74,9 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isCatchUpPlannerPresented) {
             CatchUpPlannerView(model: model) { model.closeCatchUpPlanner() }
         }
+        .sheet(isPresented: $model.isBingeBuilderPresented) {
+            BingeBuilderView(model: model) { model.closeBingeBuilder() }
+        }
         .toolbar {
             ToolbarItemGroup {
                 Button { onRequestImportFolder?() } label: { Label("Import Folder", systemImage: "folder.badge.plus") }
@@ -98,6 +101,9 @@ public struct AudioPlayerRootView: View {
                 Button { model.presentCatchUpPlanner() } label: { Label(model.catchUpPlannerButtonTitle, systemImage: "calendar.badge.clock") }
                     .help("Catch-Up Planner")
                     .accessibilityIdentifier("catchUpPlannerButton")
+                Button { model.presentBingeBuilder() } label: { Label(model.bingeBuilderButtonTitle, systemImage: "play.rectangle.on.rectangle") }
+                    .help("Show Binge Builder")
+                    .accessibilityIdentifier("bingeBuilderButton")
                 Button { model.presentEpisodeNoteEditorForCurrentTrack() } label: { Label("Note", systemImage: "note.text") }
                     .disabled(!model.canOpenEpisodeNoteForCurrentTrack)
                     .help("Episode Note")
