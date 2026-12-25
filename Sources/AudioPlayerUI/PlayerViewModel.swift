@@ -127,6 +127,11 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var followedShowsPreferences = FollowedShowsPreferences.standard
     @Published public internal(set) var followedShowErrorText: String?
     @Published public internal(set) var followedShowStatusText: String?
+    @Published public var isFollowedShowInboxPresented = false
+    @Published public var followedShowInboxSearchText = ""
+    @Published public internal(set) var followedShowInbox = FollowedShowInboxState.empty
+    @Published public internal(set) var followedShowInboxErrorText: String?
+    @Published public internal(set) var followedShowInboxStatusText: String?
     var volumeAppliedForTrackID: UUID?
     var hasAppliedVolumeForCurrentTrack = false
     var defaultPlaybackVolumeBeforeLastManualChange = PlaybackVolume.default
@@ -311,6 +316,7 @@ public final class PlayerViewModel: ObservableObject {
             self.episodeSpeedOverrides = EpisodeSpeedOverrideLog.normalized(libraryStore.loadEpisodeSpeedOverrides())
             self.followedShows = FollowedShowLog.normalized(libraryStore.loadFollowedShows())
             self.followedShowsPreferences = libraryStore.loadFollowedShowsPreferences()
+            self.followedShowInbox = libraryStore.loadFollowedShowInbox()
         }
         if let storedPins = libraryStore?.loadPinnedTrackIDs() {
             self.pinnedTrackIDs = PinnedTrackIDs.deduplicated(storedPins)
@@ -397,6 +403,7 @@ public final class PlayerViewModel: ObservableObject {
             return ShowTrimLog.entry(forShowKey: key, in: self.showTrims)
         }
         applyShowTrimForCurrentTrack()
+        reconcileFollowedShowInbox()
     }
 
     public var lastCustomSleepMinutesText: String {
@@ -3771,6 +3778,7 @@ public final class PlayerViewModel: ObservableObject {
     }
 
     func touch() {
+        reconcileFollowedShowInbox()
         loadEmbeddedChaptersForCurrentTrackIfNeeded()
         applyRememberedShowSpeedIfTrackChanged()
         applyRememberedShowSilenceIfTrackChanged()

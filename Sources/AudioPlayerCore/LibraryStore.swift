@@ -73,6 +73,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
     public var episodeSpeedOverrides: [EpisodeSpeedOverride]
     public var followedShows: [FollowedShow]
     public var followedShowsPreferences: FollowedShowsPreferences
+    public var followedShowInbox: FollowedShowInboxState
 
     public init(
         tracks: [AudioTrack],
@@ -114,7 +115,8 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         allBookmarksPreferences: AllBookmarksPreferences = .standard,
         episodeSpeedOverrides: [EpisodeSpeedOverride] = [],
         followedShows: [FollowedShow] = [],
-        followedShowsPreferences: FollowedShowsPreferences = .standard
+        followedShowsPreferences: FollowedShowsPreferences = .standard,
+        followedShowInbox: FollowedShowInboxState = .empty
     ) {
         self.version = version
         self.tracks = tracks.map(StoredTrack.init)
@@ -156,6 +158,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         self.episodeSpeedOverrides = EpisodeSpeedOverrideLog.normalized(episodeSpeedOverrides)
         self.followedShows = FollowedShowLog.normalized(followedShows)
         self.followedShowsPreferences = followedShowsPreferences
+        self.followedShowInbox = followedShowInbox
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -199,6 +202,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         case episodeSpeedOverrides
         case followedShows
         case followedShowsPreferences
+        case followedShowInbox
     }
 
     public init(from decoder: Decoder) throws {
@@ -243,6 +247,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
             episodeSpeedOverrides = []
             followedShows = []
             followedShowsPreferences = .standard
+            followedShowInbox = .empty
             return
         }
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -286,6 +291,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         episodeSpeedOverrides = LibrarySnapshot.decodeEpisodeSpeedOverrides(from: decoder)
         followedShows = LibrarySnapshot.decodeFollowedShows(from: decoder)
         followedShowsPreferences = ((try? container.decodeIfPresent(FollowedShowsPreferences.self, forKey: .followedShowsPreferences)) ?? nil) ?? .standard
+        followedShowInbox = ((try? container.decodeIfPresent(FollowedShowInboxState.self, forKey: .followedShowInbox)) ?? nil) ?? .empty
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -330,6 +336,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         try container.encode(episodeSpeedOverrides, forKey: .episodeSpeedOverrides)
         try container.encode(followedShows, forKey: .followedShows)
         try container.encode(followedShowsPreferences, forKey: .followedShowsPreferences)
+        try container.encode(followedShowInbox, forKey: .followedShowInbox)
     }
 
     static func decodeTrackTags(from decoder: Decoder) -> [TrackTagAssignment] {
@@ -478,6 +485,8 @@ public protocol LibraryStore: AnyObject {
     func saveFollowedShows(_ values: [FollowedShow])
     func loadFollowedShowsPreferences() -> FollowedShowsPreferences
     func saveFollowedShowsPreferences(_ value: FollowedShowsPreferences)
+    func loadFollowedShowInbox() -> FollowedShowInboxState
+    func saveFollowedShowInbox(_ value: FollowedShowInboxState)
     var corruptionBackupURL: URL? { get }
 }
 
@@ -590,6 +599,7 @@ public final class InMemoryLibraryStore: LibraryStore {
     private var episodeSpeedOverrides: [EpisodeSpeedOverride]
     private var followedShows: [FollowedShow]
     private var followedShowsPreferences: FollowedShowsPreferences
+    private var followedShowInbox: FollowedShowInboxState
     public private(set) var saveCount = 0
 
     public init(
@@ -631,7 +641,8 @@ public final class InMemoryLibraryStore: LibraryStore {
         allBookmarksPreferences: AllBookmarksPreferences = .standard,
         episodeSpeedOverrides: [EpisodeSpeedOverride] = [],
         followedShows: [FollowedShow] = [],
-        followedShowsPreferences: FollowedShowsPreferences = .standard
+        followedShowsPreferences: FollowedShowsPreferences = .standard,
+        followedShowInbox: FollowedShowInboxState = .empty
     ) {
         self.tracks = tracks
         self.sourceFolders = LibrarySourceFolders.deduplicated(sourceFolders)
@@ -672,6 +683,7 @@ public final class InMemoryLibraryStore: LibraryStore {
         self.episodeSpeedOverrides = EpisodeSpeedOverrideLog.normalized(episodeSpeedOverrides)
         self.followedShows = FollowedShowLog.normalized(followedShows)
         self.followedShowsPreferences = followedShowsPreferences
+        self.followedShowInbox = followedShowInbox
     }
 
     public func loadLibrary() -> [AudioTrack] {
@@ -1760,5 +1772,34 @@ extension LibrarySnapshot {
             }
         }
         return FollowedShowLog.normalized(shows)
+    }
+}
+
+extension LibraryStore {
+    public func loadFollowedShowInbox() -> FollowedShowInboxState { .empty }
+    public func saveFollowedShowInbox(_ value: FollowedShowInboxState) {}
+}
+
+extension InMemoryLibraryStore {
+    public func loadFollowedShowInbox() -> FollowedShowInboxState {
+        followedShowInbox
+    }
+
+    public func saveFollowedShowInbox(_ value: FollowedShowInboxState) {
+        followedShowInbox = value
+        saveCount += 1
+    }
+}
+
+extension FileLibraryStore {
+    public func loadFollowedShowInbox() -> FollowedShowInboxState {
+        guard case .decoded(let snapshot) = readSnapshot() else { return .empty }
+        return snapshot.followedShowInbox
+    }
+
+    public func saveFollowedShowInbox(_ value: FollowedShowInboxState) {
+        var snapshot = existingSnapshotForSaving()
+        snapshot.followedShowInbox = value
+        writeSnapshot(snapshot)
     }
 }

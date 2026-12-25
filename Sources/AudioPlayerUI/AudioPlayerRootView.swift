@@ -86,6 +86,9 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isFollowedShowsPresented) {
             FollowedShowsView(model: model) { model.closeFollowedShows() }
         }
+        .sheet(isPresented: $model.isFollowedShowInboxPresented) {
+            FollowedShowInboxView(model: model) { model.closeFollowedShowInbox() }
+        }
         .toolbar {
             ToolbarItemGroup {
                 Button { onRequestImportFolder?() } label: { Label("Import Folder", systemImage: "folder.badge.plus") }
@@ -122,6 +125,9 @@ public struct AudioPlayerRootView: View {
                 Button { model.presentFollowedShows() } label: { Label(model.followedShowsButtonTitle, systemImage: "heart") }
                     .help("Followed Shows")
                     .accessibilityIdentifier("followedShowsButton")
+                Button { model.presentFollowedShowInbox() } label: { Label(model.followedShowInboxSidebarTitle, systemImage: "tray.and.arrow.down") }
+                    .help("New Episodes from Followed Shows")
+                    .accessibilityIdentifier("followedShowInboxButton")
                 Button { model.presentEpisodeNoteEditorForCurrentTrack() } label: { Label("Note", systemImage: "note.text") }
                     .disabled(!model.canOpenEpisodeNoteForCurrentTrack)
                     .help("Episode Note")

@@ -44,6 +44,7 @@ public struct LibrarySidebarView: View {
             EpisodeLinksSidebarSection(model: model)
             ListeningProfilesSidebarSection(model: model)
             FollowedShowsSidebarSection(model: model)
+            FollowedShowInboxSidebarSection(model: model)
             TimeBudgetsSidebarSection(model: model)
             SourceFoldersSidebarSection(model: model, onRequestAddFolder: onRequestAddFolder)
         }
