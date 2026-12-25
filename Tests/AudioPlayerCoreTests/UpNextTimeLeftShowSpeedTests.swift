@@ -43,7 +43,7 @@ final class UpNextTimeLeftShowSpeedTests: XCTestCase {
 
     func testMismatchedUpcomingRateCountFallsBackToTheCurrentSpeed() {
         let timeLeft = make(duration: 3600, upcoming: [3600, 3600], rate: 2, upcomingRates: [1])
-        XCTAssertEqual(timeLeft.listeningSeconds, 3600)
+        XCTAssertEqual(timeLeft.listeningSeconds, 5400)
     }
 
     func testUpcomingRatesOutsideTheSupportedRangeAreClamped() {
