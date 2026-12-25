@@ -2260,7 +2260,7 @@ public final class PlayerViewModel: ObservableObject {
 
     @discardableResult
     public func markVisibleTracksPlayed() -> Int {
-        let targets = visibleTracks.map(\.id).filter { listeningStatus(for: $0.id) != .played }
+        let targets = visibleTracks.map(\.id).filter { listeningStatus(for: $0) != .played }
         guard !targets.isEmpty else { return 0 }
         for id in targets {
             setListeningStatus(.played, for: id)
