@@ -19,4 +19,27 @@ public enum TranscriptCueBookmark {
         guard !times.isEmpty else { return [] }
         return Set(cues.filter { times.contains(normalizedTime($0.startTime)) }.map(\.id))
     }
+
+    public static func bookmarkedCues(in cues: [TranscriptCue], bookmarks: [Bookmark]) -> [TranscriptCue] {
+        let ids = bookmarkedCueIDs(in: cues, bookmarks: bookmarks)
+        guard !ids.isEmpty else { return [] }
+        return cues.filter { ids.contains($0.id) }
+    }
+
+    public static func bookmarkedLinesSummary(visibleCount: Int, bookmarkedCount: Int, searchActive: Bool) -> String {
+        if visibleCount == 0 {
+            if bookmarkedCount == 0 { return "No bookmarked lines" }
+            return searchActive ? "No bookmarked lines match" : "No bookmarked lines"
+        }
+        let noun = visibleCount == 1 ? "bookmarked line" : "bookmarked lines"
+        if searchActive { return "\(visibleCount) matching \(noun)" }
+        return "\(visibleCount) \(noun)"
+    }
+
+    public static func noVisibleLinesText(bookmarkedOnly: Bool, bookmarkedCount: Int, searchActive: Bool) -> String {
+        guard bookmarkedOnly else { return "No lines match" }
+        if bookmarkedCount == 0 { return "No bookmarked lines yet. Bookmark a transcript line to see it here" }
+        if searchActive { return "No bookmarked lines match this search" }
+        return "No bookmarked lines yet. Bookmark a transcript line to see it here"
+    }
 }

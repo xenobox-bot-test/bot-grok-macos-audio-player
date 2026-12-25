@@ -62,7 +62,7 @@ struct TranscriptHeader: View {
                         .disabled(!model.canCopyVisibleTranscriptLines)
                     Button(model.copyVisibleTranscriptLinesTitle + " as Markdown") { model.copyVisibleTranscriptLines(style: .markdown) }
                         .disabled(!model.canCopyVisibleTranscriptLines)
-                    if model.isTranscriptSearchActive {
+                    if model.isTranscriptLineFilterActive {
                         Button("Copy Full Transcript") { model.copyTranscript() }
                             .disabled(!model.canCopyTranscript)
                         Button("Copy Full Transcript as Markdown") { model.copyTranscript(style: .markdown) }
@@ -82,6 +82,14 @@ struct TranscriptHeader: View {
                 .help("Copy transcript lines with timestamps")
                 .accessibilityLabel("Copy transcript")
                 .accessibilityIdentifier("transcriptCopyMenu")
+                Button { model.toggleBookmarkedTranscriptLinesOnly() } label: {
+                    Image(systemName: model.showsBookmarkedTranscriptLinesOnly ? "bookmark.circle.fill" : "bookmark.circle")
+                }
+                .buttonStyle(.borderless)
+                .disabled(!model.canShowBookmarkedTranscriptLinesOnly)
+                .help(model.bookmarkedTranscriptLinesOnlyButtonTitle)
+                .accessibilityLabel(model.bookmarkedTranscriptLinesOnlyButtonTitle)
+                .accessibilityIdentifier("bookmarkedTranscriptLinesOnlyButton")
                 Button { model.toggleBookmarkForCurrentTranscriptLine() } label: {
                     Image(systemName: model.activeTranscriptCue.map { model.hasBookmark(forTranscriptCue: $0) } == true ? "bookmark.fill" : "bookmark")
                 }
@@ -154,9 +162,15 @@ struct TranscriptCueList: View {
         ScrollViewReader { proxy in
             List {
                 if model.visibleTranscriptCues.isEmpty {
-                    Text("No lines match")
-                        .foregroundStyle(.secondary)
-                        .accessibilityIdentifier("transcriptNoMatchesText")
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(model.transcriptNoVisibleLinesText)
+                            .foregroundStyle(.secondary)
+                            .accessibilityIdentifier("transcriptNoMatchesText")
+                        if model.showsBookmarkedTranscriptLinesOnly {
+                            Button("Show All Lines") { model.showAllTranscriptLines() }
+                                .accessibilityIdentifier("showAllTranscriptLinesButton")
+                        }
+                    }
                 }
                 ForEach(model.visibleTranscriptCues) { cue in
                     TranscriptCueRow(
@@ -183,7 +197,7 @@ struct TranscriptCueList: View {
                 }
             }
             .onChange(of: model.followedTranscriptCueID) { followed in
-                if let followed, !model.isTranscriptSearchActive {
+                if let followed, !model.isTranscriptLineFilterActive {
                     withAnimation { proxy.scrollTo(followed, anchor: .center) }
                 }
             }

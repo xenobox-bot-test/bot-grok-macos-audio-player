@@ -51,12 +51,47 @@ extension PlayerViewModel {
     }
 
     public var visibleTranscriptCues: [TranscriptCue] {
-        TranscriptSearch.matchingCues(in: currentTrackTranscriptCues, query: transcriptSearchText)
+        let matches = TranscriptSearch.matchingCues(in: currentTrackTranscriptCues, query: transcriptSearchText)
+        guard showsBookmarkedTranscriptLinesOnly else { return matches }
+        return TranscriptCueBookmark.bookmarkedCues(in: matches, bookmarks: currentTrackBookmarks)
+    }
+
+    public var canShowBookmarkedTranscriptLinesOnly: Bool {
+        hasTranscriptForCurrentTrack
+    }
+
+    public var bookmarkedTranscriptLinesOnlyButtonTitle: String {
+        showsBookmarkedTranscriptLinesOnly ? "Show All Transcript Lines" : "Show Bookmarked Lines Only"
+    }
+
+    public var isTranscriptLineFilterActive: Bool {
+        isTranscriptSearchActive || showsBookmarkedTranscriptLinesOnly
+    }
+
+    public func toggleBookmarkedTranscriptLinesOnly() {
+        showsBookmarkedTranscriptLinesOnly.toggle()
+        transcriptMatchCursor = nil
+    }
+
+    public func showAllTranscriptLines() {
+        showsBookmarkedTranscriptLinesOnly = false
+        transcriptMatchCursor = nil
     }
 
     public var transcriptSearchSummaryText: String? {
-        guard isTranscriptSearchActive, hasTranscriptForCurrentTrack else { return nil }
+        guard hasTranscriptForCurrentTrack else { return nil }
         let count = visibleTranscriptCues.count
+        if showsBookmarkedTranscriptLinesOnly {
+            if count > 0, let cursor = transcriptMatchCursor, cursor < count {
+                return "Match \(cursor + 1) of \(count)"
+            }
+            return TranscriptCueBookmark.bookmarkedLinesSummary(
+                visibleCount: count,
+                bookmarkedCount: bookmarkedTranscriptCueIDs.count,
+                searchActive: isTranscriptSearchActive
+            )
+        }
+        guard isTranscriptSearchActive else { return nil }
         if count == 0 { return "No lines match" }
         if let cursor = transcriptMatchCursor, cursor < count {
             return "Match \(cursor + 1) of \(count)"
@@ -85,6 +120,14 @@ extension PlayerViewModel {
         guard document.status == .loaded, let name = document.sourceFileName else { return nil }
         let count = document.cues.count
         return "\(name), \(count) \(count == 1 ? "line" : "lines")"
+    }
+
+    public var transcriptNoVisibleLinesText: String {
+        TranscriptCueBookmark.noVisibleLinesText(
+            bookmarkedOnly: showsBookmarkedTranscriptLinesOnly,
+            bookmarkedCount: bookmarkedTranscriptCueIDs.count,
+            searchActive: isTranscriptSearchActive
+        )
     }
 
     public func transcriptMatchRanges(in cue: TranscriptCue) -> [Range<String.Index>] {
@@ -127,7 +170,7 @@ extension PlayerViewModel {
     }
 
     public var canStepThroughTranscriptMatches: Bool {
-        isTranscriptSearchActive && !visibleTranscriptCues.isEmpty
+        isTranscriptLineFilterActive && !visibleTranscriptCues.isEmpty
     }
 
     @discardableResult
@@ -142,7 +185,7 @@ extension PlayerViewModel {
 
     private func stepTranscriptMatch(by step: Int) -> Bool {
         let matches = visibleTranscriptCues
-        guard isTranscriptSearchActive, !matches.isEmpty else { return false }
+        guard isTranscriptLineFilterActive, !matches.isEmpty else { return false }
         let next: Int
         if let cursor = transcriptMatchCursor, cursor < matches.count {
             next = (cursor + step + matches.count) % matches.count
