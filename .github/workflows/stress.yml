@@ -1,0 +1,50 @@
+name: Stress
+
+on: pull_request
+
+jobs:
+  build-and-test:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test
+        run: |
+          set -euo pipefail
+          swift build
+          swift test
+
+  cache-roundtrip:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore stress cache
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: .stress-cache
+          key: stress-cache-r6-${{ github.sha }}
+          restore-keys: stress-cache-r6-
+      - name: Write and verify stress cache sentinel
+        run: |
+          set -euo pipefail
+          mkdir -p .stress-cache
+          if [ -f .stress-cache/sentinel.txt ]; then
+            echo "STRESS_CACHE_SENTINEL_RESTORED"
+          else
+            echo "stress-cache-r6 written by ${GITHUB_SHA}" > .stress-cache/sentinel.txt
+            echo "STRESS_CACHE_SENTINEL_WRITTEN"
+          fi
+          cat .stress-cache/sentinel.txt
+          echo "cache-hit=${{ steps.cache.outputs.cache-hit }}"
+
+  intentional-failure:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Intentional failure
+        run: |
+          echo "INTENTIONAL_STRESS_FAILURE_MARKER_R6"
+          exit 1
