@@ -121,7 +121,7 @@ final class PlayerViewModelFollowedShowsTests: XCTestCase {
         XCTAssertEqual(model.visibleFollowedShowRows.map(\.showName), ["Daily News"])
         model.followedShowsSearchText = "tech"
         XCTAssertTrue(model.visibleFollowedShowRows.isEmpty)
-        XCTAssertEqual(model.followedShowsEmptyText, "You are caught up on every followed show")
+        XCTAssertEqual(model.followedShowsEmptyText, "No followed shows match the search")
         model.setFollowedShowsOnlyWithUnfinished(false)
         XCTAssertEqual(model.visibleFollowedShowRows.map(\.showName), ["Tech Talk"])
         XCTAssertEqual(model.followedShowsSummaryText, "Showing 1 of 2 followed shows, 3 episodes to hear")

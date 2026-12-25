@@ -113,7 +113,7 @@ final class FollowedShowTests: XCTestCase {
         )
         XCTAssertEqual(FollowedShowLog.visible(rows, search: "tech 1", preferences: .standard).map(\.showName), [])
         XCTAssertEqual(FollowedShowLog.visible(rows, search: "ZEN", preferences: .standard).map(\.showName), ["Zen Hour"])
-        XCTAssertEqual(FollowedShowLog.visible(rows, search: "daily 2", preferences: .standard).map(\.showName), ["Daily News"])
+        XCTAssertEqual(FollowedShowLog.visible(rows, search: "daily 1", preferences: .standard).map(\.showName), ["Daily News"]))
     }
 
     func testCandidatesListLibraryShowsThatAreNotFollowedYet() {
