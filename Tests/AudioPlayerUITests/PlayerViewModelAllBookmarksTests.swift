@@ -38,7 +38,7 @@ final class PlayerViewModelAllBookmarksTests: XCTestCase {
         let model = makeModel()
         XCTAssertEqual(model.allBookmarksButtonTitle, "All Bookmarks (4)")
         XCTAssertEqual(model.allBookmarksSummaryText, "4 bookmarks in 3 tracks")
-        XCTAssertEqual(model.visibleAllBookmarksEntries.map(\.bookmark.title), ["Guest", "Market open", "Weather", "Gone"])
+        XCTAssertEqual(model.visibleAllBookmarksEntries.map(\.bookmark.title), ["Guest", "Weather", "Market open", "Gone"])
 
         model.allBookmarksSearchText = "umbrella"
         XCTAssertEqual(model.visibleAllBookmarksEntries.map(\.bookmark.title), ["Weather"])

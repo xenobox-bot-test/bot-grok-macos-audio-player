@@ -454,6 +454,12 @@ public protocol LibraryStore: AnyObject {
     func saveCatchUpPlannerPreferences(_ value: CatchUpPlannerPreferences)
     func loadBingeBuilderPreferences() -> BingeBuilderPreferences
     func saveBingeBuilderPreferences(_ value: BingeBuilderPreferences)
+    func loadWeeklyListeningTargetPreferences() -> WeeklyListeningTargetPreferences
+    func saveWeeklyListeningTargetPreferences(_ value: WeeklyListeningTargetPreferences)
+    func loadAllBookmarksPreferences() -> AllBookmarksPreferences
+    func saveAllBookmarksPreferences(_ value: AllBookmarksPreferences)
+    func loadEpisodeSpeedOverrides() -> [EpisodeSpeedOverride]
+    func saveEpisodeSpeedOverrides(_ values: [EpisodeSpeedOverride])
     var corruptionBackupURL: URL? { get }
 }
 
