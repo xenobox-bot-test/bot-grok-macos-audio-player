@@ -68,6 +68,10 @@ public struct AudioPlayerRootView: View {
                     Task { await model.refreshLibrary() }
                 } label: { Label("Refresh Library", systemImage: "arrow.clockwise") }
                 Button { isShowingListeningStatistics = true } label: { Label("Statistics", systemImage: "chart.bar.xaxis") }
+                Button { model.presentEpisodeNoteEditorForCurrentTrack() } label: { Label("Note", systemImage: "note.text") }
+                    .disabled(!model.canOpenEpisodeNoteForCurrentTrack)
+                    .help("Episode Note")
+                    .accessibilityIdentifier("episodeNoteButton")
                 Button { model.isShortcutListPresented = true } label: { Label("Shortcuts", systemImage: "keyboard") }
                     .help("Keyboard Shortcuts")
                     .accessibilityIdentifier("keyboardShortcutsButton")

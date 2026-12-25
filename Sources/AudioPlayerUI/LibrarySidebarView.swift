@@ -83,6 +83,7 @@ public struct LibraryTrackListView: View {
     @ObservedObject private var model: PlayerViewModel
     @State private var nameEditor: UserPlaylistNameEditorTarget?
     @State private var playlistPendingDeletion: UUID?
+    @State private var trackPendingNoteDeletion: UUID?
 
     public init(model: PlayerViewModel) {
         self.model = model
@@ -90,7 +91,7 @@ public struct LibraryTrackListView: View {
 
     public var body: some View {
         List(model.visibleTracks) { track in
-            TrackRowView(track: track, isCurrent: track.id == model.currentTrack?.id, isFailed: model.isFailedTrack(track.id), failureReason: model.failedTrackReason(for: track.id), isFavorite: model.isFavorite(track.id), listeningDetail: model.listeningDetailText(for: track.id), listeningStatusText: model.listeningStatusBadgeText(for: track.id), listeningStatusSystemImage: model.listeningStatusBadgeSystemImage(for: track.id))
+            TrackRowView(track: track, isCurrent: track.id == model.currentTrack?.id, isFailed: model.isFailedTrack(track.id), failureReason: model.failedTrackReason(for: track.id), isFavorite: model.isFavorite(track.id), listeningDetail: model.listeningDetailText(for: track.id), listeningStatusText: model.listeningStatusBadgeText(for: track.id), listeningStatusSystemImage: model.listeningStatusBadgeSystemImage(for: track.id), hasNote: model.hasEpisodeNote(for: track.id), noteHelp: model.episodeNoteBadgeHelp(for: track.id))
                 .contentShape(Rectangle())
                 .onTapGesture(count: 2) {
                     model.playFromLibrary(trackID: track.id)
@@ -102,6 +103,13 @@ public struct LibraryTrackListView: View {
                     AddToUserPlaylistMenu(model: model, trackID: track.id, nameEditor: $nameEditor)
                     UserPlaylistTrackMenuButtons(model: model, trackID: track.id)
                     ListeningStatusMenuButtons(model: model, trackID: track.id)
+                    Divider()
+                    Button(model.hasEpisodeNote(for: track.id) ? "Edit Note…" : "Add Note…") {
+                        model.presentEpisodeNoteEditor(for: track.id)
+                    }
+                    if model.hasEpisodeNote(for: track.id) {
+                        Button("Delete Note", role: .destructive) { trackPendingNoteDeletion = track.id }
+                    }
                     if model.selectedPlaylistID == nil, model.selectedSection == .recentlyPlayed {
                         Button("Remove from Recently Played") { model.removeFromListeningHistory(trackID: track.id) }
                     }
@@ -112,7 +120,7 @@ public struct LibraryTrackListView: View {
                     }
                 }
         }
-        .searchable(text: $model.searchText, prompt: "Search tracks")
+        .searchable(text: $model.searchText, prompt: "Search tracks and notes")
         .overlay {
             if model.visibleTracks.isEmpty {
                 Text(model.emptyTrackListText)
@@ -129,6 +137,9 @@ public struct LibraryTrackListView: View {
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 .accessibilityIdentifier("listeningStatusFilterPicker")
+                Toggle(model.episodeNotesFilterTitle, isOn: $model.showsOnlyTracksWithNotes)
+                    .toggleStyle(.button)
+                    .accessibilityIdentifier("episodeNotesFilterToggle")
                 Spacer()
                 Button("Mark All Played") { model.markVisibleTracksPlayed() }
                     .disabled(!model.canMarkVisibleTracksPlayed)
@@ -228,6 +239,28 @@ public struct LibraryTrackListView: View {
             }
             Button("Cancel", role: .cancel) { playlistPendingDeletion = nil }
         }
+        .confirmationDialog(
+            "Delete this note?",
+            isPresented: Binding(
+                get: { trackPendingNoteDeletion != nil },
+                set: { if !$0 { trackPendingNoteDeletion = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("Delete Note", role: .destructive) {
+                if let trackPendingNoteDeletion {
+                    model.deleteEpisodeNote(for: trackPendingNoteDeletion)
+                }
+                trackPendingNoteDeletion = nil
+            }
+            Button("Cancel", role: .cancel) { trackPendingNoteDeletion = nil }
+        }
+        .sheet(isPresented: Binding(
+            get: { model.episodeNoteEditorTrackID != nil },
+            set: { if !$0 { model.dismissEpisodeNoteEditor() } }
+        )) {
+            EpisodeNoteEditorView(model: model)
+        }
     }
 }
 
@@ -240,6 +273,8 @@ struct TrackRowView: View {
     var listeningDetail: String? = nil
     var listeningStatusText: String? = nil
     var listeningStatusSystemImage: String? = nil
+    var hasNote: Bool = false
+    var noteHelp: String? = nil
 
     var body: some View {
         HStack(spacing: 8) {
@@ -275,6 +310,13 @@ struct TrackRowView: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .accessibilityIdentifier("listeningDetail")
+            }
+            if hasNote {
+                Image(systemName: "note.text")
+                    .foregroundStyle(.secondary)
+                    .help(noteHelp ?? "Has note")
+                    .accessibilityLabel(noteHelp ?? "Has note")
+                    .accessibilityIdentifier("episodeNoteBadge")
             }
             if isFavorite {
                 Image(systemName: "star.fill")

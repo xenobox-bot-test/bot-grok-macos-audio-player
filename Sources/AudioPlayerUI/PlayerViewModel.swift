@@ -45,6 +45,11 @@ public final class PlayerViewModel: ObservableObject {
     @Published public private(set) var listeningStatistics: ListeningStatistics = .empty
     @Published public private(set) var userPlaylists: [UserPlaylist] = []
     @Published public private(set) var selectedPlaylistID: UUID?
+    @Published public private(set) var episodeNotes: [EpisodeNote] = []
+    @Published public var showsOnlyTracksWithNotes = false
+    @Published public var episodeNoteEditorTrackID: UUID?
+    @Published public var episodeNoteDraft = ""
+    @Published public private(set) var episodeNoteCopyStatus: String?
     public var statisticsCalendar: Calendar = .current
     private var observedStatisticsFinishedCount = 0
     private var unsavedListeningSeconds: TimeInterval = 0
@@ -91,6 +96,9 @@ public final class PlayerViewModel: ObservableObject {
         }
         if let storedPlaylists = libraryStore?.loadUserPlaylists() {
             self.userPlaylists = UserPlaylistCollection.normalized(storedPlaylists)
+        }
+        if let storedNotes = libraryStore?.loadEpisodeNotes() {
+            self.episodeNotes = EpisodeNoteLog.normalized(storedNotes)
         }
         self.observedStatisticsFinishedCount = controller.finishedPlaybackCount
         if let storedPreferences = preferencesStore?.loadPreferences() {
@@ -166,27 +174,39 @@ public final class PlayerViewModel: ObservableObject {
     }
 
     private var tracksBeforeListeningStatusFilter: [AudioTrack] {
+        tracksInSelectedSection(search: "")
+            .filter { matchesSearchIncludingEpisodeNote($0) }
+            .filter { !showsOnlyTracksWithNotes || hasEpisodeNote(for: $0.id) }
+    }
+
+    private func tracksInSelectedSection(search: String) -> [AudioTrack] {
         if let playlist = selectedUserPlaylist {
-            return LibrarySection.filter(userPlaylistTracks(playlist), search: searchText)
+            return LibrarySection.filter(userPlaylistTracks(playlist), search: search)
         }
         if selectedSection == .recentlyPlayed {
-            return LibrarySection.filter(recentlyPlayedTracks, search: searchText)
+            return LibrarySection.filter(recentlyPlayedTracks, search: search)
         }
         if selectedSection == .unplayed || selectedSection == .inProgress {
             let status: ListeningStatus = selectedSection == .unplayed ? .unplayed : .inProgress
-            return LibrarySection.filter(libraryAndQueueOnlyTracks, search: searchText)
+            return LibrarySection.filter(libraryAndQueueOnlyTracks, search: search)
                 .filter { listeningStatus(for: $0.id) == status }
         }
         guard selectedSection == .failed else {
             return selectedSection.tracks(
                 library: library,
                 queue: controller.queue,
-                search: searchText,
+                search: search,
                 favoriteIDs: Set(favoriteTrackIDs)
             )
         }
-        let failed = LibrarySection.filter(libraryAndQueueOnlyTracks, search: searchText)
+        let failed = LibrarySection.filter(libraryAndQueueOnlyTracks, search: search)
         return failed.filter { isFailedTrack($0.id) && matchesFailedTrackFilter($0.id) }
+    }
+
+    private func matchesSearchIncludingEpisodeNote(_ track: AudioTrack) -> Bool {
+        if !LibrarySection.filter([track], search: searchText).isEmpty { return true }
+        guard let note = episodeNote(for: track.id) else { return false }
+        return note.matches(search: searchText)
     }
 
     private var libraryAndQueueOnlyTracks: [AudioTrack] {
@@ -319,6 +339,7 @@ public final class PlayerViewModel: ObservableObject {
         dropListeningHistoryForTracksNoLongerPresent()
         dropListeningStatusesForTracksNoLongerPresent()
         dropPlaylistTracksNoLongerPresent()
+        dropEpisodeNotesForTracksNoLongerPresent()
         touch()
         return true
     }
@@ -337,6 +358,7 @@ public final class PlayerViewModel: ObservableObject {
         showPlaybackSpeeds = ShowPlaybackSpeedLog.normalized(libraryStore.loadShowPlaybackSpeeds())
         showTrims = ShowTrimLog.normalized(libraryStore.loadShowTrims())
         userPlaylists = UserPlaylistCollection.normalized(libraryStore.loadUserPlaylists())
+        episodeNotes = EpisodeNoteLog.normalized(libraryStore.loadEpisodeNotes())
         if let selectedPlaylistID, !userPlaylists.contains(where: { $0.id == selectedPlaylistID }) {
             self.selectedPlaylistID = nil
         }
@@ -366,6 +388,7 @@ public final class PlayerViewModel: ObservableObject {
             dropListeningHistoryForTracksNoLongerPresent()
             dropListeningStatusesForTracksNoLongerPresent()
             dropPlaylistTracksNoLongerPresent()
+        dropEpisodeNotesForTracksNoLongerPresent()
         }
         touch()
         return removed
@@ -2188,6 +2211,7 @@ public final class PlayerViewModel: ObservableObject {
         dropListeningHistoryForTracksNoLongerPresent()
         dropListeningStatusesForTracksNoLongerPresent()
         dropPlaylistTracksNoLongerPresent()
+        dropEpisodeNotesForTracksNoLongerPresent()
         touch()
         return removed
     }
@@ -2209,6 +2233,7 @@ public final class PlayerViewModel: ObservableObject {
         dropListeningHistoryForTracksNoLongerPresent()
         dropListeningStatusesForTracksNoLongerPresent()
         dropPlaylistTracksNoLongerPresent()
+        dropEpisodeNotesForTracksNoLongerPresent()
         touch()
         return result
     }
@@ -2442,6 +2467,9 @@ public final class PlayerViewModel: ObservableObject {
     public var emptyTrackListText: String {
         if !searchText.isEmpty || isFailedTrackFilterActive {
             return "No matches"
+        }
+        if showsOnlyTracksWithNotes {
+            return "No tracks with notes"
         }
         if let playlist = selectedUserPlaylist, playlist.trackIDs.isEmpty, listeningStatusFilter == .all {
             return "This playlist is empty"

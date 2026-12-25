@@ -43,6 +43,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
     public var showTrims: [ShowTrim]
     public var listeningStatistics: ListeningStatistics
     public var userPlaylists: [UserPlaylist]
+    public var episodeNotes: [EpisodeNote]
 
     public init(
         tracks: [AudioTrack],
@@ -54,7 +55,8 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         showPlaybackSpeeds: [ShowPlaybackSpeed] = [],
         showTrims: [ShowTrim] = [],
         listeningStatistics: ListeningStatistics = .empty,
-        userPlaylists: [UserPlaylist] = []
+        userPlaylists: [UserPlaylist] = [],
+        episodeNotes: [EpisodeNote] = []
     ) {
         self.version = version
         self.tracks = tracks.map(StoredTrack.init)
@@ -66,6 +68,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         self.showTrims = ShowTrimLog.normalized(showTrims)
         self.listeningStatistics = listeningStatistics
         self.userPlaylists = UserPlaylistCollection.normalized(userPlaylists)
+        self.episodeNotes = EpisodeNoteLog.normalized(episodeNotes)
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -79,6 +82,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         case showTrims
         case listeningStatistics
         case userPlaylists
+        case episodeNotes
     }
 
     public init(from decoder: Decoder) throws {
@@ -93,6 +97,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
             showTrims = []
             listeningStatistics = .empty
             userPlaylists = []
+            episodeNotes = []
             return
         }
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -106,6 +111,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         showTrims = ShowTrimLog.normalized((try? container.decodeIfPresent([ShowTrim].self, forKey: .showTrims)) ?? [])
         listeningStatistics = ((try? container.decodeIfPresent(ListeningStatistics.self, forKey: .listeningStatistics)) ?? nil) ?? .empty
         userPlaylists = UserPlaylistCollection.normalized(((try? container.decodeIfPresent([UserPlaylist].self, forKey: .userPlaylists)) ?? nil) ?? [])
+        episodeNotes = LibrarySnapshot.decodeEpisodeNotes(from: decoder)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -120,6 +126,21 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         try container.encode(showTrims, forKey: .showTrims)
         try container.encode(listeningStatistics, forKey: .listeningStatistics)
         try container.encode(userPlaylists, forKey: .userPlaylists)
+        try container.encode(episodeNotes, forKey: .episodeNotes)
+    }
+
+    static func decodeEpisodeNotes(from decoder: Decoder) -> [EpisodeNote] {
+        guard let container = try? decoder.container(keyedBy: CodingKeys.self),
+              var array = try? container.nestedUnkeyedContainer(forKey: .episodeNotes) else { return [] }
+        var notes: [EpisodeNote] = []
+        while !array.isAtEnd {
+            if let note = try? array.decode(EpisodeNote.self) {
+                notes.append(note)
+            } else if (try? array.decode(SkippedEpisodeNoteEntry.self)) == nil {
+                break
+            }
+        }
+        return EpisodeNoteLog.normalized(notes)
     }
 }
 
@@ -166,6 +187,8 @@ public protocol LibraryStore: AnyObject {
     func saveListeningStatistics(_ statistics: ListeningStatistics)
     func loadUserPlaylists() -> [UserPlaylist]
     func saveUserPlaylists(_ playlists: [UserPlaylist])
+    func loadEpisodeNotes() -> [EpisodeNote]
+    func saveEpisodeNotes(_ notes: [EpisodeNote])
     var corruptionBackupURL: URL? { get }
 }
 
@@ -186,6 +209,8 @@ public extension LibraryStore {
     func saveListeningStatistics(_ statistics: ListeningStatistics) {}
     func loadUserPlaylists() -> [UserPlaylist] { [] }
     func saveUserPlaylists(_ playlists: [UserPlaylist]) {}
+    func loadEpisodeNotes() -> [EpisodeNote] { [] }
+    func saveEpisodeNotes(_ notes: [EpisodeNote]) {}
     var corruptionBackupURL: URL? { nil }
 }
 
@@ -200,6 +225,7 @@ public final class InMemoryLibraryStore: LibraryStore {
     private var showTrims: [ShowTrim]
     private var listeningStatistics: ListeningStatistics
     private var userPlaylists: [UserPlaylist]
+    private var episodeNotes: [EpisodeNote]
     public private(set) var saveCount = 0
 
     public init(
@@ -211,7 +237,8 @@ public final class InMemoryLibraryStore: LibraryStore {
         showPlaybackSpeeds: [ShowPlaybackSpeed] = [],
         showTrims: [ShowTrim] = [],
         listeningStatistics: ListeningStatistics = .empty,
-        userPlaylists: [UserPlaylist] = []
+        userPlaylists: [UserPlaylist] = [],
+        episodeNotes: [EpisodeNote] = []
     ) {
         self.tracks = tracks
         self.sourceFolders = LibrarySourceFolders.deduplicated(sourceFolders)
@@ -222,6 +249,7 @@ public final class InMemoryLibraryStore: LibraryStore {
         self.showTrims = ShowTrimLog.normalized(showTrims)
         self.listeningStatistics = listeningStatistics
         self.userPlaylists = UserPlaylistCollection.normalized(userPlaylists)
+        self.episodeNotes = EpisodeNoteLog.normalized(episodeNotes)
     }
 
     public func loadLibrary() -> [AudioTrack] {
@@ -302,6 +330,15 @@ public final class InMemoryLibraryStore: LibraryStore {
 
     public func saveUserPlaylists(_ playlists: [UserPlaylist]) {
         userPlaylists = UserPlaylistCollection.normalized(playlists)
+        saveCount += 1
+    }
+
+    public func loadEpisodeNotes() -> [EpisodeNote] {
+        episodeNotes
+    }
+
+    public func saveEpisodeNotes(_ notes: [EpisodeNote]) {
+        episodeNotes = EpisodeNoteLog.normalized(notes)
         saveCount += 1
     }
 }
@@ -468,6 +505,17 @@ public final class FileLibraryStore: LibraryStore {
     public func saveUserPlaylists(_ playlists: [UserPlaylist]) {
         var snapshot = existingSnapshotForSaving()
         snapshot.userPlaylists = UserPlaylistCollection.normalized(playlists)
+        writeSnapshot(snapshot)
+    }
+
+    public func loadEpisodeNotes() -> [EpisodeNote] {
+        guard case .decoded(let snapshot) = readSnapshot() else { return [] }
+        return snapshot.episodeNotes
+    }
+
+    public func saveEpisodeNotes(_ notes: [EpisodeNote]) {
+        var snapshot = existingSnapshotForSaving()
+        snapshot.episodeNotes = EpisodeNoteLog.normalized(notes)
         writeSnapshot(snapshot)
     }
 }
