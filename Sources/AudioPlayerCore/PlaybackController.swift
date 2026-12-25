@@ -181,7 +181,12 @@ public final class PlaybackController {
             return sleepTimer.remaining
         }
         guard engine.isLoaded else { return .infinity }
-        return SleepFadeOut.remainingTrackTime(currentTime: engine.currentTime, duration: engine.duration, rate: rate.value)
+        return SleepFadeOut.remainingTrackTime(currentTime: engine.currentTime, duration: sleepFadeTrackEnd, rate: rate.value)
+    }
+
+    private var sleepFadeTrackEnd: TimeInterval {
+        guard !segmentLoop.isActive, !outroSkipHeldForChosenPosition else { return engine.duration }
+        return ShowTrimTiming.outroStart(outroSeconds: outroSkipSeconds, introSeconds: introSkipSeconds, duration: engine.duration) ?? engine.duration
     }
 
     public func updateSleepFade() {
