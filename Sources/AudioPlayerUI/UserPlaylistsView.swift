@@ -41,6 +41,14 @@ struct UserPlaylistsSidebarSection: View {
                         Button("Copy Playlist as M3U") { model.copyUserPlaylistAsM3U(playlist.id) }
                             .disabled(!model.canExportUserPlaylist(playlist.id))
                         Divider()
+                        Button("Duplicate Playlist") { model.duplicateUserPlaylist(playlist.id) }
+                        Menu("Merge into Playlist") {
+                            ForEach(model.userPlaylistMergeTargets(for: playlist.id)) { target in
+                                Button(target.name) { model.mergeUserPlaylist(playlist.id, into: target.id) }
+                            }
+                        }
+                        .disabled(!model.canMergeUserPlaylistIntoAnyOther(playlist.id))
+                        Divider()
                         Button("Rename Playlist") { nameEditor = .rename(playlistID: playlist.id) }
                         Button("Delete Playlist", role: .destructive) { playlistPendingDeletion = playlist.id }
                     }
@@ -243,6 +251,15 @@ struct UserPlaylistActionBar: View {
             }
             .disabled(!model.canExportUserPlaylist(playlist.id))
             .accessibilityIdentifier("exportUserPlaylistMenu")
+            Button("Duplicate") { model.duplicateUserPlaylist(playlist.id) }
+                .accessibilityIdentifier("duplicateUserPlaylistButton")
+            Menu("Merge into") {
+                ForEach(model.userPlaylistMergeTargets(for: playlist.id)) { target in
+                    Button(target.name) { model.mergeUserPlaylist(playlist.id, into: target.id) }
+                }
+            }
+            .disabled(!model.canMergeUserPlaylistIntoAnyOther(playlist.id))
+            .accessibilityIdentifier("mergeUserPlaylistMenu")
             Button("Rename") { nameEditor = .rename(playlistID: playlist.id) }
                 .accessibilityIdentifier("renameUserPlaylistButton")
             Button("Delete Playlist", role: .destructive) { playlistPendingDeletion = playlist.id }
