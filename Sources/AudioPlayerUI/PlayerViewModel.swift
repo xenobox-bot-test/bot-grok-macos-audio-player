@@ -740,6 +740,13 @@ public final class PlayerViewModel: ObservableObject {
     }
 
     @discardableResult
+    func replaceLibraryTrack(_ track: AudioTrack) -> Bool {
+        guard let index = library.firstIndex(where: { $0.id == track.id }) else { return false }
+        library[index] = track
+        return true
+    }
+
+    @discardableResult
     public func removeFromLibrary(trackID: UUID) -> Bool {
         guard let index = library.firstIndex(where: { $0.id == trackID }) else { return false }
         library.remove(at: index)

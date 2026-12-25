@@ -71,13 +71,12 @@ extension PlayerViewModel {
             touch()
             return false
         case .success(let updated):
-            guard let index = library.firstIndex(where: { $0.id == trackID }) else {
+            guard replaceLibraryTrack(updated) else {
                 libraryFileHealthStatusText = nil
                 libraryFileHealthErrorText = LibraryFileHealthRelinkError.trackNotFound.message
                 touch()
                 return false
             }
-            library[index] = updated
             if libraryStore?.corruptionBackupURL == nil {
                 persistLibrary()
             }
