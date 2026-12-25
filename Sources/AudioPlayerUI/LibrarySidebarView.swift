@@ -144,6 +144,23 @@ public struct LibraryTrackListView: View {
                 Toggle(model.episodeNotesFilterTitle, isOn: $model.showsOnlyTracksWithNotes)
                     .toggleStyle(.button)
                     .accessibilityIdentifier("episodeNotesFilterToggle")
+                Menu(model.librarySortMenuTitle) {
+                    ForEach(LibrarySortOrder.allCases) { order in
+                        Button {
+                            model.setLibrarySortOrder(order)
+                        } label: {
+                            if model.librarySortOrder == order {
+                                Label(order.title, systemImage: "checkmark")
+                            } else {
+                                Text(order.title)
+                            }
+                        }
+                    }
+                }
+                .fixedSize()
+                .disabled(!model.isLibrarySortAvailable)
+                .help(model.librarySortHelp)
+                .accessibilityIdentifier("librarySortMenu")
                 Spacer()
                 Button("Mark All Played") { model.markVisibleTracksPlayed() }
                     .disabled(!model.canMarkVisibleTracksPlayed)

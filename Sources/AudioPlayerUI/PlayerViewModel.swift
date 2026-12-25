@@ -7,6 +7,7 @@ import AudioPlayerCore
 public final class PlayerViewModel: ObservableObject {
     @Published public var selectedSection: LibrarySection = .allTracks
     @Published public var searchText = ""
+    @Published public private(set) var librarySortOrder: LibrarySortOrder = .libraryOrder
     @Published public private(set) var library: [AudioTrack]
     @Published public private(set) var chapters: [Chapter]
     @Published public private(set) var bookmarkStore: BookmarkStore
@@ -123,6 +124,7 @@ public final class PlayerViewModel: ObservableObject {
             controller.setShuffleEnabled(storedPreferences.shuffleEnabled)
             controller.setResumeRewind(seconds: storedPreferences.resumeRewindSeconds)
             shortcutAssignments = PlaybackShortcutMap.normalized(storedPreferences.shortcutAssignments)
+            librarySortOrder = LibrarySortOrder.stored(storedPreferences.librarySortOrder)
         } else {
             defaultPlaybackRate = controller.rate
         }
@@ -174,7 +176,39 @@ public final class PlayerViewModel: ObservableObject {
     public var queue: [AudioTrack] { controller.queue }
 
     public var visibleTracks: [AudioTrack] {
-        tracksBeforeListeningStatusFilter.filter { listeningStatusFilter.includes(listeningStatus(for: $0.id)) }
+        let filtered = tracksBeforeListeningStatusFilter.filter { listeningStatusFilter.includes(listeningStatus(for: $0.id)) }
+        guard isLibrarySortAvailable else { return filtered }
+        var lastPlayed: [UUID: Date] = [:]
+        for entry in listeningHistory where lastPlayed[entry.trackID] == nil {
+            lastPlayed[entry.trackID] = entry.lastPlayedAt
+        }
+        return librarySortOrder.sorted(filtered) { lastPlayed[$0] }
+    }
+
+    public var isLibrarySortAvailable: Bool {
+        guard selectedPlaylistID == nil else { return false }
+        return selectedSection != .queue && selectedSection != .recentlyPlayed
+    }
+
+    public var librarySortMenuTitle: String {
+        guard isLibrarySortAvailable, librarySortOrder != .libraryOrder else { return "Sort" }
+        return "Sort: \(librarySortOrder.title)"
+    }
+
+    public var librarySortHelp: String {
+        if selectedPlaylistID != nil { return "Playlists keep the order you arranged" }
+        if selectedSection == .queue { return "Up Next keeps its playback order" }
+        if selectedSection == .recentlyPlayed { return "Recently Played keeps the latest play first" }
+        return "Sorts the tracks shown in this list"
+    }
+
+    @discardableResult
+    public func setLibrarySortOrder(_ order: LibrarySortOrder) -> Bool {
+        guard order != librarySortOrder else { return false }
+        librarySortOrder = order
+        persistPlaybackPreferences()
+        touch()
+        return true
     }
 
     private var tracksBeforeListeningStatusFilter: [AudioTrack] {
@@ -1191,7 +1225,8 @@ public final class PlayerViewModel: ObservableObject {
             repeatMode: controller.repeatMode,
             shuffleEnabled: controller.isShuffleEnabled,
             resumeRewindSeconds: controller.resumeRewindSeconds,
-            shortcutAssignments: PlaybackShortcutMap.storage(shortcutAssignments)
+            shortcutAssignments: PlaybackShortcutMap.storage(shortcutAssignments),
+            librarySortOrder: librarySortOrder.rawValue
         )
     }
 
