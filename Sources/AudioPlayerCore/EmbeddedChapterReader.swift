@@ -57,7 +57,10 @@ public enum EmbeddedChapterReader {
     }
 
     public static func loadChapters(from url: URL, trackID: UUID, duration: TimeInterval) async -> [Chapter] {
-        let markers = await loadMarkers(from: url)
+        var markers = await loadMarkers(from: url)
+        if markers.isEmpty {
+            markers = EmbeddedChapterFileParser.markers(at: url)
+        }
         return chapters(from: markers, trackID: trackID, duration: duration)
     }
 }
