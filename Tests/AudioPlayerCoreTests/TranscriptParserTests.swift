@@ -251,7 +251,8 @@ final class TranscriptTimelineTests: XCTestCase {
         XCTAssertEqual(TranscriptTimeline.previousCueStart(in: cues, before: 2), nil)
         XCTAssertEqual(TranscriptTimeline.previousCueStart(in: cues, before: 6.5), 1)
         XCTAssertEqual(TranscriptTimeline.previousCueStart(in: cues, before: 10), 7)
-        XCTAssertEqual(TranscriptTimeline.previousCueStart(in: cues, before: 13), 12)
+        XCTAssertEqual(TranscriptTimeline.previousCueStart(in: cues, before: 13), 7)
+        XCTAssertEqual(TranscriptTimeline.previousCueStart(in: cues, before: 14.5), 12)
     }
 }
 

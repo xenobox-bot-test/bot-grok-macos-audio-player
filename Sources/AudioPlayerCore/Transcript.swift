@@ -134,7 +134,8 @@ public enum TranscriptParser {
         guard let close = line.range(of: ">", range: open.upperBound..<line.endIndex) else { return nil }
         var annotation = String(line[line.index(after: open.upperBound)..<close.lowerBound])
         if marker == "." {
-            annotation = annotation.split(separator: ".").last.map(String.init) ?? ""
+            let pieces = annotation.split(maxSplits: 1, whereSeparator: { $0 == " " || $0 == "\t" })
+            annotation = pieces.count == 2 ? String(pieces[1]) : ""
         }
         let speaker = decodeEntities(annotation).trimmingCharacters(in: .whitespaces)
         guard !speaker.isEmpty else { return nil }
@@ -256,10 +257,19 @@ public enum TranscriptSidecarLoader {
                 }
             }
         }
+        func rank(_ name: String) -> Int {
+            let lower = name.lowercased()
+            let stemMatch = (lower as NSString).deletingPathExtension == stem
+            let vtt = lower.hasSuffix(".vtt")
+            switch (stemMatch, vtt) {
+            case (true, true): return 0
+            case (true, false): return 1
+            case (false, true): return 2
+            case (false, false): return 3
+            }
+        }
         exact = exact.enumerated().sorted { lhs, rhs in
-            let lhsRank = lhs.element.lowercased().hasSuffix(".vtt") ? 0 : 1
-            let rhsRank = rhs.element.lowercased().hasSuffix(".vtt") ? 0 : 1
-            if lhsRank != rhsRank { return lhsRank < rhsRank }
+            if rank(lhs.element) != rank(rhs.element) { return rank(lhs.element) < rank(rhs.element) }
             return lhs.offset < rhs.offset
         }.map(\.element)
         return exact + suffixed
@@ -308,17 +318,19 @@ public enum TranscriptTimeline {
     }
 
     public static func previousCueStart(in cues: [TranscriptCue], before time: TimeInterval) -> TimeInterval? {
-        if let active = activeCueIndex(in: cues, at: time), time - cues[active].startTime > 2 {
-            return cues[active].startTime
+        guard time.isFinite else { return nil }
+        if let active = activeCueIndex(in: cues, at: time) {
+            if time - cues[active].startTime > 2 {
+                return cues[active].startTime
+            }
+            return active > 0 ? cues[active - 1].startTime : nil
         }
-        let follow = cueIndexToFollow(in: cues, at: time)
-        if let follow, cues[follow].startTime < time - 0.001 {
-            return cues[follow].startTime
+        var latestStarted: Int?
+        for (index, cue) in cues.enumerated() where cue.startTime < time - 0.001 {
+            if let current = latestStarted, cues[current].startTime > cue.startTime { continue }
+            latestStarted = index
         }
-        if let follow, follow > 0 {
-            return cues[follow - 1].startTime
-        }
-        return nil
+        return latestStarted.map { cues[$0].startTime }
     }
 }
 
