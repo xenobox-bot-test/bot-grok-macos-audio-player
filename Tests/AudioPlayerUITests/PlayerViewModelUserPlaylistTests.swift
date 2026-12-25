@@ -87,7 +87,7 @@ final class PlayerViewModelUserPlaylistTests: XCTestCase {
         XCTAssertFalse(model.renameUserPlaylist(id: commute, to: "weekend"))
         XCTAssertTrue(model.renameUserPlaylist(id: commute, to: "COMMUTE"))
         XCTAssertEqual(model.userPlaylist(id: commute)?.name, "COMMUTE")
-        XCTAssertEqual(store.loadUserPlaylists().episodeOne?.name, "COMMUTE")
+        XCTAssertEqual(store.loadUserPlaylists().first?.name, "COMMUTE")
     }
 
     func testAddingTracksKeepsInsertionOrderAndIgnoresDuplicatesAndUnknownTracks() throws {
@@ -98,13 +98,13 @@ final class PlayerViewModelUserPlaylistTests: XCTestCase {
         XCTAssertFalse(model.addTrack(UUID(), toUserPlaylist: id))
         XCTAssertEqual(model.userPlaylist(id: id)?.trackIDs, [songThree.id, episodeOne.id])
         XCTAssertTrue(model.userPlaylistContains(trackID: songThree.id, playlistID: id))
-        XCTAssertEqual(store.loadUserPlaylists().episodeOne?.trackIDs, [songThree.id, episodeOne.id])
+        XCTAssertEqual(store.loadUserPlaylists().first?.trackIDs, [songThree.id, episodeOne.id])
     }
 
     func testMovingTracksChangesPlaylistOrderAndStopsAtEdges() throws {
         let id = try XCTUnwrap(model.createUserPlaylist(named: "Mix"))
         for track in allTracks {
-            model.addTrack(track.id, toUserPlaylist: id)
+            model.addTrack(track.id as UUID, toUserPlaylist: id)
         }
         XCTAssertFalse(model.canMoveTrack(episodeOne.id, inUserPlaylist: id, direction: .up))
         XCTAssertTrue(model.moveTrack(songThree.id, inUserPlaylist: id, direction: .up))
@@ -112,7 +112,7 @@ final class PlayerViewModelUserPlaylistTests: XCTestCase {
         XCTAssertTrue(model.moveTrack(episodeOne.id, inUserPlaylist: id, direction: .down))
         XCTAssertEqual(model.userPlaylist(id: id)?.trackIDs, [songThree.id, episodeOne.id, episodeTwo.id])
         XCTAssertFalse(model.moveTrack(episodeTwo.id, inUserPlaylist: id, direction: .down))
-        XCTAssertEqual(store.loadUserPlaylists().episodeOne?.trackIDs, [songThree.id, episodeOne.id, episodeTwo.id])
+        XCTAssertEqual(store.loadUserPlaylists().first?.trackIDs, [songThree.id, episodeOne.id, episodeTwo.id])
     }
 
     func testRemovingTrackFromPlaylistKeepsItInLibrary() throws {
@@ -162,7 +162,7 @@ final class PlayerViewModelUserPlaylistTests: XCTestCase {
         model = makeModel(queue: [songThree])
         let id = try XCTUnwrap(model.createUserPlaylist(named: "Mix"))
         for track in [episodeOne, songThree, episodeTwo] {
-            model.addTrack(track.id, toUserPlaylist: id)
+            model.addTrack(track.id as UUID, toUserPlaylist: id)
         }
         XCTAssertEqual(model.addUserPlaylistToQueue(id), 2)
         XCTAssertEqual(model.queue.map(\.id), [songThree.id, episodeOne.id, episodeTwo.id])
@@ -178,7 +178,7 @@ final class PlayerViewModelUserPlaylistTests: XCTestCase {
         XCTAssertEqual(model.userPlaylist(id: id)?.trackIDs, [episodeOne.id, episodeTwo.id])
         XCTAssertTrue(model.removeFromQueue(trackID: episodeOne.id))
         XCTAssertEqual(model.userPlaylist(id: id)?.trackIDs, [episodeTwo.id])
-        XCTAssertEqual(store.loadUserPlaylists().episodeOne?.trackIDs, [episodeTwo.id])
+        XCTAssertEqual(store.loadUserPlaylists().first?.trackIDs, [episodeTwo.id])
     }
 
     func testDeletingSelectedPlaylistReturnsToLibrarySectionAndPersists() throws {
