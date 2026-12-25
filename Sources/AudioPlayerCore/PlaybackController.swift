@@ -271,6 +271,17 @@ public final class PlaybackController {
     }
 
     @discardableResult
+    public func returnPlayheadToChapterRepeatStartIfBehind() -> Bool {
+        guard engine.isLoaded, let range = chapterRepeat.range, range.trackID == loadedTrackID else { return false }
+        let time = engine.currentTime
+        guard time.isFinite, time + ChapterRepeat.boundaryTolerance < range.chapterStart else { return false }
+        engine.currentTime = PlaybackTime.clamped(range.chapterStart, duration: engine.duration)
+        saveCurrentPosition()
+        updateSleepFade()
+        return true
+    }
+
+    @discardableResult
     public func enforceChapterRepeat() -> Bool {
         guard stateMachine.isPlaying, engine.isLoaded else { return false }
         guard let target = chapterRepeat.loopBackTarget(at: engine.currentTime, trackID: loadedTrackID) else { return false }
