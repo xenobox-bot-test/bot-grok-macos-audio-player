@@ -190,6 +190,10 @@ public struct LibraryTrackListView: View {
                         .accessibilityIdentifier("unpinAllTracksButton")
                 }
                 Spacer()
+                Button(model.playRandomButtonTitle) { model.playRandomVisibleTrack() }
+                    .disabled(!model.canPlayRandomVisibleTrack)
+                    .help(model.playRandomHelp)
+                    .accessibilityIdentifier("playRandomVisibleTrackButton")
                 Button("Mark All Played") { model.markVisibleTracksPlayed() }
                     .disabled(!model.canMarkVisibleTracksPlayed)
                     .accessibilityIdentifier("markVisibleTracksPlayedButton")
