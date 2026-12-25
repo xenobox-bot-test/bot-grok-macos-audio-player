@@ -23,6 +23,7 @@ extension PlayerViewModel {
         guard let track = currentTrack else { return .missing }
         transcriptsByTrackID[track.id] = nil
         transcriptMatchCursor = nil
+        transcriptCopyRecord = nil
         let loaded = currentTrackTranscript
         touch()
         return loaded

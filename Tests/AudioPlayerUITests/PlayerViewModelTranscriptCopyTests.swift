@@ -158,6 +158,37 @@ final class PlayerViewModelTranscriptCopyTests: XCTestCase {
         XCTAssertNil(pasteboard.string(forType: .string))
     }
 
+    func testCopyStatusDisappearsWhenSwitchingToAnotherTrack() {
+        XCTAssertTrue(model.copyTranscript(to: pasteboard))
+        XCTAssertEqual(model.transcriptCopyStatus, "Copied 4 lines")
+        model.selectQueueTrack(id: plain.id)
+        XCTAssertNil(model.transcriptCopyStatus)
+    }
+
+    func testCopyStatusOfPreviousTrackDoesNotReappearAfterFailedCopyOnAnotherTrack() {
+        XCTAssertTrue(model.copyTranscript(to: pasteboard))
+        model.selectQueueTrack(id: plain.id)
+        XCTAssertFalse(model.copyTranscript(to: pasteboard))
+        model.selectQueueTrack(id: episode.id)
+        XCTAssertNil(model.transcriptCopyStatus)
+    }
+
+    func testCopyStatusStaysWhileTheSameTrackRemainsCurrent() {
+        XCTAssertTrue(model.seek(to: 7))
+        XCTAssertTrue(model.copyCurrentTranscriptLine(to: pasteboard))
+        XCTAssertTrue(model.seek(to: 13))
+        XCTAssertEqual(model.transcriptCopyStatus, "Copied line")
+    }
+
+    func testReloadingTranscriptClearsTheCopyStatus() throws {
+        XCTAssertTrue(model.copyTranscript(style: .markdown, to: pasteboard))
+        XCTAssertEqual(model.transcriptCopyStatus, "Copied 4 lines as Markdown")
+        try FileManager.default.removeItem(at: directory.appendingPathComponent("Episode.vtt"))
+        model.reloadTranscriptForCurrentTrack()
+        XCTAssertFalse(model.hasTranscriptForCurrentTrack)
+        XCTAssertNil(model.transcriptCopyStatus)
+    }
+
     func testClearTranscriptCopyStatusRemovesTheMessage() {
         XCTAssertTrue(model.copyTranscript(to: pasteboard))
         XCTAssertNotNil(model.transcriptCopyStatus)
