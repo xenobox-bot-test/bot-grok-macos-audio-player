@@ -1,0 +1,59 @@
+name: Stress
+
+on: pull_request
+
+jobs:
+  build-and-test:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test project
+        run: |
+          set -euo pipefail
+          swift build
+          swift test
+
+  actions-cache-check:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore stress cache
+        id: stress-cache
+        uses: actions/cache@v4
+        with:
+          path: .stress-cache
+          key: stress-runner-cache-r1-${{ github.run_id }}
+          restore-keys: |
+            stress-runner-cache-r1-
+      - name: Report cache status
+        run: |
+          echo "CACHE_HIT=${{ steps.stress-cache.outputs.cache-hit }}"
+          if [ "${{ steps.stress-cache.outputs.cache-hit }}" = "true" ]; then
+            echo "CACHE_STATUS=exact-hit"
+          elif [ -f .stress-cache/marker.txt ]; then
+            echo "CACHE_STATUS=restore-key-hit"
+          else
+            echo "CACHE_STATUS=miss"
+          fi
+          if [ -f .stress-cache/marker.txt ]; then
+            echo "RESTORED_MARKER:"
+            cat .stress-cache/marker.txt
+          else
+            mkdir -p .stress-cache
+            echo "stress-marker-created-run-${GITHUB_RUN_ID}-attempt-${GITHUB_RUN_ATTEMPT}" > .stress-cache/marker.txt
+            echo "WROTE_MARKER:"
+            cat .stress-cache/marker.txt
+          fi
+          ls -la .stress-cache
+
+  intentional-failure:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Intentional stress failure
+        run: |
+          echo "INTENTIONAL_STRESS_FAILURE_MARKER"
+          exit 1
