@@ -1,6 +1,6 @@
 import Foundation
 
-public struct Chapter: Identifiable, Equatable, Hashable, Sendable {
+public struct Chapter: Identifiable, Equatable, Hashable, Sendable, Codable {
     public let id: UUID
     public let trackID: UUID
     public let title: String
@@ -43,5 +43,24 @@ public enum ChapterIndex {
         }
         guard let index = ordered.firstIndex(of: active), index > 0 else { return active }
         return ordered[index - 1]
+    }
+}
+
+extension Chapter {
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case trackID
+        case title
+        case startTime
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            id: try container.decodeIfPresent(UUID.self, forKey: .id) ?? UUID(),
+            trackID: try container.decode(UUID.self, forKey: .trackID),
+            title: try container.decodeIfPresent(String.self, forKey: .title) ?? "",
+            startTime: try container.decodeIfPresent(TimeInterval.self, forKey: .startTime) ?? 0
+        )
     }
 }
