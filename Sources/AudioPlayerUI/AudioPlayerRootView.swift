@@ -8,6 +8,7 @@ public struct AudioPlayerRootView: View {
     @ObservedObject private var model: PlayerViewModel
     private let onRequestImportFolder: (() -> Void)?
     private let onRequestImportFiles: (() -> Void)?
+    @State private var isShowingListeningStatistics = false
 
     public init(
         model: PlayerViewModel,
@@ -49,6 +50,9 @@ public struct AudioPlayerRootView: View {
         .safeAreaInset(edge: .bottom) {
             PlayerControlBar(model: model)
         }
+        .sheet(isPresented: $isShowingListeningStatistics) {
+            ListeningStatisticsView(model: model) { isShowingListeningStatistics = false }
+        }
         .toolbar {
             ToolbarItemGroup {
                 Button { onRequestImportFolder?() } label: { Label("Import Folder", systemImage: "folder.badge.plus") }
@@ -60,6 +64,8 @@ public struct AudioPlayerRootView: View {
                 Button {
                     Task { await model.refreshLibrary() }
                 } label: { Label("Refresh Library", systemImage: "arrow.clockwise") }
+                Button { isShowingListeningStatistics = true } label: { Label("Statistics", systemImage: "chart.bar.xaxis") }
+                    .help(model.listeningStatisticsSummaryText)
             }
         }
     }
