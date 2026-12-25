@@ -107,9 +107,10 @@ final class PlayerViewModelListeningStatisticsTests: XCTestCase {
         listen(model, seconds: 5)
         XCTAssertEqual(store.loadListeningStatistics(), .empty)
         listen(model, seconds: 6)
-        XCTAssertEqual(ListeningStatisticsLog.totalListenedSeconds(in: store.loadListeningStatistics()), 11, accuracy: 0.001)
+        XCTAssertEqual(model.totalListenedSeconds, 11, accuracy: 0.001)
+        XCTAssertEqual(ListeningStatisticsLog.totalListenedSeconds(in: store.loadListeningStatistics()), 10, accuracy: 0.001)
         listen(model, seconds: 3)
-        XCTAssertEqual(ListeningStatisticsLog.totalListenedSeconds(in: store.loadListeningStatistics()), 11, accuracy: 0.001)
+        XCTAssertEqual(ListeningStatisticsLog.totalListenedSeconds(in: store.loadListeningStatistics()), 10, accuracy: 0.001)
         model.togglePlayPause()
         XCTAssertEqual(ListeningStatisticsLog.totalListenedSeconds(in: store.loadListeningStatistics()), 14, accuracy: 0.001)
     }

@@ -1222,6 +1222,10 @@ public final class PlayerViewModel: ObservableObject {
             touch()
         } else {
             recordFinishedTracksIfNeeded()
+            recordStatisticsCompletionsIfNeeded()
+            if unsavedListeningSeconds > 0 {
+                persistListeningStatistics()
+            }
         }
         return expired
     }

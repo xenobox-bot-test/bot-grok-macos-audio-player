@@ -316,7 +316,8 @@ public enum ListeningStatisticsLog {
 
 public enum ListeningStatisticsFormatting {
     public static func durationText(_ seconds: TimeInterval) -> String {
-        guard seconds.isFinite, seconds >= 1 else { return seconds > 0 ? "Less than 1 min" : "0 min" }
+        guard seconds.isFinite else { return "0 min" }
+        guard seconds >= 1 else { return seconds > 0 ? "Less than 1 min" : "0 min" }
         let totalMinutes = Int(seconds / 60)
         if totalMinutes < 1 { return "Less than 1 min" }
         let hours = totalMinutes / 60

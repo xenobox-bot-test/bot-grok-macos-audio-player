@@ -98,7 +98,7 @@ final class ListeningStatisticsTests: XCTestCase {
 
     func testLongestStreakFindsBestRunAcrossMonthBoundary() {
         var stats = listened([(5, 10), (6, 10)])
-        for day in [29, 30, 31] {
+        for day in [28, 29, 30] {
             stats = ListeningStatisticsLog.addingListeningTime(10, on: date(day, month: 11), showKey: nil, showName: nil, to: stats, calendar: calendar)
         }
         stats = ListeningStatisticsLog.addingListeningTime(10, on: date(1), showKey: nil, showName: nil, to: stats, calendar: calendar)
