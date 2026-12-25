@@ -117,7 +117,7 @@ final class EmbeddedChapterID3TextEncodingTests: XCTestCase {
 
     func testLatin1AndUTF8ChapterTitlesStillStopAtTheirTerminator() {
         let frames = [
-            Frame(elementID: "ch0", startMilliseconds: 0, encoding: 0, text: Array("Crème".utf8) + [0, 0x58]),
+            Frame(elementID: "ch0", startMilliseconds: 0, encoding: 0, text: [0x43, 0x72, 0xE8, 0x6D, 0x65, 0, 0x58]),
             Frame(elementID: "ch1", startMilliseconds: 3000, encoding: 3, text: Array("끝".utf8) + [0, 0x58])
         ]
         XCTAssertEqual(titles(version: 3, frames: frames), ["Crème", "끝"])
