@@ -155,7 +155,29 @@ public struct PlayerControlBar: View {
                     }
                 )
                 .disabled(model.duration <= 0)
-                Text(TimeFormatting.clock(model.duration))
+                Button {
+                    model.cycleTrackTimeDisplayMode()
+                } label: {
+                    Text(model.trailingTimeText(scrubProgress: scrubProgress))
+                        .monospacedDigit()
+                }
+                .buttonStyle(.plain)
+                .help(model.trackTimeDisplayHelp)
+                .accessibilityLabel(model.trackTimeDisplayAccessibilityLabel)
+                .accessibilityIdentifier("trailingTimeLabel")
+                .contextMenu {
+                    ForEach(model.trackTimeDisplayModes, id: \.self) { mode in
+                        Button {
+                            model.setTrackTimeDisplayMode(mode)
+                        } label: {
+                            if model.isTrackTimeDisplayModeSelected(mode) {
+                                Label(mode.title, systemImage: "checkmark")
+                            } else {
+                                Text(mode.title)
+                            }
+                        }
+                    }
+                }
                 if let title = model.returnToPreviousSeekPositionTitle {
                     Button(title) { model.returnToPreviousSeekPosition() }
                         .buttonStyle(.borderless)
