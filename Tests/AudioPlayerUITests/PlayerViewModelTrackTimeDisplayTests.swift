@@ -51,7 +51,7 @@ final class PlayerViewModelTrackTimeDisplayTests: XCTestCase {
         XCTAssertTrue(model.seek(to: 60))
         model.setRate(2)
         model.setTrackTimeDisplayMode(.remainingAtCurrentSpeed)
-        XCTAssertEqual(model.trailingTimeText(), "-1:00")
+        XCTAssertEqual(model.trailingTimeText(), "-2:00")
         model.setTrackTimeDisplayMode(.remaining)
         XCTAssertEqual(model.trailingTimeText(), "-4:00")
     }
