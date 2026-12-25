@@ -121,6 +121,12 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var episodeSpeedOverrides: [EpisodeSpeedOverride] = []
     @Published public internal(set) var episodeSpeedOverrideErrorText: String?
     @Published public internal(set) var episodeSpeedOverrideStatusText: String?
+    @Published public var isFollowedShowsPresented = false
+    @Published public var followedShowsSearchText = ""
+    @Published public internal(set) var followedShows: [FollowedShow] = []
+    @Published public internal(set) var followedShowsPreferences = FollowedShowsPreferences.standard
+    @Published public internal(set) var followedShowErrorText: String?
+    @Published public internal(set) var followedShowStatusText: String?
     var volumeAppliedForTrackID: UUID?
     var hasAppliedVolumeForCurrentTrack = false
     var defaultPlaybackVolumeBeforeLastManualChange = PlaybackVolume.default
@@ -303,6 +309,8 @@ public final class PlayerViewModel: ObservableObject {
             self.weeklyListeningTargetPreferences = libraryStore.loadWeeklyListeningTargetPreferences()
             self.allBookmarksPreferences = libraryStore.loadAllBookmarksPreferences()
             self.episodeSpeedOverrides = EpisodeSpeedOverrideLog.normalized(libraryStore.loadEpisodeSpeedOverrides())
+            self.followedShows = FollowedShowLog.normalized(libraryStore.loadFollowedShows())
+            self.followedShowsPreferences = libraryStore.loadFollowedShowsPreferences()
         }
         if let storedPins = libraryStore?.loadPinnedTrackIDs() {
             self.pinnedTrackIDs = PinnedTrackIDs.deduplicated(storedPins)

@@ -43,6 +43,7 @@ public struct LibrarySidebarView: View {
             ListeningRemindersSidebarSection(model: model)
             EpisodeLinksSidebarSection(model: model)
             ListeningProfilesSidebarSection(model: model)
+            FollowedShowsSidebarSection(model: model)
             TimeBudgetsSidebarSection(model: model)
             SourceFoldersSidebarSection(model: model, onRequestAddFolder: onRequestAddFolder)
         }
@@ -702,6 +703,9 @@ public struct LibraryTrackListView: View {
                 Button("Add to Queue") { model.enqueueFromLibrary(trackID: track.id) }
                 Button(model.favoriteToggleTitle(for: track.id)) { model.toggleFavorite(trackID: track.id) }
                 Button(model.pinToggleTitle(for: track.id)) { model.togglePinned(trackID: track.id) }
+                if let followTitle = model.followShowToggleTitle(forTrackID: track.id) {
+                    Button(followTitle) { model.toggleFollowShow(forTrackID: track.id) }
+                }
                 Menu("Rate") {
                     ForEach(model.trackRatingChoices, id: \.self) { stars in
                         Button(model.trackRatingChoiceTitle(stars: stars, for: track.id)) { model.setTrackRating(stars, for: track.id) }
@@ -779,6 +783,12 @@ struct LibraryShowGroupHeaderView: View {
                 .accessibilityIdentifier("addShowGroupToQueueButton")
         }
         .textCase(nil)
+        .contextMenu {
+            if let followTitle = model.followShowToggleTitle(forShowGroup: group.id) {
+                Button(followTitle) { model.toggleFollowShowGroup(group.id) }
+            }
+            Button("Open Followed Shows") { model.presentFollowedShows() }
+        }
     }
 }
 

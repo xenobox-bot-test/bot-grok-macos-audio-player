@@ -83,6 +83,9 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isEpisodeSpeedOverridesPresented) {
             EpisodeSpeedOverridesView(model: model) { model.closeEpisodeSpeedOverrides() }
         }
+        .sheet(isPresented: $model.isFollowedShowsPresented) {
+            FollowedShowsView(model: model) { model.closeFollowedShows() }
+        }
         .toolbar {
             ToolbarItemGroup {
                 Button { onRequestImportFolder?() } label: { Label("Import Folder", systemImage: "folder.badge.plus") }
@@ -116,6 +119,9 @@ public struct AudioPlayerRootView: View {
                 Button { model.presentEpisodeSpeedOverrides() } label: { Label(model.episodeSpeedOverridesButtonTitle, systemImage: "speedometer") }
                     .help("Episode Speeds")
                     .accessibilityIdentifier("episodeSpeedOverridesButton")
+                Button { model.presentFollowedShows() } label: { Label(model.followedShowsButtonTitle, systemImage: "heart") }
+                    .help("Followed Shows")
+                    .accessibilityIdentifier("followedShowsButton")
                 Button { model.presentEpisodeNoteEditorForCurrentTrack() } label: { Label("Note", systemImage: "note.text") }
                     .disabled(!model.canOpenEpisodeNoteForCurrentTrack)
                     .help("Episode Note")
