@@ -88,6 +88,7 @@ public final class PlayerViewModel: ObservableObject {
     private var currentTrackHasManualRateChange = false
     @Published public private(set) var showTrims: [ShowTrim] = []
     @Published public private(set) var listeningStatistics: ListeningStatistics = .empty
+    @Published public internal(set) var dailyListeningGoalMinutes = DailyListeningGoal.off
     @Published public internal(set) var userPlaylists: [UserPlaylist] = []
     @Published public internal(set) var selectedPlaylistID: UUID?
     @Published public internal(set) var playlistTransferStatusText: String?
@@ -192,6 +193,7 @@ public final class PlayerViewModel: ObservableObject {
             controller.setCrossfadeLength(TrackCrossfadeLength.stored(storedPreferences.crossfadeSeconds))
             controller.setCrossfade(enabled: storedPreferences.crossfadeEnabled)
             controller.setStereoBalance(storedPreferences.stereoBalance)
+            dailyListeningGoalMinutes = DailyListeningGoal.normalized(storedPreferences.dailyListeningGoalMinutes)
             shortcutAssignments = PlaybackShortcutMap.normalized(storedPreferences.shortcutAssignments)
             librarySortOrder = LibrarySortOrder.stored(storedPreferences.librarySortOrder)
             groupsLibraryByShow = storedPreferences.groupsLibraryByShow
@@ -1356,7 +1358,8 @@ public final class PlayerViewModel: ObservableObject {
             crossfadeEnabled: controller.crossfade.isEnabled,
             crossfadeSeconds: controller.crossfade.length.rawValue,
             trackTimeDisplayMode: trackTimeDisplayMode.rawValue,
-            stereoBalance: controller.stereoBalance
+            stereoBalance: controller.stereoBalance,
+            dailyListeningGoalMinutes: dailyListeningGoalMinutes
         )
     }
 

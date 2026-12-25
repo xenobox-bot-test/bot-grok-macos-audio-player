@@ -81,7 +81,7 @@ public struct AudioPlayerRootView: View {
                 Button { model.isShortcutListPresented = true } label: { Label("Shortcuts", systemImage: "keyboard") }
                     .help("Keyboard Shortcuts")
                     .accessibilityIdentifier("keyboardShortcutsButton")
-                    .help(model.listeningStatisticsSummaryText)
+                    .help(model.listeningStatisticsButtonHelp)
             }
         }
     }

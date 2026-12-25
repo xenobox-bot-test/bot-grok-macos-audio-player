@@ -5,6 +5,8 @@ public struct ListeningStatisticsView: View {
     @ObservedObject private var model: PlayerViewModel
     private let onClose: () -> Void
     @State private var isConfirmingClear = false
+    @State private var customGoalText = ""
+    @State private var customGoalError: String?
 
     public init(model: PlayerViewModel, onClose: @escaping () -> Void) {
         self.model = model
@@ -38,6 +40,8 @@ public struct ListeningStatisticsView: View {
                 statisticTile(title: "Longest streak", value: model.longestListeningStreakText, identifier: "statisticsLongestStreak")
             }
 
+            dailyGoalSection
+
             VStack(alignment: .leading, spacing: 8) {
                 Text("Last 7 days")
                     .font(.headline)
@@ -51,8 +55,17 @@ public struct ListeningStatisticsView: View {
                             RoundedRectangle(cornerRadius: 3)
                                 .fill(record.listenedSeconds > 0 ? Color.accentColor : Color.secondary.opacity(0.25))
                                 .frame(height: max(4, 80 * model.lastSevenDaysFraction(for: record)))
-                            Text(model.weekdayLabel(for: record))
-                                .font(.caption)
+                            HStack(spacing: 2) {
+                                Text(model.weekdayLabel(for: record))
+                                    .font(.caption)
+                                if model.didMeetDailyListeningGoal(record) {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .font(.caption2)
+                                        .foregroundStyle(Color.accentColor)
+                                        .help("Daily goal met")
+                                        .accessibilityIdentifier("statisticsGoalMetMark")
+                                }
+                            }
                         }
                         .frame(maxWidth: .infinity)
                         .help("\(record.day): \(ListeningStatisticsFormatting.durationText(record.listenedSeconds))")
@@ -97,6 +110,92 @@ public struct ListeningStatisticsView: View {
         .confirmationDialog("Clear all listening statistics?", isPresented: $isConfirmingClear) {
             Button("Clear Statistics", role: .destructive) { model.clearListeningStatistics() }
             Button("Cancel", role: .cancel) {}
+        }
+    }
+
+    private var dailyGoalSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Daily goal")
+                    .font(.headline)
+                Spacer()
+                Menu(model.dailyListeningGoalMenuTitle) {
+                    ForEach(model.dailyListeningGoalPresets, id: \.self) { minutes in
+                        Button {
+                            model.setDailyListeningGoal(minutes: minutes)
+                            customGoalError = nil
+                        } label: {
+                            if model.isDailyListeningGoalPresetSelected(minutes) {
+                                Label(model.dailyListeningGoalPresetLabel(minutes), systemImage: "checkmark")
+                            } else {
+                                Text(model.dailyListeningGoalPresetLabel(minutes))
+                            }
+                        }
+                    }
+                }
+                .fixedSize()
+                .accessibilityIdentifier("dailyListeningGoalMenu")
+            }
+            HStack {
+                TextField("Custom minutes, 1 to 600", text: $customGoalText)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(maxWidth: 220)
+                    .onSubmit(applyCustomGoal)
+                    .accessibilityIdentifier("dailyListeningGoalCustomField")
+                Button("Set Goal", action: applyCustomGoal)
+                    .disabled(customGoalText.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .accessibilityIdentifier("dailyListeningGoalSetButton")
+                if model.isDailyListeningGoalCustom {
+                    Text("Custom goal \(model.dailyListeningGoalPresetLabel(model.dailyListeningGoalMinutes))")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+            }
+            if let customGoalError {
+                Text(customGoalError)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .accessibilityIdentifier("dailyListeningGoalError")
+            }
+            if let status = model.dailyListeningGoalStatusText {
+                ProgressView(value: model.dailyListeningGoalProgressFraction)
+                    .accessibilityIdentifier("dailyListeningGoalProgress")
+                HStack {
+                    Text(status)
+                        .accessibilityIdentifier("dailyListeningGoalStatus")
+                    Spacer()
+                    Text(model.dailyListeningGoalPercentText)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("dailyListeningGoalPercent")
+                }
+                .font(.callout)
+                HStack(spacing: 12) {
+                    if let week = model.dailyListeningGoalWeekSummaryText {
+                        Text(week)
+                    }
+                    if let streak = model.dailyListeningGoalStreakText {
+                        Text(streak)
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            } else {
+                Text("Set a daily goal to see today's progress and how many days you reached it")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .accessibilityIdentifier("dailyListeningGoalSection")
+    }
+
+    private func applyCustomGoal() {
+        guard !customGoalText.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        if model.setDailyListeningGoal(customText: customGoalText) {
+            customGoalError = nil
+            customGoalText = ""
+        } else {
+            customGoalError = "Enter whole minutes from 1 to 600"
         }
     }
 
