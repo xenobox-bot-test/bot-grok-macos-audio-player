@@ -1,6 +1,7 @@
 import XCTest
 @testable import AudioPlayerCore
 
+@MainActor
 final class SavedQueuePlaylistTests: XCTestCase {
     private let first = AudioTrack(url: URL(fileURLWithPath: "/lib/one.m4a"), title: "One")
     private let second = AudioTrack(url: URL(fileURLWithPath: "/lib/two.m4a"), title: "Two")
@@ -47,6 +48,7 @@ final class SavedQueuePlaylistTests: XCTestCase {
     }
 }
 
+@MainActor
 private final class SavedQueueTestEngine: AudioEngine {
     var isLoaded = false
     var isPlaying = false
