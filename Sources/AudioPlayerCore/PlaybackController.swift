@@ -613,6 +613,16 @@ public final class PlaybackController {
     }
 
     @discardableResult
+    public func replaceQueue(with tracks: [AudioTrack], keepingCurrent currentTrackID: UUID?) -> Bool {
+        let replacement = Playlist(tracks: tracks, currentTrackID: currentTrackID)
+        guard replacement.tracks != playlist.tracks || replacement.currentTrackID != playlist.currentTrackID else { return false }
+        playlist = replacement
+        if isShuffleEnabled {
+            shuffleOrder.synchronize(trackIDs: playlist.tracks.map(\.id), currentID: playlist.currentTrackID)
+        }
+        return true
+    }
+
     public func restoreQueueArrangement(_ arrangement: QueueArrangement) -> Bool {
         guard arrangement.currentTrackID == playlist.currentTrackID else { return false }
         playlist = Playlist(tracks: arrangement.tracks, currentTrackID: arrangement.currentTrackID)

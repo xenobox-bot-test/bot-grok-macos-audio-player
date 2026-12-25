@@ -11,11 +11,13 @@ enum LibrarySidebarSelection: Hashable {
 enum UserPlaylistNameEditorTarget: Identifiable, Equatable {
     case create(trackID: UUID?)
     case rename(playlistID: UUID)
+    case saveQueue
 
     var id: String {
         switch self {
         case .create(let trackID): return "create-\(trackID?.uuidString ?? "none")"
         case .rename(let playlistID): return "rename-\(playlistID.uuidString)"
+        case .saveQueue: return "save-queue"
         }
     }
 }
@@ -35,11 +37,21 @@ struct UserPlaylistsSidebarSection: View {
                             .disabled(model.userPlaylistTracks(playlist).isEmpty)
                         Button("Add Playlist to Queue") { model.addUserPlaylistToQueue(playlist.id) }
                             .disabled(model.userPlaylistTracks(playlist).isEmpty)
+                        Button("Load Playlist into Queue") { model.loadUserPlaylistIntoQueue(playlist.id) }
+                            .disabled(!model.canLoadUserPlaylistIntoQueue(playlist.id))
                         Divider()
                         Button("Export Playlist as M3U…") { PlaylistTransferPanels.exportPlaylist(playlist.id, model: model) }
                             .disabled(!model.canExportUserPlaylist(playlist.id))
                         Button("Copy Playlist as M3U") { model.copyUserPlaylistAsM3U(playlist.id) }
                             .disabled(!model.canExportUserPlaylist(playlist.id))
+                        Divider()
+                        Button("Duplicate Playlist") { model.duplicateUserPlaylist(playlist.id) }
+                        Menu("Merge into Playlist") {
+                            ForEach(model.userPlaylistMergeTargets(for: playlist.id)) { target in
+                                Button(target.name) { model.mergeUserPlaylist(playlist.id, into: target.id) }
+                            }
+                        }
+                        .disabled(!model.canMergeUserPlaylistIntoAnyOther(playlist.id))
                         Divider()
                         Button("Rename Playlist") { nameEditor = .rename(playlistID: playlist.id) }
                         Button("Delete Playlist", role: .destructive) { playlistPendingDeletion = playlist.id }
@@ -127,6 +139,8 @@ struct UserPlaylistNameForm: View {
         self.onFinished = onFinished
         if case .rename(let playlistID) = target {
             _nameText = State(initialValue: model.userPlaylist(id: playlistID)?.name ?? "")
+        } else if case .saveQueue = target {
+            _nameText = State(initialValue: model.suggestedQueuePlaylistName)
         } else {
             _nameText = State(initialValue: "")
         }
@@ -138,7 +152,8 @@ struct UserPlaylistNameForm: View {
     }
 
     private var title: String {
-        editedPlaylistID == nil ? "New Playlist" : "Rename Playlist"
+        if case .saveQueue = target { return "Save Queue as Playlist" }
+        return editedPlaylistID == nil ? "New Playlist" : "Rename Playlist"
     }
 
     private var canSave: Bool {
@@ -179,6 +194,8 @@ struct UserPlaylistNameForm: View {
             }
         case .rename(let playlistID):
             model.renameUserPlaylist(id: playlistID, to: nameText)
+        case .saveQueue:
+            model.saveQueueAsPlaylist(named: nameText)
         }
         onFinished()
     }
@@ -237,12 +254,25 @@ struct UserPlaylistActionBar: View {
             Button("Add Playlist to Queue") { model.addUserPlaylistToQueue(playlist.id) }
                 .disabled(model.userPlaylistTracks(playlist).isEmpty)
                 .accessibilityIdentifier("addUserPlaylistToQueueButton")
+            Button("Load into Queue") { model.loadUserPlaylistIntoQueue(playlist.id) }
+                .disabled(!model.canLoadUserPlaylistIntoQueue(playlist.id))
+                .help("Replaces the queue with this playlist and keeps the playing track")
+                .accessibilityIdentifier("loadUserPlaylistIntoQueueButton")
             Menu("Export") {
                 Button("Save as M3U…") { PlaylistTransferPanels.exportPlaylist(playlist.id, model: model) }
                 Button("Copy as M3U") { model.copyUserPlaylistAsM3U(playlist.id) }
             }
             .disabled(!model.canExportUserPlaylist(playlist.id))
             .accessibilityIdentifier("exportUserPlaylistMenu")
+            Button("Duplicate") { model.duplicateUserPlaylist(playlist.id) }
+                .accessibilityIdentifier("duplicateUserPlaylistButton")
+            Menu("Merge into") {
+                ForEach(model.userPlaylistMergeTargets(for: playlist.id)) { target in
+                    Button(target.name) { model.mergeUserPlaylist(playlist.id, into: target.id) }
+                }
+            }
+            .disabled(!model.canMergeUserPlaylistIntoAnyOther(playlist.id))
+            .accessibilityIdentifier("mergeUserPlaylistMenu")
             Button("Rename") { nameEditor = .rename(playlistID: playlist.id) }
                 .accessibilityIdentifier("renameUserPlaylistButton")
             Button("Delete Playlist", role: .destructive) { playlistPendingDeletion = playlist.id }

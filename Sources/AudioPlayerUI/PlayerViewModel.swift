@@ -95,11 +95,17 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var episodeNotes: [EpisodeNote] = []
     @Published public var showsOnlyTracksWithNotes = false
     @Published public internal(set) var libraryDurationFilter: LibraryDurationFilter = .anyLength
+    @Published public internal(set) var libraryRatingFilter: LibraryRatingFilter = .anyRating
+    @Published public internal(set) var trackRatings: [TrackRating] = []
+    @Published public internal(set) var trackRatingErrorText: String?
     @Published public internal(set) var trackTimeDisplayMode: TrackTimeDisplayMode = .default
     @Published public var episodeNoteEditorTrackID: UUID?
     @Published public var episodeNoteDraft = ""
     @Published public internal(set) var episodeNoteCopyStatus: String?
     var clearedUpNextSnapshot: PlaybackController.QueueArrangement?
+    var queueBeforePlaylistLoad: PlaybackController.QueueArrangement?
+    var queueAfterPlaylistLoad: PlaybackController.QueueArrangement?
+    @Published public internal(set) var queuePlaylistStatusText: String?
     var queueAfterClearingUpNext: PlaybackController.QueueArrangement?
     var upNextOrderBeforeLastMove: PlaybackController.QueueArrangement?
     var upNextOrderAfterLastMove: PlaybackController.QueueArrangement?
@@ -131,6 +137,9 @@ public final class PlayerViewModel: ObservableObject {
         }
         if let storedFavorites = libraryStore?.loadFavoriteTrackIDs() {
             self.favoriteTrackIDs = FavoriteTrackIDs.deduplicated(storedFavorites)
+        }
+        if let storedRatings = libraryStore?.loadTrackRatings() {
+            self.trackRatings = TrackRatingLog.normalized(storedRatings)
         }
         if let storedPins = libraryStore?.loadPinnedTrackIDs() {
             self.pinnedTrackIDs = PinnedTrackIDs.deduplicated(storedPins)
@@ -198,6 +207,7 @@ public final class PlayerViewModel: ObservableObject {
             librarySortOrder = LibrarySortOrder.stored(storedPreferences.librarySortOrder)
             groupsLibraryByShow = storedPreferences.groupsLibraryByShow
             libraryDurationFilter = LibraryDurationFilter.stored(storedPreferences.libraryDurationFilter)
+            libraryRatingFilter = LibraryRatingFilter.stored(storedPreferences.libraryRatingFilter)
             trackTimeDisplayMode = TrackTimeDisplayMode.stored(storedPreferences.trackTimeDisplayMode)
         } else {
             defaultPlaybackRate = controller.rate
@@ -256,14 +266,17 @@ public final class PlayerViewModel: ObservableObject {
     public var queue: [AudioTrack] { controller.queue }
 
     public var visibleTracks: [AudioTrack] {
-        let filtered = tracksMatchingFiltersExceptDuration.filter { libraryDurationFilter.includes(duration: $0.duration) }
+        let filtered = tracksMatchingFiltersExceptDuration
+            .filter { libraryDurationFilter.includes(duration: $0.duration) }
+            .filter { libraryRatingFilter.includes(stars: ratingStars(for: $0.id)) }
         var ordered = filtered
         if isLibrarySortAvailable {
             var lastPlayed: [UUID: Date] = [:]
             for entry in listeningHistory where lastPlayed[entry.trackID] == nil {
                 lastPlayed[entry.trackID] = entry.lastPlayedAt
             }
-            ordered = librarySortOrder.sorted(filtered) { lastPlayed[$0] }
+            let starsByTrack = TrackRatingLog.starsByTrack(trackRatings)
+            ordered = librarySortOrder.sorted(filtered, lastPlayedAt: { lastPlayed[$0] }, stars: { starsByTrack[$0] })
         }
         guard isPinningAvailable else { return ordered }
         return PinnedTrackIDs.pinnedFirst(ordered, pinnedIDs: pinnedTrackIDs)
@@ -468,6 +481,7 @@ public final class PlayerViewModel: ObservableObject {
         persistLibrary()
         dropFavoritesForTracksNoLongerPresent()
         dropPinnedTracksNoLongerPresent()
+        dropTrackRatingsNoLongerPresent()
         dropListeningHistoryForTracksNoLongerPresent()
         dropListeningStatusesForTracksNoLongerPresent()
         dropPlaylistTracksNoLongerPresent()
@@ -488,6 +502,7 @@ public final class PlayerViewModel: ObservableObject {
         library = libraryStore.loadLibrary()
         favoriteTrackIDs = FavoriteTrackIDs.deduplicated(libraryStore.loadFavoriteTrackIDs())
         pinnedTrackIDs = PinnedTrackIDs.deduplicated(libraryStore.loadPinnedTrackIDs())
+        trackRatings = TrackRatingLog.normalized(libraryStore.loadTrackRatings())
         listeningHistory = ListeningHistory.normalized(libraryStore.loadListeningHistory())
         listeningStatuses = ListeningStatusLog.normalized(libraryStore.loadListeningStatuses())
         showPlaybackSpeeds = ShowPlaybackSpeedLog.normalized(libraryStore.loadShowPlaybackSpeeds())
@@ -556,6 +571,7 @@ public final class PlayerViewModel: ObservableObject {
         if removed {
             dropFavoritesForTracksNoLongerPresent()
             dropPinnedTracksNoLongerPresent()
+            dropTrackRatingsNoLongerPresent()
             dropListeningHistoryForTracksNoLongerPresent()
             dropListeningStatusesForTracksNoLongerPresent()
             dropPlaylistTracksNoLongerPresent()
@@ -1359,7 +1375,8 @@ public final class PlayerViewModel: ObservableObject {
             crossfadeSeconds: controller.crossfade.length.rawValue,
             trackTimeDisplayMode: trackTimeDisplayMode.rawValue,
             stereoBalance: controller.stereoBalance,
-            dailyListeningGoalMinutes: dailyListeningGoalMinutes
+            dailyListeningGoalMinutes: dailyListeningGoalMinutes,
+            libraryRatingFilter: libraryRatingFilter.rawValue
         )
     }
 
@@ -2454,6 +2471,7 @@ public final class PlayerViewModel: ObservableObject {
         persistLibrary()
         dropFavoritesForTracksNoLongerPresent()
         dropPinnedTracksNoLongerPresent()
+        dropTrackRatingsNoLongerPresent()
         dropListeningHistoryForTracksNoLongerPresent()
         dropListeningStatusesForTracksNoLongerPresent()
         dropPlaylistTracksNoLongerPresent()
@@ -2479,6 +2497,7 @@ public final class PlayerViewModel: ObservableObject {
         persistSourceFolders()
         dropFavoritesForTracksNoLongerPresent()
         dropPinnedTracksNoLongerPresent()
+        dropTrackRatingsNoLongerPresent()
         dropListeningHistoryForTracksNoLongerPresent()
         dropListeningStatusesForTracksNoLongerPresent()
         dropPlaylistTracksNoLongerPresent()
@@ -2724,6 +2743,9 @@ public final class PlayerViewModel: ObservableObject {
         }
         if libraryDurationFilter.isActive, !tracksMatchingFiltersExceptDuration.isEmpty {
             return "No tracks in this length range"
+        }
+        if libraryRatingFilter.isActive, visibleTracks.isEmpty {
+            return "No tracks match \(libraryRatingFilter.title)"
         }
         if let playlist = selectedUserPlaylist, playlist.trackIDs.isEmpty, listeningStatusFilter == .all {
             return "This playlist is empty"
