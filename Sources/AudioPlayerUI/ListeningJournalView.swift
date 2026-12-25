@@ -1,7 +1,7 @@
 import SwiftUI
 import AudioPlayerCore
 
-struct ListeningJournalEditorTarget: Identifiable, Equatable {
+enum ListeningJournalEditorTarget: Identifiable, Equatable {
     case create(trackID: UUID?)
     case edit(entryID: UUID)
 
