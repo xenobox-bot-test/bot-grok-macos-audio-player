@@ -199,3 +199,76 @@ final class PlayerViewModelChapterSleepTests: XCTestCase {
         XCTAssertFalse(model.isPlaying)
     }
 }
+
+@MainActor
+final class PlayerViewModelChapterSleepSplitTests: XCTestCase {
+    private var engine: StubAudioEngine!
+    private var track: AudioTrack!
+    private var model: PlayerViewModel!
+
+    override func setUp() async throws {
+        engine = StubAudioEngine()
+        track = AudioTrack(url: URL(fileURLWithPath: "/lib/episode.m4a"), title: "Episode", duration: 300, kind: .podcast)
+        let chapters = [
+            Chapter(trackID: track.id, title: "Intro", startTime: 0),
+            Chapter(trackID: track.id, title: "Main Topic", startTime: 60),
+            Chapter(trackID: track.id, title: "Wrap Up", startTime: 240)
+        ]
+        let controller = PlaybackController(
+            playlist: Playlist(tracks: [track], currentTrackID: track.id),
+            engine: engine
+        )
+        model = PlayerViewModel(library: [track], controller: controller, chapters: chapters)
+        model.selectQueueTrack(id: track.id)
+        XCTAssertTrue(model.togglePlayPause())
+    }
+
+    func testChapterAddedEarlierInTheFirstChapterKeepsPlayingUntilTheNewChapterEnds() {
+        XCTAssertTrue(model.seek(to: 20))
+        XCTAssertTrue(model.startSleepTimerAtEndOfChapter())
+        engine.currentTime = 40
+        XCTAssertNotNil(model.addChapterAtCurrentTime(title: "Sponsor", at: 30))
+        XCTAssertFalse(model.refreshPlaybackProgress(elapsed: 0.25))
+        XCTAssertTrue(model.isPlaying)
+        XCTAssertTrue(model.sleepTimer.isActive)
+        XCTAssertEqual(model.sleepTimerRemainingText, "End of chapter, 0:20 left in Sponsor")
+        engine.currentTime = 60
+        XCTAssertTrue(model.refreshPlaybackProgress(elapsed: 0.25))
+        XCTAssertFalse(model.isPlaying)
+    }
+
+    func testChapterAddedEarlierInALaterChapterKeepsPlayingUntilTheNewChapterEnds() {
+        XCTAssertTrue(model.seek(to: 70))
+        XCTAssertTrue(model.startSleepTimerAtEndOfChapter())
+        engine.currentTime = 120
+        XCTAssertNotNil(model.addChapterAtCurrentTime(title: "Interview", at: 90))
+        XCTAssertFalse(model.refreshPlaybackProgress(elapsed: 0.25))
+        XCTAssertTrue(model.isPlaying)
+        XCTAssertEqual(model.sleepTimerRemainingText, "End of chapter, 2:00 left in Interview")
+        engine.currentTime = 240
+        XCTAssertTrue(model.refreshPlaybackProgress(elapsed: 0.25))
+        XCTAssertFalse(model.isPlaying)
+    }
+
+    func testChapterAddedAheadOfThePlayheadStillEndsTheWaitAtThatChapter() {
+        XCTAssertTrue(model.seek(to: 70))
+        XCTAssertTrue(model.startSleepTimerAtEndOfChapter())
+        engine.currentTime = 80
+        XCTAssertNotNil(model.addChapterAtCurrentTime(title: "Interview", at: 150))
+        XCTAssertFalse(model.refreshPlaybackProgress(elapsed: 0.25))
+        XCTAssertTrue(model.isPlaying)
+        XCTAssertEqual(model.sleepTimerRemainingText, "End of chapter, 1:10 left in Main Topic")
+        engine.currentTime = 150
+        XCTAssertTrue(model.refreshPlaybackProgress(elapsed: 0.25))
+        XCTAssertFalse(model.isPlaying)
+    }
+
+    func testCrossingIntoTheNextChapterStillPausesWhenNoChapterWasAdded() {
+        XCTAssertTrue(model.seek(to: 20))
+        XCTAssertTrue(model.startSleepTimerAtEndOfChapter())
+        engine.currentTime = 75
+        XCTAssertTrue(model.refreshPlaybackProgress(elapsed: 0.25))
+        XCTAssertFalse(model.isPlaying)
+        XCTAssertFalse(model.sleepTimer.isActive)
+    }
+}

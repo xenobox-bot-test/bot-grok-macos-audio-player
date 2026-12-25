@@ -100,7 +100,11 @@ extension PlayerViewModel {
         if stop == nil || seeked || controller.currentTime + SleepChapterStop.boundaryTolerance < (stop?.chapterStart ?? 0) {
             stop = resolveSleepChapterStop(at: controller.currentTime)
         } else if let kept = stop {
-            stop = resolveSleepChapterStop(keeping: kept) ?? resolveSleepChapterStop(at: controller.currentTime)
+            if chapterSplitBehindPlayhead(kept) {
+                stop = resolveSleepChapterStop(at: controller.currentTime)
+            } else {
+                stop = resolveSleepChapterStop(keeping: kept) ?? resolveSleepChapterStop(at: controller.currentTime)
+            }
         }
         guard let resolved = stop else {
             cancelChapterSleep()
@@ -114,6 +118,12 @@ extension PlayerViewModel {
         let expired = controller.expireSleepTimerAtChapterEnd()
         if expired { sleepChapterStop = nil }
         return expired
+    }
+
+    private func chapterSplitBehindPlayhead(_ kept: SleepChapterStop) -> Bool {
+        guard controller.currentTime + SleepChapterStop.boundaryTolerance < kept.chapterEnd else { return false }
+        let activeStart = ChapterIndex.activeChapter(in: allKnownChapters, trackID: kept.trackID, at: controller.currentTime)?.startTime ?? 0
+        return activeStart > kept.chapterStart + SleepChapterStop.boundaryTolerance
     }
 
     private func cancelChapterSleep() {
