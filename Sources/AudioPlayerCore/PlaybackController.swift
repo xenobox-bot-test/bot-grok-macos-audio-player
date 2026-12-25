@@ -25,6 +25,9 @@ public final class PlaybackController {
     private var introSkipArmed = false
     private var outroSkipHeldForChosenPosition = false
     public var showTrimProvider: ((AudioTrack) -> ShowTrim?)?
+    public private(set) var resumeRewindSeconds = ResumeRewind.off
+    public private(set) var resumeRewindCount = 0
+    public private(set) var lastResumeRewindSeconds: TimeInterval = 0
 
     private let engine: any AudioEngine
     private var loadedTrackID: UUID?
@@ -308,12 +311,38 @@ public final class PlaybackController {
         return loadTrack(track)
     }
 
+    public func setResumeRewind(seconds: Int) {
+        resumeRewindSeconds = ResumeRewind.normalized(seconds)
+    }
+
+    @discardableResult
+    public func applyResumeRewindIfNeeded() -> Bool {
+        guard resumeRewindSeconds > ResumeRewind.off, engine.isLoaded else { return false }
+        guard stateMachine.state == .paused || stateMachine.state == .stopped else { return false }
+        guard !outroSkipHeldForChosenPosition else { return false }
+        let position = engine.currentTime
+        let target = ResumeRewind.rewoundTime(
+            from: position,
+            seconds: resumeRewindSeconds,
+            introSeconds: introSkipSeconds,
+            outroSeconds: outroSkipSeconds,
+            duration: engine.duration
+        )
+        guard target < position else { return false }
+        engine.currentTime = target
+        resumeRewindCount += 1
+        lastResumeRewindSeconds = position - target
+        saveCurrentPosition()
+        return true
+    }
+
     @discardableResult
     public func play() -> Bool {
         if stateMachine.state == .idle {
             guard loadCurrentTrack() else { return false }
         }
         guard stateMachine.canHandle(.play) else { return false }
+        applyResumeRewindIfNeeded()
         let started = engine.play()
         _ = try? stateMachine.handle(.play)
         skipIntroIfArmed()
@@ -707,6 +736,7 @@ public final class PlaybackController {
 
     private func startEngine() -> Bool {
         guard stateMachine.canHandle(.play), engine.isLoaded else { return false }
+        applyResumeRewindIfNeeded()
         _ = engine.play()
         _ = try? stateMachine.handle(.play)
         return stateMachine.isPlaying
