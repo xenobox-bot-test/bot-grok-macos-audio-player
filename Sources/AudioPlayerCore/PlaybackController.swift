@@ -181,7 +181,14 @@ public final class PlaybackController {
     public func removeFromQueue(id: UUID) -> Bool {
         let wasCurrent = playlist.currentTrackID == id
         let wasPlaying = stateMachine.isPlaying
+        let shuffledSuccessor = wasCurrent && isShuffleEnabled ? shuffledSuccessorAfterRemovingCurrent() : nil
         guard playlist.remove(id: id) != nil else { return false }
+        if let shuffledSuccessor, playlist.contains(shuffledSuccessor) {
+            playlist.select(id: shuffledSuccessor)
+        }
+        if isShuffleEnabled {
+            shuffleOrder.synchronize(trackIDs: playlist.tracks.map(\.id), currentID: playlist.currentTrackID)
+        }
         guard wasCurrent else { return true }
         resumeStore?.remove(trackID: id)
         engine.stop()
@@ -191,6 +198,17 @@ public final class PlaybackController {
             play()
         }
         return true
+    }
+
+    private func shuffledSuccessorAfterRemovingCurrent() -> UUID? {
+        syncShuffleOrder()
+        if let next = shuffleOrder.nextID(wraps: false) {
+            return next
+        }
+        if wrapsNavigation, let wrapped = shuffleOrder.nextID(wraps: true), wrapped != shuffleOrder.current {
+            return wrapped
+        }
+        return shuffleOrder.previousID(wraps: false)
     }
 
     @discardableResult
