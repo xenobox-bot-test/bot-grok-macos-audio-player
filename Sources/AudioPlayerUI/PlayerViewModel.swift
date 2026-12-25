@@ -23,11 +23,14 @@ public final class PlayerViewModel: ObservableObject {
     @Published public private(set) var lastCustomSleepMinutes: Double?
     @Published public private(set) var favoriteTrackIDs: [UUID] = []
     @Published public private(set) var listeningHistory: [ListeningHistoryEntry] = []
+    @Published public private(set) var listeningStatuses: [ListeningStatusRecord] = []
+    @Published public var listeningStatusFilter: ListeningStatusFilter = .all
     @Published public private(set) var backwardSkipSeconds = SkipInterval.defaultSeconds
     @Published public private(set) var forwardSkipSeconds = SkipInterval.defaultSeconds
     public var currentDate: () -> Date = { Date() }
     private var activeListeningTrackID: UUID?
     private var listeningSessionStopCount = 0
+    private var observedFinishedPlaybackCount = 0
 
     public init(
         library: [AudioTrack] = [],
@@ -55,6 +58,9 @@ public final class PlayerViewModel: ObservableObject {
         }
         if let storedHistory = libraryStore?.loadListeningHistory() {
             self.listeningHistory = ListeningHistory.normalized(storedHistory)
+        }
+        if let storedStatuses = libraryStore?.loadListeningStatuses() {
+            self.listeningStatuses = ListeningStatusLog.normalized(storedStatuses)
         }
         if let storedPreferences = preferencesStore?.loadPreferences() {
             controller.setRate(storedPreferences.rate)
@@ -114,8 +120,17 @@ public final class PlayerViewModel: ObservableObject {
     public var queue: [AudioTrack] { controller.queue }
 
     public var visibleTracks: [AudioTrack] {
+        tracksBeforeListeningStatusFilter.filter { listeningStatusFilter.includes(listeningStatus(for: $0.id)) }
+    }
+
+    private var tracksBeforeListeningStatusFilter: [AudioTrack] {
         if selectedSection == .recentlyPlayed {
             return LibrarySection.filter(recentlyPlayedTracks, search: searchText)
+        }
+        if selectedSection == .unplayed || selectedSection == .inProgress {
+            let status: ListeningStatus = selectedSection == .unplayed ? .unplayed : .inProgress
+            return LibrarySection.filter(libraryAndQueueOnlyTracks, search: searchText)
+                .filter { listeningStatus(for: $0.id) == status }
         }
         guard selectedSection == .failed else {
             return selectedSection.tracks(
@@ -125,11 +140,14 @@ public final class PlayerViewModel: ObservableObject {
                 favoriteIDs: Set(favoriteTrackIDs)
             )
         }
-        let libraryIDs = Set(library.map(\.id))
-        var seen = libraryIDs
-        let queueOnly = controller.queue.filter { seen.insert($0.id).inserted }
-        let failed = LibrarySection.filter(library + queueOnly, search: searchText)
+        let failed = LibrarySection.filter(libraryAndQueueOnlyTracks, search: searchText)
         return failed.filter { isFailedTrack($0.id) && matchesFailedTrackFilter($0.id) }
+    }
+
+    private var libraryAndQueueOnlyTracks: [AudioTrack] {
+        var seen = Set(library.map(\.id))
+        let queueOnly = controller.queue.filter { seen.insert($0.id).inserted }
+        return library + queueOnly
     }
 
     public var currentTrack: AudioTrack? { controller.currentTrack }
@@ -253,6 +271,7 @@ public final class PlayerViewModel: ObservableObject {
         persistLibrary()
         dropFavoritesForTracksNoLongerPresent()
         dropListeningHistoryForTracksNoLongerPresent()
+        dropListeningStatusesForTracksNoLongerPresent()
         touch()
         return true
     }
@@ -267,6 +286,7 @@ public final class PlayerViewModel: ObservableObject {
         library = libraryStore.loadLibrary()
         favoriteTrackIDs = FavoriteTrackIDs.deduplicated(libraryStore.loadFavoriteTrackIDs())
         listeningHistory = ListeningHistory.normalized(libraryStore.loadListeningHistory())
+        listeningStatuses = ListeningStatusLog.normalized(libraryStore.loadListeningStatuses())
         touch()
         return true
     }
@@ -290,6 +310,7 @@ public final class PlayerViewModel: ObservableObject {
         if removed {
             dropFavoritesForTracksNoLongerPresent()
             dropListeningHistoryForTracksNoLongerPresent()
+            dropListeningStatusesForTracksNoLongerPresent()
         }
         touch()
         return removed
@@ -841,6 +862,8 @@ public final class PlayerViewModel: ObservableObject {
         let expired = controller.tick(elapsed: elapsed)
         if loopedBack || controller.isPlaying || controller.sleepTimer.isActive {
             touch()
+        } else {
+            recordFinishedTracksIfNeeded()
         }
         return expired
     }
@@ -1780,6 +1803,7 @@ public final class PlayerViewModel: ObservableObject {
         persistLibrary()
         dropFavoritesForTracksNoLongerPresent()
         dropListeningHistoryForTracksNoLongerPresent()
+        dropListeningStatusesForTracksNoLongerPresent()
         touch()
         return removed
     }
@@ -1799,6 +1823,7 @@ public final class PlayerViewModel: ObservableObject {
         persistSourceFolders()
         dropFavoritesForTracksNoLongerPresent()
         dropListeningHistoryForTracksNoLongerPresent()
+        dropListeningStatusesForTracksNoLongerPresent()
         touch()
         return result
     }
@@ -2033,6 +2058,15 @@ public final class PlayerViewModel: ObservableObject {
         if !searchText.isEmpty || isFailedTrackFilterActive {
             return "No matches"
         }
+        if listeningStatusFilter != .all, !tracksBeforeListeningStatusFilter.isEmpty {
+            return "No \(listeningStatusFilter.title.lowercased()) tracks"
+        }
+        if selectedSection == .unplayed {
+            return "No unplayed tracks"
+        }
+        if selectedSection == .inProgress {
+            return "No tracks in progress"
+        }
         if selectedSection == .favorites {
             return "No favorites yet"
         }
@@ -2125,7 +2159,149 @@ public final class PlayerViewModel: ObservableObject {
         return playFromLibrary(trackID: track.id)
     }
 
+    public func listeningStatus(for trackID: UUID) -> ListeningStatus {
+        ListeningStatusLog.status(of: trackID, in: listeningStatuses)
+    }
+
+    public func listeningStatusBadgeText(for trackID: UUID) -> String? {
+        let status = listeningStatus(for: trackID)
+        guard status == .inProgress else {
+            return ListeningStatusFormatting.badgeText(for: status, remaining: nil)
+        }
+        return ListeningStatusFormatting.badgeText(for: status, remaining: remainingListeningTime(for: trackID))
+    }
+
+    public func listeningStatusBadgeSystemImage(for trackID: UUID) -> String? {
+        let status = listeningStatus(for: trackID)
+        return status == .unplayed ? nil : status.badgeSystemImage
+    }
+
+    private func remainingListeningTime(for trackID: UUID) -> TimeInterval? {
+        if controller.currentTrack?.id == trackID, controller.duration > 0 {
+            return controller.duration - controller.currentTime
+        }
+        guard let track = (library + controller.queue).first(where: { $0.id == trackID }),
+              track.duration > 0,
+              let position = controller.resumeStore?.position(for: trackID) else { return nil }
+        return track.duration - position
+    }
+
+    public func listeningStatusCount(_ status: ListeningStatus) -> Int {
+        libraryAndQueueOnlyTracks.filter { listeningStatus(for: $0.id) == status }.count
+    }
+
+    public var unplayedSectionTitle: String {
+        let count = listeningStatusCount(.unplayed)
+        return count == 0 ? LibrarySection.unplayed.title : "Unplayed (\(count))"
+    }
+
+    public var inProgressSectionTitle: String {
+        let count = listeningStatusCount(.inProgress)
+        return count == 0 ? LibrarySection.inProgress.title : "In Progress (\(count))"
+    }
+
+    public func listeningStatusFilterTitle(_ filter: ListeningStatusFilter) -> String {
+        guard filter != .all else { return "All" }
+        let status: ListeningStatus
+        switch filter {
+        case .all: return "All"
+        case .unplayed: status = .unplayed
+        case .inProgress: status = .inProgress
+        case .played: status = .played
+        }
+        let count = tracksBeforeListeningStatusFilter.filter { listeningStatus(for: $0.id) == status }.count
+        return "\(filter.title) (\(count))"
+    }
+
+    public var isListeningStatusFilterActive: Bool {
+        listeningStatusFilter != .all
+    }
+
+    @discardableResult
+    public func resetListeningStatusFilter() -> Bool {
+        guard isListeningStatusFilterActive else { return false }
+        listeningStatusFilter = .all
+        return true
+    }
+
+    public func canMarkPlayed(trackID: UUID) -> Bool {
+        isKnownTrack(trackID) && listeningStatus(for: trackID) != .played
+    }
+
+    public func canMarkUnplayed(trackID: UUID) -> Bool {
+        isKnownTrack(trackID) && listeningStatus(for: trackID) != .unplayed
+    }
+
+    @discardableResult
+    public func markPlayed(trackID: UUID) -> Bool {
+        guard canMarkPlayed(trackID: trackID) else { return false }
+        setListeningStatus(.played, for: trackID)
+        controller.resumeStore?.remove(trackID: trackID)
+        touch()
+        return true
+    }
+
+    @discardableResult
+    public func markUnplayed(trackID: UUID) -> Bool {
+        guard canMarkUnplayed(trackID: trackID) else { return false }
+        setListeningStatus(.unplayed, for: trackID)
+        controller.resumeStore?.remove(trackID: trackID)
+        touch()
+        return true
+    }
+
+    public var visibleUnplayedTrackCount: Int {
+        visibleTracks.filter { listeningStatus(for: $0.id) == .unplayed }.count
+    }
+
+    public var canMarkVisibleTracksPlayed: Bool {
+        visibleTracks.contains { listeningStatus(for: $0.id) != .played }
+    }
+
+    @discardableResult
+    public func markVisibleTracksPlayed() -> Int {
+        let targets = visibleTracks.map(\.id).filter { listeningStatus(for: $0.id) != .played }
+        guard !targets.isEmpty else { return 0 }
+        for id in targets {
+            setListeningStatus(.played, for: id)
+            controller.resumeStore?.remove(trackID: id)
+        }
+        touch()
+        return targets.count
+    }
+
+    private func setListeningStatus(_ status: ListeningStatus, for trackID: UUID) {
+        listeningStatuses = ListeningStatusLog.setting(status, for: trackID, in: listeningStatuses)
+        persistListeningStatuses()
+    }
+
+    private func persistListeningStatuses() {
+        libraryStore?.saveListeningStatuses(listeningStatuses)
+    }
+
+    private func recordFinishedTracksIfNeeded() {
+        guard controller.finishedPlaybackCount != observedFinishedPlaybackCount else { return }
+        observedFinishedPlaybackCount = controller.finishedPlaybackCount
+        guard let finished = controller.lastFinishedTrackID else { return }
+        guard listeningStatus(for: finished) != .played else { return }
+        setListeningStatus(.played, for: finished)
+        revision += 1
+    }
+
+    private func dropListeningStatusesForTracksNoLongerPresent() {
+        let present = Set(library.map(\.id) + controller.queue.map(\.id))
+        let kept = ListeningStatusLog.keeping(trackIDs: present, in: listeningStatuses)
+        guard kept != listeningStatuses else { return }
+        listeningStatuses = kept
+        persistListeningStatuses()
+    }
+
     private func recordListeningPlay(trackID: UUID) {
+        let started = ListeningStatusLog.markingStarted(trackID, in: listeningStatuses)
+        if started != listeningStatuses {
+            listeningStatuses = started
+            persistListeningStatuses()
+        }
         activeListeningTrackID = trackID
         listeningSessionStopCount = controller.playbackStopCount
         listeningHistory = ListeningHistory.recordingPlay(of: trackID, at: currentDate(), in: listeningHistory)
@@ -2160,6 +2336,7 @@ public final class PlayerViewModel: ObservableObject {
 
     private func touch() {
         recordListeningStartIfNeeded()
+        recordFinishedTracksIfNeeded()
         revision += 1
     }
 }
