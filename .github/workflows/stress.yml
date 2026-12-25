@@ -1,0 +1,49 @@
+name: Stress
+
+on: pull_request
+
+jobs:
+  build-and-test:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test project
+        run: |
+          set -euo pipefail
+          swift build
+          swift test
+
+  cache-roundtrip:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore stress cache
+        id: stress-cache
+        uses: actions/cache@v4
+        with:
+          path: .stress-cache
+          key: stress-cache-runner-check-20261225-8
+      - name: Report cache result
+        run: |
+          echo "cache-hit=${{ steps.stress-cache.outputs.cache-hit }}"
+          if [ -f .stress-cache/marker.txt ]; then
+            echo "restored-marker:"
+            cat .stress-cache/marker.txt
+          else
+            mkdir -p .stress-cache
+            echo "stress-marker-20261225-8 written at $(date -u +%FT%TZ)" > .stress-cache/marker.txt
+            echo "wrote-marker-on-miss"
+            cat .stress-cache/marker.txt
+          fi
+
+  intentional-failure:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Intentional failure
+        run: |
+          echo "INTENTIONAL_FAILURE_MARKER=runner-stress-check"
+          exit 1
