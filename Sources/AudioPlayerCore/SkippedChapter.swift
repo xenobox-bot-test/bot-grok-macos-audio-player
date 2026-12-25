@@ -108,7 +108,7 @@ public enum ChapterSkipPlanner {
         while runStartIndex > 0, SkippedChapterLog.contains(ordered[runStartIndex - 1], in: marks) {
             runStartIndex -= 1
         }
-        var endIndex = activeIndex
+        var endIndex = runStartIndex
         var titles: [String] = []
         while endIndex < ordered.count, SkippedChapterLog.contains(ordered[endIndex], in: marks) {
             titles.append(ordered[endIndex].title)
