@@ -202,4 +202,31 @@ final class PlayerViewModelListeningStatisticsTests: XCTestCase {
         XCTAssertEqual(model.listeningStatisticsSummaryText, "1 hr 5 min listened, 1 episode finished, 1 day streak")
         XCTAssertEqual(model.showListeningDetailText(for: model.topListenedShows[0]), "1 hr 5 min, 1 episode finished")
     }
+
+    func testQuittingWhileStillPlayingKeepsListeningTimeUnderTenSeconds() {
+        let model = makeModel()
+        model.playFromLibrary(trackID: episode.id)
+        listen(model, seconds: 6)
+        XCTAssertTrue(model.isPlaying)
+        XCTAssertEqual(store.loadListeningStatistics(), .empty)
+
+        model.flushListeningStatistics()
+
+        let restored = makeModel()
+        XCTAssertEqual(restored.totalListenedSeconds, 6, accuracy: 0.001)
+        XCTAssertEqual(restored.topListenedShows.first?.showName, "Daily Show")
+    }
+
+    func testFlushAfterQuitSaveDoesNotDoubleCountContinuedListening() {
+        let model = makeModel()
+        model.playFromLibrary(trackID: episode.id)
+        listen(model, seconds: 6)
+        model.flushListeningStatistics()
+        model.flushListeningStatistics()
+        listen(model, seconds: 3)
+        model.flushListeningStatistics()
+
+        XCTAssertEqual(model.totalListenedSeconds, 9, accuracy: 0.001)
+        XCTAssertEqual(ListeningStatisticsLog.totalListenedSeconds(in: store.loadListeningStatistics()), 9, accuracy: 0.001)
+    }
 }
