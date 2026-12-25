@@ -172,12 +172,12 @@ final class PlayerViewModelUpNextReorderTests: XCTestCase {
     func testShuffleReorderChangesPlaybackOrderWithoutChangingQueueRows() {
         model.toggleShuffle()
         let before = upNextTitles()
-        XCTAssertEqual(before.count, 3)
+        XCTAssertEqual(before.count, 4)
         guard let last = model.upNextTracks.last else { return XCTFail("missing upcoming track") }
         XCTAssertTrue(model.moveInUpNext(trackID: last.id, .top))
         XCTAssertEqual(upNextTitles(), [last.title] + before.dropLast())
         XCTAssertEqual(queueTitles(), ["A", "B", "C", "D", "E"])
-        XCTAssertEqual(model.upNextPositionText(for: last.id), "Up Next 1 of 3")
+        XCTAssertEqual(model.upNextPositionText(for: last.id), "Up Next 1 of 4")
     }
 
     func testShuffleUndoMoveRestoresShuffledPlaybackOrder() {
