@@ -1,0 +1,48 @@
+name: Stress
+
+on: pull_request
+
+jobs:
+  build-and-test:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test
+        run: |
+          swift build
+          swift test
+
+  cache-roundtrip:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare stress cache data
+        run: |
+          mkdir -p .stress-cache-data
+          cp .stress-cache-seed .stress-cache-data/seed.txt
+      - name: Restore stress cache
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: .stress-cache-data
+          key: stress-cache-v2-${{ github.head_ref }}-${{ hashFiles('.stress-cache-seed') }}
+          restore-keys: |
+            stress-cache-v2-${{ github.head_ref }}-
+      - name: Report cache result
+        run: |
+          echo "cache-hit=${{ steps.cache.outputs.cache-hit }}"
+          ls -la .stress-cache-data
+          cat .stress-cache-data/seed.txt
+
+  intentional-failure:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Intentional failing test
+        run: |
+          echo "INTENTIONAL_FAILURE: stress check failing job"
+          sleep 25
+          exit 1
