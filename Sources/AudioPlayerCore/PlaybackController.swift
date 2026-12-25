@@ -33,6 +33,8 @@ public final class PlaybackController {
     public private(set) var currentError: PlaybackErrorRecord?
     public private(set) var isErrorBannerDismissed = false
     public private(set) var playbackStopCount = 0
+    public private(set) var finishedPlaybackCount = 0
+    public private(set) var lastFinishedTrackID: UUID?
 
     public init(
         playlist: Playlist = Playlist(),
@@ -394,6 +396,8 @@ public final class PlaybackController {
         guard stateMachine.canHandle(.finished) else { return }
         if let track = stateMachine.currentTrackID {
             resumeStore?.remove(trackID: track)
+            lastFinishedTrackID = track
+            finishedPlaybackCount += 1
         }
         _ = try? stateMachine.handle(.finished)
         playbackStopCount += 1

@@ -29,6 +29,8 @@ public struct LibrarySidebarView: View {
         case .failed: return model.failedSectionTitle
         case .favorites: return model.favoritesSectionTitle
         case .recentlyPlayed: return model.recentlyPlayedSectionTitle
+        case .unplayed: return model.unplayedSectionTitle
+        case .inProgress: return model.inProgressSectionTitle
         default: return section.title
         }
     }
@@ -54,7 +56,7 @@ public struct LibraryTrackListView: View {
 
     public var body: some View {
         List(model.visibleTracks) { track in
-            TrackRowView(track: track, isCurrent: track.id == model.currentTrack?.id, isFailed: model.isFailedTrack(track.id), failureReason: model.failedTrackReason(for: track.id), isFavorite: model.isFavorite(track.id), listeningDetail: model.listeningDetailText(for: track.id))
+            TrackRowView(track: track, isCurrent: track.id == model.currentTrack?.id, isFailed: model.isFailedTrack(track.id), failureReason: model.failedTrackReason(for: track.id), isFavorite: model.isFavorite(track.id), listeningDetail: model.listeningDetailText(for: track.id), listeningStatusText: model.listeningStatusBadgeText(for: track.id), listeningStatusSystemImage: model.listeningStatusBadgeSystemImage(for: track.id))
                 .contentShape(Rectangle())
                 .onTapGesture(count: 2) {
                     model.playFromLibrary(trackID: track.id)
@@ -63,6 +65,7 @@ public struct LibraryTrackListView: View {
                     Button("Play") { model.playFromLibrary(trackID: track.id) }
                     Button("Add to Queue") { model.enqueueFromLibrary(trackID: track.id) }
                     Button(model.favoriteToggleTitle(for: track.id)) { model.toggleFavorite(trackID: track.id) }
+                    ListeningStatusMenuButtons(model: model, trackID: track.id)
                     if model.selectedSection == .recentlyPlayed {
                         Button("Remove from Recently Played") { model.removeFromListeningHistory(trackID: track.id) }
                     }
@@ -79,6 +82,28 @@ public struct LibraryTrackListView: View {
                 Text(model.emptyTrackListText)
                     .foregroundStyle(.secondary)
             }
+        }
+        .safeAreaInset(edge: .top) {
+            HStack {
+                Picker("Listening Status", selection: $model.listeningStatusFilter) {
+                    ForEach(ListeningStatusFilter.allCases) { filter in
+                        Text(model.listeningStatusFilterTitle(filter)).tag(filter)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .accessibilityIdentifier("listeningStatusFilterPicker")
+                Spacer()
+                Button("Mark All Played") { model.markVisibleTracksPlayed() }
+                    .disabled(!model.canMarkVisibleTracksPlayed)
+                    .accessibilityIdentifier("markVisibleTracksPlayedButton")
+                Button("Show All") { model.resetListeningStatusFilter() }
+                    .disabled(!model.isListeningStatusFilterActive)
+                    .accessibilityIdentifier("resetListeningStatusFilterButton")
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(.bar)
         }
         .safeAreaInset(edge: .bottom) {
             if model.selectedSection == .recentlyPlayed {
@@ -155,6 +180,8 @@ struct TrackRowView: View {
     var failureReason: String? = nil
     var isFavorite: Bool = false
     var listeningDetail: String? = nil
+    var listeningStatusText: String? = nil
+    var listeningStatusSystemImage: String? = nil
 
     var body: some View {
         HStack(spacing: 8) {
@@ -170,6 +197,20 @@ struct TrackRowView: View {
                     .lineLimit(1)
             }
             Spacer()
+            if let listeningStatusText {
+                HStack(spacing: 3) {
+                    if let listeningStatusSystemImage {
+                        Image(systemName: listeningStatusSystemImage)
+                    }
+                    Text(listeningStatusText)
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .help(listeningStatusText)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("listeningStatusBadge")
+            }
             if let listeningDetail {
                 Text(listeningDetail)
                     .font(.caption)
@@ -202,5 +243,19 @@ struct TrackRowView: View {
         }
         .padding(.vertical, 2)
         .accessibilityIdentifier(isFailed ? "failedTrackRow" : "trackRow")
+    }
+}
+
+struct ListeningStatusMenuButtons: View {
+    @ObservedObject var model: PlayerViewModel
+    let trackID: UUID
+
+    var body: some View {
+        if model.canMarkPlayed(trackID: trackID) {
+            Button("Mark as Played") { model.markPlayed(trackID: trackID) }
+        }
+        if model.canMarkUnplayed(trackID: trackID) {
+            Button("Mark as Unplayed") { model.markUnplayed(trackID: trackID) }
+        }
     }
 }

@@ -6,6 +6,8 @@ public enum LibrarySection: String, CaseIterable, Identifiable, Equatable, Hasha
     case music
     case favorites
     case recentlyPlayed
+    case unplayed
+    case inProgress
     case queue
     case failed
 
@@ -18,6 +20,8 @@ public enum LibrarySection: String, CaseIterable, Identifiable, Equatable, Hasha
         case .music: return "Music"
         case .favorites: return "Favorites"
         case .recentlyPlayed: return "Recently Played"
+        case .unplayed: return "Unplayed"
+        case .inProgress: return "In Progress"
         case .queue: return "Up Next"
         case .failed: return "Failed"
         }
@@ -30,6 +34,8 @@ public enum LibrarySection: String, CaseIterable, Identifiable, Equatable, Hasha
         case .music: return "music.note"
         case .favorites: return "star"
         case .recentlyPlayed: return "clock.arrow.circlepath"
+        case .unplayed: return "circle.fill"
+        case .inProgress: return "circle.lefthalf.filled"
         case .queue: return "list.bullet"
         case .failed: return "exclamationmark.triangle"
         }
@@ -47,7 +53,7 @@ public enum LibrarySection: String, CaseIterable, Identifiable, Equatable, Hasha
         case .favorites:
             var seen = Set<UUID>()
             source = (library + queue).filter { seen.insert($0.id).inserted && favoriteIDs.contains($0.id) }
-        case .recentlyPlayed:
+        case .recentlyPlayed, .unplayed, .inProgress:
             source = []
         case .queue:
             source = queue
