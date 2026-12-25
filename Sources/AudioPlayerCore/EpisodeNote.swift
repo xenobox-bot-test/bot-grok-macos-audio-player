@@ -39,11 +39,9 @@ public struct EpisodeNote: Codable, Equatable, Sendable, Identifiable {
     }
 
     public static func normalizedText(_ text: String) -> String {
-        let unified = text.replacingOccurrences(of: "
-", with: "
-").replacingOccurrences(of: "
-", with: "
-")
+        let unified = text
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
         return unified.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
