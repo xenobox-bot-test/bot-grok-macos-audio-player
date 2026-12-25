@@ -3015,7 +3015,11 @@ public final class PlayerViewModel: ObservableObject {
     @discardableResult
     public func playUserPlaylist(_ playlistID: UUID) -> Bool {
         guard let playlist = userPlaylist(id: playlistID) else { return false }
-        for track in userPlaylistTracks(playlist) where playFromLibrary(trackID: track.id) {
+        let tracks = userPlaylistTracks(playlist)
+        for track in tracks {
+            controller.enqueue(track)
+        }
+        for track in tracks where playFromLibrary(trackID: track.id) {
             return true
         }
         return false
