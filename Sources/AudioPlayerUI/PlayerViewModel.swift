@@ -51,6 +51,7 @@ public final class PlayerViewModel: ObservableObject {
     @Published public private(set) var selectedPlaylistID: UUID?
     @Published public internal(set) var episodeNotes: [EpisodeNote] = []
     @Published public var showsOnlyTracksWithNotes = false
+    @Published public private(set) var libraryDurationFilter: LibraryDurationFilter = .anyLength
     @Published public var episodeNoteEditorTrackID: UUID?
     @Published public var episodeNoteDraft = ""
     @Published public internal(set) var episodeNoteCopyStatus: String?
@@ -132,6 +133,7 @@ public final class PlayerViewModel: ObservableObject {
             shortcutAssignments = PlaybackShortcutMap.normalized(storedPreferences.shortcutAssignments)
             librarySortOrder = LibrarySortOrder.stored(storedPreferences.librarySortOrder)
             groupsLibraryByShow = storedPreferences.groupsLibraryByShow
+            libraryDurationFilter = LibraryDurationFilter.stored(storedPreferences.libraryDurationFilter)
         } else {
             defaultPlaybackRate = controller.rate
         }
@@ -183,7 +185,7 @@ public final class PlayerViewModel: ObservableObject {
     public var queue: [AudioTrack] { controller.queue }
 
     public var visibleTracks: [AudioTrack] {
-        let filtered = tracksBeforeListeningStatusFilter.filter { listeningStatusFilter.includes(listeningStatus(for: $0.id)) }
+        let filtered = tracksMatchingFiltersExceptDuration.filter { libraryDurationFilter.includes(duration: $0.duration) }
         var ordered = filtered
         if isLibrarySortAvailable {
             var lastPlayed: [UUID: Date] = [:]
@@ -225,6 +227,10 @@ public final class PlayerViewModel: ObservableObject {
         persistPlaybackPreferences()
         touch()
         return true
+    }
+
+    var tracksMatchingFiltersExceptDuration: [AudioTrack] {
+        tracksBeforeListeningStatusFilter.filter { listeningStatusFilter.includes(listeningStatus(for: $0.id)) }
     }
 
     private var tracksBeforeListeningStatusFilter: [AudioTrack] {
@@ -1246,7 +1252,8 @@ public final class PlayerViewModel: ObservableObject {
             resumeRewindSeconds: controller.resumeRewindSeconds,
             shortcutAssignments: PlaybackShortcutMap.storage(shortcutAssignments),
             librarySortOrder: librarySortOrder.rawValue,
-            groupsLibraryByShow: groupsLibraryByShow
+            groupsLibraryByShow: groupsLibraryByShow,
+            libraryDurationFilter: libraryDurationFilter.rawValue
         )
     }
 
@@ -2560,6 +2567,9 @@ public final class PlayerViewModel: ObservableObject {
         }
         if showsOnlyTracksWithNotes {
             return "No tracks with notes"
+        }
+        if libraryDurationFilter.isActive, !tracksMatchingFiltersExceptDuration.isEmpty {
+            return "No tracks in this length range"
         }
         if let playlist = selectedUserPlaylist, playlist.trackIDs.isEmpty, listeningStatusFilter == .all {
             return "This playlist is empty"
