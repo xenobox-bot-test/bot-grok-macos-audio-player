@@ -68,9 +68,9 @@ public final class PlayerViewModel: ObservableObject {
     private var speedAppliedForTrackID: UUID?
     private var hasAppliedSpeedForCurrentTrack = false
     private var defaultPlaybackRateBeforeLastManualChange = PlaybackRate.normal
-    @Published public private(set) var showSilenceSettings: [ShowSilenceSkipping] = []
-    @Published public private(set) var defaultSilenceSkippingEnabled = false
-    @Published public private(set) var defaultSilenceThresholdDBFS: Double = -40
+    @Published public internal(set) var showSilenceSettings: [ShowSilenceSkipping] = []
+    @Published public internal(set) var defaultSilenceSkippingEnabled = false
+    @Published public internal(set) var defaultSilenceThresholdDBFS: Double = -40
     var silenceAppliedForTrackID: UUID?
     var hasAppliedSilenceForCurrentTrack = false
     var defaultSilenceSkippingBeforeCurrentTrackChanges = false
