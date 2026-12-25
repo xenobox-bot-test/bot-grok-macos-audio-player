@@ -151,6 +151,22 @@ public struct PlayerControlBar: View {
                 Text(TimeFormatting.clock(model.duration))
             }
             .font(.caption.monospacedDigit())
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                if let finish = model.currentTrackFinishTimeText(at: context.date) {
+                    HStack(spacing: 8) {
+                        Spacer()
+                        Text(finish)
+                            .accessibilityIdentifier("currentTrackFinishTimeText")
+                        if let queueFinish = model.queueFinishTimeText(at: context.date) {
+                            Text(queueFinish)
+                                .accessibilityIdentifier("queueFinishTimeText")
+                        }
+                    }
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .help(model.finishTimeDetailText(at: context.date) ?? finish)
+                }
+            }
             if let status = model.goToTimeStatus {
                 HStack(spacing: 6) {
                     Spacer()
