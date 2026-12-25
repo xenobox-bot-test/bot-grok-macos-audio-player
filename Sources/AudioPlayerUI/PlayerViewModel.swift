@@ -14,6 +14,11 @@ public final class PlayerViewModel: ObservableObject {
     @Published public private(set) var chapters: [Chapter]
     @Published public internal(set) var userChapters: [Chapter] = []
     @Published public internal(set) var chapterEditStatus: String?
+    @Published public internal(set) var skippedChapters: [SkippedChapterMark] = []
+    @Published public internal(set) var chapterSkipStatus: String?
+    @Published public internal(set) var chapterSkipCount = 0
+    var heldSkippedChapterRun: HeldSkippedChapterRun?
+    var observedChapterSkipSeekCount = 0
     var embeddedChaptersByTrackID: [UUID: [Chapter]] = [:]
     var embeddedChapterLoadsInFlight: Set<UUID> = []
     var transcriptsByTrackID: [UUID: TranscriptDocument] = [:]
@@ -127,6 +132,10 @@ public final class PlayerViewModel: ObservableObject {
         if let storedChapters = libraryStore?.loadUserChapters() {
             self.userChapters = UserChapterLog.normalized(storedChapters)
         }
+        if let libraryStore {
+            self.skippedChapters = SkippedChapterLog.normalized(libraryStore.loadSkippedChapters())
+        }
+        self.observedChapterSkipSeekCount = controller.userSeekCount
         self.observedStatisticsFinishedCount = controller.finishedPlaybackCount
         if let storedPreferences = preferencesStore?.loadPreferences() {
             controller.setRate(storedPreferences.rate)
@@ -418,6 +427,7 @@ public final class PlayerViewModel: ObservableObject {
         dropPlaylistTracksNoLongerPresent()
         dropEpisodeNotesForTracksNoLongerPresent()
         dropUserChaptersForTracksNoLongerPresent()
+        dropSkippedChaptersForTracksNoLongerPresent()
         touch()
         return true
     }
@@ -439,6 +449,7 @@ public final class PlayerViewModel: ObservableObject {
         userPlaylists = UserPlaylistCollection.normalized(libraryStore.loadUserPlaylists())
         episodeNotes = EpisodeNoteLog.normalized(libraryStore.loadEpisodeNotes())
         userChapters = UserChapterLog.normalized(libraryStore.loadUserChapters())
+        skippedChapters = SkippedChapterLog.normalized(libraryStore.loadSkippedChapters())
         if let selectedPlaylistID, !userPlaylists.contains(where: { $0.id == selectedPlaylistID }) {
             self.selectedPlaylistID = nil
         }
@@ -500,6 +511,7 @@ public final class PlayerViewModel: ObservableObject {
             dropPlaylistTracksNoLongerPresent()
         dropEpisodeNotesForTracksNoLongerPresent()
         dropUserChaptersForTracksNoLongerPresent()
+        dropSkippedChaptersForTracksNoLongerPresent()
         }
         touch()
         return removed
@@ -1393,6 +1405,7 @@ public final class PlayerViewModel: ObservableObject {
     public func synchronizePlayback(elapsed: TimeInterval) -> Bool {
         let wasPlaying = controller.isPlaying
         let ticked = controller.tick(elapsed: elapsed)
+        skipMarkedChapterIfNeeded()
         let expired = ticked || enforceSleepAtChapterEnd()
         recordListeningTimeIfPlaying(elapsed, wasPlaying: wasPlaying)
         touch()
@@ -1405,6 +1418,7 @@ public final class PlayerViewModel: ObservableObject {
         loadEmbeddedChaptersForCurrentTrackIfNeeded()
         let loopedBack = controller.enforceSegmentLoop()
         let ticked = controller.tick(elapsed: elapsed)
+        skipMarkedChapterIfNeeded()
         let chapterEnded = enforceSleepAtChapterEnd()
         let expired = ticked || chapterEnded
         recordListeningTimeIfPlaying(elapsed, wasPlaying: wasPlaying)
@@ -2361,6 +2375,7 @@ public final class PlayerViewModel: ObservableObject {
         dropPlaylistTracksNoLongerPresent()
         dropEpisodeNotesForTracksNoLongerPresent()
         dropUserChaptersForTracksNoLongerPresent()
+        dropSkippedChaptersForTracksNoLongerPresent()
         touch()
         return removed
     }
@@ -2385,6 +2400,7 @@ public final class PlayerViewModel: ObservableObject {
         dropPlaylistTracksNoLongerPresent()
         dropEpisodeNotesForTracksNoLongerPresent()
         dropUserChaptersForTracksNoLongerPresent()
+        dropSkippedChaptersForTracksNoLongerPresent()
         touch()
         return result
     }
