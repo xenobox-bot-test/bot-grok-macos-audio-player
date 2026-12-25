@@ -238,42 +238,6 @@ public struct LibraryTrackListView: View {
                 .background(.bar)
             }
         }
-    @ViewBuilder
-    private func libraryTrackRow(_ track: AudioTrack) -> some View {
-        TrackRowView(track: track, isCurrent: track.id == model.currentTrack?.id, isFailed: model.isFailedTrack(track.id), failureReason: model.failedTrackReason(for: track.id), isFavorite: model.isFavorite(track.id), listeningDetail: model.listeningDetailText(for: track.id), listeningStatusText: model.listeningStatusBadgeText(for: track.id), listeningStatusSystemImage: model.listeningStatusBadgeSystemImage(for: track.id), hasNote: model.hasEpisodeNote(for: track.id), noteHelp: model.episodeNoteBadgeHelp(for: track.id))
-            .contentShape(Rectangle())
-            .onTapGesture(count: 2) {
-                model.playFromLibrary(trackID: track.id)
-            }
-            .contextMenu {
-                Button("Play") { model.playFromLibrary(trackID: track.id) }
-                Button(model.playNextMenuTitle(for: track.id)) { model.playNextFromLibrary(trackID: track.id) }
-                    .disabled(!model.canPlayNext(trackID: track.id))
-                Button(model.playLastMenuTitle(for: track.id)) { model.playLastFromLibrary(trackID: track.id) }
-                    .disabled(!model.canPlayLast(trackID: track.id))
-                Button("Add to Queue") { model.enqueueFromLibrary(trackID: track.id) }
-                Button(model.favoriteToggleTitle(for: track.id)) { model.toggleFavorite(trackID: track.id) }
-                AddToUserPlaylistMenu(model: model, trackID: track.id, nameEditor: $nameEditor)
-                UserPlaylistTrackMenuButtons(model: model, trackID: track.id)
-                ListeningStatusMenuButtons(model: model, trackID: track.id)
-                Divider()
-                Button(model.hasEpisodeNote(for: track.id) ? "Edit Note…" : "Add Note…") {
-                    model.presentEpisodeNoteEditor(for: track.id)
-                }
-                if model.hasEpisodeNote(for: track.id) {
-                    Button("Delete Note", role: .destructive) { trackPendingNoteDeletion = track.id }
-                }
-                if model.selectedPlaylistID == nil, model.selectedSection == .recentlyPlayed {
-                    Button("Remove from Recently Played") { model.removeFromListeningHistory(trackID: track.id) }
-                }
-                if model.isFailedTrack(track.id) {
-                    Button("Retry") { model.retryFailedTrack(id: track.id) }
-                    Button("Clear Failure") { model.clearFailedMark(id: track.id) }
-                    Button("Remove", role: .destructive) { model.removeFailedTrack(id: track.id) }
-                }
-            }
-    }
-
         .navigationTitle(model.trackListNavigationTitle)
         .sheet(item: $nameEditor) { target in
             UserPlaylistNameForm(model: model, target: target) { nameEditor = nil }
@@ -316,6 +280,42 @@ public struct LibraryTrackListView: View {
         )) {
             EpisodeNoteEditorView(model: model)
         }
+    }
+
+    @ViewBuilder
+    private func libraryTrackRow(_ track: AudioTrack) -> some View {
+        TrackRowView(track: track, isCurrent: track.id == model.currentTrack?.id, isFailed: model.isFailedTrack(track.id), failureReason: model.failedTrackReason(for: track.id), isFavorite: model.isFavorite(track.id), listeningDetail: model.listeningDetailText(for: track.id), listeningStatusText: model.listeningStatusBadgeText(for: track.id), listeningStatusSystemImage: model.listeningStatusBadgeSystemImage(for: track.id), hasNote: model.hasEpisodeNote(for: track.id), noteHelp: model.episodeNoteBadgeHelp(for: track.id))
+            .contentShape(Rectangle())
+            .onTapGesture(count: 2) {
+                model.playFromLibrary(trackID: track.id)
+            }
+            .contextMenu {
+                Button("Play") { model.playFromLibrary(trackID: track.id) }
+                Button(model.playNextMenuTitle(for: track.id)) { model.playNextFromLibrary(trackID: track.id) }
+                    .disabled(!model.canPlayNext(trackID: track.id))
+                Button(model.playLastMenuTitle(for: track.id)) { model.playLastFromLibrary(trackID: track.id) }
+                    .disabled(!model.canPlayLast(trackID: track.id))
+                Button("Add to Queue") { model.enqueueFromLibrary(trackID: track.id) }
+                Button(model.favoriteToggleTitle(for: track.id)) { model.toggleFavorite(trackID: track.id) }
+                AddToUserPlaylistMenu(model: model, trackID: track.id, nameEditor: $nameEditor)
+                UserPlaylistTrackMenuButtons(model: model, trackID: track.id)
+                ListeningStatusMenuButtons(model: model, trackID: track.id)
+                Divider()
+                Button(model.hasEpisodeNote(for: track.id) ? "Edit Note…" : "Add Note…") {
+                    model.presentEpisodeNoteEditor(for: track.id)
+                }
+                if model.hasEpisodeNote(for: track.id) {
+                    Button("Delete Note", role: .destructive) { trackPendingNoteDeletion = track.id }
+                }
+                if model.selectedPlaylistID == nil, model.selectedSection == .recentlyPlayed {
+                    Button("Remove from Recently Played") { model.removeFromListeningHistory(trackID: track.id) }
+                }
+                if model.isFailedTrack(track.id) {
+                    Button("Retry") { model.retryFailedTrack(id: track.id) }
+                    Button("Clear Failure") { model.clearFailedMark(id: track.id) }
+                    Button("Remove", role: .destructive) { model.removeFailedTrack(id: track.id) }
+                }
+            }
     }
 }
 
