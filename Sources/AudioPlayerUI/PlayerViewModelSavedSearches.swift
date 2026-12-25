@@ -109,6 +109,7 @@ extension PlayerViewModel {
         selectedSmartPlaylistID = nil
         podcastFeedSelection = nil
         isAudioClipLibrarySelected = false
+        isHiddenTracksSelected = false
         touch()
         return search.id
     }
@@ -136,6 +137,7 @@ extension PlayerViewModel {
         applyCriteria(search.criteria)
         selectedSavedLibrarySearchID = id
         isAudioClipLibrarySelected = false
+        isHiddenTracksSelected = false
         savedLibrarySearchErrorText = nil
         touch()
         return true
@@ -162,6 +164,7 @@ extension PlayerViewModel {
         selectedSmartPlaylistID = nil
         podcastFeedSelection = nil
         isAudioClipLibrarySelected = false
+        isHiddenTracksSelected = false
         savedLibrarySearchErrorText = nil
         savedLibrarySearchStatusText = "Updated \(savedLibrarySearches[index].name) with the current search"
         touch()

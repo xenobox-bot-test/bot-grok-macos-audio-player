@@ -128,6 +128,10 @@ public final class PlayerViewModel: ObservableObject {
     var audioClipMarkTrackID: UUID?
     var storedAudioClipMarkStart: TimeInterval?
     var storedAudioClipMarkEnd: TimeInterval?
+    @Published public internal(set) var hiddenTracks: [HiddenTrackRecord] = []
+    @Published public internal(set) var isHiddenTracksSelected = false
+    @Published public internal(set) var hiddenTrackStatusText: String?
+    @Published public internal(set) var hiddenTrackSortOrder: HiddenTrackSortOrder = .recentlyHidden
     @Published public internal(set) var trackTimeDisplayMode: TrackTimeDisplayMode = .default
     @Published public var episodeNoteEditorTrackID: UUID?
     @Published public var episodeNoteDraft = ""
@@ -177,6 +181,7 @@ public final class PlayerViewModel: ObservableObject {
             self.podcastSubscriptions = PodcastSubscriptionCollection.normalized(libraryStore.loadPodcastSubscriptions())
             self.savedLibrarySearches = SavedLibrarySearchCollection.normalized(libraryStore.loadSavedLibrarySearches())
             self.audioClips = AudioClipLog.normalized(libraryStore.loadAudioClips())
+            self.hiddenTracks = HiddenTrackLog.normalized(libraryStore.loadHiddenTracks())
         }
         if let storedPins = libraryStore?.loadPinnedTrackIDs() {
             self.pinnedTrackIDs = PinnedTrackIDs.deduplicated(storedPins)
@@ -303,7 +308,15 @@ public final class PlayerViewModel: ObservableObject {
     public var queue: [AudioTrack] { controller.queue }
 
     public var visibleTracks: [AudioTrack] {
+        if isHiddenTracksSelected {
+            let hiddenShown = hiddenTracksForVisibleList()
+                .filter { listeningStatusFilter.includes(listeningStatus(for: $0.id)) }
+                .filter { libraryDurationFilter.includes(duration: $0.duration) }
+                .filter { libraryRatingFilter.includes(stars: ratingStars(for: $0.id)) }
+            return hiddenShown
+        }
         let filtered = tracksMatchingFiltersExceptDuration
+            .filter { !isTrackHidden($0.id) || isQueueSectionShowingHiddenTracks }
             .filter { libraryDurationFilter.includes(duration: $0.duration) }
             .filter { libraryRatingFilter.includes(stars: ratingStars(for: $0.id)) }
         var ordered = filtered
@@ -317,6 +330,10 @@ public final class PlayerViewModel: ObservableObject {
         }
         guard isPinningAvailable else { return ordered }
         return PinnedTrackIDs.pinnedFirst(ordered, pinnedIDs: pinnedTrackIDs)
+    }
+
+    var isQueueSectionShowingHiddenTracks: Bool {
+        selectedPlaylistID == nil && selectedSmartPlaylistID == nil && selectedTrackTagKey == nil && selectedSection == .queue
     }
 
     public var isPinningAvailable: Bool {
@@ -352,7 +369,9 @@ public final class PlayerViewModel: ObservableObject {
     }
 
     var tracksMatchingFiltersExceptDuration: [AudioTrack] {
-        tracksBeforeListeningStatusFilter.filter { listeningStatusFilter.includes(listeningStatus(for: $0.id)) }
+        tracksBeforeListeningStatusFilter
+            .filter { isHiddenTracksSelected || isQueueSectionShowingHiddenTracks || !isTrackHidden($0.id) }
+            .filter { listeningStatusFilter.includes(listeningStatus(for: $0.id)) }
     }
 
     private var tracksBeforeListeningStatusFilter: [AudioTrack] {
@@ -515,6 +534,7 @@ public final class PlayerViewModel: ObservableObject {
         podcastFeedSelection = nil
         selectedSavedLibrarySearchID = nil
         isAudioClipLibrarySelected = false
+        isHiddenTracksSelected = false
         touch()
     }
 
@@ -541,6 +561,7 @@ public final class PlayerViewModel: ObservableObject {
         dropUserChaptersForTracksNoLongerPresent()
         dropSkippedChaptersForTracksNoLongerPresent()
         dropAudioClipsForTracksNoLongerPresent()
+        dropHiddenTracksNoLongerPresent()
         touch()
         return true
     }
@@ -578,7 +599,9 @@ public final class PlayerViewModel: ObservableObject {
         savedLibrarySearches = SavedLibrarySearchCollection.normalized(libraryStore.loadSavedLibrarySearches())
         clearSelectedSavedLibrarySearchIfMissing()
         audioClips = AudioClipLog.normalized(libraryStore.loadAudioClips())
+        hiddenTracks = HiddenTrackLog.normalized(libraryStore.loadHiddenTracks())
         dropAudioClipsForTracksNoLongerPresent()
+        dropHiddenTracksNoLongerPresent()
         hasAppliedSpeedForCurrentTrack = false
         hasAppliedSilenceForCurrentTrack = false
         hasAppliedSkipIntervalsForCurrentTrack = false
@@ -643,6 +666,7 @@ public final class PlayerViewModel: ObservableObject {
         dropUserChaptersForTracksNoLongerPresent()
         dropSkippedChaptersForTracksNoLongerPresent()
         dropAudioClipsForTracksNoLongerPresent()
+        dropHiddenTracksNoLongerPresent()
         }
         touch()
         return removed
@@ -2546,6 +2570,7 @@ public final class PlayerViewModel: ObservableObject {
         dropUserChaptersForTracksNoLongerPresent()
         dropSkippedChaptersForTracksNoLongerPresent()
         dropAudioClipsForTracksNoLongerPresent()
+        dropHiddenTracksNoLongerPresent()
         touch()
         return removed
     }
@@ -2574,6 +2599,7 @@ public final class PlayerViewModel: ObservableObject {
         dropUserChaptersForTracksNoLongerPresent()
         dropSkippedChaptersForTracksNoLongerPresent()
         dropAudioClipsForTracksNoLongerPresent()
+        dropHiddenTracksNoLongerPresent()
         touch()
         return result
     }
@@ -2805,6 +2831,9 @@ public final class PlayerViewModel: ObservableObject {
     }
 
     public var emptyTrackListText: String {
+        if isHiddenTracksSelected, visibleTracks.isEmpty {
+            return hiddenTracksEmptyText
+        }
         if !searchText.isEmpty || isFailedTrackFilterActive {
             return "No matches"
         }
@@ -3357,6 +3386,7 @@ public final class PlayerViewModel: ObservableObject {
         if let tagName = selectedTrackTagName { return tagName }
         if let smartPlaylist = selectedSmartPlaylist { return smartPlaylist.name }
         if let savedSearch = selectedSavedLibrarySearch { return savedSearch.name }
+        if isHiddenTracksSelected { return "Hidden Tracks" }
         return selectedUserPlaylist?.name ?? selectedSection.title
     }
 
@@ -3389,6 +3419,7 @@ public final class PlayerViewModel: ObservableObject {
         podcastFeedSelection = nil
         selectedSavedLibrarySearchID = nil
         isAudioClipLibrarySelected = false
+        isHiddenTracksSelected = false
         touch()
         return true
     }

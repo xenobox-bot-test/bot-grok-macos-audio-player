@@ -29,6 +29,7 @@ extension PlayerViewModel {
         podcastFeedSelection = nil
         selectedSavedLibrarySearchID = nil
         isAudioClipLibrarySelected = false
+        isHiddenTracksSelected = false
         playlistTransferStatusText = UserPlaylistOrganizer.duplicateStatusText(
             sourceName: playlist.name,
             copyName: copy.name,
@@ -79,6 +80,7 @@ extension PlayerViewModel {
             podcastFeedSelection = nil
             selectedSavedLibrarySearchID = nil
             isAudioClipLibrarySelected = false
+            isHiddenTracksSelected = false
         }
         playlistTransferStatusText = UserPlaylistOrganizer.mergeStatusText(
             sourceName: source.name,

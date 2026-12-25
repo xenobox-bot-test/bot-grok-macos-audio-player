@@ -14,6 +14,7 @@ public struct LibrarySidebarView: View {
     @State private var podcastPendingRemoval: UUID?
     @State private var savedSearchNameEditor: SavedLibrarySearchNameEditorTarget?
     @State private var savedSearchPendingDeletion: UUID?
+    @State private var unhideAllPending = false
 
     public init(model: PlayerViewModel, onRequestAddFolder: (() -> Void)? = nil) {
         self.model = model
@@ -34,6 +35,7 @@ public struct LibrarySidebarView: View {
             PodcastFeedsSidebarSection(model: model, renameTarget: $podcastRenameTarget, subscriptionPendingRemoval: $podcastPendingRemoval)
             SavedSearchesSidebarSection(model: model, nameEditor: $savedSearchNameEditor, savedSearchPendingDeletion: $savedSearchPendingDeletion)
             AudioClipsSidebarSection(model: model)
+            HiddenTracksSidebarSection(model: model, unhideAllPending: $unhideAllPending)
             SourceFoldersSidebarSection(model: model, onRequestAddFolder: onRequestAddFolder)
         }
         .listStyle(.sidebar)
@@ -68,6 +70,17 @@ public struct LibrarySidebarView: View {
                 savedSearchPendingDeletion = nil
             }
             Button("Cancel", role: .cancel) { savedSearchPendingDeletion = nil }
+        }
+        .confirmationDialog(
+            "Unhide all hidden tracks?",
+            isPresented: $unhideAllPending,
+            titleVisibility: .visible
+        ) {
+            Button("Unhide All") {
+                model.unhideAllTracks()
+                unhideAllPending = false
+            }
+            Button("Cancel", role: .cancel) { unhideAllPending = false }
         }
         .confirmationDialog(
             "Unsubscribe from this podcast?",
@@ -149,6 +162,9 @@ public struct LibrarySidebarView: View {
     private var sectionSelection: Binding<LibrarySidebarSelection?> {
         Binding(
             get: {
+                if model.isHiddenTracksSelected {
+                    return .hiddenTracks
+                }
                 if model.isAudioClipLibrarySelected {
                     return .audioClips
                 }
@@ -192,6 +208,8 @@ public struct LibrarySidebarView: View {
                     model.applySavedLibrarySearch(id: savedSearchID)
                 case .audioClips:
                     model.selectAudioClipLibrary()
+                case .hiddenTracks:
+                    model.selectHiddenTracks()
                 case nil:
                     break
                 }
@@ -209,6 +227,7 @@ public struct LibraryTrackListView: View {
     @State private var smartPlaylistPendingDeletion: UUID?
     @State private var savedSearchNameEditor: SavedLibrarySearchNameEditorTarget?
     @State private var savedSearchPendingDeletion: UUID?
+    @State private var unhideAllPending = false
 
     public init(model: PlayerViewModel) {
         self.model = model
@@ -371,6 +390,9 @@ public struct LibraryTrackListView: View {
             if let playlist = model.selectedUserPlaylist {
                 UserPlaylistActionBar(model: model, playlist: playlist, nameEditor: $nameEditor, playlistPendingDeletion: $playlistPendingDeletion)
             }
+            if model.isHiddenTracksSelected {
+                HiddenTracksActionBar(model: model, unhideAllPending: $unhideAllPending)
+            }
             if let savedSearch = model.selectedSavedLibrarySearch {
                 SavedLibrarySearchActionBar(model: model, search: savedSearch, nameEditor: $savedSearchNameEditor, savedSearchPendingDeletion: $savedSearchPendingDeletion)
             }
@@ -467,6 +489,17 @@ public struct LibraryTrackListView: View {
             Button("Cancel", role: .cancel) { savedSearchPendingDeletion = nil }
         }
         .confirmationDialog(
+            "Unhide all hidden tracks?",
+            isPresented: $unhideAllPending,
+            titleVisibility: .visible
+        ) {
+            Button("Unhide All") {
+                model.unhideAllTracks()
+                unhideAllPending = false
+            }
+            Button("Cancel", role: .cancel) { unhideAllPending = false }
+        }
+        .confirmationDialog(
             "Delete this smart playlist?",
             isPresented: Binding(
                 get: { smartPlaylistPendingDeletion != nil },
@@ -553,6 +586,7 @@ public struct LibraryTrackListView: View {
                         .disabled(!model.canClearTrackRating(for: track.id))
                 }
                 TrackTagsMenu(model: model, trackID: track.id)
+                HiddenTrackMenuButtons(model: model, trackID: track.id)
                 AddToUserPlaylistMenu(model: model, trackID: track.id, nameEditor: $nameEditor)
                 UserPlaylistTrackMenuButtons(model: model, trackID: track.id)
                 ListeningStatusMenuButtons(model: model, trackID: track.id)

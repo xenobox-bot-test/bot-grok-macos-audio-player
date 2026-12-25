@@ -75,6 +75,7 @@ extension PlayerViewModel {
         podcastFeedSelection = .inbox
         selectedSavedLibrarySearchID = nil
         isAudioClipLibrarySelected = false
+        isHiddenTracksSelected = false
         selectedPlaylistID = nil
         selectedTrackTagKey = nil
         selectedSmartPlaylistID = nil
@@ -88,6 +89,7 @@ extension PlayerViewModel {
         podcastFeedSelection = .subscription(id)
         selectedSavedLibrarySearchID = nil
         isAudioClipLibrarySelected = false
+        isHiddenTracksSelected = false
         selectedPlaylistID = nil
         selectedTrackTagKey = nil
         selectedSmartPlaylistID = nil

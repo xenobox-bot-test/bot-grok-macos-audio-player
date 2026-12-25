@@ -80,6 +80,7 @@ extension PlayerViewModel {
     @discardableResult
     public func selectAudioClipLibrary() -> Bool {
         isAudioClipLibrarySelected = true
+        isHiddenTracksSelected = false
         selectedPlaylistID = nil
         selectedTrackTagKey = nil
         selectedSmartPlaylistID = nil
