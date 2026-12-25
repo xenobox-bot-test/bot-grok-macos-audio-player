@@ -305,4 +305,63 @@ final class PlayerViewModelListeningStatusTests: XCTestCase {
         XCTAssertTrue(model.removeFromLibrary(trackID: news.id))
         XCTAssertEqual(model.listeningStatus(for: news.id), .played)
     }
+
+    func testMarkPlayedOnPausedTrackKeepsResumeClearedAfterStop() {
+        model.playFromLibrary(trackID: song.id)
+        model.seek(to: 200)
+        model.togglePlayPause()
+        XCTAssertEqual(resumeStore.position(for: song.id), 200)
+        XCTAssertTrue(model.markPlayed(trackID: song.id))
+        XCTAssertNil(resumeStore.position(for: song.id))
+        model.stop()
+        XCTAssertEqual(model.listeningStatus(for: song.id), .played)
+        XCTAssertNil(resumeStore.position(for: song.id))
+    }
+
+    func testMarkUnplayedOnPausedTrackKeepsResumeClearedAfterSeekAndQuitSave() {
+        model.playFromLibrary(trackID: episode.id)
+        model.seek(to: 180)
+        model.togglePlayPause()
+        XCTAssertTrue(model.markUnplayed(trackID: episode.id))
+        model.seek(to: 240)
+        XCTAssertEqual(model.listeningStatus(for: episode.id), .unplayed)
+        XCTAssertNil(resumeStore.position(for: episode.id))
+        model.saveResumePosition()
+        XCTAssertNil(resumeStore.position(for: episode.id))
+    }
+
+    func testMarkVisibleTracksPlayedKeepsResumeClearedWhenCurrentTrackStops() {
+        model.playFromLibrary(trackID: news.id)
+        model.seek(to: 150)
+        model.togglePlayPause()
+        XCTAssertEqual(resumeStore.position(for: news.id), 150)
+        XCTAssertGreaterThan(model.markVisibleTracksPlayed(), 0)
+        model.stop()
+        XCTAssertEqual(model.listeningStatus(for: news.id), .played)
+        XCTAssertNil(resumeStore.position(for: news.id))
+    }
+
+    func testPlayingMarkedTrackAgainSavesResumePositionOnPause() {
+        model.playFromLibrary(trackID: song.id)
+        model.seek(to: 200)
+        model.togglePlayPause()
+        XCTAssertTrue(model.markPlayed(trackID: song.id))
+        model.stop()
+        XCTAssertNil(resumeStore.position(for: song.id))
+        XCTAssertTrue(model.playFromLibrary(trackID: song.id))
+        model.seek(to: 90)
+        model.togglePlayPause()
+        XCTAssertEqual(resumeStore.position(for: song.id), 90)
+    }
+
+    func testMarkedUnplayedTrackThatKeepsPlayingStaysUnplayedAndDropsResumeOnPause() {
+        model.playFromLibrary(trackID: episode.id)
+        model.seek(to: 120)
+        XCTAssertTrue(model.markUnplayed(trackID: episode.id))
+        model.refreshPlaybackProgress(elapsed: 0.25)
+        XCTAssertEqual(model.listeningStatus(for: episode.id), .unplayed)
+        model.togglePlayPause()
+        XCTAssertEqual(model.listeningStatus(for: episode.id), .unplayed)
+        XCTAssertNil(resumeStore.position(for: episode.id))
+    }
 }
