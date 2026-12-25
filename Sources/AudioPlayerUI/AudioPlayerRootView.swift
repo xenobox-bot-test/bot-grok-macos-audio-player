@@ -1,5 +1,6 @@
 import AppKit
 import UniformTypeIdentifiers
+import Combine
 import SwiftUI
 import AudioPlayerCore
 
@@ -112,6 +113,7 @@ public struct PlayerControlBar: View {
             if let message = model.errorBannerMessage {
                 PlaybackErrorBanner(model: model, message: message)
             }
+            SegmentLoopRangeIndicator(model: model)
             HStack {
                 Text(TimeFormatting.clock(model.currentTime))
                 Slider(
@@ -167,6 +169,22 @@ public struct PlayerControlBar: View {
                     .accessibilityIdentifier("skipForwardButton")
                     .contextMenu { SkipIntervalMenuContent(model: model, direction: .forward) }
                 Button { model.next() } label: { Image(systemName: "forward.end.fill") }
+                Menu {
+                    Button(model.segmentLoopStartButtonTitle) { model.markSegmentLoopStart() }
+                        .disabled(!model.canMarkSegmentLoop)
+                    Button(model.segmentLoopEndButtonTitle) { model.markSegmentLoopEnd() }
+                        .disabled(!model.canMarkSegmentLoopEnd)
+                    Divider()
+                    Button("Clear A-B Loop") { model.clearSegmentLoop() }
+                        .disabled(!model.hasSegmentLoopMarks)
+                } label: {
+                    Text(model.segmentLoopButtonTitle)
+                        .font(.caption.weight(model.isSegmentLoopActive ? .bold : .regular))
+                        .foregroundStyle(model.hasSegmentLoopMarks ? Color.accentColor : Color.secondary)
+                }
+                .frame(width: 58)
+                .help(model.segmentLoopHelp)
+                .accessibilityIdentifier("segmentLoopMenu")
                 Button { model.cycleRepeatMode() } label: {
                     Image(systemName: model.repeatButtonSymbolName)
                         .foregroundStyle(model.isRepeatActive ? Color.accentColor : Color.secondary)
@@ -333,9 +351,52 @@ public struct PlayerControlBar: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
         .background(.bar)
+        .onReceive(Timer.publish(every: 0.25, on: .main, in: .common).autoconnect()) { _ in
+            model.refreshPlaybackProgress(elapsed: 0.25)
+        }
     }
 
     static let rateOptions: [Float] = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0]
+}
+
+public struct SegmentLoopRangeIndicator: View {
+    @ObservedObject private var model: PlayerViewModel
+
+    public init(model: PlayerViewModel) {
+        self.model = model
+    }
+
+    public var body: some View {
+        if model.hasSegmentLoopMarks {
+            HStack(spacing: 8) {
+                GeometryReader { geometry in
+                    ZStack(alignment: .leading) {
+                        Capsule()
+                            .fill(Color.secondary.opacity(0.18))
+                        if let start = model.segmentLoopStartProgress {
+                            let end = model.segmentLoopEndProgress ?? start
+                            Capsule()
+                                .fill(Color.accentColor.opacity(model.isSegmentLoopActive ? 0.7 : 0.4))
+                                .frame(width: max(3, geometry.size.width * (end - start)))
+                                .offset(x: geometry.size.width * start)
+                        }
+                    }
+                }
+                .frame(height: 4)
+                if let status = model.segmentLoopStatusText {
+                    Text(status)
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("segmentLoopStatus")
+                }
+                Button { model.clearSegmentLoop() } label: { Image(systemName: "xmark.circle.fill") }
+                    .buttonStyle(.borderless)
+                    .help("Clear A-B loop")
+                    .accessibilityIdentifier("clearSegmentLoopButton")
+            }
+            .padding(.horizontal, 4)
+        }
+    }
 }
 
 public struct VolumeControl: View {

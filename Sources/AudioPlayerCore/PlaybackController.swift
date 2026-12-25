@@ -17,6 +17,7 @@ public final class PlaybackController {
     public private(set) var repeatMode: RepeatMode = .off
     public private(set) var isShuffleEnabled = false
     public private(set) var shuffleOrder = ShuffleOrder()
+    public private(set) var segmentLoop = SegmentLoop()
 
     private let engine: any AudioEngine
     private var loadedTrackID: UUID?
@@ -124,9 +125,41 @@ public final class PlaybackController {
         return expired
     }
 
+    public var canMarkSegmentLoop: Bool {
+        guard engine.isLoaded, loadedTrackID != nil, engine.duration > 0 else { return false }
+        if case .failed = stateMachine.state { return false }
+        return true
+    }
+
+    @discardableResult
+    public func markSegmentLoopStart() -> Bool {
+        guard canMarkSegmentLoop, let trackID = loadedTrackID else { return false }
+        segmentLoop.markStart(at: engine.currentTime, trackID: trackID)
+        return segmentLoop.start != nil
+    }
+
+    @discardableResult
+    public func markSegmentLoopEnd() -> Bool {
+        guard canMarkSegmentLoop, let trackID = loadedTrackID else { return false }
+        return segmentLoop.markEnd(at: min(engine.currentTime, engine.duration), trackID: trackID)
+    }
+
+    public func clearSegmentLoop() {
+        segmentLoop.clear()
+    }
+
+    @discardableResult
+    public func enforceSegmentLoop() -> Bool {
+        guard stateMachine.isPlaying, engine.isLoaded else { return false }
+        guard let target = segmentLoop.loopBackTarget(at: engine.currentTime, trackID: loadedTrackID) else { return false }
+        engine.currentTime = PlaybackTime.clamped(target, duration: engine.duration)
+        return true
+    }
+
     @discardableResult
     public func tick(elapsed: TimeInterval) -> Bool {
         skipSilenceIfNeeded()
+        enforceSegmentLoop()
         return advanceSleepTimer(by: elapsed)
     }
 
@@ -160,6 +193,7 @@ public final class PlaybackController {
     public func setPlaylist(_ newPlaylist: Playlist) {
         saveCurrentPosition()
         playlist = newPlaylist
+        segmentLoop.clear()
         silenceRanges = []
         engine.stop()
         _ = try? stateMachine.handle(.reset)
@@ -190,6 +224,7 @@ public final class PlaybackController {
             shuffleOrder.synchronize(trackIDs: playlist.tracks.map(\.id), currentID: playlist.currentTrackID)
         }
         guard wasCurrent else { return true }
+        segmentLoop.clear()
         resumeStore?.remove(trackID: id)
         engine.stop()
         silenceRanges = []
@@ -434,6 +469,7 @@ public final class PlaybackController {
     }
 
     private func loadTrack(_ track: AudioTrack) -> Bool {
+        segmentLoop.clearIfTrackChanged(to: track.id)
         do {
             try stateMachine.handle(.load(trackID: track.id))
         } catch {
