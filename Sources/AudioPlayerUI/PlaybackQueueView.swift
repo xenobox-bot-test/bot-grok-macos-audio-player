@@ -12,19 +12,10 @@ public struct PlaybackQueueView: View {
     public var body: some View {
         List {
             ForEach(model.queue) { track in
-                TrackRowView(track: track, isCurrent: track.id == model.currentTrack?.id, isFailed: model.isFailedTrack(track.id), failureReason: model.failedTrackReason(for: track.id), isFavorite: model.isFavorite(track.id), listeningStatusText: model.listeningStatusBadgeText(for: track.id), listeningStatusSystemImage: model.listeningStatusBadgeSystemImage(for: track.id))
+                TrackRowView(track: track, isCurrent: track.id == model.currentTrack?.id, isFailed: model.isFailedTrack(track.id), failureReason: model.failedTrackReason(for: track.id), isFavorite: model.isFavorite(track.id), listeningStatusText: model.listeningStatusBadgeText(for: track.id), listeningStatusSystemImage: model.listeningStatusBadgeSystemImage(for: track.id), upNextPositionText: model.upNextPositionText(for: track.id))
                     .contentShape(Rectangle())
                     .onTapGesture {
                         model.selectQueueTrack(id: track.id)
-                    }
-                    .overlay(alignment: .trailing) {
-                        if let positionText = model.upNextPositionText(for: track.id) {
-                            Text(positionText)
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                                .padding(.trailing, 8)
-                                .accessibilityIdentifier("upNextPositionText")
-                        }
                     }
                     .contextMenu {
                         Button("Play") { model.selectQueueTrack(id: track.id) }
