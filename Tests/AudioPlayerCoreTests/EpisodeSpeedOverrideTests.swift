@@ -61,9 +61,9 @@ final class EpisodeSpeedOverrideTests: XCTestCase {
     }
 
     func testDecodingRejectsBrokenRatesAndKeepsValidOverrides() throws {
-        let decoded = try JSONDecoder().decode([EpisodeSpeedOverride].self, from: Data("[{"trackID": "\(first.uuidString)", "rate": 1.5}]".utf8))
+        let decoded = try JSONDecoder().decode([EpisodeSpeedOverride].self, from: Data("[{\"trackID\": \"\(first.uuidString)\", \"rate\": 1.5}]".utf8))
         XCTAssertEqual(decoded.first?.rate, 1.5)
-        XCTAssertThrowsError(try JSONDecoder().decode(EpisodeSpeedOverride.self, from: Data("{"trackID": "\(second.uuidString)", "rate": -1}".utf8)))
+        XCTAssertThrowsError(try JSONDecoder().decode(EpisodeSpeedOverride.self, from: Data("{\"trackID\": \"\(second.uuidString)\", \"rate\": -1}".utf8)))
     }
 
     func testStoresKeepEpisodeSpeedsAndSkipBrokenEntries() throws {
