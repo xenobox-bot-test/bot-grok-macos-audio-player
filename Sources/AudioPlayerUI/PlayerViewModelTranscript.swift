@@ -82,7 +82,7 @@ extension PlayerViewModel {
         guard hasTranscriptForCurrentTrack else { return nil }
         let count = visibleTranscriptCues.count
         if showsBookmarkedTranscriptLinesOnly {
-            if isTranscriptSearchActive, count > 0, let cursor = transcriptMatchCursor, cursor < count {
+            if count > 0, let cursor = transcriptMatchCursor, cursor < count {
                 return "Match \(cursor + 1) of \(count)"
             }
             return TranscriptCueBookmark.bookmarkedLinesSummary(
