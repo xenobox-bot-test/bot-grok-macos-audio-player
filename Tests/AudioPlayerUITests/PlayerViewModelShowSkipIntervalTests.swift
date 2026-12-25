@@ -205,4 +205,35 @@ final class PlayerViewModelShowSkipIntervalTests: XCTestCase {
         XCTAssertEqual(store.loadShowSkipIntervals().first?.forwardSeconds, 15)
         XCTAssertEqual(model.defaultBackwardSkipSeconds, 30)
     }
+
+    func testReloadingLibraryOnCurrentEpisodeKeepsDefaultSkipIntervalsFromBeforeIt() {
+        model.playFromLibrary(trackID: news.id)
+        model.setBothSkipSeconds(30)
+        model.playFromLibrary(trackID: techOne.id)
+        model.setBackwardSkipSeconds(5)
+        model.setForwardSkipSeconds(60)
+        XCTAssertTrue(model.reloadLibraryFromStore())
+        XCTAssertTrue(model.rememberCurrentSkipIntervalsForCurrentShow())
+        XCTAssertEqual(model.defaultBackwardSkipSeconds, 30)
+        XCTAssertEqual(model.defaultForwardSkipSeconds, 30)
+        XCTAssertEqual(preferences.loadPreferences().backwardSkipSeconds, 30)
+        model.playFromLibrary(trackID: news.id)
+        XCTAssertEqual(model.backwardSkipSeconds, 30)
+        XCTAssertEqual(model.forwardSkipSeconds, 30)
+        model.playFromLibrary(trackID: techTwo.id)
+        XCTAssertEqual(model.backwardSkipSeconds, 5)
+        XCTAssertEqual(model.forwardSkipSeconds, 60)
+    }
+
+    func testReloadingLibraryAfterSwitchingEpisodesStillSnapshotsDefaultsForTheNewEpisode() {
+        model.playFromLibrary(trackID: news.id)
+        model.setBothSkipSeconds(45)
+        XCTAssertTrue(model.reloadLibraryFromStore())
+        model.playFromLibrary(trackID: techOne.id)
+        model.setBothSkipSeconds(10)
+        XCTAssertTrue(model.rememberCurrentSkipIntervalsForCurrentShow())
+        XCTAssertEqual(model.defaultBackwardSkipSeconds, 45)
+        model.playFromLibrary(trackID: news.id)
+        XCTAssertEqual(model.backwardSkipSeconds, 45)
+    }
 }
