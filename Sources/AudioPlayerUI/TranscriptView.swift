@@ -82,6 +82,14 @@ struct TranscriptHeader: View {
                 .help("Copy transcript lines with timestamps")
                 .accessibilityLabel("Copy transcript")
                 .accessibilityIdentifier("transcriptCopyMenu")
+                Button { model.toggleBookmarkForCurrentTranscriptLine() } label: {
+                    Image(systemName: model.activeTranscriptCue.map { model.hasBookmark(forTranscriptCue: $0) } == true ? "bookmark.fill" : "bookmark")
+                }
+                .buttonStyle(.borderless)
+                .disabled(!model.canBookmarkCurrentTranscriptLine)
+                    .help(model.currentTranscriptLineBookmarkActionTitle)
+                    .accessibilityLabel(model.currentTranscriptLineBookmarkActionTitle)
+                    .accessibilityIdentifier("bookmarkCurrentTranscriptLineButton")
                 Button { model.reloadTranscriptForCurrentTrack() } label: { Image(systemName: "arrow.clockwise") }
                     .buttonStyle(.borderless)
                     .disabled(model.currentTrack == nil)
@@ -155,13 +163,16 @@ struct TranscriptCueList: View {
                         cue: cue,
                         isActive: cue.id == model.activeTranscriptCue?.id,
                         isFocusedMatch: cue.id == model.focusedTranscriptMatchCueID,
-                        matchRanges: model.transcriptMatchRanges(in: cue)
+                        matchRanges: model.transcriptMatchRanges(in: cue),
+                        isBookmarked: model.bookmarkedTranscriptCueIDs.contains(cue.id)
                     ) {
                         model.seek(toTranscriptCue: cue)
                     }
                     .contextMenu {
                         Button("Copy Line with Time") { model.copyTranscriptLine(cue) }
                         Button("Copy Line as Markdown Quote") { model.copyTranscriptLine(cue, style: .markdown) }
+                        Divider()
+                        Button(model.transcriptCueBookmarkActionTitle(for: cue)) { model.toggleBookmark(forTranscriptCue: cue) }
                     }
                     .id(cue.id)
                 }
@@ -190,6 +201,7 @@ struct TranscriptCueRow: View {
     let isActive: Bool
     let isFocusedMatch: Bool
     let matchRanges: [Range<String.Index>]
+    let isBookmarked: Bool
     let action: () -> Void
 
     var body: some View {
@@ -203,6 +215,13 @@ struct TranscriptCueRow: View {
                     .fontWeight(isActive ? .semibold : .regular)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                if isBookmarked {
+                    Image(systemName: "bookmark.fill")
+                        .font(.caption)
+                        .foregroundStyle(Color.accentColor)
+                        .accessibilityLabel("Bookmarked line")
+                        .accessibilityIdentifier("transcriptCueBookmarkBadge-\(cue.id)")
+                }
             }
             .padding(.vertical, 3)
             .padding(.horizontal, 4)
