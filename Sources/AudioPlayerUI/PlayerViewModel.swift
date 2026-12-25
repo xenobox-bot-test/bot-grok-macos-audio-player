@@ -151,6 +151,10 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var libraryFileHealthSettings = LibraryFileHealthSettings.empty
     @Published public internal(set) var libraryFileHealthErrorText: String?
     @Published public internal(set) var libraryFileHealthStatusText: String?
+    @Published public var isListeningRecapPresented = false
+    @Published public internal(set) var listeningRecapPreferences = ListeningRecapPreferences.standard
+    @Published public internal(set) var listeningRecapErrorText: String?
+    @Published public internal(set) var listeningRecapStatusText: String?
     var showAutoplayLastEventText: String?
     var showAutoplayLastStartedTrackID: UUID?
     var observedShowAutoplayFinishedCount = 0
@@ -343,6 +347,7 @@ public final class PlayerViewModel: ObservableObject {
             self.showAutoplay = libraryStore.loadShowAutoplay()
             self.showPriorities = libraryStore.loadShowPriorities()
             self.libraryFileHealthSettings = libraryStore.loadFileHealthSettings()
+            self.listeningRecapPreferences = libraryStore.loadListeningRecapPreferences()
         }
         if let storedPins = libraryStore?.loadPinnedTrackIDs() {
             self.pinnedTrackIDs = PinnedTrackIDs.deduplicated(storedPins)
