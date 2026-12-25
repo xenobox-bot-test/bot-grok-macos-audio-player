@@ -39,6 +39,11 @@ public final class PlayerViewModel: ObservableObject {
     private var defaultPlaybackRateBeforeLastManualChange = PlaybackRate.normal
     private var currentTrackHasManualRateChange = false
     @Published public private(set) var showTrims: [ShowTrim] = []
+    @Published public private(set) var listeningStatistics: ListeningStatistics = .empty
+    public var statisticsCalendar: Calendar = .current
+    private var observedStatisticsFinishedCount = 0
+    private var unsavedListeningSeconds: TimeInterval = 0
+    private static let statisticsSaveInterval: TimeInterval = 10
 
     public init(
         library: [AudioTrack] = [],
@@ -76,6 +81,10 @@ public final class PlayerViewModel: ObservableObject {
         if let storedShowTrims = libraryStore?.loadShowTrims() {
             self.showTrims = ShowTrimLog.normalized(storedShowTrims)
         }
+        if let storedStatistics = libraryStore?.loadListeningStatistics() {
+            self.listeningStatistics = storedStatistics
+        }
+        self.observedStatisticsFinishedCount = controller.finishedPlaybackCount
         if let storedPreferences = preferencesStore?.loadPreferences() {
             controller.setRate(storedPreferences.rate)
             defaultPlaybackRate = PlaybackRate(storedPreferences.rate)
@@ -1196,15 +1205,19 @@ public final class PlayerViewModel: ObservableObject {
 
     @discardableResult
     public func synchronizePlayback(elapsed: TimeInterval) -> Bool {
+        let wasPlaying = controller.isPlaying
         let expired = controller.tick(elapsed: elapsed)
+        recordListeningTimeIfPlaying(elapsed, wasPlaying: wasPlaying)
         touch()
         return expired
     }
 
     @discardableResult
     public func refreshPlaybackProgress(elapsed: TimeInterval) -> Bool {
+        let wasPlaying = controller.isPlaying
         let loopedBack = controller.enforceSegmentLoop()
         let expired = controller.tick(elapsed: elapsed)
+        recordListeningTimeIfPlaying(elapsed, wasPlaying: wasPlaying)
         if loopedBack || controller.isPlaying || controller.sleepTimer.isActive {
             touch()
         } else {
@@ -2695,11 +2708,169 @@ public final class PlayerViewModel: ObservableObject {
         persistListeningHistory()
     }
 
+    private func recordListeningTimeIfPlaying(_ elapsed: TimeInterval, wasPlaying: Bool) {
+        guard wasPlaying, controller.isPlaying, elapsed.isFinite, elapsed > 0 else { return }
+        guard let track = controller.currentTrack else { return }
+        listeningStatistics = ListeningStatisticsLog.addingListeningTime(
+            elapsed,
+            on: currentDate(),
+            showKey: ShowIdentity.key(for: track),
+            showName: ShowIdentity.name(for: track),
+            to: listeningStatistics,
+            calendar: statisticsCalendar
+        )
+        unsavedListeningSeconds += elapsed
+        if unsavedListeningSeconds >= Self.statisticsSaveInterval {
+            persistListeningStatistics()
+        }
+    }
+
+    private func recordStatisticsCompletionsIfNeeded() {
+        let finished = controller.finishedPlaybackCount
+        guard finished != observedStatisticsFinishedCount else { return }
+        let delta = finished - observedStatisticsFinishedCount
+        observedStatisticsFinishedCount = finished
+        guard delta > 0, let trackID = controller.lastFinishedTrackID else { return }
+        let track = (library + controller.queue).first { $0.id == trackID }
+        for _ in 0..<delta {
+            listeningStatistics = ListeningStatisticsLog.recordingCompletion(
+                of: trackID,
+                on: currentDate(),
+                showKey: track.flatMap { ShowIdentity.key(for: $0) },
+                showName: track.flatMap { ShowIdentity.name(for: $0) },
+                in: listeningStatistics,
+                calendar: statisticsCalendar
+            )
+        }
+        persistListeningStatistics()
+    }
+
+    private func persistListeningStatistics() {
+        unsavedListeningSeconds = 0
+        libraryStore?.saveListeningStatistics(listeningStatistics)
+    }
+
+    public func flushListeningStatistics() {
+        guard unsavedListeningSeconds > 0 else { return }
+        persistListeningStatistics()
+    }
+
+    public var totalListenedSeconds: TimeInterval {
+        ListeningStatisticsLog.totalListenedSeconds(in: listeningStatistics)
+    }
+
+    public var totalListenedText: String {
+        ListeningStatisticsFormatting.durationText(totalListenedSeconds)
+    }
+
+    public var listenedTodaySeconds: TimeInterval {
+        ListeningStatisticsLog.listenedSeconds(on: currentDate(), in: listeningStatistics, calendar: statisticsCalendar)
+    }
+
+    public var listenedTodayText: String {
+        ListeningStatisticsFormatting.durationText(listenedTodaySeconds)
+    }
+
+    public var listenedLastSevenDaysSeconds: TimeInterval {
+        ListeningStatisticsLog.listenedSeconds(inLast: 7, endingOn: currentDate(), in: listeningStatistics, calendar: statisticsCalendar)
+    }
+
+    public var listenedLastSevenDaysText: String {
+        ListeningStatisticsFormatting.durationText(listenedLastSevenDaysSeconds)
+    }
+
+    public var completedEpisodeCount: Int {
+        ListeningStatisticsLog.totalCompletedCount(in: listeningStatistics)
+    }
+
+    public var completedEpisodeText: String {
+        ListeningStatisticsFormatting.completedText(completedEpisodeCount)
+    }
+
+    public var uniqueCompletedTrackCount: Int {
+        listeningStatistics.completedTrackIDs.count
+    }
+
+    public var activeListeningDayCount: Int {
+        ListeningStatisticsLog.activeDayCount(in: listeningStatistics)
+    }
+
+    public var currentListeningStreak: Int {
+        ListeningStatisticsLog.currentStreak(endingOn: currentDate(), in: listeningStatistics, calendar: statisticsCalendar)
+    }
+
+    public var currentListeningStreakText: String {
+        ListeningStatisticsFormatting.streakText(currentListeningStreak)
+    }
+
+    public var longestListeningStreak: Int {
+        ListeningStatisticsLog.longestStreak(in: listeningStatistics, calendar: statisticsCalendar)
+    }
+
+    public var longestListeningStreakText: String {
+        ListeningStatisticsFormatting.streakText(longestListeningStreak)
+    }
+
+    public var lastSevenDaysListening: [DailyListeningRecord] {
+        ListeningStatisticsLog.recentDays(count: 7, endingOn: currentDate(), in: listeningStatistics, calendar: statisticsCalendar)
+    }
+
+    public var lastSevenDaysPeakSeconds: TimeInterval {
+        lastSevenDaysListening.map(\.listenedSeconds).max() ?? 0
+    }
+
+    public func lastSevenDaysFraction(for record: DailyListeningRecord) -> Double {
+        let peak = lastSevenDaysPeakSeconds
+        guard peak > 0 else { return 0 }
+        return min(1, max(0, record.listenedSeconds / peak))
+    }
+
+    public func weekdayLabel(for record: DailyListeningRecord) -> String {
+        ListeningStatisticsFormatting.weekdayLabel(forDayKey: record.day, calendar: statisticsCalendar)
+    }
+
+    public var topListenedShows: [ShowListeningRecord] {
+        ListeningStatisticsLog.topShows(limit: 5, in: listeningStatistics)
+    }
+
+    public func showListeningDetailText(for show: ShowListeningRecord) -> String {
+        "\(ListeningStatisticsFormatting.durationText(show.listenedSeconds)), \(ListeningStatisticsFormatting.completedText(show.completedCount)) finished"
+    }
+
+    public var hasListeningStatistics: Bool {
+        !listeningStatistics.isEmpty
+    }
+
+    public var listeningStatisticsEmptyText: String? {
+        hasListeningStatistics ? nil : "Play something to start tracking your listening"
+    }
+
+    public var canClearListeningStatistics: Bool {
+        hasListeningStatistics
+    }
+
+    @discardableResult
+    public func clearListeningStatistics() -> Bool {
+        guard hasListeningStatistics else { return false }
+        listeningStatistics = .empty
+        persistListeningStatistics()
+        revision += 1
+        return true
+    }
+
+    public var listeningStatisticsSummaryText: String {
+        "\(totalListenedText) listened, \(completedEpisodeText) finished, \(currentListeningStreakText) streak"
+    }
+
     private func touch() {
         applyRememberedShowSpeedIfTrackChanged()
         applyShowTrimForCurrentTrack()
         recordListeningStartIfNeeded()
         recordFinishedTracksIfNeeded()
+        recordStatisticsCompletionsIfNeeded()
+        if !controller.isPlaying, unsavedListeningSeconds > 0 {
+            persistListeningStatistics()
+        }
         dropDiscardedResumePositions()
         revision += 1
     }
