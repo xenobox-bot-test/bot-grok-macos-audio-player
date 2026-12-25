@@ -41,7 +41,7 @@ final class PlaybackPreferencesStoreEdgeCaseTests: XCTestCase {
     }
 
     func testUnknownExtraKeysAreIgnored() throws {
-        try Data(#"{"rate": 1.25, "silenceSkippingEnabled": true, "silenceThresholdDBFS": -30, "futureOption": {"nested": [1, 2]}, "volume": 0.4}"#.utf8).write(to: preferencesURL)
+        try Data(#"{"rate": 1.25, "silenceSkippingEnabled": true, "silenceThresholdDBFS": -30, "futureOption": {"nested": [1, 2]}, "futureVolumeCurve": 0.4}"#.utf8).write(to: preferencesURL)
         let store = FilePlaybackPreferencesStore(fileURL: preferencesURL)
         XCTAssertEqual(
             store.loadPreferences(),
