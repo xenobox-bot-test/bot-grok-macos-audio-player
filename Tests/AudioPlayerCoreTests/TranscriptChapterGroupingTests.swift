@@ -74,4 +74,19 @@ final class TranscriptChapterGroupingTests: XCTestCase {
         XCTAssertEqual(TranscriptChapterGrouping.chapterTitle(for: cue(2, at: 12), chapters: chapters), "Sleep")
         XCTAssertNil(TranscriptChapterGrouping.chapterTitle(for: cue(0, at: 1), chapters: [chapter("Late", at: 5)]))
     }
+
+    func testTrailingChaptersAreOmittedWhenTheLastTranscriptLineIsNotVisible() {
+        let outro = chapter("Outro", at: 25)
+        let layout = TranscriptChapterGrouping.layout(visibleCues: [cue(0, at: 1)], chapters: [outro], includesTrailingChapters: false)
+        XCTAssertTrue(layout.trailingHeaders.isEmpty)
+        XCTAssertEqual(layout.headerCount, 0)
+    }
+
+    func testOmittingTrailingChaptersKeepsHeadersAboveVisibleLines() {
+        let intro = chapter("Intro", at: 0)
+        let outro = chapter("Outro", at: 25)
+        let layout = TranscriptChapterGrouping.layout(visibleCues: [cue(0, at: 1)], chapters: [intro, outro], includesTrailingChapters: false)
+        XCTAssertEqual(layout.headers(beforeCueID: 0).map(\.title), ["Intro"])
+        XCTAssertTrue(layout.trailingHeaders.isEmpty)
+    }
 }
