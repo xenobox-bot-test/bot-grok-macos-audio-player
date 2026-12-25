@@ -429,3 +429,4 @@ final class PlaybackControllerShowTrimTests: XCTestCase {
         XCTAssertEqual(controller.outroSkipCount, 1)
         XCTAssertEqual(controller.currentTrack?.title, "two")
     }
+}
