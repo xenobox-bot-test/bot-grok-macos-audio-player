@@ -105,7 +105,7 @@ extension PlayerViewModel {
         }
         guard let target else { return false }
         setRate(target)
-        return abs(rate - target) < 0.001
+        return abs(rate.value - target) < 0.001
     }
 
     @discardableResult

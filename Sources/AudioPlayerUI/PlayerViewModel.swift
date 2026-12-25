@@ -3042,7 +3042,7 @@ public final class PlayerViewModel: ObservableObject {
         persistUserPlaylists()
     }
 
-    private func touch() {
+    func touch() {
         applyRememberedShowSpeedIfTrackChanged()
         applyShowTrimForCurrentTrack()
         recordListeningStartIfNeeded()
