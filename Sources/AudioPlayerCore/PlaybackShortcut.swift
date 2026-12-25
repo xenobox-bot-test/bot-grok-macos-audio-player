@@ -259,10 +259,12 @@ public enum PlaybackShortcutAssignment: Codable, Equatable, Hashable, Sendable {
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        if let binding = try? container.decodeIfPresent(PlaybackShortcutBinding.self, forKey: .bound) {
-            self = .bound(binding)
-        } else {
+        if container.contains(.bound) {
+            self = .bound(try container.decode(PlaybackShortcutBinding.self, forKey: .bound))
+        } else if try container.decodeIfPresent(Bool.self, forKey: .cleared) == true {
             self = .cleared
+        } else {
+            throw DecodingError.dataCorruptedError(forKey: .cleared, in: container, debugDescription: "shortcut assignment is neither bound nor cleared")
         }
     }
 
