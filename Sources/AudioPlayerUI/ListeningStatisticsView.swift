@@ -7,6 +7,7 @@ public struct ListeningStatisticsView: View {
     @State private var isConfirmingClear = false
     @State private var customGoalText = ""
     @State private var customGoalError: String?
+    @State private var customWeeklyTargetText = ""
 
     public init(model: PlayerViewModel, onClose: @escaping () -> Void) {
         self.model = model
@@ -41,6 +42,8 @@ public struct ListeningStatisticsView: View {
             }
 
             dailyGoalSection
+
+            weeklyTargetSection
 
             VStack(alignment: .leading, spacing: 8) {
                 Text("Last 7 days")
@@ -110,6 +113,112 @@ public struct ListeningStatisticsView: View {
         .confirmationDialog("Clear all listening statistics?", isPresented: $isConfirmingClear) {
             Button("Clear Statistics", role: .destructive) { model.clearListeningStatistics() }
             Button("Cancel", role: .cancel) {}
+        }
+    }
+
+    private var weeklyTargetSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Weekly target")
+                    .font(.headline)
+                Text(model.weeklyListeningTargetWeekStartText)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Menu(model.weeklyListeningTargetMenuTitle) {
+                    ForEach(model.weeklyListeningTargetPresets, id: \.self) { minutes in
+                        Button {
+                            model.setWeeklyListeningTarget(minutes: minutes)
+                            customWeeklyTargetText = ""
+                        } label: {
+                            if model.isWeeklyListeningTargetPresetSelected(minutes) {
+                                Label(model.weeklyListeningTargetPresetLabel(minutes), systemImage: "checkmark")
+                            } else {
+                                Text(model.weeklyListeningTargetPresetLabel(minutes))
+                            }
+                        }
+                    }
+                }
+                .fixedSize()
+                .accessibilityIdentifier("weeklyListeningTargetMenu")
+            }
+            HStack {
+                TextField("Custom minutes, 10 to 4200", text: $customWeeklyTargetText)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(maxWidth: 220)
+                    .onSubmit(applyCustomWeeklyTarget)
+                    .accessibilityIdentifier("weeklyListeningTargetCustomField")
+                Button("Set Target", action: applyCustomWeeklyTarget)
+                    .disabled(customWeeklyTargetText.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .accessibilityIdentifier("weeklyListeningTargetSetButton")
+                if model.isWeeklyListeningTargetCustom {
+                    Text("Custom target \(model.weeklyListeningTargetPresetLabel(model.weeklyListeningTargetMinutes))")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+            }
+            if let error = model.weeklyListeningTargetErrorText {
+                Text(error)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .accessibilityIdentifier("weeklyListeningTargetError")
+            } else if let message = model.weeklyListeningTargetStatusMessage {
+                Text(message)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("weeklyListeningTargetMessage")
+            }
+            if let empty = model.weeklyListeningTargetEmptyText {
+                Text(empty)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("weeklyListeningTargetEmptyText")
+            }
+            if let status = model.weeklyListeningTargetStatusText {
+                ProgressView(value: model.weeklyListeningTargetProgressFraction)
+                    .accessibilityIdentifier("weeklyListeningTargetProgress")
+                HStack {
+                    Text(status)
+                        .accessibilityIdentifier("weeklyListeningTargetStatus")
+                    Spacer()
+                    Text(model.weeklyListeningTargetPercentText)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("weeklyListeningTargetPercent")
+                }
+                .font(.callout)
+                if let summary = model.weeklyListeningTargetHistorySummaryText {
+                    Text(summary)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("weeklyListeningTargetHistorySummary")
+                }
+                ForEach(model.recentWeeklyListeningTargetWeeks) { week in
+                    HStack(spacing: 8) {
+                        Text(model.weeklyListeningTargetWeekTitle(week))
+                            .frame(width: 170, alignment: .leading)
+                        ProgressView(value: week.progressFraction)
+                            .frame(maxWidth: 120)
+                        Text(model.weeklyListeningTargetWeekDetail(week))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                        Spacer()
+                        if let result = model.weeklyListeningTargetWeekResultText(week) {
+                            Text(result)
+                                .foregroundStyle(week.isTargetMet ? Color.accentColor : Color.secondary)
+                        }
+                    }
+                    .font(.caption)
+                    .accessibilityIdentifier("weeklyListeningTargetWeekRow")
+                }
+            }
+        }
+        .accessibilityIdentifier("weeklyListeningTargetSection")
+    }
+
+    private func applyCustomWeeklyTarget() {
+        if model.setWeeklyListeningTarget(customText: customWeeklyTargetText) {
+            customWeeklyTargetText = ""
         }
     }
 

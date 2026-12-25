@@ -77,6 +77,12 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isBingeBuilderPresented) {
             BingeBuilderView(model: model) { model.closeBingeBuilder() }
         }
+        .sheet(isPresented: $model.isAllBookmarksPresented) {
+            AllBookmarksView(model: model) { model.closeAllBookmarks() }
+        }
+        .sheet(isPresented: $model.isEpisodeSpeedOverridesPresented) {
+            EpisodeSpeedOverridesView(model: model) { model.closeEpisodeSpeedOverrides() }
+        }
         .toolbar {
             ToolbarItemGroup {
                 Button { onRequestImportFolder?() } label: { Label("Import Folder", systemImage: "folder.badge.plus") }
@@ -104,6 +110,12 @@ public struct AudioPlayerRootView: View {
                 Button { model.presentBingeBuilder() } label: { Label(model.bingeBuilderButtonTitle, systemImage: "play.rectangle.on.rectangle") }
                     .help("Show Binge Builder")
                     .accessibilityIdentifier("bingeBuilderButton")
+                Button { model.presentAllBookmarks() } label: { Label(model.allBookmarksButtonTitle, systemImage: "bookmark.square") }
+                    .help("All Bookmarks")
+                    .accessibilityIdentifier("allBookmarksButton")
+                Button { model.presentEpisodeSpeedOverrides() } label: { Label(model.episodeSpeedOverridesButtonTitle, systemImage: "speedometer") }
+                    .help("Episode Speeds")
+                    .accessibilityIdentifier("episodeSpeedOverridesButton")
                 Button { model.presentEpisodeNoteEditorForCurrentTrack() } label: { Label("Note", systemImage: "note.text") }
                     .disabled(!model.canOpenEpisodeNoteForCurrentTrack)
                     .help("Episode Note")
@@ -1260,6 +1272,18 @@ public struct ShowSpeedMenu: View {
             } else {
                 Text("Play a track with an album or artist to remember its speed")
             }
+            Divider()
+            Button(model.saveSpeedForCurrentEpisodeTitle) {
+                model.saveCurrentSpeedForCurrentEpisode()
+            }
+            .disabled(!model.canSaveCurrentSpeedForCurrentEpisode)
+            Button(model.clearSpeedForCurrentEpisodeTitle) {
+                model.clearSpeedForCurrentEpisode()
+            }
+            .disabled(!model.currentTrackHasEpisodeSpeedOverride)
+            if let episodeStatus = model.episodeSpeedStatusText {
+                Text(episodeStatus)
+            }
             if let status = model.showSpeedStatusText {
                 Divider()
                 Text(status)
@@ -1281,7 +1305,7 @@ public struct ShowSpeedMenu: View {
                 }
             }
         } label: {
-            if let badge = model.showSpeedBadgeText {
+            if let badge = model.episodeSpeedOverrideBadgeText ?? model.showSpeedBadgeText {
                 Label(badge, systemImage: "speedometer")
             } else {
                 Image(systemName: "speedometer")
