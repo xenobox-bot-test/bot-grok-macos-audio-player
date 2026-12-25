@@ -10,6 +10,8 @@ public struct LibrarySidebarView: View {
     @State private var tagPendingDeletion: String?
     @State private var smartPlaylistEditor: SmartPlaylistEditorTarget?
     @State private var smartPlaylistPendingDeletion: UUID?
+    @State private var podcastRenameTarget: PodcastSubscriptionRenameTarget?
+    @State private var podcastPendingRemoval: UUID?
 
     public init(model: PlayerViewModel, onRequestAddFolder: (() -> Void)? = nil) {
         self.model = model
@@ -27,6 +29,7 @@ public struct LibrarySidebarView: View {
             UserPlaylistsSidebarSection(model: model, nameEditor: $nameEditor, playlistPendingDeletion: $playlistPendingDeletion)
             SmartPlaylistsSidebarSection(model: model, editorTarget: $smartPlaylistEditor, smartPlaylistPendingDeletion: $smartPlaylistPendingDeletion)
             TrackTagsSidebarSection(model: model, renameTarget: $tagRenameTarget, tagPendingDeletion: $tagPendingDeletion)
+            PodcastFeedsSidebarSection(model: model, renameTarget: $podcastRenameTarget, subscriptionPendingRemoval: $podcastPendingRemoval)
             SourceFoldersSidebarSection(model: model, onRequestAddFolder: onRequestAddFolder)
         }
         .listStyle(.sidebar)
@@ -39,6 +42,25 @@ public struct LibrarySidebarView: View {
         }
         .sheet(item: $smartPlaylistEditor) { target in
             SmartPlaylistEditorView(model: model, target: target) { smartPlaylistEditor = nil }
+        }
+        .sheet(item: $podcastRenameTarget) { target in
+            PodcastSubscriptionRenameForm(model: model, target: target) { podcastRenameTarget = nil }
+        }
+        .confirmationDialog(
+            "Unsubscribe from this podcast?",
+            isPresented: Binding(
+                get: { podcastPendingRemoval != nil },
+                set: { if !$0 { podcastPendingRemoval = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("Unsubscribe", role: .destructive) {
+                if let podcastPendingRemoval {
+                    model.unsubscribeFromPodcast(id: podcastPendingRemoval)
+                }
+                podcastPendingRemoval = nil
+            }
+            Button("Cancel", role: .cancel) { podcastPendingRemoval = nil }
         }
         .confirmationDialog(
             "Delete this smart playlist?",
@@ -104,6 +126,14 @@ public struct LibrarySidebarView: View {
     private var sectionSelection: Binding<LibrarySidebarSelection?> {
         Binding(
             get: {
+                switch model.podcastFeedSelection {
+                case .inbox?:
+                    return .podcastInbox
+                case .subscription(let subscriptionID)?:
+                    return .podcastSubscription(subscriptionID)
+                case nil:
+                    break
+                }
                 if let playlistID = model.selectedPlaylistID {
                     return .playlist(playlistID)
                 }
@@ -125,6 +155,10 @@ public struct LibrarySidebarView: View {
                     model.selectTrackTag(key)
                 case .smartPlaylist(let smartPlaylistID):
                     model.selectSmartPlaylist(id: smartPlaylistID)
+                case .podcastInbox:
+                    model.selectPodcastInbox()
+                case .podcastSubscription(let subscriptionID):
+                    model.selectPodcastSubscription(id: subscriptionID)
                 case nil:
                     break
                 }
@@ -146,6 +180,14 @@ public struct LibraryTrackListView: View {
     }
 
     public var body: some View {
+        if model.isPodcastFeedSelectionActive {
+            PodcastFeedEpisodeListView(model: model)
+        } else {
+            libraryContent
+        }
+    }
+
+    private var libraryContent: some View {
         List {
             if model.isLibraryGroupingActive {
                 ForEach(model.visibleShowGroups) { group in

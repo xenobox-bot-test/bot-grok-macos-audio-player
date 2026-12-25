@@ -52,6 +52,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
     public var trackRatings: [TrackRating]
     public var trackTags: [TrackTagAssignment]
     public var smartPlaylists: [SmartPlaylist]
+    public var podcastSubscriptions: [PodcastSubscription]
 
     public init(
         tracks: [AudioTrack],
@@ -72,7 +73,8 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         showSkipIntervals: [ShowSkipInterval] = [],
         trackRatings: [TrackRating] = [],
         trackTags: [TrackTagAssignment] = [],
-        smartPlaylists: [SmartPlaylist] = []
+        smartPlaylists: [SmartPlaylist] = [],
+        podcastSubscriptions: [PodcastSubscription] = []
     ) {
         self.version = version
         self.tracks = tracks.map(StoredTrack.init)
@@ -93,6 +95,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         self.trackRatings = TrackRatingLog.normalized(trackRatings)
         self.trackTags = TrackTagLog.normalized(trackTags)
         self.smartPlaylists = SmartPlaylistCollection.normalized(smartPlaylists)
+        self.podcastSubscriptions = PodcastSubscriptionCollection.normalized(podcastSubscriptions)
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -115,6 +118,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         case trackRatings
         case trackTags
         case smartPlaylists
+        case podcastSubscriptions
     }
 
     public init(from decoder: Decoder) throws {
@@ -138,6 +142,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
             trackRatings = []
             trackTags = []
             smartPlaylists = []
+            podcastSubscriptions = []
             return
         }
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -160,6 +165,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         trackRatings = TrackRatingLog.normalized(((try? container.decodeIfPresent([TrackRating].self, forKey: .trackRatings)) ?? nil) ?? [])
         trackTags = LibrarySnapshot.decodeTrackTags(from: decoder)
         smartPlaylists = LibrarySnapshot.decodeSmartPlaylists(from: decoder)
+        podcastSubscriptions = LibrarySnapshot.decodePodcastSubscriptions(from: decoder)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -183,6 +189,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         try container.encode(trackRatings, forKey: .trackRatings)
         try container.encode(trackTags, forKey: .trackTags)
         try container.encode(smartPlaylists, forKey: .smartPlaylists)
+        try container.encode(podcastSubscriptions, forKey: .podcastSubscriptions)
     }
 
     static func decodeTrackTags(from decoder: Decoder) -> [TrackTagAssignment] {
@@ -289,6 +296,8 @@ public protocol LibraryStore: AnyObject {
     func saveTrackTags(_ tags: [TrackTagAssignment])
     func loadSmartPlaylists() -> [SmartPlaylist]
     func saveSmartPlaylists(_ playlists: [SmartPlaylist])
+    func loadPodcastSubscriptions() -> [PodcastSubscription]
+    func savePodcastSubscriptions(_ subscriptions: [PodcastSubscription])
     var corruptionBackupURL: URL? { get }
 }
 
@@ -327,6 +336,8 @@ public extension LibraryStore {
     func saveTrackTags(_ tags: [TrackTagAssignment]) {}
     func loadSmartPlaylists() -> [SmartPlaylist] { [] }
     func saveSmartPlaylists(_ playlists: [SmartPlaylist]) {}
+    func loadPodcastSubscriptions() -> [PodcastSubscription] { [] }
+    func savePodcastSubscriptions(_ subscriptions: [PodcastSubscription]) {}
     var corruptionBackupURL: URL? { nil }
 }
 
@@ -350,6 +361,7 @@ public final class InMemoryLibraryStore: LibraryStore {
     private var trackRatings: [TrackRating]
     private var trackTags: [TrackTagAssignment]
     private var smartPlaylists: [SmartPlaylist]
+    private var podcastSubscriptions: [PodcastSubscription]
     public private(set) var saveCount = 0
 
     public init(
@@ -370,7 +382,8 @@ public final class InMemoryLibraryStore: LibraryStore {
         showSkipIntervals: [ShowSkipInterval] = [],
         trackRatings: [TrackRating] = [],
         trackTags: [TrackTagAssignment] = [],
-        smartPlaylists: [SmartPlaylist] = []
+        smartPlaylists: [SmartPlaylist] = [],
+        podcastSubscriptions: [PodcastSubscription] = []
     ) {
         self.tracks = tracks
         self.sourceFolders = LibrarySourceFolders.deduplicated(sourceFolders)
@@ -390,6 +403,7 @@ public final class InMemoryLibraryStore: LibraryStore {
         self.trackRatings = TrackRatingLog.normalized(trackRatings)
         self.trackTags = TrackTagLog.normalized(trackTags)
         self.smartPlaylists = SmartPlaylistCollection.normalized(smartPlaylists)
+        self.podcastSubscriptions = PodcastSubscriptionCollection.normalized(podcastSubscriptions)
     }
 
     public func loadLibrary() -> [AudioTrack] {
@@ -551,6 +565,15 @@ public final class InMemoryLibraryStore: LibraryStore {
 
     public func saveSmartPlaylists(_ playlists: [SmartPlaylist]) {
         smartPlaylists = SmartPlaylistCollection.normalized(playlists)
+        saveCount += 1
+    }
+
+    public func loadPodcastSubscriptions() -> [PodcastSubscription] {
+        podcastSubscriptions
+    }
+
+    public func savePodcastSubscriptions(_ subscriptions: [PodcastSubscription]) {
+        podcastSubscriptions = PodcastSubscriptionCollection.normalized(subscriptions)
         saveCount += 1
     }
 }
@@ -820,6 +843,19 @@ extension FileLibraryStore {
     public func saveSmartPlaylists(_ playlists: [SmartPlaylist]) {
         var snapshot = existingSnapshotForSaving()
         snapshot.smartPlaylists = SmartPlaylistCollection.normalized(playlists)
+        writeSnapshot(snapshot)
+    }
+}
+
+extension FileLibraryStore {
+    public func loadPodcastSubscriptions() -> [PodcastSubscription] {
+        guard case .decoded(let snapshot) = readSnapshot() else { return [] }
+        return snapshot.podcastSubscriptions
+    }
+
+    public func savePodcastSubscriptions(_ subscriptions: [PodcastSubscription]) {
+        var snapshot = existingSnapshotForSaving()
+        snapshot.podcastSubscriptions = PodcastSubscriptionCollection.normalized(subscriptions)
         writeSnapshot(snapshot)
     }
 }

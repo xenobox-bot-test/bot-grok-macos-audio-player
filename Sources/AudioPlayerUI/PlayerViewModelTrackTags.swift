@@ -29,6 +29,7 @@ extension PlayerViewModel {
         selectedTrackTagKey = key
         selectedPlaylistID = nil
         selectedSmartPlaylistID = nil
+        podcastFeedSelection = nil
         touch()
         return true
     }

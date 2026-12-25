@@ -106,6 +106,12 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var smartPlaylists: [SmartPlaylist] = []
     @Published public internal(set) var selectedSmartPlaylistID: UUID?
     @Published public internal(set) var smartPlaylistErrorText: String?
+    @Published public internal(set) var podcastSubscriptions: [PodcastSubscription] = []
+    @Published public internal(set) var podcastFeedSelection: PodcastFeedSelection?
+    @Published public var podcastEpisodeFilter: PodcastEpisodeFilter = .inbox
+    @Published public var podcastEpisodeSearchText = ""
+    @Published public internal(set) var podcastFeedErrorText: String?
+    @Published public internal(set) var podcastFeedStatusText: String?
     @Published public internal(set) var trackTimeDisplayMode: TrackTimeDisplayMode = .default
     @Published public var episodeNoteEditorTrackID: UUID?
     @Published public var episodeNoteDraft = ""
@@ -152,6 +158,7 @@ public final class PlayerViewModel: ObservableObject {
         if let libraryStore {
             self.trackTags = TrackTagLog.normalized(libraryStore.loadTrackTags())
             self.smartPlaylists = SmartPlaylistCollection.normalized(libraryStore.loadSmartPlaylists())
+            self.podcastSubscriptions = PodcastSubscriptionCollection.normalized(libraryStore.loadPodcastSubscriptions())
         }
         if let storedPins = libraryStore?.loadPinnedTrackIDs() {
             self.pinnedTrackIDs = PinnedTrackIDs.deduplicated(storedPins)
@@ -487,6 +494,7 @@ public final class PlayerViewModel: ObservableObject {
         selectedPlaylistID = nil
         selectedTrackTagKey = nil
         selectedSmartPlaylistID = nil
+        podcastFeedSelection = nil
         touch()
     }
 
@@ -544,6 +552,8 @@ public final class PlayerViewModel: ObservableObject {
         clearSelectedTrackTagIfMissing()
         smartPlaylists = SmartPlaylistCollection.normalized(libraryStore.loadSmartPlaylists())
         clearSelectedSmartPlaylistIfMissing()
+        podcastSubscriptions = PodcastSubscriptionCollection.normalized(libraryStore.loadPodcastSubscriptions())
+        clearPodcastFeedSelectionIfMissing()
         hasAppliedSpeedForCurrentTrack = false
         hasAppliedSilenceForCurrentTrack = false
         hasAppliedSkipIntervalsForCurrentTrack = false
@@ -3346,6 +3356,7 @@ public final class PlayerViewModel: ObservableObject {
         selectedPlaylistID = id
         selectedTrackTagKey = nil
         selectedSmartPlaylistID = nil
+        podcastFeedSelection = nil
         touch()
         return true
     }

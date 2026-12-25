@@ -26,6 +26,7 @@ extension PlayerViewModel {
         libraryStore?.saveUserPlaylists(userPlaylists)
         selectedPlaylistID = copy.id
         selectedSmartPlaylistID = nil
+        podcastFeedSelection = nil
         playlistTransferStatusText = UserPlaylistOrganizer.duplicateStatusText(
             sourceName: playlist.name,
             copyName: copy.name,
@@ -73,6 +74,7 @@ extension PlayerViewModel {
             libraryStore?.saveUserPlaylists(userPlaylists)
             selectedPlaylistID = destinationID
             selectedSmartPlaylistID = nil
+            podcastFeedSelection = nil
         }
         playlistTransferStatusText = UserPlaylistOrganizer.mergeStatusText(
             sourceName: source.name,
