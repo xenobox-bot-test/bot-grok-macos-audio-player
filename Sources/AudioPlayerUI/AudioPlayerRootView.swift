@@ -59,6 +59,9 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isShortcutListPresented) {
             KeyboardShortcutListView(model: model) { model.isShortcutListPresented = false }
         }
+        .sheet(isPresented: $model.isShowVolumeListPresented) {
+            ShowVolumesView(model: model) { model.isShowVolumeListPresented = false }
+        }
         .toolbar {
             ToolbarItemGroup {
                 Button { onRequestImportFolder?() } label: { Label("Import Folder", systemImage: "folder.badge.plus") }
@@ -750,6 +753,7 @@ public struct VolumeControl: View {
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
                 .frame(width: 36, alignment: .trailing)
+            ShowVolumeMenu(model: model)
         }
     }
 }
