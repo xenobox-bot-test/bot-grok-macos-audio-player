@@ -114,6 +114,7 @@ extension PlayerViewModel {
         isRenamedTracksSelected = false
         isListeningRemindersSelected = false
         isEpisodeLinksSelected = false
+        isListeningProfilesSelected = false
         touch()
         return search.id
     }
@@ -146,6 +147,7 @@ extension PlayerViewModel {
         isRenamedTracksSelected = false
         isListeningRemindersSelected = false
         isEpisodeLinksSelected = false
+        isListeningProfilesSelected = false
         savedLibrarySearchErrorText = nil
         touch()
         return true
@@ -177,6 +179,7 @@ extension PlayerViewModel {
         isRenamedTracksSelected = false
         isListeningRemindersSelected = false
         isEpisodeLinksSelected = false
+        isListeningProfilesSelected = false
         savedLibrarySearchErrorText = nil
         savedLibrarySearchStatusText = "Updated \(savedLibrarySearches[index].name) with the current search"
         touch()

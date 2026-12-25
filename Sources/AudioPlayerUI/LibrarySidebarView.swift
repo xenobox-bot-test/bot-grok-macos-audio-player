@@ -42,6 +42,7 @@ public struct LibrarySidebarView: View {
             RenamedTracksSidebarSection(model: model, resetAllPending: $resetAllCustomNamesPending)
             ListeningRemindersSidebarSection(model: model)
             EpisodeLinksSidebarSection(model: model)
+            ListeningProfilesSidebarSection(model: model)
             SourceFoldersSidebarSection(model: model, onRequestAddFolder: onRequestAddFolder)
         }
         .listStyle(.sidebar)
@@ -190,6 +191,9 @@ public struct LibrarySidebarView: View {
     private var sectionSelection: Binding<LibrarySidebarSelection?> {
         Binding(
             get: {
+                if model.isListeningProfilesSelected {
+                    return .listeningProfiles
+                }
                 if model.isEpisodeLinksSelected {
                     return .episodeLinks
                 }
@@ -258,6 +262,8 @@ public struct LibrarySidebarView: View {
                     model.selectListeningReminders()
                 case .episodeLinks:
                     model.selectEpisodeLinks()
+                case .listeningProfiles:
+                    model.selectListeningProfiles()
                 case nil:
                     break
                 }
@@ -284,7 +290,9 @@ public struct LibraryTrackListView: View {
     }
 
     public var body: some View {
-        if model.isEpisodeLinksSelected {
+        if model.isListeningProfilesSelected {
+            ListeningProfilesView(model: model, editorTarget: $model.listeningProfileEditorTarget)
+        } else if model.isEpisodeLinksSelected {
             EpisodeLinksView(model: model, editorTarget: $model.episodeLinkEditorTarget, importTrackID: $model.episodeLinkImportTargetTrackID)
         } else if model.isListeningRemindersSelected {
             ListeningRemindersView(model: model, editorTarget: $model.listeningReminderEditorTarget)

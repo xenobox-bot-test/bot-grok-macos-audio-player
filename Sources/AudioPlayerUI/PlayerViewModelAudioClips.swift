@@ -85,6 +85,7 @@ extension PlayerViewModel {
         isRenamedTracksSelected = false
         isListeningRemindersSelected = false
         isEpisodeLinksSelected = false
+        isListeningProfilesSelected = false
         selectedPlaylistID = nil
         selectedTrackTagKey = nil
         selectedSmartPlaylistID = nil

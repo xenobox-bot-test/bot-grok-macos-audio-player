@@ -64,6 +64,7 @@ extension PlayerViewModel {
         isRenamedTracksSelected = false
         isListeningRemindersSelected = false
         isEpisodeLinksSelected = false
+        isListeningProfilesSelected = false
         touch()
         return true
     }
