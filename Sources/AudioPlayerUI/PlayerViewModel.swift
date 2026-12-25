@@ -52,6 +52,8 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var episodeNoteCopyStatus: String?
     var clearedUpNextSnapshot: PlaybackController.QueueArrangement?
     var queueAfterClearingUpNext: PlaybackController.QueueArrangement?
+    var upNextOrderBeforeLastMove: PlaybackController.QueueArrangement?
+    var upNextOrderAfterLastMove: PlaybackController.QueueArrangement?
     public var statisticsCalendar: Calendar = .current
     private var observedStatisticsFinishedCount = 0
     private var unsavedListeningSeconds: TimeInterval = 0

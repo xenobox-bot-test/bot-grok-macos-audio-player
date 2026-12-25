@@ -150,4 +150,18 @@ public struct Playlist: Equatable, Sendable {
         guard let index = currentIndex else { return tracks.map(\.id) }
         return tracks[(index + 1)...].map(\.id)
     }
+
+    @discardableResult
+    public mutating func reorderUpcoming(_ orderedUpcomingIDs: [UUID]) -> Bool {
+        let upcoming = upcomingTrackIDs()
+        guard orderedUpcomingIDs.count == upcoming.count, Set(orderedUpcomingIDs) == Set(upcoming) else { return false }
+        guard orderedUpcomingIDs != upcoming else { return false }
+        let byID = Dictionary(tracks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let start = tracks.count - upcoming.count
+        for (offset, id) in orderedUpcomingIDs.enumerated() {
+            guard let track = byID[id] else { return false }
+            tracks[start + offset] = track
+        }
+        return true
+    }
 }

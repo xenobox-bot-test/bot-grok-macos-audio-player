@@ -91,3 +91,46 @@ extension PlayerViewModel {
         return restored
     }
 }
+
+extension PlayerViewModel {
+    public typealias UpNextMove = PlaybackController.UpNextMove
+
+    public func upNextPosition(of trackID: UUID) -> Int? {
+        upNextTracks.firstIndex(where: { $0.id == trackID }).map { $0 + 1 }
+    }
+
+    public func upNextPositionText(for trackID: UUID) -> String? {
+        guard let position = upNextPosition(of: trackID) else { return nil }
+        return "Up Next \(position) of \(upNextCount)"
+    }
+
+    public func canMoveInUpNext(trackID: UUID, _ move: UpNextMove) -> Bool {
+        controller.canMoveInUpNext(trackID, move)
+    }
+
+    @discardableResult
+    public func moveInUpNext(trackID: UUID, _ move: UpNextMove) -> Bool {
+        guard controller.canMoveInUpNext(trackID, move) else { return false }
+        let before = controller.queueArrangement()
+        guard controller.moveInUpNext(trackID, move) else { return false }
+        upNextOrderBeforeLastMove = before
+        upNextOrderAfterLastMove = controller.queueArrangement()
+        touch()
+        return true
+    }
+
+    public var canUndoUpNextMove: Bool {
+        guard let before = upNextOrderBeforeLastMove, let after = upNextOrderAfterLastMove else { return false }
+        return controller.queueArrangement() == after && before != after
+    }
+
+    @discardableResult
+    public func undoUpNextMove() -> Bool {
+        guard canUndoUpNextMove, let before = upNextOrderBeforeLastMove else { return false }
+        let restored = controller.restoreQueueArrangement(before)
+        upNextOrderBeforeLastMove = nil
+        upNextOrderAfterLastMove = nil
+        touch()
+        return restored
+    }
+}
