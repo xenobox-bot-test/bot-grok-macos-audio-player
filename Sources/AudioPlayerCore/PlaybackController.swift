@@ -14,6 +14,9 @@ public final class PlaybackController {
     public private(set) var volume = PlaybackVolume.default
     public private(set) var isMuted = false
     public var wrapsAtBoundaries = false
+    public private(set) var repeatMode: RepeatMode = .off
+    public private(set) var isShuffleEnabled = false
+    public private(set) var shuffleOrder = ShuffleOrder()
 
     private let engine: any AudioEngine
     private var loadedTrackID: UUID?
@@ -303,6 +306,37 @@ public final class PlaybackController {
         engine.volume = effectiveVolume
     }
 
+    public func setRepeatMode(_ mode: RepeatMode) {
+        repeatMode = mode
+    }
+
+    public func cycleRepeatMode() {
+        repeatMode = repeatMode.next
+    }
+
+    public func setShuffleEnabled(_ enabled: Bool) {
+        guard enabled != isShuffleEnabled else { return }
+        isShuffleEnabled = enabled
+        if enabled {
+            shuffleOrder.rebuild(trackIDs: playlist.tracks.map(\.id), startingAt: playlist.currentTrackID)
+        } else {
+            shuffleOrder.clear()
+        }
+    }
+
+    public func toggleShuffle() {
+        setShuffleEnabled(!isShuffleEnabled)
+    }
+
+    private var wrapsNavigation: Bool {
+        wrapsAtBoundaries || repeatMode.wrapsQueue
+    }
+
+    private func syncShuffleOrder() {
+        guard isShuffleEnabled else { return }
+        shuffleOrder.synchronize(trackIDs: playlist.tracks.map(\.id), currentID: playlist.currentTrackID)
+    }
+
     public func trackDidFinish() {
         guard stateMachine.canHandle(.finished) else { return }
         if let track = stateMachine.currentTrackID {
@@ -311,19 +345,56 @@ public final class PlaybackController {
         _ = try? stateMachine.handle(.finished)
         playbackStopCount += 1
         engine.stop()
-        if sleepTimer.trackDidFinish() {
+        let sleepTimerStoppedPlayback = sleepTimer.trackDidFinish()
+        if sleepTimerStoppedPlayback {
             sleepTimer.acknowledgeExpiration()
+            return
+        }
+        continueAfterFinish()
+    }
+
+    private func continueAfterFinish() {
+        if repeatMode == .one {
+            guard loadCurrentTrack() else { return }
+            play()
+            return
+        }
+        guard repeatMode == .all || isShuffleEnabled else { return }
+        let result = next()
+        if case .moved = result {
+            play()
         }
     }
 
     @discardableResult
     public func next() -> TrackNavigationResult {
-        advance { $0.selectNext(wraps: self.wrapsAtBoundaries) }
+        if isShuffleEnabled, playlist.count > 1 {
+            return advanceShuffled(forward: true)
+        }
+        return advance { $0.selectNext(wraps: self.wrapsNavigation) }
     }
 
     @discardableResult
     public func previous() -> TrackNavigationResult {
-        advance { $0.selectPrevious(wraps: self.wrapsAtBoundaries) }
+        if isShuffleEnabled, playlist.count > 1 {
+            return advanceShuffled(forward: false)
+        }
+        return advance { $0.selectPrevious(wraps: self.wrapsNavigation) }
+    }
+
+    private func advanceShuffled(forward: Bool) -> TrackNavigationResult {
+        syncShuffleOrder()
+        let wraps = wrapsNavigation
+        var order = shuffleOrder
+        let targetID = forward ? order.advance(wraps: wraps) : order.rewind(wraps: wraps)
+        guard let targetID, playlist.contains(targetID) else { return .reachedBoundary }
+        let result = advance { playlist in
+            playlist.select(id: targetID) ? playlist.currentTrack : nil
+        }
+        if case .moved = result {
+            shuffleOrder = order
+        }
+        return result
     }
 
     private func advance(_ move: (inout Playlist) -> AudioTrack?) -> TrackNavigationResult {
@@ -359,6 +430,9 @@ public final class PlaybackController {
             return false
         }
         loadedTrackID = track.id
+        if isShuffleEnabled {
+            shuffleOrder.synchronize(trackIDs: playlist.tracks.map(\.id), currentID: track.id)
+        }
         engine.rate = rate.value
         applyVolume()
         _ = try? stateMachine.handle(.loaded)
