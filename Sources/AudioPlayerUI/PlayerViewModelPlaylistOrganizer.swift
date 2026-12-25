@@ -31,6 +31,7 @@ extension PlayerViewModel {
         isAudioClipLibrarySelected = false
         isHiddenTracksSelected = false
         isListenLaterSelected = false
+        isRenamedTracksSelected = false
         playlistTransferStatusText = UserPlaylistOrganizer.duplicateStatusText(
             sourceName: playlist.name,
             copyName: copy.name,
@@ -83,6 +84,7 @@ extension PlayerViewModel {
             isAudioClipLibrarySelected = false
             isHiddenTracksSelected = false
             isListenLaterSelected = false
+            isRenamedTracksSelected = false
         }
         playlistTransferStatusText = UserPlaylistOrganizer.mergeStatusText(
             sourceName: source.name,

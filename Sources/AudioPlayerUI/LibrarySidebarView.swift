@@ -16,6 +16,7 @@ public struct LibrarySidebarView: View {
     @State private var savedSearchPendingDeletion: UUID?
     @State private var unhideAllPending = false
     @State private var listenLaterClearPending = false
+    @State private var resetAllCustomNamesPending = false
 
     public init(model: PlayerViewModel, onRequestAddFolder: (() -> Void)? = nil) {
         self.model = model
@@ -38,6 +39,7 @@ public struct LibrarySidebarView: View {
             AudioClipsSidebarSection(model: model)
             HiddenTracksSidebarSection(model: model, unhideAllPending: $unhideAllPending)
             ListenLaterSidebarSection(model: model, clearPending: $listenLaterClearPending)
+            RenamedTracksSidebarSection(model: model, resetAllPending: $resetAllCustomNamesPending)
             SourceFoldersSidebarSection(model: model, onRequestAddFolder: onRequestAddFolder)
         }
         .listStyle(.sidebar)
@@ -72,6 +74,17 @@ public struct LibrarySidebarView: View {
                 savedSearchPendingDeletion = nil
             }
             Button("Cancel", role: .cancel) { savedSearchPendingDeletion = nil }
+        }
+        .confirmationDialog(
+            "Restore all original names?",
+            isPresented: $resetAllCustomNamesPending,
+            titleVisibility: .visible
+        ) {
+            Button("Restore All Original Names", role: .destructive) {
+                model.resetAllCustomTrackNames()
+                resetAllCustomNamesPending = false
+            }
+            Button("Cancel", role: .cancel) { resetAllCustomNamesPending = false }
         }
         .confirmationDialog(
             "Clear Listen Later?",
@@ -175,6 +188,9 @@ public struct LibrarySidebarView: View {
     private var sectionSelection: Binding<LibrarySidebarSelection?> {
         Binding(
             get: {
+                if model.isRenamedTracksSelected {
+                    return .renamedTracks
+                }
                 if model.isListenLaterSelected {
                     return .listenLater
                 }
@@ -228,6 +244,8 @@ public struct LibrarySidebarView: View {
                     model.selectHiddenTracks()
                 case .listenLater:
                     model.selectListenLater()
+                case .renamedTracks:
+                    model.selectRenamedTracks()
                 case nil:
                     break
                 }
@@ -247,6 +265,7 @@ public struct LibraryTrackListView: View {
     @State private var savedSearchPendingDeletion: UUID?
     @State private var unhideAllPending = false
     @State private var listenLaterClearPending = false
+    @State private var resetAllCustomNamesPending = false
 
     public init(model: PlayerViewModel) {
         self.model = model
@@ -418,6 +437,9 @@ public struct LibraryTrackListView: View {
             if model.isListenLaterSelected {
                 ListenLaterActionBar(model: model, clearPending: $listenLaterClearPending)
             }
+            if model.isRenamedTracksSelected {
+                RenamedTracksActionBar(model: model, resetAllPending: $resetAllCustomNamesPending)
+            }
             if let savedSearch = model.selectedSavedLibrarySearch {
                 SavedLibrarySearchActionBar(model: model, search: savedSearch, nameEditor: $savedSearchNameEditor, savedSearchPendingDeletion: $savedSearchPendingDeletion)
             }
@@ -514,6 +536,17 @@ public struct LibraryTrackListView: View {
             Button("Cancel", role: .cancel) { savedSearchPendingDeletion = nil }
         }
         .confirmationDialog(
+            "Restore all original names?",
+            isPresented: $resetAllCustomNamesPending,
+            titleVisibility: .visible
+        ) {
+            Button("Restore All Original Names", role: .destructive) {
+                model.resetAllCustomTrackNames()
+                resetAllCustomNamesPending = false
+            }
+            Button("Cancel", role: .cancel) { resetAllCustomNamesPending = false }
+        }
+        .confirmationDialog(
             "Clear Listen Later?",
             isPresented: $listenLaterClearPending,
             titleVisibility: .visible
@@ -590,6 +623,12 @@ public struct LibraryTrackListView: View {
             EpisodeNoteEditorView(model: model)
         }
         .sheet(isPresented: Binding(
+            get: { model.customTrackNameEditorTrackID != nil },
+            set: { if !$0 { model.dismissCustomTrackNameEditor() } }
+        )) {
+            CustomTrackNameEditorView(model: model)
+        }
+        .sheet(isPresented: Binding(
             get: { model.trackTagEditorTrackID != nil },
             set: { if !$0 { model.dismissTrackTagEditor() } }
         )) {
@@ -599,7 +638,7 @@ public struct LibraryTrackListView: View {
 
     @ViewBuilder
     private func libraryTrackRow(_ track: AudioTrack) -> some View {
-        TrackRowView(track: track, isCurrent: track.id == model.currentTrack?.id, isFailed: model.isFailedTrack(track.id), failureReason: model.failedTrackReason(for: track.id), isFavorite: model.isFavorite(track.id), isPinned: model.isPinned(track.id), upNextPositionText: model.listenLaterPositionText(for: track.id), listeningDetail: model.listeningDetailText(for: track.id), listeningStatusText: model.listeningStatusBadgeText(for: track.id), listeningStatusSystemImage: model.listeningStatusBadgeSystemImage(for: track.id), hasNote: model.hasEpisodeNote(for: track.id), noteHelp: model.episodeNoteBadgeHelp(for: track.id), ratingBadgeText: model.trackRatingBadgeText(for: track.id), ratingHelp: model.trackRatingHelp(for: track.id), tagBadgeText: model.trackTagBadgeText(for: track.id), tagHelp: model.trackTagHelp(for: track.id))
+        TrackRowView(track: track, isCurrent: track.id == model.currentTrack?.id, isFailed: model.isFailedTrack(track.id), failureReason: model.failedTrackReason(for: track.id), isFavorite: model.isFavorite(track.id), isPinned: model.isPinned(track.id), upNextPositionText: model.listenLaterPositionText(for: track.id), listeningDetail: model.listeningDetailText(for: track.id), listeningStatusText: model.listeningStatusBadgeText(for: track.id), listeningStatusSystemImage: model.listeningStatusBadgeSystemImage(for: track.id), hasNote: model.hasEpisodeNote(for: track.id), noteHelp: model.episodeNoteBadgeHelp(for: track.id), ratingBadgeText: model.trackRatingBadgeText(for: track.id), ratingHelp: model.trackRatingHelp(for: track.id), tagBadgeText: model.trackTagBadgeText(for: track.id), tagHelp: model.trackTagHelp(for: track.id), displayTitle: model.displayTitle(for: track), displayArtist: model.displayArtist(for: track), renamedBadgeText: model.customTrackNameBadgeText(for: track.id), renamedHelp: model.customTrackNameHelp(for: track.id))
             .contentShape(Rectangle())
             .onTapGesture(count: 2) {
                 model.playFromLibrary(trackID: track.id)
@@ -624,6 +663,7 @@ public struct LibraryTrackListView: View {
                 TrackTagsMenu(model: model, trackID: track.id)
                 HiddenTrackMenuButtons(model: model, trackID: track.id)
                 ListenLaterMenuButtons(model: model, trackID: track.id)
+                CustomTrackNameMenuButtons(model: model, trackID: track.id)
                 AddToUserPlaylistMenu(model: model, trackID: track.id, nameEditor: $nameEditor)
                 UserPlaylistTrackMenuButtons(model: model, trackID: track.id)
                 ListeningStatusMenuButtons(model: model, trackID: track.id)
@@ -702,6 +742,10 @@ struct TrackRowView: View {
     var tagBadgeText: String? = nil
     var tagHelp: String? = nil
     var upNextPositionText: String? = nil
+    var displayTitle: String? = nil
+    var displayArtist: String? = nil
+    var renamedBadgeText: String? = nil
+    var renamedHelp: String? = nil
 
     var body: some View {
         HStack(spacing: 8) {
@@ -709,9 +753,9 @@ struct TrackRowView: View {
                 .foregroundStyle(isCurrent ? Color.accentColor : Color.secondary)
                 .frame(width: 18)
             VStack(alignment: .leading, spacing: 2) {
-                Text(track.title)
+                Text(displayTitle ?? track.title)
                     .lineLimit(1)
-                Text(track.displayArtist)
+                Text(displayArtist ?? track.displayArtist)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -760,6 +804,15 @@ struct TrackRowView: View {
                     .help(tagHelp ?? tagBadgeText)
                     .accessibilityLabel(tagHelp ?? tagBadgeText)
                     .accessibilityIdentifier("trackTagBadge")
+            }
+            if let renamedBadgeText {
+                Text(renamedBadgeText)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .help(renamedHelp ?? renamedBadgeText)
+                    .accessibilityLabel(renamedHelp ?? renamedBadgeText)
+                    .accessibilityIdentifier("renamedTrackBadge")
             }
             if let ratingBadgeText {
                 Text(ratingBadgeText)

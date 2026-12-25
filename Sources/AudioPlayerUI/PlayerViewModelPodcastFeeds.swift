@@ -77,6 +77,7 @@ extension PlayerViewModel {
         isAudioClipLibrarySelected = false
         isHiddenTracksSelected = false
         isListenLaterSelected = false
+        isRenamedTracksSelected = false
         selectedPlaylistID = nil
         selectedTrackTagKey = nil
         selectedSmartPlaylistID = nil
@@ -92,6 +93,7 @@ extension PlayerViewModel {
         isAudioClipLibrarySelected = false
         isHiddenTracksSelected = false
         isListenLaterSelected = false
+        isRenamedTracksSelected = false
         selectedPlaylistID = nil
         selectedTrackTagKey = nil
         selectedSmartPlaylistID = nil

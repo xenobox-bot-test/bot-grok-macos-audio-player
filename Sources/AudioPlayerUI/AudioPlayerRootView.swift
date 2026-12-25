@@ -241,10 +241,10 @@ public struct PlayerControlBar: View {
             }
             HStack(spacing: 16) {
                 VStack(alignment: .leading) {
-                    Text(model.currentTrack?.title ?? "Nothing playing")
+                    Text(model.currentTrackDisplayTitle)
                         .font(.headline)
                         .lineLimit(1)
-                    Text(model.activeChapter?.title ?? model.currentTrack?.displayArtist ?? "")
+                    Text(model.currentTrackDisplayArtist)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)

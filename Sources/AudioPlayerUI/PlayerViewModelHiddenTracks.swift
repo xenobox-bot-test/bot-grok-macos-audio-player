@@ -58,6 +58,7 @@ extension PlayerViewModel {
         selectedSavedLibrarySearchID = nil
         isAudioClipLibrarySelected = false
         isListenLaterSelected = false
+        isRenamedTracksSelected = false
         touch()
         return true
     }
@@ -177,6 +178,7 @@ extension PlayerViewModel {
             .filter { track in
                 if !LibrarySection.filter([track], search: searchText).isEmpty { return true }
                 if TrackTagLog.matchesSearch(searchText, trackID: track.id, in: trackTags) { return true }
+                if CustomTrackNameLog.matchesSearch(searchText, track: track, in: customTrackNames) { return true }
                 guard let note = episodeNote(for: track.id) else { return false }
                 return note.matches(search: searchText)
             }

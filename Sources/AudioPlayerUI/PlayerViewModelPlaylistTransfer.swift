@@ -90,6 +90,7 @@ extension PlayerViewModel {
         isAudioClipLibrarySelected = false
         isHiddenTracksSelected = false
         isListenLaterSelected = false
+        isRenamedTracksSelected = false
         playlistTransferStatusText = PlaylistM3U.importStatusText(
             playlistName: playlist.name,
             addedCount: match.trackIDs.count,
