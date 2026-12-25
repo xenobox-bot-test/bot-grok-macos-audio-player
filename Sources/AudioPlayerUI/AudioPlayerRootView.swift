@@ -168,6 +168,7 @@ public struct PlayerControlBar: View {
                     }
                 }
                 .frame(width: 90)
+                VolumeControl(model: model)
                 Menu {
                     SkipIntervalMenuContent(model: model, direction: .backward)
                     Divider()
@@ -310,6 +311,46 @@ public struct PlayerControlBar: View {
     }
 
     static let rateOptions: [Float] = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0]
+}
+
+public struct VolumeControl: View {
+    @ObservedObject private var model: PlayerViewModel
+
+    public init(model: PlayerViewModel) {
+        self.model = model
+    }
+
+    public var body: some View {
+        HStack(spacing: 4) {
+            Button { model.toggleMute() } label: {
+                Image(systemName: model.volumeSymbolName)
+            }
+            .help(model.muteButtonHelp)
+            .accessibilityIdentifier("muteButton")
+            .contextMenu {
+                Button("Volume Up") { model.increaseVolume() }
+                    .disabled(model.volume >= 1 && !model.isMuted)
+                Button("Volume Down") { model.decreaseVolume() }
+                    .disabled(model.volume <= 0 && !model.isMuted)
+                Divider()
+                Button(model.muteButtonHelp) { model.toggleMute() }
+            }
+            Slider(
+                value: Binding(
+                    get: { Double(model.displayedVolume) },
+                    set: { model.setVolumeFromSlider(Float($0)) }
+                ),
+                in: 0...1
+            )
+            .frame(width: 80)
+            .help("Volume")
+            .accessibilityIdentifier("volumeSlider")
+            Text(model.volumePercentLabel)
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.secondary)
+                .frame(width: 36, alignment: .trailing)
+        }
+    }
 }
 
 public struct CustomSleepTimerForm: View {

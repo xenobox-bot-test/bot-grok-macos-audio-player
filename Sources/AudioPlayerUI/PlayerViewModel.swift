@@ -67,6 +67,8 @@ public final class PlayerViewModel: ObservableObject {
             )
             backwardSkipSeconds = storedPreferences.backwardSkipSeconds
             forwardSkipSeconds = storedPreferences.forwardSkipSeconds
+            controller.setVolume(storedPreferences.volume)
+            controller.setMuted(storedPreferences.isMuted)
         }
     }
 
@@ -439,6 +441,65 @@ public final class PlayerViewModel: ObservableObject {
         touch()
     }
 
+    public var volume: Float { controller.volume }
+
+    public var isMuted: Bool { controller.isMuted }
+
+    public var displayedVolume: Float { controller.effectiveVolume }
+
+    public var volumePercentLabel: String {
+        PlaybackVolume.percentLabel(controller.effectiveVolume)
+    }
+
+    public var volumeSymbolName: String {
+        PlaybackVolume.symbolName(volume: controller.volume, isMuted: controller.isMuted)
+    }
+
+    public var muteButtonHelp: String {
+        controller.isMuted ? "Unmute" : "Mute"
+    }
+
+    public func setVolume(_ value: Float) {
+        controller.setVolume(value)
+        persistPlaybackPreferences()
+        touch()
+    }
+
+    public func setVolumeFromSlider(_ value: Float) {
+        let clamped = PlaybackVolume.clamped(value)
+        if controller.isMuted {
+            guard clamped > 0 else { return }
+            controller.setMuted(false)
+        }
+        controller.setVolume(clamped)
+        persistPlaybackPreferences()
+        touch()
+    }
+
+    @discardableResult
+    public func increaseVolume() -> Bool {
+        adjustVolume(by: PlaybackVolume.step)
+    }
+
+    @discardableResult
+    public func decreaseVolume() -> Bool {
+        adjustVolume(by: -PlaybackVolume.step)
+    }
+
+    @discardableResult
+    private func adjustVolume(by delta: Float) -> Bool {
+        guard controller.adjustVolume(by: delta) else { return false }
+        persistPlaybackPreferences()
+        touch()
+        return true
+    }
+
+    public func toggleMute() {
+        controller.toggleMute()
+        persistPlaybackPreferences()
+        touch()
+    }
+
     @discardableResult
     public func next() -> TrackNavigationResult {
         let result = controller.next()
@@ -670,7 +731,9 @@ public final class PlayerViewModel: ObservableObject {
             automaticallySkipsFailedTracks: controller.errorRecoveryPolicy.automaticallySkipsToNextPlayableTrack,
             consecutiveFailureLimit: controller.errorRecoveryPolicy.consecutiveFailureLimit,
             backwardSkipSeconds: backwardSkipSeconds,
-            forwardSkipSeconds: forwardSkipSeconds
+            forwardSkipSeconds: forwardSkipSeconds,
+            volume: controller.volume,
+            isMuted: controller.isMuted
         )
     }
 
