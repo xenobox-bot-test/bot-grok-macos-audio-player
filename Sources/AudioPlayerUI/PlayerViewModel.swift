@@ -130,6 +130,7 @@ public final class PlayerViewModel: ObservableObject {
             controller.setRepeatMode(storedPreferences.repeatMode)
             controller.setShuffleEnabled(storedPreferences.shuffleEnabled)
             controller.setResumeRewind(seconds: storedPreferences.resumeRewindSeconds)
+            controller.setSleepFadeOut(enabled: storedPreferences.sleepFadeOutEnabled)
             shortcutAssignments = PlaybackShortcutMap.normalized(storedPreferences.shortcutAssignments)
             librarySortOrder = LibrarySortOrder.stored(storedPreferences.librarySortOrder)
             groupsLibraryByShow = storedPreferences.groupsLibraryByShow
@@ -1253,7 +1254,8 @@ public final class PlayerViewModel: ObservableObject {
             shortcutAssignments: PlaybackShortcutMap.storage(shortcutAssignments),
             librarySortOrder: librarySortOrder.rawValue,
             groupsLibraryByShow: groupsLibraryByShow,
-            libraryDurationFilter: libraryDurationFilter.rawValue
+            libraryDurationFilter: libraryDurationFilter.rawValue,
+            sleepFadeOutEnabled: controller.isSleepFadeOutEnabled
         )
     }
 
@@ -1341,6 +1343,25 @@ public final class PlayerViewModel: ObservableObject {
     public func cancelSleepTimer() {
         controller.cancelSleepTimer()
         touch()
+    }
+
+    public var isSleepFadeOutEnabled: Bool { controller.isSleepFadeOutEnabled }
+
+    public var isSleepFadingOut: Bool { controller.isSleepFadingOut }
+
+    public var sleepFadeOutPercentText: String {
+        "\(Int((controller.sleepFadeGain * 100).rounded()))%"
+    }
+
+    public func setSleepFadeOut(enabled: Bool) {
+        guard enabled != controller.isSleepFadeOutEnabled else { return }
+        controller.setSleepFadeOut(enabled: enabled)
+        persistPlaybackPreferences()
+        touch()
+    }
+
+    public func toggleSleepFadeOut() {
+        setSleepFadeOut(enabled: !controller.isSleepFadeOutEnabled)
     }
 
     @discardableResult
