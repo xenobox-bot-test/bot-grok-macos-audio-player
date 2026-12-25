@@ -144,6 +144,13 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var showPriorities = ShowPrioritySettings.empty
     @Published public internal(set) var showPriorityErrorText: String?
     @Published public internal(set) var showPriorityStatusText: String?
+    @Published public var isLibraryFileHealthPresented = false
+    @Published public var libraryFileHealthFilter: LibraryFileHealthFilter = .allIssues
+    @Published public var libraryFileHealthSearchText = ""
+    @Published public internal(set) var libraryFileHealthReport = LibraryFileHealthReport.empty
+    @Published public internal(set) var libraryFileHealthSettings = LibraryFileHealthSettings.empty
+    @Published public internal(set) var libraryFileHealthErrorText: String?
+    @Published public internal(set) var libraryFileHealthStatusText: String?
     var showAutoplayLastEventText: String?
     var showAutoplayLastStartedTrackID: UUID?
     var observedShowAutoplayFinishedCount = 0
@@ -335,6 +342,7 @@ public final class PlayerViewModel: ObservableObject {
             self.followedShowInbox = libraryStore.loadFollowedShowInbox()
             self.showAutoplay = libraryStore.loadShowAutoplay()
             self.showPriorities = libraryStore.loadShowPriorities()
+            self.libraryFileHealthSettings = libraryStore.loadFileHealthSettings()
         }
         if let storedPins = libraryStore?.loadPinnedTrackIDs() {
             self.pinnedTrackIDs = PinnedTrackIDs.deduplicated(storedPins)
@@ -749,6 +757,7 @@ public final class PlayerViewModel: ObservableObject {
         dropListeningJournalTracksNoLongerPresent()
         dropEpisodeLinksForTracksNoLongerPresent()
         dropEpisodeSpeedOverridesForTracksNoLongerPresent()
+        dropFileHealthIgnoredTracksNoLongerPresent()
         touch()
         return true
     }
@@ -812,6 +821,7 @@ public final class PlayerViewModel: ObservableObject {
         dropListeningJournalTracksNoLongerPresent()
         dropEpisodeLinksForTracksNoLongerPresent()
         dropEpisodeSpeedOverridesForTracksNoLongerPresent()
+        dropFileHealthIgnoredTracksNoLongerPresent()
         hasAppliedSpeedForCurrentTrack = false
         hasAppliedSilenceForCurrentTrack = false
         hasAppliedSkipIntervalsForCurrentTrack = false
@@ -883,6 +893,7 @@ public final class PlayerViewModel: ObservableObject {
         dropListeningJournalTracksNoLongerPresent()
         dropEpisodeLinksForTracksNoLongerPresent()
         dropEpisodeSpeedOverridesForTracksNoLongerPresent()
+        dropFileHealthIgnoredTracksNoLongerPresent()
         }
         touch()
         return removed
@@ -2810,6 +2821,7 @@ public final class PlayerViewModel: ObservableObject {
         dropListeningJournalTracksNoLongerPresent()
         dropEpisodeLinksForTracksNoLongerPresent()
         dropEpisodeSpeedOverridesForTracksNoLongerPresent()
+        dropFileHealthIgnoredTracksNoLongerPresent()
         touch()
         return removed
     }
@@ -2845,6 +2857,7 @@ public final class PlayerViewModel: ObservableObject {
         dropListeningJournalTracksNoLongerPresent()
         dropEpisodeLinksForTracksNoLongerPresent()
         dropEpisodeSpeedOverridesForTracksNoLongerPresent()
+        dropFileHealthIgnoredTracksNoLongerPresent()
         touch()
         return result
     }
