@@ -66,6 +66,27 @@ public final class PlayerViewModel: ObservableObject {
     private var observedFinishedPlaybackCount = 0
     private var trackIDsWithDiscardedResumePosition: Set<UUID> = []
     @Published public private(set) var showPlaybackSpeeds: [ShowPlaybackSpeed] = []
+    @Published public internal(set) var showPlaybackVolumes: [ShowPlaybackVolume] = []
+    @Published public internal(set) var defaultPlaybackVolume = PlaybackVolume.default
+    @Published public internal(set) var showVolumeErrorText: String?
+    @Published public var showVolumeSearchText = ""
+    @Published public var isShowVolumeListPresented = false
+    @Published public internal(set) var ignoredDuplicateGroupIDs: [String] = []
+    @Published public var isDuplicateTracksPresented = false
+    @Published public var duplicateTrackSearchText = ""
+    @Published public var showsIgnoredDuplicateGroups = false
+    @Published public internal(set) var duplicateTrackErrorText: String?
+    @Published public internal(set) var duplicateTrackStatusText: String?
+    @Published public internal(set) var listeningJournal: [ListeningJournalEntry] = []
+    @Published public var isListeningJournalPresented = false
+    @Published public var listeningJournalSearchText = ""
+    @Published public var listeningJournalShowsTodayOnly = false
+    @Published public internal(set) var listeningJournalErrorText: String?
+    @Published public internal(set) var listeningJournalStatusText: String?
+    var volumeAppliedForTrackID: UUID?
+    var hasAppliedVolumeForCurrentTrack = false
+    var defaultPlaybackVolumeBeforeLastManualChange = PlaybackVolume.default
+    var currentTrackHasManualVolumeChange = false
     @Published public private(set) var defaultPlaybackRate = PlaybackRate.normal
     private var speedAppliedForTrackID: UUID?
     private var hasAppliedSpeedForCurrentTrack = false
@@ -235,6 +256,9 @@ public final class PlayerViewModel: ObservableObject {
             self.episodeLinks = EpisodeLinkLog.normalized(libraryStore.loadEpisodeLinks())
             self.listeningProfiles = ListeningProfileLog.normalized(libraryStore.loadListeningProfiles())
             self.timeBudgetPresets = TimeBudgetPresetLog.normalized(libraryStore.loadTimeBudgetPresets())
+            self.showPlaybackVolumes = ShowPlaybackVolumeLog.normalized(libraryStore.loadShowPlaybackVolumes())
+            self.ignoredDuplicateGroupIDs = DuplicateTrackLog.normalizedIgnored(libraryStore.loadIgnoredDuplicateGroupIDs())
+            self.listeningJournal = ListeningJournalLog.normalized(libraryStore.loadListeningJournal())
         }
         if let storedPins = libraryStore?.loadPinnedTrackIDs() {
             self.pinnedTrackIDs = PinnedTrackIDs.deduplicated(storedPins)
@@ -289,6 +313,7 @@ public final class PlayerViewModel: ObservableObject {
             defaultBackwardSkipSeconds = storedPreferences.backwardSkipSeconds
             defaultForwardSkipSeconds = storedPreferences.forwardSkipSeconds
             controller.setVolume(storedPreferences.volume)
+            defaultPlaybackVolume = controller.volume
             controller.setMuted(storedPreferences.isMuted)
             controller.setRepeatMode(storedPreferences.repeatMode)
             controller.setShuffleEnabled(storedPreferences.shuffleEnabled)
@@ -314,6 +339,7 @@ public final class PlayerViewModel: ObservableObject {
         defaultBackwardSkipSeconds = backwardSkipSeconds
         defaultForwardSkipSeconds = forwardSkipSeconds
         applyRememberedShowSkipIntervalsIfTrackChanged()
+        applyRememberedShowVolumeIfTrackChanged()
         controller.showTrimProvider = { [weak self] track in
             guard let self, let key = ShowIdentity.key(for: track) else { return nil }
             return ShowTrimLog.entry(forShowKey: key, in: self.showTrims)
@@ -643,6 +669,7 @@ public final class PlayerViewModel: ObservableObject {
         dropListenLaterTracksNoLongerPresent()
         dropCustomTrackNamesNoLongerPresent()
         dropListeningRemindersForTracksNoLongerPresent()
+        dropListeningJournalTracksNoLongerPresent()
         dropEpisodeLinksForTracksNoLongerPresent()
         touch()
         return true
@@ -665,6 +692,10 @@ public final class PlayerViewModel: ObservableObject {
         showTrims = ShowTrimLog.normalized(libraryStore.loadShowTrims())
         showSilenceSettings = ShowSilenceSkippingLog.normalized(libraryStore.loadShowSilenceSettings())
         showSkipIntervals = ShowSkipIntervalLog.normalized(libraryStore.loadShowSkipIntervals())
+        showPlaybackVolumes = ShowPlaybackVolumeLog.normalized(libraryStore.loadShowPlaybackVolumes())
+        ignoredDuplicateGroupIDs = DuplicateTrackLog.normalizedIgnored(libraryStore.loadIgnoredDuplicateGroupIDs())
+        listeningJournal = ListeningJournalLog.normalized(libraryStore.loadListeningJournal())
+        dropListeningJournalTracksNoLongerPresent()
         userPlaylists = UserPlaylistCollection.normalized(libraryStore.loadUserPlaylists())
         episodeNotes = EpisodeNoteLog.normalized(libraryStore.loadEpisodeNotes())
         userChapters = UserChapterLog.normalized(libraryStore.loadUserChapters())
@@ -694,6 +725,7 @@ public final class PlayerViewModel: ObservableObject {
         dropListenLaterTracksNoLongerPresent()
         dropCustomTrackNamesNoLongerPresent()
         dropListeningRemindersForTracksNoLongerPresent()
+        dropListeningJournalTracksNoLongerPresent()
         dropEpisodeLinksForTracksNoLongerPresent()
         hasAppliedSpeedForCurrentTrack = false
         hasAppliedSilenceForCurrentTrack = false
@@ -763,6 +795,7 @@ public final class PlayerViewModel: ObservableObject {
         dropListenLaterTracksNoLongerPresent()
         dropCustomTrackNamesNoLongerPresent()
         dropListeningRemindersForTracksNoLongerPresent()
+        dropListeningJournalTracksNoLongerPresent()
         dropEpisodeLinksForTracksNoLongerPresent()
         }
         touch()
@@ -1235,7 +1268,9 @@ public final class PlayerViewModel: ObservableObject {
 
     public func setVolume(_ value: Float) {
         controller.setVolume(value)
-        persistPlaybackPreferences()
+        if !noteManualVolumeChange() {
+            persistPlaybackPreferences()
+        }
         touch()
     }
 
@@ -1246,7 +1281,9 @@ public final class PlayerViewModel: ObservableObject {
             controller.setMuted(false)
         }
         controller.setVolume(clamped)
-        persistPlaybackPreferences()
+        if !noteManualVolumeChange() {
+            persistPlaybackPreferences()
+        }
         touch()
     }
 
@@ -1263,7 +1300,9 @@ public final class PlayerViewModel: ObservableObject {
     @discardableResult
     private func adjustVolume(by delta: Float) -> Bool {
         guard controller.adjustVolume(by: delta) else { return false }
-        persistPlaybackPreferences()
+        if !noteManualVolumeChange() {
+            persistPlaybackPreferences()
+        }
         touch()
         return true
     }
@@ -1547,7 +1586,7 @@ public final class PlayerViewModel: ObservableObject {
             consecutiveFailureLimit: controller.errorRecoveryPolicy.consecutiveFailureLimit,
             backwardSkipSeconds: defaultBackwardSkipSeconds,
             forwardSkipSeconds: defaultForwardSkipSeconds,
-            volume: controller.volume,
+            volume: defaultPlaybackVolume,
             isMuted: controller.isMuted,
             repeatMode: controller.repeatMode,
             shuffleEnabled: controller.isShuffleEnabled,
@@ -2671,6 +2710,7 @@ public final class PlayerViewModel: ObservableObject {
         dropListenLaterTracksNoLongerPresent()
         dropCustomTrackNamesNoLongerPresent()
         dropListeningRemindersForTracksNoLongerPresent()
+        dropListeningJournalTracksNoLongerPresent()
         dropEpisodeLinksForTracksNoLongerPresent()
         touch()
         return removed
@@ -2704,6 +2744,7 @@ public final class PlayerViewModel: ObservableObject {
         dropListenLaterTracksNoLongerPresent()
         dropCustomTrackNamesNoLongerPresent()
         dropListeningRemindersForTracksNoLongerPresent()
+        dropListeningJournalTracksNoLongerPresent()
         dropEpisodeLinksForTracksNoLongerPresent()
         touch()
         return result
@@ -3661,6 +3702,7 @@ public final class PlayerViewModel: ObservableObject {
         applyRememberedShowSpeedIfTrackChanged()
         applyRememberedShowSilenceIfTrackChanged()
         applyRememberedShowSkipIntervalsIfTrackChanged()
+        applyRememberedShowVolumeIfTrackChanged()
         applyShowTrimForCurrentTrack()
         recordListeningStartIfNeeded()
         recordFinishedTracksIfNeeded()

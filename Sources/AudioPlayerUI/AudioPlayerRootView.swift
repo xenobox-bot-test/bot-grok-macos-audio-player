@@ -59,6 +59,15 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isShortcutListPresented) {
             KeyboardShortcutListView(model: model) { model.isShortcutListPresented = false }
         }
+        .sheet(isPresented: $model.isShowVolumeListPresented) {
+            ShowVolumesView(model: model) { model.isShowVolumeListPresented = false }
+        }
+        .sheet(isPresented: $model.isDuplicateTracksPresented) {
+            DuplicateTracksView(model: model) { model.isDuplicateTracksPresented = false }
+        }
+        .sheet(isPresented: $model.isListeningJournalPresented) {
+            ListeningJournalView(model: model) { model.isListeningJournalPresented = false }
+        }
         .toolbar {
             ToolbarItemGroup {
                 Button { onRequestImportFolder?() } label: { Label("Import Folder", systemImage: "folder.badge.plus") }
@@ -71,6 +80,12 @@ public struct AudioPlayerRootView: View {
                     Task { await model.refreshLibrary() }
                 } label: { Label("Refresh Library", systemImage: "arrow.clockwise") }
                 Button { isShowingListeningStatistics = true } label: { Label("Statistics", systemImage: "chart.bar.xaxis") }
+                Button { model.isDuplicateTracksPresented = true } label: { Label(model.duplicateTracksButtonTitle, systemImage: "doc.on.doc") }
+                    .help("Find duplicate tracks")
+                    .accessibilityIdentifier("duplicateTracksButton")
+                Button { model.isListeningJournalPresented = true } label: { Label(model.listeningJournalButtonTitle, systemImage: "book") }
+                    .help("Listening Journal")
+                    .accessibilityIdentifier("listeningJournalButton")
                 Button { model.presentEpisodeNoteEditorForCurrentTrack() } label: { Label("Note", systemImage: "note.text") }
                     .disabled(!model.canOpenEpisodeNoteForCurrentTrack)
                     .help("Episode Note")
@@ -750,6 +765,7 @@ public struct VolumeControl: View {
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
                 .frame(width: 36, alignment: .trailing)
+            ShowVolumeMenu(model: model)
         }
     }
 }
