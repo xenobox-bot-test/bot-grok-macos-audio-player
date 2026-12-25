@@ -132,6 +132,16 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var followedShowInbox = FollowedShowInboxState.empty
     @Published public internal(set) var followedShowInboxErrorText: String?
     @Published public internal(set) var followedShowInboxStatusText: String?
+    @Published public var isShowAutoplayPresented = false
+    @Published public var showAutoplaySearchText = ""
+    @Published public internal(set) var showAutoplay = ShowAutoplaySettings.empty
+    @Published public internal(set) var showAutoplayErrorText: String?
+    @Published public internal(set) var showAutoplayStatusText: String?
+    @Published public internal(set) var showAutoplayStartedCount = 0
+    var showAutoplayLastEventText: String?
+    var showAutoplayLastStartedTrackID: UUID?
+    var observedShowAutoplayFinishedCount = 0
+    var observedShowAutoplaySleepStopCount = 0
     var volumeAppliedForTrackID: UUID?
     var hasAppliedVolumeForCurrentTrack = false
     var defaultPlaybackVolumeBeforeLastManualChange = PlaybackVolume.default
@@ -317,6 +327,7 @@ public final class PlayerViewModel: ObservableObject {
             self.followedShows = FollowedShowLog.normalized(libraryStore.loadFollowedShows())
             self.followedShowsPreferences = libraryStore.loadFollowedShowsPreferences()
             self.followedShowInbox = libraryStore.loadFollowedShowInbox()
+            self.showAutoplay = libraryStore.loadShowAutoplay()
         }
         if let storedPins = libraryStore?.loadPinnedTrackIDs() {
             self.pinnedTrackIDs = PinnedTrackIDs.deduplicated(storedPins)
@@ -1831,6 +1842,7 @@ public final class PlayerViewModel: ObservableObject {
             touch()
         } else {
             recordFinishedTracksIfNeeded()
+            continueShowAutoplayIfNeeded()
             recordStatisticsCompletionsIfNeeded()
             if unsavedListeningSeconds > 0 {
                 persistListeningStatistics()
@@ -3787,6 +3799,7 @@ public final class PlayerViewModel: ObservableObject {
         applyShowTrimForCurrentTrack()
         recordListeningStartIfNeeded()
         recordFinishedTracksIfNeeded()
+        continueShowAutoplayIfNeeded()
         recordStatisticsCompletionsIfNeeded()
         if !controller.isPlaying, unsavedListeningSeconds > 0 {
             persistListeningStatistics()
