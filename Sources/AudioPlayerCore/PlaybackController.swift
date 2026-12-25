@@ -547,7 +547,13 @@ public final class PlaybackController {
         syncShuffleOrder()
         let wraps = wrapsNavigation
         var order = shuffleOrder
-        let targetID = forward ? order.advance(wraps: wraps) : order.rewind(wraps: wraps)
+        let targetID: UUID?
+        if forward, playlist.currentTrackID == nil, let firstID = order.order.first {
+            order.moveTo(firstID)
+            targetID = firstID
+        } else {
+            targetID = forward ? order.advance(wraps: wraps) : order.rewind(wraps: wraps)
+        }
         guard let targetID, playlist.contains(targetID) else { return .reachedBoundary }
         let result = advance { playlist in
             playlist.select(id: targetID) ? playlist.currentTrack : nil

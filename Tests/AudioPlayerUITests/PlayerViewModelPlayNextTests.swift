@@ -126,3 +126,25 @@ final class PlayerViewModelPlayNextTests: XCTestCase {
         XCTAssertEqual(model.currentTrack?.id, target.id)
     }
 }
+
+@MainActor
+final class PlayerViewModelPlayNextBeforePlaybackStartsTests: XCTestCase {
+    private func makeModel(tracks: [AudioTrack]) -> PlayerViewModel {
+        let controller = PlaybackController(playlist: Playlist(tracks: tracks), engine: PlayNextStubEngine())
+        return PlayerViewModel(library: tracks, controller: controller)
+    }
+
+    func testPlayNextWhileShuffledBeforePlaybackStartsPlaysChosenTrackOnNext() {
+        let tracks = ["a", "b", "c", "d"].map { AudioTrack(url: URL(fileURLWithPath: "/lib/($0).m4a"), title: $0.uppercased(), album: "Daily Tech", duration: 600, kind: .podcast) }
+        for _ in 0..<20 {
+            let model = makeModel(tracks: tracks)
+            XCTAssertNil(model.currentTrack)
+            model.toggleShuffle()
+            let target = tracks.first { model.canPlayNext(trackID: $0.id) }!
+            XCTAssertTrue(model.playNextFromLibrary(trackID: target.id))
+            XCTAssertEqual(model.playNextMenuTitle(for: target.id), "Plays Next")
+            model.next()
+            XCTAssertEqual(model.currentTrack?.id, target.id)
+        }
+    }
+}
