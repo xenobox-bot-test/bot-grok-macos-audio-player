@@ -76,6 +76,7 @@ final class PlayerViewModelHiddenTrackTests: XCTestCase {
         XCTAssertFalse(model.unhideTrack(episodeTwo.id))
         XCTAssertEqual(model.hiddenTrackCount, 0)
         XCTAssertEqual(model.emptyTrackListText, "No hidden tracks. Use Hide Track in a track menu to keep a track out of the library lists")
+        model.searchText = ""
         model.select(section: .allTracks)
         XCTAssertEqual(model.visibleTracks.count, 3)
     }

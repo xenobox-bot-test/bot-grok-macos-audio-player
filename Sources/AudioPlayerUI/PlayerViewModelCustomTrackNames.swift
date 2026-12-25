@@ -91,6 +91,8 @@ extension PlayerViewModel {
 
     public func dismissCustomTrackNameEditor() {
         customTrackNameEditorTrackID = nil
+        customTrackNameTitleDraft = ""
+        customTrackNameArtistDraft = ""
         customTrackNameErrorText = nil
         touch()
     }

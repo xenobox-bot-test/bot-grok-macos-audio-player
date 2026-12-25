@@ -257,8 +257,10 @@ extension PlayerViewModel {
             return false
         }
         podcastSubscriptions.removeAll { $0.id == id }
-        if podcastFeedSelection == .subscription(id) {
-            podcastFeedSelection = podcastSubscriptions.isEmpty ? nil : .inbox
+        if podcastSubscriptions.isEmpty {
+            podcastFeedSelection = nil
+        } else if podcastFeedSelection == .subscription(id) {
+            podcastFeedSelection = .inbox
         }
         persistPodcastSubscriptions()
         podcastFeedErrorText = nil
