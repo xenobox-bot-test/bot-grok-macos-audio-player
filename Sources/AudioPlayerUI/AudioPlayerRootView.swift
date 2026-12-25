@@ -53,6 +53,9 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $isShowingListeningStatistics) {
             ListeningStatisticsView(model: model) { isShowingListeningStatistics = false }
         }
+        .sheet(isPresented: $model.isShortcutListPresented) {
+            KeyboardShortcutListView(model: model) { model.isShortcutListPresented = false }
+        }
         .toolbar {
             ToolbarItemGroup {
                 Button { onRequestImportFolder?() } label: { Label("Import Folder", systemImage: "folder.badge.plus") }
@@ -65,6 +68,9 @@ public struct AudioPlayerRootView: View {
                     Task { await model.refreshLibrary() }
                 } label: { Label("Refresh Library", systemImage: "arrow.clockwise") }
                 Button { isShowingListeningStatistics = true } label: { Label("Statistics", systemImage: "chart.bar.xaxis") }
+                Button { model.isShortcutListPresented = true } label: { Label("Shortcuts", systemImage: "keyboard") }
+                    .help("Keyboard Shortcuts")
+                    .accessibilityIdentifier("keyboardShortcutsButton")
                     .help(model.listeningStatisticsSummaryText)
             }
         }

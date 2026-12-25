@@ -26,6 +26,9 @@ public final class PlayerViewModel: ObservableObject {
     @Published public private(set) var listeningStatuses: [ListeningStatusRecord] = []
     @Published public var listeningStatusFilter: ListeningStatusFilter = .all
     @Published public private(set) var backwardSkipSeconds = SkipInterval.defaultSeconds
+    @Published public internal(set) var shortcutAssignments: [PlaybackShortcutAction: PlaybackShortcutAssignment] = [:]
+    @Published public var isShortcutListPresented = false
+    @Published public var shortcutSearchText = ""
     @Published public private(set) var forwardSkipSeconds = SkipInterval.defaultSeconds
     public var currentDate: () -> Date = { Date() }
     private var activeListeningTrackID: UUID?
@@ -107,6 +110,7 @@ public final class PlayerViewModel: ObservableObject {
             controller.setRepeatMode(storedPreferences.repeatMode)
             controller.setShuffleEnabled(storedPreferences.shuffleEnabled)
             controller.setResumeRewind(seconds: storedPreferences.resumeRewindSeconds)
+            shortcutAssignments = PlaybackShortcutMap.normalized(storedPreferences.shortcutAssignments)
         } else {
             defaultPlaybackRate = controller.rate
         }
@@ -1130,7 +1134,8 @@ public final class PlayerViewModel: ObservableObject {
             isMuted: controller.isMuted,
             repeatMode: controller.repeatMode,
             shuffleEnabled: controller.isShuffleEnabled,
-            resumeRewindSeconds: controller.resumeRewindSeconds
+            resumeRewindSeconds: controller.resumeRewindSeconds,
+            shortcutAssignments: PlaybackShortcutMap.storage(shortcutAssignments)
         )
     }
 
