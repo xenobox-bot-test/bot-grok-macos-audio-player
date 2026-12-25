@@ -43,11 +43,23 @@ extension PlayerViewModel {
         setLibraryGroupingByShow(!groupsLibraryByShow)
     }
 
+    public var isShowGroupCollapseSuspended: Bool {
+        let query = searchText
+            .replacingOccurrences(of: "\u{200B}", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return !query.isEmpty
+            || listeningStatusFilter != .all
+            || showsOnlyTracksWithNotes
+            || isFailedTrackFilterActive
+    }
+
     public func isShowGroupCollapsed(_ groupID: String) -> Bool {
-        collapsedShowGroupIDs.contains(groupID)
+        guard !isShowGroupCollapseSuspended else { return false }
+        return collapsedShowGroupIDs.contains(groupID)
     }
 
     public func toggleShowGroupCollapsed(_ groupID: String) {
+        guard !isShowGroupCollapseSuspended else { return }
         guard visibleShowGroups.contains(where: { $0.id == groupID }) else { return }
         if collapsedShowGroupIDs.contains(groupID) {
             collapsedShowGroupIDs.remove(groupID)
@@ -67,7 +79,7 @@ extension PlayerViewModel {
     }
 
     public var canCollapseOrExpandAllShowGroups: Bool {
-        visibleShowGroups.count > 1
+        !isShowGroupCollapseSuspended && visibleShowGroups.count > 1
     }
 
     public var collapseOrExpandAllShowGroupsTitle: String {
@@ -75,6 +87,7 @@ extension PlayerViewModel {
     }
 
     public func collapseOrExpandAllShowGroups() {
+        guard !isShowGroupCollapseSuspended else { return }
         let groups = visibleShowGroups
         guard !groups.isEmpty else { return }
         if areAllShowGroupsCollapsed {
