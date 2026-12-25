@@ -34,7 +34,7 @@ extension PlayerViewModel {
     @discardableResult
     public func copyTranscript(style: TranscriptQuoteStyle = .plain, to pasteboard: NSPasteboard = .general) -> Bool {
         guard canCopyTranscript else {
-            transcriptCopyStatus = nil
+            transcriptCopyRecord = nil
             return false
         }
         return writeTranscriptCopy(
@@ -48,7 +48,7 @@ extension PlayerViewModel {
     public func copyVisibleTranscriptLines(style: TranscriptQuoteStyle = .plain, to pasteboard: NSPasteboard = .general) -> Bool {
         let cues = visibleTranscriptCues
         guard !cues.isEmpty else {
-            transcriptCopyStatus = nil
+            transcriptCopyRecord = nil
             return false
         }
         return writeTranscriptCopy(
@@ -61,7 +61,7 @@ extension PlayerViewModel {
     @discardableResult
     public func copyTranscriptLine(_ cue: TranscriptCue, style: TranscriptQuoteStyle = .plain, to pasteboard: NSPasteboard = .general) -> Bool {
         guard currentTrackTranscriptCues.contains(cue) else {
-            transcriptCopyStatus = nil
+            transcriptCopyRecord = nil
             return false
         }
         let status = style == .markdown ? "Copied line as Markdown" : "Copied line"
@@ -71,20 +71,25 @@ extension PlayerViewModel {
     @discardableResult
     public func copyCurrentTranscriptLine(style: TranscriptQuoteStyle = .plain, to pasteboard: NSPasteboard = .general) -> Bool {
         guard let cue = activeTranscriptCue else {
-            transcriptCopyStatus = nil
+            transcriptCopyRecord = nil
             return false
         }
         return copyTranscriptLine(cue, style: style, to: pasteboard)
     }
 
+    public var transcriptCopyStatus: String? {
+        guard let record = transcriptCopyRecord, record.trackID == currentTrack?.id else { return nil }
+        return record.text
+    }
+
     public func clearTranscriptCopyStatus() {
-        transcriptCopyStatus = nil
+        transcriptCopyRecord = nil
     }
 
     private func writeTranscriptCopy(_ text: String, status: String, to pasteboard: NSPasteboard) -> Bool {
         pasteboard.clearContents()
         let copied = pasteboard.setString(text, forType: .string)
-        transcriptCopyStatus = copied ? status : "Could not copy transcript"
+        transcriptCopyRecord = currentTrack.map { ($0.id, copied ? status : "Could not copy transcript") }
         return copied
     }
 }
