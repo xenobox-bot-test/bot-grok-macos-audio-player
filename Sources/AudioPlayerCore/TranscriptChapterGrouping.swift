@@ -46,7 +46,7 @@ public enum TranscriptChapterGrouping {
         }.map(\.element)
     }
 
-    public static func layout(visibleCues: [TranscriptCue], chapters: [Chapter]) -> TranscriptChapterHeaderLayout {
+    public static func layout(visibleCues: [TranscriptCue], chapters: [Chapter], includesTrailingChapters: Bool = true) -> TranscriptChapterHeaderLayout {
         let ordered = orderedChapters(chapters)
         guard !ordered.isEmpty else { return .empty }
         guard !visibleCues.isEmpty else { return .empty }
@@ -65,7 +65,7 @@ public enum TranscriptChapterGrouping {
                 headersBeforeCueID[cue.id] = headers
             }
         }
-        let trailing = ordered[nextChapterIndex...].map(TranscriptChapterHeader.init(chapter:))
+        let trailing = includesTrailingChapters ? ordered[nextChapterIndex...].map(TranscriptChapterHeader.init(chapter:)) : []
         return TranscriptChapterHeaderLayout(headersBeforeCueID: headersBeforeCueID, trailingHeaders: trailing)
     }
 

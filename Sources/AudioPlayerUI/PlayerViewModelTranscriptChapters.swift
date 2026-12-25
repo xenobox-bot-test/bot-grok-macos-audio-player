@@ -16,7 +16,13 @@ extension PlayerViewModel {
 
     public var transcriptChapterHeaderLayout: TranscriptChapterHeaderLayout {
         guard showsTranscriptChapterHeaders, hasTranscriptForCurrentTrack else { return .empty }
-        return TranscriptChapterGrouping.layout(visibleCues: visibleTranscriptCues, chapters: currentTrackChapters)
+        let visible = visibleTranscriptCues
+        let endsWithLastLine = visible.last?.id == currentTrackTranscriptCues.last?.id
+        return TranscriptChapterGrouping.layout(
+            visibleCues: visible,
+            chapters: currentTrackChapters,
+            includesTrailingChapters: endsWithLastLine
+        )
     }
 
     public func transcriptChapterHeaders(before cue: TranscriptCue) -> [TranscriptChapterHeader] {

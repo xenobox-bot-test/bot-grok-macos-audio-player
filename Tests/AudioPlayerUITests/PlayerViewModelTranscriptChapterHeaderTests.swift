@@ -146,4 +146,30 @@ final class PlayerViewModelTranscriptChapterHeaderTests: XCTestCase {
         host.layoutSubtreeIfNeeded()
         XCTAssertEqual(model.transcriptChapterHeaderLayout.headerCount, 1)
     }
+
+    func testSearchThatHidesTheLastLineDoesNotShowTrailingChapterHeadersBelowTheResults() throws {
+        try addChapter("Intro", at: 0)
+        try addChapter("Outro", at: 25)
+        model.transcriptSearchText = "Welcome"
+        XCTAssertEqual(model.visibleTranscriptCues.map(\.id), [0])
+        XCTAssertEqual(headerTitlesBeforeEachVisibleLine(), [["Intro"]])
+        XCTAssertTrue(model.trailingTranscriptChapterHeaders.isEmpty)
+    }
+
+    func testBookmarkedLinesOnlyThatHidesTheLastLineDoesNotShowTrailingChapterHeaders() throws {
+        try addChapter("Outro", at: 25)
+        XCTAssertNotNil(model.bookmarkTranscriptCue(model.currentTrackTranscriptCues[1]))
+        model.toggleBookmarkedTranscriptLinesOnly()
+        XCTAssertEqual(model.visibleTranscriptCues.map(\.id), [1])
+        XCTAssertTrue(model.trailingTranscriptChapterHeaders.isEmpty)
+        model.showAllTranscriptLines()
+        XCTAssertEqual(model.trailingTranscriptChapterHeaders.map(\.title), ["Outro"])
+    }
+
+    func testFilterThatKeepsTheLastLineStillShowsTrailingChapterHeadersBelowIt() throws {
+        try addChapter("Outro", at: 25)
+        model.transcriptSearchText = "Thanks"
+        XCTAssertEqual(model.visibleTranscriptCues.map(\.id), [3])
+        XCTAssertEqual(model.trailingTranscriptChapterHeaders.map(\.title), ["Outro"])
+    }
 }
