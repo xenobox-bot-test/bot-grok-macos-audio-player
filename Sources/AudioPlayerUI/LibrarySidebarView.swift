@@ -279,6 +279,7 @@ struct TrackRowView: View {
     var listeningStatusSystemImage: String? = nil
     var hasNote: Bool = false
     var noteHelp: String? = nil
+    var upNextPositionText: String? = nil
 
     var body: some View {
         HStack(spacing: 8) {
@@ -328,6 +329,14 @@ struct TrackRowView: View {
                     .help("Favorite")
                     .accessibilityLabel("Favorite")
                     .accessibilityIdentifier("favoriteStar")
+            }
+            if let upNextPositionText {
+                Text(upNextPositionText)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .accessibilityIdentifier("upNextPositionText")
             }
             if isFailed {
                 if let failureReason {
