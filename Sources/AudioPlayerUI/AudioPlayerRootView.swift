@@ -77,6 +77,9 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isBingeBuilderPresented) {
             BingeBuilderView(model: model) { model.closeBingeBuilder() }
         }
+        .sheet(isPresented: $model.isAllBookmarksPresented) {
+            AllBookmarksView(model: model) { model.closeAllBookmarks() }
+        }
         .toolbar {
             ToolbarItemGroup {
                 Button { onRequestImportFolder?() } label: { Label("Import Folder", systemImage: "folder.badge.plus") }
@@ -104,6 +107,9 @@ public struct AudioPlayerRootView: View {
                 Button { model.presentBingeBuilder() } label: { Label(model.bingeBuilderButtonTitle, systemImage: "play.rectangle.on.rectangle") }
                     .help("Show Binge Builder")
                     .accessibilityIdentifier("bingeBuilderButton")
+                Button { model.presentAllBookmarks() } label: { Label(model.allBookmarksButtonTitle, systemImage: "bookmark.square") }
+                    .help("All Bookmarks")
+                    .accessibilityIdentifier("allBookmarksButton")
                 Button { model.presentEpisodeNoteEditorForCurrentTrack() } label: { Label("Note", systemImage: "note.text") }
                     .disabled(!model.canOpenEpisodeNoteForCurrentTrack)
                     .help("Episode Note")

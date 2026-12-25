@@ -109,6 +109,13 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var weeklyListeningTargetPreferences = WeeklyListeningTargetPreferences.standard
     @Published public internal(set) var weeklyListeningTargetErrorText: String?
     @Published public internal(set) var weeklyListeningTargetStatusMessage: String?
+    @Published public var isAllBookmarksPresented = false
+    @Published public var isAllBookmarksDeleteConfirmationPresented = false
+    @Published public var allBookmarksSearchText = ""
+    @Published public internal(set) var allBookmarksShowKey: String?
+    @Published public internal(set) var allBookmarksPreferences = AllBookmarksPreferences.standard
+    @Published public internal(set) var allBookmarksErrorText: String?
+    @Published public internal(set) var allBookmarksStatusText: String?
     var volumeAppliedForTrackID: UUID?
     var hasAppliedVolumeForCurrentTrack = false
     var defaultPlaybackVolumeBeforeLastManualChange = PlaybackVolume.default
@@ -289,6 +296,7 @@ public final class PlayerViewModel: ObservableObject {
             self.catchUpPlannerPreferences = libraryStore.loadCatchUpPlannerPreferences()
             self.bingeBuilderPreferences = libraryStore.loadBingeBuilderPreferences()
             self.weeklyListeningTargetPreferences = libraryStore.loadWeeklyListeningTargetPreferences()
+            self.allBookmarksPreferences = libraryStore.loadAllBookmarksPreferences()
         }
         if let storedPins = libraryStore?.loadPinnedTrackIDs() {
             self.pinnedTrackIDs = PinnedTrackIDs.deduplicated(storedPins)
@@ -729,6 +737,7 @@ public final class PlayerViewModel: ObservableObject {
         catchUpPlannerPreferences = libraryStore.loadCatchUpPlannerPreferences()
         bingeBuilderPreferences = libraryStore.loadBingeBuilderPreferences()
         weeklyListeningTargetPreferences = libraryStore.loadWeeklyListeningTargetPreferences()
+        allBookmarksPreferences = libraryStore.loadAllBookmarksPreferences()
         dropListeningJournalTracksNoLongerPresent()
         userPlaylists = UserPlaylistCollection.normalized(libraryStore.loadUserPlaylists())
         episodeNotes = EpisodeNoteLog.normalized(libraryStore.loadEpisodeNotes())
