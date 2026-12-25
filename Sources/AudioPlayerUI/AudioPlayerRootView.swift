@@ -149,6 +149,15 @@ public struct PlayerControlBar: View {
                 )
                 .disabled(model.duration <= 0)
                 Text(TimeFormatting.clock(model.duration))
+                if let title = model.returnToPreviousSeekPositionTitle {
+                    Button(title) { model.returnToPreviousSeekPosition() }
+                        .buttonStyle(.borderless)
+                        .help(model.returnToPreviousSeekPositionHelp)
+                        .accessibilityIdentifier("returnToPreviousSeekPositionButton")
+                        .contextMenu {
+                            Button("Clear Earlier Positions") { model.clearPreviousSeekPositions() }
+                        }
+                }
             }
             .font(.caption.monospacedDigit())
             TimelineView(.periodic(from: .now, by: 1)) { context in

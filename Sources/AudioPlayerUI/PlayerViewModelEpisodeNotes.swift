@@ -127,7 +127,10 @@ extension PlayerViewModel {
         guard currentTrack?.id == trackID else { return false }
         let duration = controller.duration
         let target = duration > 0 ? min(time, duration) : time
+        let origin = controller.currentTime
+        let originTrackID = currentTrack?.id
         let seeked = controller.seek(to: target)
+        rememberPositionBeforeJump(trackID: originTrackID, from: origin, succeeded: seeked)
         if seeked, !controller.isPlaying {
             controller.play()
         }
