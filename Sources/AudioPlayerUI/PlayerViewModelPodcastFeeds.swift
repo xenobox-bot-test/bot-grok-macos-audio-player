@@ -37,6 +37,7 @@ extension PlayerViewModel {
 
     func clearPodcastFeedSelection() {
         podcastFeedSelection = nil
+        selectedSavedLibrarySearchID = nil
     }
 
     func clearPodcastFeedSelectionIfMissing() {

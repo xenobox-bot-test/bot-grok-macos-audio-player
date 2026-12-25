@@ -112,6 +112,10 @@ public final class PlayerViewModel: ObservableObject {
     @Published public var podcastEpisodeSearchText = ""
     @Published public internal(set) var podcastFeedErrorText: String?
     @Published public internal(set) var podcastFeedStatusText: String?
+    @Published public internal(set) var savedLibrarySearches: [SavedLibrarySearch] = []
+    @Published public internal(set) var selectedSavedLibrarySearchID: UUID?
+    @Published public internal(set) var savedLibrarySearchErrorText: String?
+    @Published public internal(set) var savedLibrarySearchStatusText: String?
     @Published public internal(set) var trackTimeDisplayMode: TrackTimeDisplayMode = .default
     @Published public var episodeNoteEditorTrackID: UUID?
     @Published public var episodeNoteDraft = ""
@@ -159,6 +163,7 @@ public final class PlayerViewModel: ObservableObject {
             self.trackTags = TrackTagLog.normalized(libraryStore.loadTrackTags())
             self.smartPlaylists = SmartPlaylistCollection.normalized(libraryStore.loadSmartPlaylists())
             self.podcastSubscriptions = PodcastSubscriptionCollection.normalized(libraryStore.loadPodcastSubscriptions())
+            self.savedLibrarySearches = SavedLibrarySearchCollection.normalized(libraryStore.loadSavedLibrarySearches())
         }
         if let storedPins = libraryStore?.loadPinnedTrackIDs() {
             self.pinnedTrackIDs = PinnedTrackIDs.deduplicated(storedPins)
@@ -495,6 +500,7 @@ public final class PlayerViewModel: ObservableObject {
         selectedTrackTagKey = nil
         selectedSmartPlaylistID = nil
         podcastFeedSelection = nil
+        selectedSavedLibrarySearchID = nil
         touch()
     }
 
@@ -554,6 +560,8 @@ public final class PlayerViewModel: ObservableObject {
         clearSelectedSmartPlaylistIfMissing()
         podcastSubscriptions = PodcastSubscriptionCollection.normalized(libraryStore.loadPodcastSubscriptions())
         clearPodcastFeedSelectionIfMissing()
+        savedLibrarySearches = SavedLibrarySearchCollection.normalized(libraryStore.loadSavedLibrarySearches())
+        clearSelectedSavedLibrarySearchIfMissing()
         hasAppliedSpeedForCurrentTrack = false
         hasAppliedSilenceForCurrentTrack = false
         hasAppliedSkipIntervalsForCurrentTrack = false
@@ -3327,6 +3335,7 @@ public final class PlayerViewModel: ObservableObject {
     public var trackListNavigationTitle: String {
         if let tagName = selectedTrackTagName { return tagName }
         if let smartPlaylist = selectedSmartPlaylist { return smartPlaylist.name }
+        if let savedSearch = selectedSavedLibrarySearch { return savedSearch.name }
         return selectedUserPlaylist?.name ?? selectedSection.title
     }
 
@@ -3357,6 +3366,7 @@ public final class PlayerViewModel: ObservableObject {
         selectedTrackTagKey = nil
         selectedSmartPlaylistID = nil
         podcastFeedSelection = nil
+        selectedSavedLibrarySearchID = nil
         touch()
         return true
     }

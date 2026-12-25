@@ -12,6 +12,8 @@ public struct LibrarySidebarView: View {
     @State private var smartPlaylistPendingDeletion: UUID?
     @State private var podcastRenameTarget: PodcastSubscriptionRenameTarget?
     @State private var podcastPendingRemoval: UUID?
+    @State private var savedSearchNameEditor: SavedLibrarySearchNameEditorTarget?
+    @State private var savedSearchPendingDeletion: UUID?
 
     public init(model: PlayerViewModel, onRequestAddFolder: (() -> Void)? = nil) {
         self.model = model
@@ -30,6 +32,7 @@ public struct LibrarySidebarView: View {
             SmartPlaylistsSidebarSection(model: model, editorTarget: $smartPlaylistEditor, smartPlaylistPendingDeletion: $smartPlaylistPendingDeletion)
             TrackTagsSidebarSection(model: model, renameTarget: $tagRenameTarget, tagPendingDeletion: $tagPendingDeletion)
             PodcastFeedsSidebarSection(model: model, renameTarget: $podcastRenameTarget, subscriptionPendingRemoval: $podcastPendingRemoval)
+            SavedSearchesSidebarSection(model: model, nameEditor: $savedSearchNameEditor, savedSearchPendingDeletion: $savedSearchPendingDeletion)
             SourceFoldersSidebarSection(model: model, onRequestAddFolder: onRequestAddFolder)
         }
         .listStyle(.sidebar)
@@ -45,6 +48,25 @@ public struct LibrarySidebarView: View {
         }
         .sheet(item: $podcastRenameTarget) { target in
             PodcastSubscriptionRenameForm(model: model, target: target) { podcastRenameTarget = nil }
+        }
+        .sheet(item: $savedSearchNameEditor) { target in
+            SavedLibrarySearchNameForm(model: model, target: target) { savedSearchNameEditor = nil }
+        }
+        .confirmationDialog(
+            "Delete this saved search?",
+            isPresented: Binding(
+                get: { savedSearchPendingDeletion != nil },
+                set: { if !$0 { savedSearchPendingDeletion = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("Delete Saved Search", role: .destructive) {
+                if let savedSearchPendingDeletion {
+                    model.deleteSavedLibrarySearch(id: savedSearchPendingDeletion)
+                }
+                savedSearchPendingDeletion = nil
+            }
+            Button("Cancel", role: .cancel) { savedSearchPendingDeletion = nil }
         }
         .confirmationDialog(
             "Unsubscribe from this podcast?",
@@ -126,6 +148,9 @@ public struct LibrarySidebarView: View {
     private var sectionSelection: Binding<LibrarySidebarSelection?> {
         Binding(
             get: {
+                if let savedSearchID = model.selectedSavedLibrarySearchID {
+                    return .savedSearch(savedSearchID)
+                }
                 switch model.podcastFeedSelection {
                 case .inbox?:
                     return .podcastInbox
@@ -159,6 +184,8 @@ public struct LibrarySidebarView: View {
                     model.selectPodcastInbox()
                 case .podcastSubscription(let subscriptionID):
                     model.selectPodcastSubscription(id: subscriptionID)
+                case .savedSearch(let savedSearchID):
+                    model.applySavedLibrarySearch(id: savedSearchID)
                 case nil:
                     break
                 }
@@ -174,6 +201,8 @@ public struct LibraryTrackListView: View {
     @State private var trackPendingNoteDeletion: UUID?
     @State private var smartPlaylistEditor: SmartPlaylistEditorTarget?
     @State private var smartPlaylistPendingDeletion: UUID?
+    @State private var savedSearchNameEditor: SavedLibrarySearchNameEditorTarget?
+    @State private var savedSearchPendingDeletion: UUID?
 
     public init(model: PlayerViewModel) {
         self.model = model
@@ -334,6 +363,9 @@ public struct LibraryTrackListView: View {
             if let playlist = model.selectedUserPlaylist {
                 UserPlaylistActionBar(model: model, playlist: playlist, nameEditor: $nameEditor, playlistPendingDeletion: $playlistPendingDeletion)
             }
+            if let savedSearch = model.selectedSavedLibrarySearch {
+                SavedLibrarySearchActionBar(model: model, search: savedSearch, nameEditor: $savedSearchNameEditor, savedSearchPendingDeletion: $savedSearchPendingDeletion)
+            }
             if let smartPlaylist = model.selectedSmartPlaylist {
                 SmartPlaylistActionBar(model: model, playlist: smartPlaylist, editorTarget: $smartPlaylistEditor, smartPlaylistPendingDeletion: $smartPlaylistPendingDeletion)
             }
@@ -406,6 +438,25 @@ public struct LibraryTrackListView: View {
         }
         .sheet(item: $smartPlaylistEditor) { target in
             SmartPlaylistEditorView(model: model, target: target) { smartPlaylistEditor = nil }
+        }
+        .sheet(item: $savedSearchNameEditor) { target in
+            SavedLibrarySearchNameForm(model: model, target: target) { savedSearchNameEditor = nil }
+        }
+        .confirmationDialog(
+            "Delete this saved search?",
+            isPresented: Binding(
+                get: { savedSearchPendingDeletion != nil },
+                set: { if !$0 { savedSearchPendingDeletion = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("Delete Saved Search", role: .destructive) {
+                if let savedSearchPendingDeletion {
+                    model.deleteSavedLibrarySearch(id: savedSearchPendingDeletion)
+                }
+                savedSearchPendingDeletion = nil
+            }
+            Button("Cancel", role: .cancel) { savedSearchPendingDeletion = nil }
         }
         .confirmationDialog(
             "Delete this smart playlist?",

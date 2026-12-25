@@ -229,6 +229,7 @@ extension PlayerViewModel {
         selectedPlaylistID = nil
         selectedTrackTagKey = nil
         podcastFeedSelection = nil
+        selectedSavedLibrarySearchID = nil
         touch()
         return true
     }

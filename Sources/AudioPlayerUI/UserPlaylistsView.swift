@@ -10,6 +10,7 @@ enum LibrarySidebarSelection: Hashable {
     case smartPlaylist(UUID)
     case podcastInbox
     case podcastSubscription(UUID)
+    case savedSearch(UUID)
 }
 
 enum UserPlaylistNameEditorTarget: Identifiable, Equatable {
