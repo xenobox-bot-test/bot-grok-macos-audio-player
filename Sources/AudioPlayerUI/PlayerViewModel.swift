@@ -45,11 +45,11 @@ public final class PlayerViewModel: ObservableObject {
     @Published public private(set) var listeningStatistics: ListeningStatistics = .empty
     @Published public private(set) var userPlaylists: [UserPlaylist] = []
     @Published public private(set) var selectedPlaylistID: UUID?
-    @Published public private(set) var episodeNotes: [EpisodeNote] = []
+    @Published public internal(set) var episodeNotes: [EpisodeNote] = []
     @Published public var showsOnlyTracksWithNotes = false
     @Published public var episodeNoteEditorTrackID: UUID?
     @Published public var episodeNoteDraft = ""
-    @Published public private(set) var episodeNoteCopyStatus: String?
+    @Published public internal(set) var episodeNoteCopyStatus: String?
     public var statisticsCalendar: Calendar = .current
     private var observedStatisticsFinishedCount = 0
     private var unsavedListeningSeconds: TimeInterval = 0
