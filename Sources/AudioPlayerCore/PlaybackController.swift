@@ -54,6 +54,7 @@ public final class PlaybackController {
     public private(set) var playbackStopCount = 0
     public private(set) var finishedPlaybackCount = 0
     public private(set) var lastFinishedTrackID: UUID?
+    public private(set) var sleepStoppedFinishCount = 0
 
     public init(
         playlist: Playlist = Playlist(),
@@ -888,6 +889,7 @@ public final class PlaybackController {
         let sleepTimerStoppedPlayback = sleepTimer.trackDidFinish()
         if sleepTimerStoppedPlayback {
             sleepTimer.acknowledgeExpiration()
+            sleepStoppedFinishCount += 1
             updateSleepFade()
             return
         }
@@ -898,6 +900,7 @@ public final class PlaybackController {
             }
             _ = sleepTimer.queueDidEnd()
             sleepTimer.acknowledgeExpiration()
+            sleepStoppedFinishCount += 1
             updateSleepFade()
             return
         }

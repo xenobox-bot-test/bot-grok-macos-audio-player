@@ -89,6 +89,9 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isFollowedShowInboxPresented) {
             FollowedShowInboxView(model: model) { model.closeFollowedShowInbox() }
         }
+        .sheet(isPresented: $model.isShowAutoplayPresented) {
+            ShowAutoplayView(model: model) { model.closeShowAutoplay() }
+        }
         .toolbar {
             ToolbarItemGroup {
                 Button { onRequestImportFolder?() } label: { Label("Import Folder", systemImage: "folder.badge.plus") }
@@ -128,6 +131,9 @@ public struct AudioPlayerRootView: View {
                 Button { model.presentFollowedShowInbox() } label: { Label(model.followedShowInboxSidebarTitle, systemImage: "tray.and.arrow.down") }
                     .help("New Episodes from Followed Shows")
                     .accessibilityIdentifier("followedShowInboxButton")
+                Button { model.presentShowAutoplay() } label: { Label(model.showAutoplayButtonTitle, systemImage: "play.circle") }
+                    .help("Show Autoplay")
+                    .accessibilityIdentifier("showAutoplayButton")
                 Button { model.presentEpisodeNoteEditorForCurrentTrack() } label: { Label("Note", systemImage: "note.text") }
                     .disabled(!model.canOpenEpisodeNoteForCurrentTrack)
                     .help("Episode Note")
@@ -658,6 +664,23 @@ public struct PlayerControlBar: View {
                         .foregroundStyle(.secondary)
                         .accessibilityIdentifier("sleepFadeOutStatus")
                 }
+                if let autoplay = model.showAutoplayPlayerBarText {
+                    Text(autoplay)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .accessibilityIdentifier("showAutoplayPlayerBarStatus")
+                }
+                Menu {
+                    Button(model.currentShowAutoplayToggleTitle) { model.toggleCurrentShowAutoplay() }
+                        .disabled(!model.canToggleCurrentShowAutoplay)
+                    Button("Show Autoplay Settings...") { model.presentShowAutoplay() }
+                } label: {
+                    Image(systemName: "play.circle")
+                }
+                .frame(width: 44)
+                .help("Show Autoplay")
+                .accessibilityIdentifier("showAutoplayPlayerBarMenu")
             }
             .buttonStyle(.borderless)
             .popover(isPresented: $isShowingErrorHistory) {
