@@ -114,7 +114,7 @@ extension PlayerViewModel {
             self.embeddedChapterLoadsInFlight.remove(trackID)
             self.embeddedChaptersByTrackID[trackID] = loaded
             if !loaded.isEmpty {
-                self.revision += 1
+                self.touch()
             }
         }
     }
