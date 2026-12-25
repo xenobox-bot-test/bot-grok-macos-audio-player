@@ -1,2 +1,3 @@
 cancel-check 1
 consecutive push 1
+consecutive push 2
