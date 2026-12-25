@@ -13,6 +13,7 @@ public final class PlayerViewModel: ObservableObject {
     @Published public private(set) var library: [AudioTrack]
     @Published public private(set) var chapters: [Chapter]
     var seekReturnHistory = SeekReturnHistory()
+    var seekReturnStopCount = 0
     @Published public private(set) var bookmarkStore: BookmarkStore
     @Published public private(set) var revision = 0
 

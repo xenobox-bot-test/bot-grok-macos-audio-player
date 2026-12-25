@@ -135,4 +135,77 @@ final class PlayerViewModelSeekReturnTests: XCTestCase {
         XCTAssertEqual(model.currentTime, 180)
         XCTAssertEqual(model.returnToPreviousSeekPositionTitle, "Back to 0:25")
     }
+
+    func testStopHidesTheBackButtonBecauseStopReturnsToTheStart() {
+        XCTAssertTrue(model.seek(to: 30))
+        XCTAssertTrue(model.seek(to: 120))
+        XCTAssertEqual(model.returnToPreviousSeekPositionTitle, "Back to 0:30")
+        XCTAssertTrue(model.stop())
+        XCTAssertEqual(model.currentTime, 0)
+        XCTAssertNil(model.returnToPreviousSeekPositionTitle)
+        XCTAssertFalse(model.canReturnToPreviousSeekPosition)
+        XCTAssertFalse(model.returnToPreviousSeekPosition())
+        XCTAssertEqual(model.currentTime, 0)
+        XCTAssertTrue(model.seekReturnHistory.isEmpty)
+    }
+
+    func testStopThroughTheKeyboardShortcutAlsoHidesTheBackButton() {
+        XCTAssertTrue(model.seek(to: 90))
+        XCTAssertNotNil(model.returnToPreviousSeekPositionTitle)
+        XCTAssertTrue(model.performShortcut(.stop))
+        XCTAssertNil(model.returnToPreviousSeekPositionTitle)
+    }
+
+    func testJumpAfterStopStartsAFreshHistoryFromTheStart() {
+        XCTAssertTrue(model.seek(to: 30))
+        XCTAssertTrue(model.seek(to: 120))
+        XCTAssertTrue(model.stop())
+        XCTAssertTrue(model.togglePlayPause())
+        XCTAssertTrue(model.seek(to: 60))
+        XCTAssertEqual(model.returnToPreviousSeekPositionTitle, "Back to 0:00")
+        XCTAssertEqual(model.returnToPreviousSeekPositionHelp, "Return to 0:00, where playback was before the last jump")
+        XCTAssertEqual(model.seekReturnHistory.points.map(\.time), [0])
+        XCTAssertTrue(model.returnToPreviousSeekPosition())
+        XCTAssertEqual(model.currentTime, 0)
+        XCTAssertNil(model.returnToPreviousSeekPositionTitle)
+    }
+
+    func testPauseKeepsTheBackButton() {
+        XCTAssertTrue(model.seek(to: 45))
+        XCTAssertTrue(model.togglePlayPause())
+        XCTAssertFalse(model.controller.isPlaying)
+        XCTAssertEqual(model.returnToPreviousSeekPositionTitle, "Back to 0:00")
+        XCTAssertTrue(model.togglePlayPause())
+        XCTAssertEqual(model.returnToPreviousSeekPositionTitle, "Back to 0:00")
+    }
+
+    func testFinishedTrackHidesTheBackButton() {
+        XCTAssertTrue(model.seek(to: 30))
+        XCTAssertTrue(model.seek(to: 200))
+        XCTAssertNotNil(model.returnToPreviousSeekPositionTitle)
+        model.controller.trackDidFinish()
+        XCTAssertEqual(model.currentTime, 0)
+        XCTAssertNil(model.returnToPreviousSeekPositionTitle)
+        XCTAssertFalse(model.returnToPreviousSeekPosition())
+    }
+
+    func testRepeatOneRestartDoesNotOfferJumpsFromThePreviousPlaythrough() {
+        model.setRepeatMode(.one)
+        XCTAssertTrue(model.seek(to: 30))
+        XCTAssertTrue(model.seek(to: 200))
+        model.controller.trackDidFinish()
+        XCTAssertTrue(model.controller.isPlaying)
+        XCTAssertEqual(model.currentTrack?.id, tracks[0].id)
+        XCTAssertEqual(model.currentTime, 0)
+        XCTAssertNil(model.returnToPreviousSeekPositionTitle)
+        XCTAssertTrue(model.seek(to: 50))
+        XCTAssertEqual(model.returnToPreviousSeekPositionTitle, "Back to 0:00")
+        XCTAssertEqual(model.seekReturnHistory.points.map(\.time), [0])
+    }
+
+    func testHelpTextAfterStopDoesNotCountJumpsFromBeforeTheStop() {
+        XCTAssertTrue(model.seek(to: 30))
+        XCTAssertTrue(model.stop())
+        XCTAssertEqual(model.returnToPreviousSeekPositionHelp, "Available after jumping to another time in this track")
+    }
 }
