@@ -3,6 +3,7 @@ import AudioPlayerCore
 
 public struct PlaybackQueueView: View {
     @ObservedObject private var model: PlayerViewModel
+    @State private var nameEditor: UserPlaylistNameEditorTarget?
 
     public init(model: PlayerViewModel) {
         self.model = model
@@ -19,6 +20,7 @@ public struct PlaybackQueueView: View {
                     .contextMenu {
                         Button("Play") { model.selectQueueTrack(id: track.id) }
                         Button(model.favoriteToggleTitle(for: track.id)) { model.toggleFavorite(trackID: track.id) }
+                        AddToUserPlaylistMenu(model: model, trackID: track.id, nameEditor: $nameEditor)
                         ListeningStatusMenuButtons(model: model, trackID: track.id)
                         if model.isFailedTrack(track.id) {
                             Button("Retry") { model.retryFailedTrack(id: track.id) }
@@ -46,5 +48,8 @@ public struct PlaybackQueueView: View {
             }
         }
         .navigationTitle("Playback Queue")
+        .sheet(item: $nameEditor) { target in
+            UserPlaylistNameForm(model: model, target: target) { nameEditor = nil }
+        }
     }
 }

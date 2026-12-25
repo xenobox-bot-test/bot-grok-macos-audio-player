@@ -40,6 +40,8 @@ public final class PlayerViewModel: ObservableObject {
     private var currentTrackHasManualRateChange = false
     @Published public private(set) var showTrims: [ShowTrim] = []
     @Published public private(set) var listeningStatistics: ListeningStatistics = .empty
+    @Published public private(set) var userPlaylists: [UserPlaylist] = []
+    @Published public private(set) var selectedPlaylistID: UUID?
     public var statisticsCalendar: Calendar = .current
     private var observedStatisticsFinishedCount = 0
     private var unsavedListeningSeconds: TimeInterval = 0
@@ -83,6 +85,9 @@ public final class PlayerViewModel: ObservableObject {
         }
         if let storedStatistics = libraryStore?.loadListeningStatistics() {
             self.listeningStatistics = storedStatistics
+        }
+        if let storedPlaylists = libraryStore?.loadUserPlaylists() {
+            self.userPlaylists = UserPlaylistCollection.normalized(storedPlaylists)
         }
         self.observedStatisticsFinishedCount = controller.finishedPlaybackCount
         if let storedPreferences = preferencesStore?.loadPreferences() {
@@ -157,6 +162,9 @@ public final class PlayerViewModel: ObservableObject {
     }
 
     private var tracksBeforeListeningStatusFilter: [AudioTrack] {
+        if let playlist = selectedUserPlaylist {
+            return LibrarySection.filter(userPlaylistTracks(playlist), search: searchText)
+        }
         if selectedSection == .recentlyPlayed {
             return LibrarySection.filter(recentlyPlayedTracks, search: searchText)
         }
@@ -287,6 +295,7 @@ public final class PlayerViewModel: ObservableObject {
 
     public func select(section: LibrarySection) {
         selectedSection = section
+        selectedPlaylistID = nil
         touch()
     }
 
@@ -305,6 +314,7 @@ public final class PlayerViewModel: ObservableObject {
         dropFavoritesForTracksNoLongerPresent()
         dropListeningHistoryForTracksNoLongerPresent()
         dropListeningStatusesForTracksNoLongerPresent()
+        dropPlaylistTracksNoLongerPresent()
         touch()
         return true
     }
@@ -322,6 +332,10 @@ public final class PlayerViewModel: ObservableObject {
         listeningStatuses = ListeningStatusLog.normalized(libraryStore.loadListeningStatuses())
         showPlaybackSpeeds = ShowPlaybackSpeedLog.normalized(libraryStore.loadShowPlaybackSpeeds())
         showTrims = ShowTrimLog.normalized(libraryStore.loadShowTrims())
+        userPlaylists = UserPlaylistCollection.normalized(libraryStore.loadUserPlaylists())
+        if let selectedPlaylistID, !userPlaylists.contains(where: { $0.id == selectedPlaylistID }) {
+            self.selectedPlaylistID = nil
+        }
         hasAppliedSpeedForCurrentTrack = false
         touch()
         return true
@@ -347,6 +361,7 @@ public final class PlayerViewModel: ObservableObject {
             dropFavoritesForTracksNoLongerPresent()
             dropListeningHistoryForTracksNoLongerPresent()
             dropListeningStatusesForTracksNoLongerPresent()
+            dropPlaylistTracksNoLongerPresent()
         }
         touch()
         return removed
@@ -2167,6 +2182,7 @@ public final class PlayerViewModel: ObservableObject {
         dropFavoritesForTracksNoLongerPresent()
         dropListeningHistoryForTracksNoLongerPresent()
         dropListeningStatusesForTracksNoLongerPresent()
+        dropPlaylistTracksNoLongerPresent()
         touch()
         return removed
     }
@@ -2187,6 +2203,7 @@ public final class PlayerViewModel: ObservableObject {
         dropFavoritesForTracksNoLongerPresent()
         dropListeningHistoryForTracksNoLongerPresent()
         dropListeningStatusesForTracksNoLongerPresent()
+        dropPlaylistTracksNoLongerPresent()
         touch()
         return result
     }
@@ -2420,6 +2437,9 @@ public final class PlayerViewModel: ObservableObject {
     public var emptyTrackListText: String {
         if !searchText.isEmpty || isFailedTrackFilterActive {
             return "No matches"
+        }
+        if let playlist = selectedUserPlaylist, playlist.trackIDs.isEmpty, listeningStatusFilter == .all {
+            return "This playlist is empty"
         }
         if listeningStatusFilter != .all, !tracksBeforeListeningStatusFilter.isEmpty {
             return "No \(listeningStatusFilter.title.lowercased()) tracks"
@@ -2864,6 +2884,157 @@ public final class PlayerViewModel: ObservableObject {
 
     public var listeningStatisticsSummaryText: String {
         "\(totalListenedText) listened, \(completedEpisodeText) finished, \(currentListeningStreakText) streak"
+    }
+
+
+    public var selectedUserPlaylist: UserPlaylist? {
+        guard let selectedPlaylistID else { return nil }
+        return userPlaylists.first { $0.id == selectedPlaylistID }
+    }
+
+    public var trackListNavigationTitle: String {
+        selectedUserPlaylist?.name ?? selectedSection.title
+    }
+
+    public func userPlaylist(id: UUID) -> UserPlaylist? {
+        userPlaylists.first { $0.id == id }
+    }
+
+    public func userPlaylistTracks(_ playlist: UserPlaylist) -> [AudioTrack] {
+        var known: [UUID: AudioTrack] = [:]
+        for track in library + controller.queue where known[track.id] == nil {
+            known[track.id] = track
+        }
+        return playlist.trackIDs.compactMap { known[$0] }
+    }
+
+    public func userPlaylistSidebarTitle(_ playlist: UserPlaylist) -> String {
+        "\(playlist.name) (\(userPlaylistTracks(playlist).count))"
+    }
+
+    public func userPlaylistContains(trackID: UUID, playlistID: UUID) -> Bool {
+        userPlaylist(id: playlistID)?.trackIDs.contains(trackID) ?? false
+    }
+
+    @discardableResult
+    public func selectUserPlaylist(id: UUID) -> Bool {
+        guard userPlaylist(id: id) != nil else { return false }
+        selectedPlaylistID = id
+        touch()
+        return true
+    }
+
+    @discardableResult
+    public func createUserPlaylist(named name: String, adding trackID: UUID? = nil) -> UUID? {
+        guard let normalized = UserPlaylist.normalizedName(name) else { return nil }
+        guard !UserPlaylistCollection.containsName(normalized, in: userPlaylists) else { return nil }
+        if let trackID, !isKnownTrack(trackID) { return nil }
+        let playlist = UserPlaylist(name: normalized, trackIDs: trackID.map { [$0] } ?? [])
+        userPlaylists.append(playlist)
+        persistUserPlaylists()
+        touch()
+        return playlist.id
+    }
+
+    public func canUseUserPlaylistName(_ name: String, excluding playlistID: UUID? = nil) -> Bool {
+        guard UserPlaylist.normalizedName(name) != nil else { return false }
+        return !UserPlaylistCollection.containsName(name, in: userPlaylists, excluding: playlistID)
+    }
+
+    @discardableResult
+    public func renameUserPlaylist(id: UUID, to name: String) -> Bool {
+        guard let index = userPlaylists.firstIndex(where: { $0.id == id }) else { return false }
+        guard let normalized = UserPlaylist.normalizedName(name) else { return false }
+        guard !UserPlaylistCollection.containsName(normalized, in: userPlaylists, excluding: id) else { return false }
+        guard userPlaylists[index].name != normalized else { return false }
+        userPlaylists[index].name = normalized
+        persistUserPlaylists()
+        touch()
+        return true
+    }
+
+    @discardableResult
+    public func deleteUserPlaylist(id: UUID) -> Bool {
+        guard userPlaylists.contains(where: { $0.id == id }) else { return false }
+        userPlaylists.removeAll { $0.id == id }
+        if selectedPlaylistID == id {
+            selectedPlaylistID = nil
+        }
+        persistUserPlaylists()
+        touch()
+        return true
+    }
+
+    @discardableResult
+    public func addTrack(_ trackID: UUID, toUserPlaylist playlistID: UUID) -> Bool {
+        guard isKnownTrack(trackID) else { return false }
+        guard let index = userPlaylists.firstIndex(where: { $0.id == playlistID }) else { return false }
+        guard !userPlaylists[index].trackIDs.contains(trackID) else { return false }
+        userPlaylists[index].trackIDs.append(trackID)
+        persistUserPlaylists()
+        touch()
+        return true
+    }
+
+    @discardableResult
+    public func removeTrack(_ trackID: UUID, fromUserPlaylist playlistID: UUID) -> Bool {
+        guard let index = userPlaylists.firstIndex(where: { $0.id == playlistID }) else { return false }
+        guard userPlaylists[index].trackIDs.contains(trackID) else { return false }
+        userPlaylists[index].trackIDs.removeAll { $0 == trackID }
+        persistUserPlaylists()
+        touch()
+        return true
+    }
+
+    public func canMoveTrack(_ trackID: UUID, inUserPlaylist playlistID: UUID, direction: UserPlaylistMoveDirection) -> Bool {
+        guard let playlist = userPlaylist(id: playlistID) else { return false }
+        return UserPlaylistCollection.moving(trackID, direction, in: playlist.trackIDs) != nil
+    }
+
+    @discardableResult
+    public func moveTrack(_ trackID: UUID, inUserPlaylist playlistID: UUID, direction: UserPlaylistMoveDirection) -> Bool {
+        guard let index = userPlaylists.firstIndex(where: { $0.id == playlistID }) else { return false }
+        guard let moved = UserPlaylistCollection.moving(trackID, direction, in: userPlaylists[index].trackIDs) else { return false }
+        userPlaylists[index].trackIDs = moved
+        persistUserPlaylists()
+        touch()
+        return true
+    }
+
+    @discardableResult
+    public func addUserPlaylistToQueue(_ playlistID: UUID) -> Int {
+        guard let playlist = userPlaylist(id: playlistID) else { return 0 }
+        var added = 0
+        for track in userPlaylistTracks(playlist) where controller.enqueue(track) {
+            added += 1
+        }
+        touch()
+        return added
+    }
+
+    @discardableResult
+    public func playUserPlaylist(_ playlistID: UUID) -> Bool {
+        guard let playlist = userPlaylist(id: playlistID) else { return false }
+        let tracks = userPlaylistTracks(playlist)
+        for track in tracks {
+            controller.enqueue(track)
+        }
+        for track in tracks where playFromLibrary(trackID: track.id) {
+            return true
+        }
+        return false
+    }
+
+    private func persistUserPlaylists() {
+        libraryStore?.saveUserPlaylists(userPlaylists)
+    }
+
+    private func dropPlaylistTracksNoLongerPresent() {
+        let present = Set(library.map(\.id) + controller.queue.map(\.id))
+        let kept = UserPlaylistCollection.droppingTracks(notIn: present, from: userPlaylists)
+        guard kept != userPlaylists else { return }
+        userPlaylists = kept
+        persistUserPlaylists()
     }
 
     private func touch() {
