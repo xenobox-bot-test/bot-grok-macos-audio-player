@@ -400,6 +400,12 @@ public protocol LibraryStore: AnyObject {
     func saveListeningProfiles(_ profiles: [ListeningProfile])
     func loadTimeBudgetPresets() -> [TimeBudgetPreset]
     func saveTimeBudgetPresets(_ presets: [TimeBudgetPreset])
+    func loadShowPlaybackVolumes() -> [ShowPlaybackVolume]
+    func saveShowPlaybackVolumes(_ values: [ShowPlaybackVolume])
+    func loadIgnoredDuplicateGroupIDs() -> [String]
+    func saveIgnoredDuplicateGroupIDs(_ values: [String])
+    func loadListeningJournal() -> [ListeningJournalEntry]
+    func saveListeningJournal(_ values: [ListeningJournalEntry])
     var corruptionBackupURL: URL? { get }
 }
 

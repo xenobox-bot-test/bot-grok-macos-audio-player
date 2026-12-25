@@ -116,7 +116,7 @@ public enum DuplicateTrackLog {
                 track.title.localizedCaseInsensitiveContains(query)
                     || (track.album?.localizedCaseInsensitiveContains(query) ?? false)
                     || (track.artist?.localizedCaseInsensitiveContains(query) ?? false)
-                    || track.url.lastPathComponent.localizedCaseInsensitiveContains(query)
+                    || track.url.path.localizedCaseInsensitiveContains(query)
             }
         }
     }

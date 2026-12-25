@@ -79,11 +79,17 @@ extension PlayerViewModel {
             touch()
             return false
         }
+        let hadRememberedVolume = rememberedShowVolumeForCurrentTrack != nil
         let updated = ShowPlaybackVolumeLog.setting(controller.volume, showKey: key, showName: name, in: showPlaybackVolumes)
         showVolumeErrorText = nil
         guard updated != showPlaybackVolumes else { return false }
         showPlaybackVolumes = updated
         persistShowPlaybackVolumes()
+        if !hadRememberedVolume, currentTrackHasManualVolumeChange, defaultPlaybackVolume != defaultPlaybackVolumeBeforeLastManualChange {
+            defaultPlaybackVolume = defaultPlaybackVolumeBeforeLastManualChange
+            currentTrackHasManualVolumeChange = false
+            persistPlaybackPreferences()
+        }
         touch()
         return true
     }
@@ -154,6 +160,8 @@ extension PlayerViewModel {
     public func useCurrentVolumeAsDefault() -> Bool {
         guard defaultPlaybackVolume != controller.volume else { return false }
         defaultPlaybackVolume = controller.volume
+        defaultPlaybackVolumeBeforeLastManualChange = controller.volume
+        currentTrackHasManualVolumeChange = false
         persistPlaybackPreferences()
         touch()
         return true
@@ -172,6 +180,10 @@ extension PlayerViewModel {
             }
             return true
         }
+        if !currentTrackHasManualVolumeChange {
+            defaultPlaybackVolumeBeforeLastManualChange = defaultPlaybackVolume
+            currentTrackHasManualVolumeChange = true
+        }
         defaultPlaybackVolume = controller.volume
         return false
     }
@@ -181,6 +193,8 @@ extension PlayerViewModel {
         guard !hasAppliedVolumeForCurrentTrack || id != volumeAppliedForTrackID else { return }
         hasAppliedVolumeForCurrentTrack = true
         volumeAppliedForTrackID = id
+        defaultPlaybackVolumeBeforeLastManualChange = defaultPlaybackVolume
+        currentTrackHasManualVolumeChange = false
         applyVolumeForCurrentTrack()
     }
 
