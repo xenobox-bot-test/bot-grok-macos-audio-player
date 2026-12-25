@@ -1,11 +1,11 @@
 import SwiftUI
 import AudioPlayerCore
 
-enum ListeningReminderEditorTarget: Identifiable, Equatable {
+public enum ListeningReminderEditorTarget: Identifiable, Equatable {
     case create(trackID: UUID)
     case edit(reminderID: UUID)
 
-    var id: String {
+    public var id: String {
         switch self {
         case .create(let trackID): return "create-\(trackID.uuidString)"
         case .edit(let reminderID): return "edit-\(reminderID.uuidString)"

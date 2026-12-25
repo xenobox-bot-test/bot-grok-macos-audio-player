@@ -551,13 +551,46 @@ public enum TimeBudgetPresetLog {
     }
 }
 
+struct SkippedTimeBudgetPresetEntry: Decodable {
+    private struct AnyKey: CodingKey {
+        var stringValue: String
+        var intValue: Int?
+        init?(stringValue: String) { self.stringValue = stringValue }
+        init?(intValue: Int) { self.intValue = intValue; self.stringValue = String(intValue) }
+    }
+
+    init(from decoder: Decoder) throws {
+        if var unkeyed = try? decoder.unkeyedContainer() {
+            while !unkeyed.isAtEnd {
+                _ = try unkeyed.decode(SkippedTimeBudgetPresetEntry.self)
+            }
+            return
+        }
+        if let keyed = try? decoder.container(keyedBy: AnyKey.self) {
+            for key in keyed.allKeys {
+                _ = try keyed.decode(SkippedTimeBudgetPresetEntry.self, forKey: key)
+            }
+            return
+        }
+        _ = try decoder.singleValueContainer()
+    }
+}
+
+enum LibrarySnapshotTimeBudgetPresetKeys: String, CodingKey {
+    case timeBudgetPresets
+}
+
 extension LibrarySnapshot {
     static func decodeTimeBudgetPresets(from decoder: Decoder) -> [TimeBudgetPreset] {
-        struct Holder: Decodable {
-            let timeBudgetPresets: [TimeBudgetPreset]?
-        }
-        guard let holder = try? Holder(from: decoder), let presets = holder.timeBudgetPresets else {
-            return []
+        guard let container = try? decoder.container(keyedBy: LibrarySnapshotTimeBudgetPresetKeys.self),
+              var array = try? container.nestedUnkeyedContainer(forKey: .timeBudgetPresets) else { return [] }
+        var presets: [TimeBudgetPreset] = []
+        while !array.isAtEnd {
+            if let item = try? array.decode(TimeBudgetPreset.self) {
+                presets.append(item)
+            } else if (try? array.decode(SkippedTimeBudgetPresetEntry.self)) == nil {
+                break
+            }
         }
         return TimeBudgetPresetLog.normalized(presets)
     }

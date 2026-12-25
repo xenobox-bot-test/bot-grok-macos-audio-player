@@ -302,4 +302,18 @@ final class EpisodeLinkTests: XCTestCase {
         XCTAssertEqual(reloaded.first?.title, "Podcast Show Notes")
         XCTAssertEqual(reloaded.first?.timestamp, 60)
     }
+
+    func testSnapshotKeepsValidEpisodeLinksNextToAMalformedEntry() throws {
+        let trackID = UUID()
+        let good = EpisodeLink(trackID: trackID, title: "Good Link", urlString: "https://example.com/good")
+        let encoded = try JSONSerialization.jsonObject(with: JSONEncoder().encode(good))
+        let json: [String: Any] = [
+            "version": 1,
+            "tracks": [],
+            "episodeLinks": [encoded, ["id": "not-a-uuid", "title": 42], encoded]
+        ]
+        let data = try JSONSerialization.data(withJSONObject: json)
+        let decoded = try JSONDecoder().decode(LibrarySnapshot.self, from: data)
+        XCTAssertEqual(decoded.episodeLinks.map(\.title), ["Good Link"])
+    }
 }

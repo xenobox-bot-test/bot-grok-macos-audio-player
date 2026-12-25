@@ -25,6 +25,7 @@ extension PlayerViewModel {
         }
         libraryStore?.saveUserPlaylists(userPlaylists)
         selectedPlaylistID = copy.id
+        selectedTrackTagKey = nil
         selectedSmartPlaylistID = nil
         podcastFeedSelection = nil
         selectedSavedLibrarySearchID = nil
@@ -82,6 +83,7 @@ extension PlayerViewModel {
             userPlaylists[index].trackIDs = result.trackIDs
             libraryStore?.saveUserPlaylists(userPlaylists)
             selectedPlaylistID = destinationID
+            selectedTrackTagKey = nil
             selectedSmartPlaylistID = nil
             podcastFeedSelection = nil
             selectedSavedLibrarySearchID = nil

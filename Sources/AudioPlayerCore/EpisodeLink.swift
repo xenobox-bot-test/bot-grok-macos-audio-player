@@ -583,13 +583,46 @@ public enum EpisodeLinkLog {
     }
 }
 
+struct SkippedEpisodeLinkEntry: Decodable {
+    private struct AnyKey: CodingKey {
+        var stringValue: String
+        var intValue: Int?
+        init?(stringValue: String) { self.stringValue = stringValue }
+        init?(intValue: Int) { self.intValue = intValue; self.stringValue = String(intValue) }
+    }
+
+    init(from decoder: Decoder) throws {
+        if var unkeyed = try? decoder.unkeyedContainer() {
+            while !unkeyed.isAtEnd {
+                _ = try unkeyed.decode(SkippedEpisodeLinkEntry.self)
+            }
+            return
+        }
+        if let keyed = try? decoder.container(keyedBy: AnyKey.self) {
+            for key in keyed.allKeys {
+                _ = try keyed.decode(SkippedEpisodeLinkEntry.self, forKey: key)
+            }
+            return
+        }
+        _ = try decoder.singleValueContainer()
+    }
+}
+
+enum LibrarySnapshotEpisodeLinkKeys: String, CodingKey {
+    case episodeLinks
+}
+
 extension LibrarySnapshot {
     static func decodeEpisodeLinks(from decoder: Decoder) -> [EpisodeLink] {
-        struct Holder: Decodable {
-            let episodeLinks: [EpisodeLink]?
-        }
-        guard let holder = try? Holder(from: decoder), let links = holder.episodeLinks else {
-            return []
+        guard let container = try? decoder.container(keyedBy: LibrarySnapshotEpisodeLinkKeys.self),
+              var array = try? container.nestedUnkeyedContainer(forKey: .episodeLinks) else { return [] }
+        var links: [EpisodeLink] = []
+        while !array.isAtEnd {
+            if let item = try? array.decode(EpisodeLink.self) {
+                links.append(item)
+            } else if (try? array.decode(SkippedEpisodeLinkEntry.self)) == nil {
+                break
+            }
         }
         return EpisodeLinkLog.normalized(links)
     }

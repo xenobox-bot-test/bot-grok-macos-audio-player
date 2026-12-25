@@ -116,7 +116,7 @@ final class PlayerViewModelEpisodeLinkTests: XCTestCase {
         XCTAssertTrue(model.isEpisodeLinksSelected)
         XCTAssertFalse(model.isListeningRemindersSelected)
 
-        model.select(section: .all)
+        model.select(section: .allTracks)
         XCTAssertFalse(model.isEpisodeLinksSelected)
 
         _ = model.addEpisodeLink(for: episodeOne.id, title: "Persisted", urlString: "https://example.com/p")
@@ -131,5 +131,26 @@ final class PlayerViewModelEpisodeLinkTests: XCTestCase {
         model.removeFromLibrary(trackID: episodeOne.id)
         XCTAssertEqual(model.episodeLinks.count, 1)
         XCTAssertEqual(model.episodeLinks.first?.trackID, episodeTwo.id)
+    }
+
+    func testReloadingTheLibraryFromTheStoreLoadsLinksProfilesAndPresetsSavedElsewhere() {
+        _ = model.addEpisodeLink(for: episodeOne.id, title: "Old Link", urlString: "https://example.com/old")
+        store.saveEpisodeLinks([
+            EpisodeLink(trackID: episodeTwo.id, title: "Saved Elsewhere", urlString: "https://example.com/new")
+        ])
+        store.saveListeningProfiles([ListeningProfile(name: "Night", settings: ListeningProfileSettings())])
+        store.saveTimeBudgetPresets([TimeBudgetPreset(name: "Train", budgetMinutes: 25)])
+        XCTAssertTrue(model.reloadLibraryFromStore())
+        XCTAssertEqual(model.episodeLinks.map(\.title), ["Saved Elsewhere"])
+        XCTAssertEqual(model.listeningProfiles.map(\.name), ["Night"])
+        XCTAssertEqual(model.timeBudgetPresets.map(\.name), ["Train"])
+
+        store.saveEpisodeLinks([])
+        store.saveListeningProfiles([])
+        store.saveTimeBudgetPresets([])
+        XCTAssertTrue(model.reloadLibraryFromStore())
+        XCTAssertTrue(model.episodeLinks.isEmpty)
+        XCTAssertTrue(model.listeningProfiles.isEmpty)
+        XCTAssertTrue(model.timeBudgetPresets.isEmpty)
     }
 }

@@ -151,4 +151,17 @@ final class ListeningProfileTests: XCTestCase {
         XCTAssertEqual(reloaded.first?.settings.playbackRate, 1.2)
         XCTAssertTrue(reloaded.first?.settings.silenceSkippingEnabled ?? false)
     }
+
+    func testSnapshotKeepsValidListeningProfilesNextToAMalformedEntry() throws {
+        let good = ListeningProfile(name: "Night", settings: ListeningProfileSettings())
+        let encoded = try JSONSerialization.jsonObject(with: JSONEncoder().encode(good))
+        let json: [String: Any] = [
+            "version": 1,
+            "tracks": [],
+            "listeningProfiles": [encoded, "broken", ["name": 7]]
+        ]
+        let data = try JSONSerialization.data(withJSONObject: json)
+        let decoded = try JSONDecoder().decode(LibrarySnapshot.self, from: data)
+        XCTAssertEqual(decoded.listeningProfiles.map(\.name), ["Night"])
+    }
 }

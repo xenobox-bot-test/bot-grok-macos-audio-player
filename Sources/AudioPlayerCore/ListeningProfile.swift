@@ -473,13 +473,46 @@ public enum ListeningProfileLog {
     }
 }
 
+struct SkippedListeningProfileEntry: Decodable {
+    private struct AnyKey: CodingKey {
+        var stringValue: String
+        var intValue: Int?
+        init?(stringValue: String) { self.stringValue = stringValue }
+        init?(intValue: Int) { self.intValue = intValue; self.stringValue = String(intValue) }
+    }
+
+    init(from decoder: Decoder) throws {
+        if var unkeyed = try? decoder.unkeyedContainer() {
+            while !unkeyed.isAtEnd {
+                _ = try unkeyed.decode(SkippedListeningProfileEntry.self)
+            }
+            return
+        }
+        if let keyed = try? decoder.container(keyedBy: AnyKey.self) {
+            for key in keyed.allKeys {
+                _ = try keyed.decode(SkippedListeningProfileEntry.self, forKey: key)
+            }
+            return
+        }
+        _ = try decoder.singleValueContainer()
+    }
+}
+
+enum LibrarySnapshotListeningProfileKeys: String, CodingKey {
+    case listeningProfiles
+}
+
 extension LibrarySnapshot {
     static func decodeListeningProfiles(from decoder: Decoder) -> [ListeningProfile] {
-        struct Holder: Decodable {
-            let listeningProfiles: [ListeningProfile]?
-        }
-        guard let holder = try? Holder(from: decoder), let profiles = holder.listeningProfiles else {
-            return []
+        guard let container = try? decoder.container(keyedBy: LibrarySnapshotListeningProfileKeys.self),
+              var array = try? container.nestedUnkeyedContainer(forKey: .listeningProfiles) else { return [] }
+        var profiles: [ListeningProfile] = []
+        while !array.isAtEnd {
+            if let item = try? array.decode(ListeningProfile.self) {
+                profiles.append(item)
+            } else if (try? array.decode(SkippedListeningProfileEntry.self)) == nil {
+                break
+            }
         }
         return ListeningProfileLog.normalized(profiles)
     }

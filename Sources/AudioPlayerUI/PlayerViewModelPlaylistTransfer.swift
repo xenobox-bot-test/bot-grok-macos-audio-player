@@ -84,6 +84,7 @@ extension PlayerViewModel {
         userPlaylists.append(playlist)
         libraryStore?.saveUserPlaylists(userPlaylists)
         selectedPlaylistID = playlist.id
+        selectedTrackTagKey = nil
         selectedSmartPlaylistID = nil
         podcastFeedSelection = nil
         selectedSavedLibrarySearchID = nil

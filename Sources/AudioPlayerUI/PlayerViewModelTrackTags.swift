@@ -241,6 +241,7 @@ extension PlayerViewModel {
         let oldKey = TrackTagLog.key(oldName)
         let wasSelected = selectedTrackTagKey == oldKey
         trackTags = TrackTagLog.renaming(oldName, to: newName, in: trackTags)
+        renameTagInSmartPlaylists(from: oldName, to: newName)
         if wasSelected, let normalized = TrackTagLog.normalizedName(newName) {
             selectedTrackTagKey = normalized.lowercased()
         }
@@ -303,5 +304,38 @@ extension PlayerViewModel {
             persistTrackTags()
         }
         clearSelectedTrackTagIfMissing()
+    }
+}
+
+extension PlayerViewModel {
+    private func renameTagInSmartPlaylists(from oldName: String, to newName: String) {
+        let oldKey = TrackTagLog.key(oldName)
+        guard let normalizedNew = TrackTagLog.normalizedName(newName) else { return }
+        let newKey = normalizedNew.lowercased()
+        let displayName = TrackTagLog.displayName(for: newKey, in: trackTags) ?? normalizedNew
+        var changed = false
+        for index in smartPlaylists.indices {
+            var rules = smartPlaylists[index].rules
+            var ruleChanged = false
+            for ruleIndex in rules.indices {
+                switch rules[ruleIndex] {
+                case .tag(let name) where TrackTagLog.key(name) == oldKey && name != displayName:
+                    rules[ruleIndex] = .tag(displayName)
+                    ruleChanged = true
+                case .withoutTag(let name) where TrackTagLog.key(name) == oldKey && name != displayName:
+                    rules[ruleIndex] = .withoutTag(displayName)
+                    ruleChanged = true
+                default:
+                    break
+                }
+            }
+            if ruleChanged {
+                smartPlaylists[index].rules = rules
+                changed = true
+            }
+        }
+        guard changed else { return }
+        smartPlaylists = SmartPlaylistCollection.normalized(smartPlaylists)
+        libraryStore?.saveSmartPlaylists(smartPlaylists)
     }
 }

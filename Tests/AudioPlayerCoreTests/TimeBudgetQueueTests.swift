@@ -224,4 +224,17 @@ final class TimeBudgetQueueTests: XCTestCase {
         XCTAssertEqual(reloaded.first?.budgetMinutes, 35)
         XCTAssertEqual(reloaded.first?.maxTracks, 4)
     }
+
+    func testSnapshotKeepsValidTimeBudgetPresetsNextToAMalformedEntry() throws {
+        let good = TimeBudgetPreset(name: "Train", budgetMinutes: 25)
+        let encoded = try JSONSerialization.jsonObject(with: JSONEncoder().encode(good))
+        let json: [String: Any] = [
+            "version": 1,
+            "tracks": [],
+            "timeBudgetPresets": [["budgetMinutes": "soon"], encoded]
+        ]
+        let data = try JSONSerialization.data(withJSONObject: json)
+        let decoded = try JSONDecoder().decode(LibrarySnapshot.self, from: data)
+        XCTAssertEqual(decoded.timeBudgetPresets.map(\.name), ["Train"])
+    }
 }

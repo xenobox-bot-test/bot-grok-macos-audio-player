@@ -244,4 +244,53 @@ final class PlayerViewModelTrackTagTests: XCTestCase {
         XCTAssertTrue(model.reloadLibraryFromStore())
         XCTAssertNil(model.selectedTrackTagKey)
     }
+
+    func testDuplicatingMergingAndImportingPlaylistsClearTheSelectedTag() throws {
+        model.addTrackTag("Commute", to: episodeOne.id)
+        let morning = try XCTUnwrap(model.createUserPlaylist(named: "Morning", adding: episodeOne.id))
+        let evening = try XCTUnwrap(model.createUserPlaylist(named: "Evening", adding: episodeTwo.id))
+
+        XCTAssertTrue(model.selectTrackTag("commute"))
+        let copyID = try XCTUnwrap(model.duplicateUserPlaylist(morning))
+        XCTAssertNil(model.selectedTrackTagKey)
+        XCTAssertEqual(model.selectedPlaylistID, copyID)
+
+        XCTAssertTrue(model.selectTrackTag("commute"))
+        XCTAssertEqual(model.mergeUserPlaylist(evening, into: morning), 1)
+        XCTAssertNil(model.selectedTrackTagKey)
+        XCTAssertEqual(model.selectedPlaylistID, morning)
+
+        XCTAssertTrue(model.selectTrackTag("commute"))
+        let importedID = try XCTUnwrap(model.importUserPlaylist(m3uText: "/lib/three.mp3", fallbackName: "Imported", relativeTo: nil))
+        XCTAssertNil(model.selectedTrackTagKey)
+        XCTAssertEqual(model.selectedPlaylistID, importedID)
+    }
+
+    func testRenamingATagUpdatesSmartPlaylistRulesThatUseIt() throws {
+        model.addTrackTag("Commute", to: episodeOne.id)
+        model.addTrackTag("News", to: episodeTwo.id)
+        let tagged = try XCTUnwrap(model.createSmartPlaylist(named: "Tagged", matchMode: .all, rules: [SmartPlaylistRuleDraft(rule: .tag("Commute"))]))
+        let untagged = try XCTUnwrap(model.createSmartPlaylist(named: "No Commute", matchMode: .all, rules: [SmartPlaylistRuleDraft(rule: .withoutTag("commute"))]))
+        XCTAssertEqual(model.smartPlaylistTracks(try XCTUnwrap(model.smartPlaylist(id: tagged))).map(\.id), [episodeOne.id])
+
+        XCTAssertTrue(model.renameTrackTag("Commute", to: "Travel"))
+        XCTAssertEqual(model.smartPlaylist(id: tagged)?.rules, [.tag("Travel")])
+        XCTAssertEqual(model.smartPlaylist(id: untagged)?.rules, [.withoutTag("Travel")])
+        XCTAssertEqual(model.smartPlaylistTracks(try XCTUnwrap(model.smartPlaylist(id: tagged))).map(\.id), [episodeOne.id])
+        XCTAssertEqual(store.loadSmartPlaylists().first { $0.id == tagged }?.rules, [.tag("Travel")])
+
+        XCTAssertTrue(model.renameTrackTag("Travel", to: "News"))
+        XCTAssertEqual(model.smartPlaylist(id: tagged)?.rules, [.tag("News")])
+        XCTAssertEqual(Set(model.smartPlaylistTracks(try XCTUnwrap(model.smartPlaylist(id: tagged))).map(\.id)), [episodeOne.id, episodeTwo.id])
+    }
+
+    func testReloadingTheLibraryDropsTagsOfTracksThatAreGone() {
+        model.addTrackTag("Commute", to: episodeOne.id)
+        model.addTrackTag("Travel", to: song.id)
+        store.saveLibrary([episodeOne, episodeTwo])
+        XCTAssertTrue(model.reloadLibraryFromStore())
+        XCTAssertTrue(model.trackTags(for: song.id).isEmpty)
+        XCTAssertEqual(model.trackTags(for: episodeOne.id), ["Commute"])
+        XCTAssertEqual(store.loadTrackTags().map(\.trackID), [episodeOne.id])
+    }
 }
