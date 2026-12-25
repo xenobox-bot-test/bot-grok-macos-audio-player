@@ -483,6 +483,8 @@ public struct PlayerControlBar: View {
                     Button("End of chapter") { model.startSleepTimerAtEndOfChapter() }
                         .disabled(!model.canStartSleepTimerAtEndOfChapter)
                         .accessibilityIdentifier("endOfChapterSleepButton")
+                    Button("End of queue") { model.startSleepTimerAtEndOfQueue() }
+                        .accessibilityIdentifier("endOfQueueSleepButton")
                     Divider()
                     ForEach(SleepTimerInput.extensionMinutes, id: \.self) { minutes in
                         Button("Add \(Int(minutes)) minutes") { model.extendSleepTimer(byMinutes: minutes) }

@@ -1260,6 +1260,7 @@ public final class PlayerViewModel: ObservableObject {
         guard controller.sleepTimer.isActive else { return nil }
         if controller.sleepTimer.mode == .endOfTrack { return "End of track" }
         if controller.sleepTimer.mode == .endOfChapter { return sleepChapterStopText ?? "End of chapter" }
+        if controller.sleepTimer.mode == .endOfQueue { return endOfQueueSleepText }
         return TimeFormatting.clock(controller.sleepTimer.remaining.rounded(.up))
     }
 
@@ -1384,6 +1385,20 @@ public final class PlayerViewModel: ObservableObject {
     public func startSleepTimerAtEndOfTrack() {
         controller.startSleepTimerAtEndOfTrack()
         touch()
+    }
+
+    public func startSleepTimerAtEndOfQueue() {
+        controller.startSleepTimerAtEndOfQueue()
+        touch()
+    }
+
+    public var endOfQueueSleepText: String {
+        let left = controller.tracksLeftAfterCurrentInQueue
+        switch left {
+        case 0: return "End of queue"
+        case 1: return "End of queue, 1 track after this"
+        default: return "End of queue, \(left) tracks after this"
+        }
     }
 
     @discardableResult

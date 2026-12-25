@@ -167,6 +167,20 @@ public final class PlaybackController {
     }
 
     @discardableResult
+    public func startSleepTimerAtEndOfQueue() {
+        sleepTimer.startAtEndOfQueue()
+        sleepChapterEndTime = nil
+        updateSleepFade()
+    }
+
+    public var isSleepTimerWaitingForQueueEnd: Bool {
+        sleepTimer.isActive && sleepTimer.mode == .endOfQueue
+    }
+
+    public var tracksLeftAfterCurrentInQueue: Int {
+        upcomingTrackIDs().count
+    }
+
     public func expireSleepTimerAtChapterEnd() -> Bool {
         guard sleepTimer.chapterDidEnd() else { return false }
         pauseForSleepTimer()
@@ -207,6 +221,9 @@ public final class PlaybackController {
         if sleepTimer.mode == .endOfChapter {
             guard let end = sleepChapterEndTime else { return .infinity }
             return SleepFadeOut.remainingTrackTime(currentTime: engine.currentTime, duration: end, rate: rate.value)
+        }
+        if sleepTimer.mode == .endOfQueue, !upcomingTrackIDs().isEmpty {
+            return .infinity
         }
         return SleepFadeOut.remainingTrackTime(currentTime: engine.currentTime, duration: sleepFadeTrackEnd, rate: rate.value)
     }
@@ -353,7 +370,7 @@ public final class PlaybackController {
         guard engine.isLoaded else { return false }
         guard chapterRepeat.restartsAfterTrackEnd(trackID: loadedTrackID, duration: engine.duration) else { return false }
         guard let start = chapterRepeat.range?.chapterStart else { return false }
-        if sleepTimer.isActive, sleepTimer.mode == .endOfTrack || sleepTimer.mode == .endOfChapter {
+        if sleepTimer.isActive, sleepTimer.mode == .endOfTrack || sleepTimer.mode == .endOfChapter || sleepTimer.mode == .endOfQueue {
             return false
         }
         engine.currentTime = PlaybackTime.clamped(start, duration: engine.duration)
@@ -859,8 +876,31 @@ public final class PlaybackController {
             updateSleepFade()
             return
         }
+        if sleepTimer.isActive, sleepTimer.mode == .endOfQueue {
+            if continueToNextTrackForQueueSleep() {
+                updateSleepFade()
+                return
+            }
+            _ = sleepTimer.queueDidEnd()
+            sleepTimer.acknowledgeExpiration()
+            updateSleepFade()
+            return
+        }
         updateSleepFade()
         continueAfterFinish()
+    }
+
+    private func continueToNextTrackForQueueSleep() -> Bool {
+        guard !upcomingTrackIDs().isEmpty else { return false }
+        let result: TrackNavigationResult
+        if isShuffleEnabled, playlist.count > 1 {
+            result = advanceShuffled(forward: true, wraps: false)
+        } else {
+            result = advance { $0.selectNext(wraps: false) }
+        }
+        guard case .moved = result else { return false }
+        play()
+        return true
     }
 
     private func continueAfterFinish() {
@@ -893,8 +933,11 @@ public final class PlaybackController {
     }
 
     private func advanceShuffled(forward: Bool) -> TrackNavigationResult {
+        advanceShuffled(forward: forward, wraps: wrapsNavigation)
+    }
+
+    private func advanceShuffled(forward: Bool, wraps: Bool) -> TrackNavigationResult {
         syncShuffleOrder()
-        let wraps = wrapsNavigation
         var order = shuffleOrder
         let targetID: UUID?
         if forward, playlist.currentTrackID == nil, let firstID = order.order.first {

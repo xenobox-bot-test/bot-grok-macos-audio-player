@@ -4,6 +4,7 @@ public enum SleepTimerMode: Equatable, Sendable {
     case countdown
     case endOfTrack
     case endOfChapter
+    case endOfQueue
 }
 
 public enum SleepTimerState: Equatable, Sendable {
@@ -49,6 +50,20 @@ public struct SleepTimer: Equatable, Sendable {
         scheduledDuration = 0
         remaining = 0
         state = .running
+    }
+
+    public mutating func startAtEndOfQueue() {
+        mode = .endOfQueue
+        scheduledDuration = 0
+        remaining = 0
+        state = .running
+    }
+
+    @discardableResult
+    public mutating func queueDidEnd() -> Bool {
+        guard state == .running, mode == .endOfQueue else { return false }
+        state = .expired
+        return true
     }
 
     @discardableResult
