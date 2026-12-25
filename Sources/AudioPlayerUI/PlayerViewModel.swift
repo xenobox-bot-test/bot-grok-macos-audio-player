@@ -31,6 +31,7 @@ public final class PlayerViewModel: ObservableObject {
     private var activeListeningTrackID: UUID?
     private var listeningSessionStopCount = 0
     private var observedFinishedPlaybackCount = 0
+    private var trackIDsWithDiscardedResumePosition: Set<UUID> = []
 
     public init(
         library: [AudioTrack] = [],
@@ -939,6 +940,7 @@ public final class PlayerViewModel: ObservableObject {
 
     public func saveResumePosition() {
         controller.saveCurrentPosition()
+        dropDiscardedResumePositions()
     }
 
     public var errorHistory: [PlaybackErrorRecord] { controller.errorHistory }
@@ -2236,7 +2238,7 @@ public final class PlayerViewModel: ObservableObject {
     public func markPlayed(trackID: UUID) -> Bool {
         guard canMarkPlayed(trackID: trackID) else { return false }
         setListeningStatus(.played, for: trackID)
-        controller.resumeStore?.remove(trackID: trackID)
+        discardResumePosition(for: trackID)
         touch()
         return true
     }
@@ -2245,7 +2247,7 @@ public final class PlayerViewModel: ObservableObject {
     public func markUnplayed(trackID: UUID) -> Bool {
         guard canMarkUnplayed(trackID: trackID) else { return false }
         setListeningStatus(.unplayed, for: trackID)
-        controller.resumeStore?.remove(trackID: trackID)
+        discardResumePosition(for: trackID)
         touch()
         return true
     }
@@ -2264,7 +2266,7 @@ public final class PlayerViewModel: ObservableObject {
         guard !targets.isEmpty else { return 0 }
         for id in targets {
             setListeningStatus(.played, for: id)
-            controller.resumeStore?.remove(trackID: id)
+            discardResumePosition(for: id)
         }
         touch()
         return targets.count
@@ -2273,6 +2275,20 @@ public final class PlayerViewModel: ObservableObject {
     private func setListeningStatus(_ status: ListeningStatus, for trackID: UUID) {
         listeningStatuses = ListeningStatusLog.setting(status, for: trackID, in: listeningStatuses)
         persistListeningStatuses()
+    }
+
+    private func discardResumePosition(for trackID: UUID) {
+        controller.resumeStore?.remove(trackID: trackID)
+        trackIDsWithDiscardedResumePosition.insert(trackID)
+    }
+
+    private func dropDiscardedResumePositions() {
+        guard let resumeStore = controller.resumeStore else { return }
+        let present = Set(library.map(\.id) + controller.queue.map(\.id))
+        trackIDsWithDiscardedResumePosition.formIntersection(present)
+        for trackID in trackIDsWithDiscardedResumePosition {
+            resumeStore.remove(trackID: trackID)
+        }
     }
 
     private func persistListeningStatuses() {
@@ -2302,6 +2318,7 @@ public final class PlayerViewModel: ObservableObject {
             listeningStatuses = started
             persistListeningStatuses()
         }
+        trackIDsWithDiscardedResumePosition.remove(trackID)
         activeListeningTrackID = trackID
         listeningSessionStopCount = controller.playbackStopCount
         listeningHistory = ListeningHistory.recordingPlay(of: trackID, at: currentDate(), in: listeningHistory)
@@ -2337,6 +2354,7 @@ public final class PlayerViewModel: ObservableObject {
     private func touch() {
         recordListeningStartIfNeeded()
         recordFinishedTracksIfNeeded()
+        dropDiscardedResumePositions()
         revision += 1
     }
 }
