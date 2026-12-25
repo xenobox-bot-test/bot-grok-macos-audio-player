@@ -13,6 +13,7 @@ public final class PlaybackController {
     public private(set) var rate = PlaybackRate.normal
     public private(set) var volume = PlaybackVolume.default
     public private(set) var isMuted = false
+    public private(set) var stereoBalance = StereoBalance.center
     public var wrapsAtBoundaries = false
     public private(set) var repeatMode: RepeatMode = .off
     public private(set) var isShuffleEnabled = false
@@ -792,6 +793,24 @@ public final class PlaybackController {
         engine.setOutputVolume(effectiveVolume * sleepFadeGain * crossfadeGain)
     }
 
+    public func setStereoBalance(_ value: Float) {
+        stereoBalance = StereoBalance.clamped(value)
+        engine.pan = stereoBalance
+    }
+
+    @discardableResult
+    public func adjustStereoBalance(by delta: Float) -> Bool {
+        guard delta.isFinite else { return false }
+        let target = StereoBalance.clamped(stereoBalance + delta)
+        guard target != stereoBalance else { return false }
+        setStereoBalance(target)
+        return true
+    }
+
+    public func centerStereoBalance() {
+        setStereoBalance(StereoBalance.center)
+    }
+
     public func setRepeatMode(_ mode: RepeatMode) {
         repeatMode = mode
     }
@@ -941,6 +960,7 @@ public final class PlaybackController {
             shuffleOrder.synchronize(trackIDs: playlist.tracks.map(\.id), currentID: track.id)
         }
         engine.rate = rate.value
+        engine.pan = stereoBalance
         applyVolume()
         updateCrossfadeGain()
         _ = try? stateMachine.handle(.loaded)

@@ -24,6 +24,7 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
     public var crossfadeEnabled: Bool
     public var crossfadeSeconds: Int
     public var trackTimeDisplayMode: String
+    public var stereoBalance: Float
 
     public init(
         rate: Float = 1.0,
@@ -46,7 +47,8 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         sleepFadeOutEnabled: Bool = false,
         crossfadeEnabled: Bool = false,
         crossfadeSeconds: Int = TrackCrossfadeLength.default.rawValue,
-        trackTimeDisplayMode: String = TrackTimeDisplayMode.default.rawValue
+        trackTimeDisplayMode: String = TrackTimeDisplayMode.default.rawValue,
+        stereoBalance: Float = StereoBalance.center
     ) {
         self.rate = PlaybackRate(rate).value
         self.silenceSkippingEnabled = silenceSkippingEnabled
@@ -69,6 +71,7 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         self.crossfadeEnabled = crossfadeEnabled
         self.crossfadeSeconds = TrackCrossfadeLength.stored(crossfadeSeconds).rawValue
         self.trackTimeDisplayMode = TrackTimeDisplayMode.stored(trackTimeDisplayMode).rawValue
+        self.stereoBalance = StereoBalance.clamped(stereoBalance)
     }
 
     public static func normalizedConsecutiveFailureLimit(_ limit: Int) -> Int {
@@ -102,6 +105,7 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         case crossfadeEnabled
         case crossfadeSeconds
         case trackTimeDisplayMode
+        case stereoBalance
     }
 
     public init(from decoder: Decoder) throws {
@@ -127,6 +131,7 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         let crossfadeEnabled = (try? container.decodeIfPresent(Bool.self, forKey: .crossfadeEnabled)) ?? false
         let crossfadeSeconds = (try? container.decodeIfPresent(Int.self, forKey: .crossfadeSeconds)) ?? TrackCrossfadeLength.default.rawValue
         let trackTimeDisplayMode = (try? container.decodeIfPresent(String.self, forKey: .trackTimeDisplayMode)) ?? TrackTimeDisplayMode.default.rawValue
+        let stereoBalance = (try? container.decodeIfPresent(Float.self, forKey: .stereoBalance)) ?? StereoBalance.center
         self.init(
             rate: rate,
             silenceSkippingEnabled: silenceSkippingEnabled,
@@ -148,7 +153,8 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
             sleepFadeOutEnabled: sleepFadeOutEnabled,
             crossfadeEnabled: crossfadeEnabled,
             crossfadeSeconds: crossfadeSeconds,
-            trackTimeDisplayMode: trackTimeDisplayMode
+            trackTimeDisplayMode: trackTimeDisplayMode,
+            stereoBalance: stereoBalance
         )
     }
 
@@ -190,6 +196,9 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         }
         if trackTimeDisplayMode != TrackTimeDisplayMode.default.rawValue {
             try container.encode(trackTimeDisplayMode, forKey: .trackTimeDisplayMode)
+        }
+        if stereoBalance != StereoBalance.center {
+            try container.encode(stereoBalance, forKey: .stereoBalance)
         }
     }
 }

@@ -160,6 +160,7 @@ public final class PlayerViewModel: ObservableObject {
             controller.setSleepFadeOut(enabled: storedPreferences.sleepFadeOutEnabled)
             controller.setCrossfadeLength(TrackCrossfadeLength.stored(storedPreferences.crossfadeSeconds))
             controller.setCrossfade(enabled: storedPreferences.crossfadeEnabled)
+            controller.setStereoBalance(storedPreferences.stereoBalance)
             shortcutAssignments = PlaybackShortcutMap.normalized(storedPreferences.shortcutAssignments)
             librarySortOrder = LibrarySortOrder.stored(storedPreferences.librarySortOrder)
             groupsLibraryByShow = storedPreferences.groupsLibraryByShow
@@ -1301,7 +1302,8 @@ public final class PlayerViewModel: ObservableObject {
             sleepFadeOutEnabled: controller.isSleepFadeOutEnabled,
             crossfadeEnabled: controller.crossfade.isEnabled,
             crossfadeSeconds: controller.crossfade.length.rawValue,
-            trackTimeDisplayMode: trackTimeDisplayMode.rawValue
+            trackTimeDisplayMode: trackTimeDisplayMode.rawValue,
+            stereoBalance: controller.stereoBalance
         )
     }
 

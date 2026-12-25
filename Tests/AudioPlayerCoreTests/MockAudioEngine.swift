@@ -16,6 +16,7 @@ final class MockAudioEngine: AudioEngine {
     var currentTime: TimeInterval = 0
     var rate: Float = 1.0
     var volume: Float = 1.0
+    var pan: Float = 0
     var durationsByURL: [URL: TimeInterval] = [:]
 
     func load(url: URL) throws {

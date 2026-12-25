@@ -21,6 +21,7 @@ public protocol AudioEngine: AnyObject {
     func pause()
     func stop()
     func setOutputVolume(_ volume: Float)
+    var pan: Float { get set }
 }
 
 public extension AudioEngine {
@@ -30,6 +31,11 @@ public extension AudioEngine {
 
     var volume: Float {
         get { PlaybackVolume.default }
+        set {}
+    }
+
+    var pan: Float {
+        get { StereoBalance.center }
         set {}
     }
 }
