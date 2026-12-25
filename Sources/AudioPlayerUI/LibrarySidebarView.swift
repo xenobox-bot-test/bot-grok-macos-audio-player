@@ -90,39 +90,24 @@ public struct LibraryTrackListView: View {
     }
 
     public var body: some View {
-        List(model.visibleTracks) { track in
-            TrackRowView(track: track, isCurrent: track.id == model.currentTrack?.id, isFailed: model.isFailedTrack(track.id), failureReason: model.failedTrackReason(for: track.id), isFavorite: model.isFavorite(track.id), listeningDetail: model.listeningDetailText(for: track.id), listeningStatusText: model.listeningStatusBadgeText(for: track.id), listeningStatusSystemImage: model.listeningStatusBadgeSystemImage(for: track.id), hasNote: model.hasEpisodeNote(for: track.id), noteHelp: model.episodeNoteBadgeHelp(for: track.id))
-                .contentShape(Rectangle())
-                .onTapGesture(count: 2) {
-                    model.playFromLibrary(trackID: track.id)
-                }
-                .contextMenu {
-                    Button("Play") { model.playFromLibrary(trackID: track.id) }
-                    Button(model.playNextMenuTitle(for: track.id)) { model.playNextFromLibrary(trackID: track.id) }
-                        .disabled(!model.canPlayNext(trackID: track.id))
-                    Button(model.playLastMenuTitle(for: track.id)) { model.playLastFromLibrary(trackID: track.id) }
-                        .disabled(!model.canPlayLast(trackID: track.id))
-                    Button("Add to Queue") { model.enqueueFromLibrary(trackID: track.id) }
-                    Button(model.favoriteToggleTitle(for: track.id)) { model.toggleFavorite(trackID: track.id) }
-                    AddToUserPlaylistMenu(model: model, trackID: track.id, nameEditor: $nameEditor)
-                    UserPlaylistTrackMenuButtons(model: model, trackID: track.id)
-                    ListeningStatusMenuButtons(model: model, trackID: track.id)
-                    Divider()
-                    Button(model.hasEpisodeNote(for: track.id) ? "Edit Note…" : "Add Note…") {
-                        model.presentEpisodeNoteEditor(for: track.id)
-                    }
-                    if model.hasEpisodeNote(for: track.id) {
-                        Button("Delete Note", role: .destructive) { trackPendingNoteDeletion = track.id }
-                    }
-                    if model.selectedPlaylistID == nil, model.selectedSection == .recentlyPlayed {
-                        Button("Remove from Recently Played") { model.removeFromListeningHistory(trackID: track.id) }
-                    }
-                    if model.isFailedTrack(track.id) {
-                        Button("Retry") { model.retryFailedTrack(id: track.id) }
-                        Button("Clear Failure") { model.clearFailedMark(id: track.id) }
-                        Button("Remove", role: .destructive) { model.removeFailedTrack(id: track.id) }
+        List {
+            if model.isLibraryGroupingActive {
+                ForEach(model.visibleShowGroups) { group in
+                    Section {
+                        if !model.isShowGroupCollapsed(group.id) {
+                            ForEach(group.tracks) { track in
+                                libraryTrackRow(track)
+                            }
+                        }
+                    } header: {
+                        LibraryShowGroupHeaderView(model: model, group: group)
                     }
                 }
+            } else {
+                ForEach(model.visibleTracks) { track in
+                    libraryTrackRow(track)
+                }
+            }
         }
         .searchable(text: $model.searchText, prompt: "Search tracks and notes")
         .overlay {
@@ -161,6 +146,19 @@ public struct LibraryTrackListView: View {
                 .disabled(!model.isLibrarySortAvailable)
                 .help(model.librarySortHelp)
                 .accessibilityIdentifier("librarySortMenu")
+                Toggle(model.libraryGroupingToggleTitle, isOn: Binding(
+                    get: { model.groupsLibraryByShow },
+                    set: { model.setLibraryGroupingByShow($0) }
+                ))
+                .toggleStyle(.button)
+                .disabled(!model.isLibraryGroupingAvailable)
+                .help(model.libraryGroupingHelp)
+                .accessibilityIdentifier("libraryGroupingToggle")
+                if model.isLibraryGroupingActive {
+                    Button(model.collapseOrExpandAllShowGroupsTitle) { model.collapseOrExpandAllShowGroups() }
+                        .disabled(!model.canCollapseOrExpandAllShowGroups)
+                        .accessibilityIdentifier("collapseOrExpandAllShowGroupsButton")
+                }
                 Spacer()
                 Button("Mark All Played") { model.markVisibleTracksPlayed() }
                     .disabled(!model.canMarkVisibleTracksPlayed)
@@ -282,6 +280,81 @@ public struct LibraryTrackListView: View {
         )) {
             EpisodeNoteEditorView(model: model)
         }
+    }
+
+    @ViewBuilder
+    private func libraryTrackRow(_ track: AudioTrack) -> some View {
+        TrackRowView(track: track, isCurrent: track.id == model.currentTrack?.id, isFailed: model.isFailedTrack(track.id), failureReason: model.failedTrackReason(for: track.id), isFavorite: model.isFavorite(track.id), listeningDetail: model.listeningDetailText(for: track.id), listeningStatusText: model.listeningStatusBadgeText(for: track.id), listeningStatusSystemImage: model.listeningStatusBadgeSystemImage(for: track.id), hasNote: model.hasEpisodeNote(for: track.id), noteHelp: model.episodeNoteBadgeHelp(for: track.id))
+            .contentShape(Rectangle())
+            .onTapGesture(count: 2) {
+                model.playFromLibrary(trackID: track.id)
+            }
+            .contextMenu {
+                Button("Play") { model.playFromLibrary(trackID: track.id) }
+                Button(model.playNextMenuTitle(for: track.id)) { model.playNextFromLibrary(trackID: track.id) }
+                    .disabled(!model.canPlayNext(trackID: track.id))
+                Button(model.playLastMenuTitle(for: track.id)) { model.playLastFromLibrary(trackID: track.id) }
+                    .disabled(!model.canPlayLast(trackID: track.id))
+                Button("Add to Queue") { model.enqueueFromLibrary(trackID: track.id) }
+                Button(model.favoriteToggleTitle(for: track.id)) { model.toggleFavorite(trackID: track.id) }
+                AddToUserPlaylistMenu(model: model, trackID: track.id, nameEditor: $nameEditor)
+                UserPlaylistTrackMenuButtons(model: model, trackID: track.id)
+                ListeningStatusMenuButtons(model: model, trackID: track.id)
+                Divider()
+                Button(model.hasEpisodeNote(for: track.id) ? "Edit Note…" : "Add Note…") {
+                    model.presentEpisodeNoteEditor(for: track.id)
+                }
+                if model.hasEpisodeNote(for: track.id) {
+                    Button("Delete Note", role: .destructive) { trackPendingNoteDeletion = track.id }
+                }
+                if model.selectedPlaylistID == nil, model.selectedSection == .recentlyPlayed {
+                    Button("Remove from Recently Played") { model.removeFromListeningHistory(trackID: track.id) }
+                }
+                if model.isFailedTrack(track.id) {
+                    Button("Retry") { model.retryFailedTrack(id: track.id) }
+                    Button("Clear Failure") { model.clearFailedMark(id: track.id) }
+                    Button("Remove", role: .destructive) { model.removeFailedTrack(id: track.id) }
+                }
+            }
+    }
+}
+
+struct LibraryShowGroupHeaderView: View {
+    @ObservedObject var model: PlayerViewModel
+    let group: LibraryShowGroup
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Button {
+                model.toggleShowGroupCollapsed(group.id)
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: model.isShowGroupCollapsed(group.id) ? "chevron.right" : "chevron.down")
+                        .font(.caption)
+                        .frame(width: 10)
+                    Text(group.title)
+                        .font(.headline)
+                        .lineLimit(1)
+                    Text(model.showGroupSummaryText(group))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(model.isShowGroupCollapsed(group.id) ? "Expand this show" : "Collapse this show")
+            .accessibilityIdentifier("libraryShowGroupHeader")
+            Spacer()
+            Button("Play Show") { model.playShowGroup(group.id) }
+                .disabled(!model.canPlayShowGroup(group.id))
+                .help(model.playShowGroupMenuTitle(group.id))
+                .accessibilityIdentifier("playShowGroupButton")
+            Button("Add to Queue") { model.addShowGroupToQueue(group.id) }
+                .disabled(!model.canAddShowGroupToQueue(group.id))
+                .accessibilityIdentifier("addShowGroupToQueueButton")
+        }
+        .textCase(nil)
     }
 }
 

@@ -8,6 +8,8 @@ public final class PlayerViewModel: ObservableObject {
     @Published public var selectedSection: LibrarySection = .allTracks
     @Published public var searchText = ""
     @Published public private(set) var librarySortOrder: LibrarySortOrder = .libraryOrder
+    @Published public internal(set) var groupsLibraryByShow = false
+    @Published public internal(set) var collapsedShowGroupIDs: Set<String> = []
     @Published public private(set) var library: [AudioTrack]
     @Published public private(set) var chapters: [Chapter]
     @Published public private(set) var bookmarkStore: BookmarkStore
@@ -125,6 +127,7 @@ public final class PlayerViewModel: ObservableObject {
             controller.setResumeRewind(seconds: storedPreferences.resumeRewindSeconds)
             shortcutAssignments = PlaybackShortcutMap.normalized(storedPreferences.shortcutAssignments)
             librarySortOrder = LibrarySortOrder.stored(storedPreferences.librarySortOrder)
+            groupsLibraryByShow = storedPreferences.groupsLibraryByShow
         } else {
             defaultPlaybackRate = controller.rate
         }
@@ -1226,7 +1229,8 @@ public final class PlayerViewModel: ObservableObject {
             shuffleEnabled: controller.isShuffleEnabled,
             resumeRewindSeconds: controller.resumeRewindSeconds,
             shortcutAssignments: PlaybackShortcutMap.storage(shortcutAssignments),
-            librarySortOrder: librarySortOrder.rawValue
+            librarySortOrder: librarySortOrder.rawValue,
+            groupsLibraryByShow: groupsLibraryByShow
         )
     }
 
