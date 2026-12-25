@@ -162,7 +162,7 @@ final class ShowTrimTests: XCTestCase {
 @MainActor
 final class PlaybackControllerShowTrimTests: XCTestCase {
     private func makeController(tracks: [AudioTrack], engine: MockAudioEngine, resumeStore: (any ResumePositionStore)? = nil) -> PlaybackController {
-        let controller = PlaybackController(playlist: Playlist(tracks: tracks), engine: engine, resumeStore: resumeStore)
+        let controller = PlaybackController(playlist: Playlist(tracks: tracks, currentTrackID: tracks.first?.id), engine: engine, resumeStore: resumeStore)
         controller.analyzesSilenceOnLoad = false
         return controller
     }

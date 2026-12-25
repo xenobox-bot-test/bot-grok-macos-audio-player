@@ -104,8 +104,9 @@ public enum ShowTrimTiming {
     public static func introTarget(introSeconds: TimeInterval, outroSeconds: TimeInterval, duration: TimeInterval) -> TimeInterval? {
         let intro = ShowTrim.sanitized(introSeconds)
         guard intro > 0, duration.isFinite, duration > 0 else { return nil }
-        guard intro < outroStart(outroSeconds: outroSeconds, introSeconds: intro, duration: duration) ?? duration else { return nil }
         guard intro < duration else { return nil }
+        let outro = ShowTrim.sanitized(outroSeconds)
+        if outro > 0, duration > outro, intro >= duration - outro { return nil }
         return intro
     }
 

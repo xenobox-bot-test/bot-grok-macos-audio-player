@@ -23,6 +23,7 @@ public final class PlaybackController {
     public private(set) var introSkipCount = 0
     public private(set) var outroSkipCount = 0
     private var introSkipArmed = false
+    public var showTrimProvider: ((AudioTrack) -> ShowTrim?)?
 
     private let engine: any AudioEngine
     private var loadedTrackID: UUID?
@@ -523,6 +524,10 @@ public final class PlaybackController {
         }
         loadedTrackID = track.id
         introSkipArmed = true
+        if let showTrimProvider {
+            let trim = showTrimProvider(track)
+            setShowTrim(introSeconds: trim?.introSeconds ?? 0, outroSeconds: trim?.outroSeconds ?? 0)
+        }
         if isShuffleEnabled {
             shuffleOrder.synchronize(trackIDs: playlist.tracks.map(\.id), currentID: track.id)
         }

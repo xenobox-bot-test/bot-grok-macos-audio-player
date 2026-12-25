@@ -96,6 +96,10 @@ public final class PlayerViewModel: ObservableObject {
             defaultPlaybackRate = controller.rate
         }
         applyRememberedShowSpeedIfTrackChanged()
+        controller.showTrimProvider = { [weak self] track in
+            guard let self, let key = ShowIdentity.key(for: track) else { return nil }
+            return ShowTrimLog.entry(forShowKey: key, in: self.showTrims)
+        }
         applyShowTrimForCurrentTrack()
     }
 
