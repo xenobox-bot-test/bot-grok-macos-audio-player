@@ -105,7 +105,7 @@ public enum PlaybackShortcutModifier: String, CaseIterable, Codable, Sendable {
         }
     }
 
-    static let displayOrder: [PlaybackShortcutModifier] = [.control, .option, .shift, .command]
+    public static let displayOrder: [PlaybackShortcutModifier] = [.control, .option, .shift, .command]
 }
 
 public enum PlaybackShortcutKey: Hashable, Sendable {
