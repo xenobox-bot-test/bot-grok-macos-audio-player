@@ -1,6 +1,7 @@
 import XCTest
 @testable import AudioPlayerCore
 
+@MainActor
 final class ShowAutoplayTests: XCTestCase {
     private func episode(_ title: String, show: String = "Daily News", status: ListeningStatus = .unplayed, index: Int, resume: TimeInterval = 0) -> FollowedShowEpisodeInput {
         FollowedShowEpisodeInput(
