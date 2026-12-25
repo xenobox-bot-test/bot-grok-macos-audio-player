@@ -135,7 +135,7 @@ final class ListeningCalendarTests: XCTestCase {
         let december = ListeningCalendarMonth(year: 2026, month: 12)
         XCTAssertEqual(
             ListeningCalendarLog.monthSummaryText(december, in: statistics, goalMinutes: 15),
-            "1 hr 55 min on 4 days, 5 episodes finished, goal met on 2 days"
+            "1 hr 55 min on 4 days, 5 episodes finished, goal met on 3 days"
         )
         XCTAssertEqual(ListeningCalendarLog.monthSummaryText(ListeningCalendarMonth(year: 2026, month: 10), in: statistics, goalMinutes: 15), "No listening recorded this month")
         XCTAssertEqual(ListeningCalendarLog.busiestDay(december, in: statistics, metric: .listenedTime)?.day, "2026-12-05")
@@ -162,7 +162,7 @@ final class ListeningCalendarTests: XCTestCase {
             calendar: calendar
         )
         XCTAssertEqual(ListeningCalendarLog.dayDetailText(cells[0], goalMinutes: 15), "10 min, 1 episode finished, daily goal not met")
-        XCTAssertEqual(ListeningCalendarLog.dayDetailText(cells[4], goalMinutes: 15), "1 hr, 0 episodes finished, daily goal not met")
+        XCTAssertEqual(ListeningCalendarLog.dayDetailText(cells[4], goalMinutes: 15), "1 hr, 0 episodes finished, daily goal met")
         XCTAssertEqual(ListeningCalendarLog.dayDetailText(cells[1], goalMinutes: 15), "No listening recorded")
         XCTAssertEqual(ListeningCalendarLog.dayDetailText(cells[30], goalMinutes: 15), "This day has not happened yet")
         XCTAssertEqual(ListeningCalendarError.futureMonth.message, "The calendar stops at the current month")
