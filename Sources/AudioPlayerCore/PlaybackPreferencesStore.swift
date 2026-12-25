@@ -16,6 +16,7 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
     public var repeatMode: RepeatMode
     public var shuffleEnabled: Bool
     public var resumeRewindSeconds: Int
+    public var shortcutAssignments: [String: PlaybackShortcutAssignment]
 
     public init(
         rate: Float = 1.0,
@@ -30,7 +31,8 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         isMuted: Bool = false,
         repeatMode: RepeatMode = .off,
         shuffleEnabled: Bool = false,
-        resumeRewindSeconds: Int = ResumeRewind.off
+        resumeRewindSeconds: Int = ResumeRewind.off,
+        shortcutAssignments: [String: PlaybackShortcutAssignment] = [:]
     ) {
         self.rate = PlaybackRate(rate).value
         self.silenceSkippingEnabled = silenceSkippingEnabled
@@ -45,6 +47,7 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         self.repeatMode = repeatMode
         self.shuffleEnabled = shuffleEnabled
         self.resumeRewindSeconds = ResumeRewind.normalized(resumeRewindSeconds)
+        self.shortcutAssignments = PlaybackShortcutMap.storage(PlaybackShortcutMap.normalized(shortcutAssignments))
     }
 
     public static func normalizedConsecutiveFailureLimit(_ limit: Int) -> Int {
@@ -70,6 +73,7 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         case repeatMode
         case shuffleEnabled
         case resumeRewindSeconds
+        case shortcutAssignments
     }
 
     public init(from decoder: Decoder) throws {
@@ -87,6 +91,7 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         let repeatMode = (try? container.decodeIfPresent(RepeatMode.self, forKey: .repeatMode)) ?? .off
         let shuffleEnabled = (try? container.decodeIfPresent(Bool.self, forKey: .shuffleEnabled)) ?? false
         let resumeRewindSeconds = (try? container.decodeIfPresent(Int.self, forKey: .resumeRewindSeconds)) ?? ResumeRewind.off
+        let shortcutAssignments = (try? container.decodeIfPresent([String: PlaybackShortcutAssignment].self, forKey: .shortcutAssignments)) ?? [:]
         self.init(
             rate: rate,
             silenceSkippingEnabled: silenceSkippingEnabled,
@@ -100,7 +105,8 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
             isMuted: isMuted,
             repeatMode: repeatMode,
             shuffleEnabled: shuffleEnabled,
-            resumeRewindSeconds: resumeRewindSeconds
+            resumeRewindSeconds: resumeRewindSeconds,
+            shortcutAssignments: shortcutAssignments
         )
     }
 
@@ -119,6 +125,9 @@ public struct PlaybackPreferences: Codable, Equatable, Sendable {
         try container.encode(repeatMode, forKey: .repeatMode)
         try container.encode(shuffleEnabled, forKey: .shuffleEnabled)
         try container.encode(resumeRewindSeconds, forKey: .resumeRewindSeconds)
+        if !shortcutAssignments.isEmpty {
+            try container.encode(shortcutAssignments, forKey: .shortcutAssignments)
+        }
     }
 }
 

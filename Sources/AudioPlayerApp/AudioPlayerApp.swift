@@ -33,6 +33,9 @@ struct AudioPlayerApp: App {
                 onRequestImportFiles: { presentFilePanel() }
             )
         }
+        .commands {
+            PlaybackShortcutCommands(model: model)
+        }
     }
 
     @MainActor
