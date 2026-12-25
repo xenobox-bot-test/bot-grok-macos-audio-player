@@ -1,0 +1,222 @@
+import SwiftUI
+import AudioPlayerCore
+
+public struct TranscriptView: View {
+    @ObservedObject private var model: PlayerViewModel
+
+    public init(model: PlayerViewModel) {
+        self.model = model
+    }
+
+    public var body: some View {
+        VStack(spacing: 0) {
+            TranscriptHeader(model: model)
+            Divider()
+            if let status = model.transcriptPanelStatusText {
+                VStack(spacing: 10) {
+                    Spacer()
+                    Image(systemName: "text.quote")
+                        .font(.largeTitle)
+                        .foregroundStyle(.secondary)
+                    Text(status)
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("transcriptStatusText")
+                    Button("Reload Transcript") { model.reloadTranscriptForCurrentTrack() }
+                        .disabled(model.currentTrack == nil)
+                        .accessibilityIdentifier("reloadTranscriptButton")
+                    Spacer()
+                }
+                .padding()
+                .frame(maxWidth: .infinity)
+            } else {
+                TranscriptCueList(model: model)
+            }
+        }
+        .frame(minWidth: 240)
+        .accessibilityIdentifier("transcriptPanel")
+    }
+}
+
+struct TranscriptHeader: View {
+    @ObservedObject var model: PlayerViewModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Text("Transcript")
+                    .font(.headline)
+                Spacer()
+                Button { model.jumpToPreviousTranscriptCue() } label: { Image(systemName: "chevron.backward") }
+                    .buttonStyle(.borderless)
+                    .disabled(!model.canJumpToPreviousTranscriptCue)
+                    .help("Previous transcript line")
+                    .accessibilityIdentifier("previousTranscriptCueButton")
+                Button { model.jumpToNextTranscriptCue() } label: { Image(systemName: "chevron.forward") }
+                    .buttonStyle(.borderless)
+                    .disabled(!model.canJumpToNextTranscriptCue)
+                    .help("Next transcript line")
+                    .accessibilityIdentifier("nextTranscriptCueButton")
+                Button { model.reloadTranscriptForCurrentTrack() } label: { Image(systemName: "arrow.clockwise") }
+                    .buttonStyle(.borderless)
+                    .disabled(model.currentTrack == nil)
+                    .help("Reload transcript from disk")
+                    .accessibilityIdentifier("reloadTranscriptHeaderButton")
+                Button { model.isTranscriptPanelPresented = false } label: { Image(systemName: "xmark") }
+                    .buttonStyle(.borderless)
+                    .help("Hide transcript")
+                    .accessibilityIdentifier("hideTranscriptButton")
+            }
+            if let source = model.transcriptSourceText {
+                Text(source)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .accessibilityIdentifier("transcriptSourceText")
+            }
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(.secondary)
+                TextField("Search transcript", text: $model.transcriptSearchText)
+                    .textFieldStyle(.plain)
+                    .accessibilityIdentifier("transcriptSearchField")
+                if !model.transcriptSearchText.isEmpty {
+                    Button { model.clearTranscriptSearch() } label: { Image(systemName: "xmark.circle.fill") }
+                        .buttonStyle(.borderless)
+                        .help("Clear transcript search")
+                        .accessibilityIdentifier("clearTranscriptSearchButton")
+                }
+                Button { model.jumpToPreviousTranscriptMatch() } label: { Image(systemName: "chevron.up") }
+                    .buttonStyle(.borderless)
+                    .disabled(!model.canStepThroughTranscriptMatches)
+                    .help("Previous match")
+                    .accessibilityIdentifier("previousTranscriptMatchButton")
+                Button { model.jumpToNextTranscriptMatch() } label: { Image(systemName: "chevron.down") }
+                    .buttonStyle(.borderless)
+                    .disabled(!model.canStepThroughTranscriptMatches)
+                    .help("Next match")
+                    .accessibilityIdentifier("nextTranscriptMatchButton")
+            }
+            if let summary = model.transcriptSearchSummaryText {
+                Text(summary)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("transcriptSearchSummaryText")
+            }
+        }
+        .padding(10)
+    }
+}
+
+struct TranscriptCueList: View {
+    @ObservedObject var model: PlayerViewModel
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            List {
+                if model.visibleTranscriptCues.isEmpty {
+                    Text("No lines match")
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("transcriptNoMatchesText")
+                }
+                ForEach(model.visibleTranscriptCues) { cue in
+                    TranscriptCueRow(
+                        cue: cue,
+                        isActive: cue.id == model.activeTranscriptCue?.id,
+                        isFocusedMatch: cue.id == model.focusedTranscriptMatchCueID,
+                        matchRanges: model.transcriptMatchRanges(in: cue)
+                    ) {
+                        model.seek(toTranscriptCue: cue)
+                    }
+                    .id(cue.id)
+                }
+            }
+            .onChange(of: model.focusedTranscriptMatchCueID) { focused in
+                if let focused {
+                    withAnimation { proxy.scrollTo(focused, anchor: .center) }
+                }
+            }
+            .onChange(of: model.followedTranscriptCueID) { followed in
+                if let followed, !model.isTranscriptSearchActive {
+                    withAnimation { proxy.scrollTo(followed, anchor: .center) }
+                }
+            }
+            .onAppear {
+                if let followed = model.followedTranscriptCueID {
+                    proxy.scrollTo(followed, anchor: .center)
+                }
+            }
+        }
+    }
+}
+
+struct TranscriptCueRow: View {
+    let cue: TranscriptCue
+    let isActive: Bool
+    let isFocusedMatch: Bool
+    let matchRanges: [Range<String.Index>]
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(TimeFormatting.clock(cue.startTime))
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(isActive ? Color.accentColor : Color.secondary)
+                    .frame(minWidth: 40, alignment: .trailing)
+                Text(highlightedText)
+                    .fontWeight(isActive ? .semibold : .regular)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.vertical, 3)
+            .padding(.horizontal, 4)
+            .background(
+                RoundedRectangle(cornerRadius: 6)
+                    .fill(isActive ? Color.accentColor.opacity(0.15) : (isFocusedMatch ? Color.yellow.opacity(0.18) : Color.clear))
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Jump to \(TimeFormatting.clock(cue.startTime))")
+        .accessibilityIdentifier("transcriptCueRow-\(cue.id)")
+    }
+
+    private var highlightedText: AttributedString {
+        var attributed = AttributedString(cue.text)
+        for range in matchRanges {
+            guard let lower = AttributedString.Index(range.lowerBound, within: attributed),
+                  let upper = AttributedString.Index(range.upperBound, within: attributed) else { continue }
+            attributed[lower..<upper].backgroundColor = Color.yellow.opacity(0.45)
+        }
+        return attributed
+    }
+}
+
+public struct LiveTranscriptCaption: View {
+    @ObservedObject private var model: PlayerViewModel
+
+    public init(model: PlayerViewModel) {
+        self.model = model
+    }
+
+    public var body: some View {
+        if let caption = model.liveTranscriptCaptionText {
+            Button {
+                model.isTranscriptPanelPresented = true
+            } label: {
+                Text(caption)
+                    .font(.callout)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 4)
+                    .padding(.horizontal, 8)
+                    .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.1)))
+            }
+            .buttonStyle(.plain)
+            .help("Show transcript")
+            .accessibilityIdentifier("liveTranscriptCaption")
+        }
+    }
+}
