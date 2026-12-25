@@ -198,6 +198,16 @@ public struct PlayerControlBar: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
+                    TimelineView(.periodic(from: .now, by: 1)) { context in
+                        if let remaining = model.chapterRemainingText(at: context.date) {
+                            Text(remaining)
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .help(model.chapterRemainingDetailText(at: context.date) ?? remaining)
+                                .accessibilityIdentifier("chapterRemainingText")
+                        }
+                    }
                 }
                 .frame(minWidth: 160, alignment: .leading)
                 Spacer()
