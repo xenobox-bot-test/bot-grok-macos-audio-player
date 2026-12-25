@@ -67,6 +67,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
     public var listeningJournal: [ListeningJournalEntry]
     public var listeningCalendarPreferences: ListeningCalendarPreferences
     public var catchUpPlannerPreferences: CatchUpPlannerPreferences
+    public var bingeBuilderPreferences: BingeBuilderPreferences
 
     public init(
         tracks: [AudioTrack],
@@ -102,7 +103,8 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         ignoredDuplicateGroupIDs: [String] = [],
         listeningJournal: [ListeningJournalEntry] = [],
         listeningCalendarPreferences: ListeningCalendarPreferences = .standard,
-        catchUpPlannerPreferences: CatchUpPlannerPreferences = .standard
+        catchUpPlannerPreferences: CatchUpPlannerPreferences = .standard,
+        bingeBuilderPreferences: BingeBuilderPreferences = .standard
     ) {
         self.version = version
         self.tracks = tracks.map(StoredTrack.init)
@@ -138,6 +140,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         self.listeningJournal = ListeningJournalLog.normalized(listeningJournal)
         self.listeningCalendarPreferences = listeningCalendarPreferences
         self.catchUpPlannerPreferences = catchUpPlannerPreferences
+        self.bingeBuilderPreferences = bingeBuilderPreferences
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -175,6 +178,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         case listeningJournal
         case listeningCalendarPreferences
         case catchUpPlannerPreferences
+        case bingeBuilderPreferences
     }
 
     public init(from decoder: Decoder) throws {
@@ -213,6 +217,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
             listeningJournal = []
             listeningCalendarPreferences = .standard
             catchUpPlannerPreferences = .standard
+            bingeBuilderPreferences = .standard
             return
         }
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -250,6 +255,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         listeningJournal = LibrarySnapshot.decodeListeningJournal(from: decoder)
         listeningCalendarPreferences = LibrarySnapshot.decodeListeningCalendarPreferences(from: decoder)
         catchUpPlannerPreferences = LibrarySnapshot.decodeCatchUpPlannerPreferences(from: decoder)
+        bingeBuilderPreferences = LibrarySnapshot.decodeBingeBuilderPreferences(from: decoder)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -288,6 +294,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         try container.encode(listeningJournal, forKey: .listeningJournal)
         try container.encode(listeningCalendarPreferences, forKey: .listeningCalendarPreferences)
         try container.encode(catchUpPlannerPreferences, forKey: .catchUpPlannerPreferences)
+        try container.encode(bingeBuilderPreferences, forKey: .bingeBuilderPreferences)
     }
 
     static func decodeTrackTags(from decoder: Decoder) -> [TrackTagAssignment] {
@@ -424,6 +431,8 @@ public protocol LibraryStore: AnyObject {
     func saveListeningCalendarPreferences(_ value: ListeningCalendarPreferences)
     func loadCatchUpPlannerPreferences() -> CatchUpPlannerPreferences
     func saveCatchUpPlannerPreferences(_ value: CatchUpPlannerPreferences)
+    func loadBingeBuilderPreferences() -> BingeBuilderPreferences
+    func saveBingeBuilderPreferences(_ value: BingeBuilderPreferences)
     var corruptionBackupURL: URL? { get }
 }
 
@@ -530,6 +539,7 @@ public final class InMemoryLibraryStore: LibraryStore {
     private var listeningJournal: [ListeningJournalEntry]
     private var listeningCalendarPreferences: ListeningCalendarPreferences
     private var catchUpPlannerPreferences: CatchUpPlannerPreferences
+    private var bingeBuilderPreferences: BingeBuilderPreferences
     public private(set) var saveCount = 0
 
     public init(
@@ -565,7 +575,8 @@ public final class InMemoryLibraryStore: LibraryStore {
         ignoredDuplicateGroupIDs: [String] = [],
         listeningJournal: [ListeningJournalEntry] = [],
         listeningCalendarPreferences: ListeningCalendarPreferences = .standard,
-        catchUpPlannerPreferences: CatchUpPlannerPreferences = .standard
+        catchUpPlannerPreferences: CatchUpPlannerPreferences = .standard,
+        bingeBuilderPreferences: BingeBuilderPreferences = .standard
     ) {
         self.tracks = tracks
         self.sourceFolders = LibrarySourceFolders.deduplicated(sourceFolders)
@@ -600,6 +611,7 @@ public final class InMemoryLibraryStore: LibraryStore {
         self.listeningJournal = ListeningJournalLog.normalized(listeningJournal)
         self.listeningCalendarPreferences = listeningCalendarPreferences
         self.catchUpPlannerPreferences = catchUpPlannerPreferences
+        self.bingeBuilderPreferences = bingeBuilderPreferences
     }
 
     public func loadLibrary() -> [AudioTrack] {
@@ -1388,6 +1400,49 @@ extension FileLibraryStore {
     public func saveCatchUpPlannerPreferences(_ value: CatchUpPlannerPreferences) {
         var snapshot = existingSnapshotForSaving()
         snapshot.catchUpPlannerPreferences = value
+        writeSnapshot(snapshot)
+    }
+}
+
+extension LibrarySnapshot {
+    private enum BingeBuilderCodingKeys: String, CodingKey {
+        case bingeBuilderPreferences
+    }
+
+    static func decodeBingeBuilderPreferences(from decoder: Decoder) -> BingeBuilderPreferences {
+        guard let container = try? decoder.container(keyedBy: BingeBuilderCodingKeys.self),
+              let value = try? container.decodeIfPresent(BingeBuilderPreferences.self, forKey: .bingeBuilderPreferences) else {
+            return .standard
+        }
+        return value
+    }
+}
+
+extension LibraryStore {
+    public func loadBingeBuilderPreferences() -> BingeBuilderPreferences { .standard }
+    public func saveBingeBuilderPreferences(_ value: BingeBuilderPreferences) {}
+}
+
+extension InMemoryLibraryStore {
+    public func loadBingeBuilderPreferences() -> BingeBuilderPreferences {
+        bingeBuilderPreferences
+    }
+
+    public func saveBingeBuilderPreferences(_ value: BingeBuilderPreferences) {
+        bingeBuilderPreferences = value
+        saveCount += 1
+    }
+}
+
+extension FileLibraryStore {
+    public func loadBingeBuilderPreferences() -> BingeBuilderPreferences {
+        guard case .decoded(let snapshot) = readSnapshot() else { return .standard }
+        return snapshot.bingeBuilderPreferences
+    }
+
+    public func saveBingeBuilderPreferences(_ value: BingeBuilderPreferences) {
+        var snapshot = existingSnapshotForSaving()
+        snapshot.bingeBuilderPreferences = value
         writeSnapshot(snapshot)
     }
 }
