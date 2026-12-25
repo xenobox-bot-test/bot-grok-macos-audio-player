@@ -105,19 +105,21 @@ final class CatchUpPlannerTests: XCTestCase {
             calendar: calendar
         )
 
-        XCTAssertEqual(plan.days.count, 4)
+        XCTAssertEqual(plan.days.count, 5)
         XCTAssertEqual(plan.days[0].dayKey, "2026-12-26")
         XCTAssertEqual(plan.days[0].episodeIDs, [epShort.trackID])
         XCTAssertEqual(plan.days[1].dayKey, "2026-12-27")
         XCTAssertEqual(plan.days[1].episodeIDs, [epMedium.trackID, epLong.trackID])
         XCTAssertEqual(plan.days[1].slices[1].partNumber, 1)
-        XCTAssertEqual(plan.days[1].slices[1].totalParts, 3)
+        XCTAssertEqual(plan.days[1].slices[1].totalParts, 4)
         XCTAssertEqual(plan.days[1].slices[1].allocatedSeconds, 300, accuracy: 0.01)
         XCTAssertEqual(plan.days[2].slices[0].partNumber, 2)
         XCTAssertEqual(plan.days[2].slices[0].allocatedSeconds, 2700, accuracy: 0.01)
         XCTAssertEqual(plan.days[3].slices[0].partNumber, 3)
         XCTAssertEqual(plan.days[3].slices[0].allocatedSeconds, 2700, accuracy: 0.01)
-        XCTAssertEqual(plan.days[3].dayKey, "2026-12-29")
+        XCTAssertEqual(plan.days[4].slices[0].partNumber, 4)
+        XCTAssertEqual(plan.days[4].slices[0].allocatedSeconds, 300, accuracy: 0.01)
+        XCTAssertEqual(plan.days[4].dayKey, "2026-12-30")
     }
 
     func testShowBreakdownRemainsAvailableWhenFilteringToOneShow() {
