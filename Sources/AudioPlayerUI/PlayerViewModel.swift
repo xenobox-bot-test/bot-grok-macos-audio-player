@@ -116,6 +116,11 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var allBookmarksPreferences = AllBookmarksPreferences.standard
     @Published public internal(set) var allBookmarksErrorText: String?
     @Published public internal(set) var allBookmarksStatusText: String?
+    @Published public var isEpisodeSpeedOverridesPresented = false
+    @Published public var episodeSpeedOverrideSearchText = ""
+    @Published public internal(set) var episodeSpeedOverrides: [EpisodeSpeedOverride] = []
+    @Published public internal(set) var episodeSpeedOverrideErrorText: String?
+    @Published public internal(set) var episodeSpeedOverrideStatusText: String?
     var volumeAppliedForTrackID: UUID?
     var hasAppliedVolumeForCurrentTrack = false
     var defaultPlaybackVolumeBeforeLastManualChange = PlaybackVolume.default
@@ -297,6 +302,7 @@ public final class PlayerViewModel: ObservableObject {
             self.bingeBuilderPreferences = libraryStore.loadBingeBuilderPreferences()
             self.weeklyListeningTargetPreferences = libraryStore.loadWeeklyListeningTargetPreferences()
             self.allBookmarksPreferences = libraryStore.loadAllBookmarksPreferences()
+            self.episodeSpeedOverrides = EpisodeSpeedOverrideLog.normalized(libraryStore.loadEpisodeSpeedOverrides())
         }
         if let storedPins = libraryStore?.loadPinnedTrackIDs() {
             self.pinnedTrackIDs = PinnedTrackIDs.deduplicated(storedPins)
@@ -709,6 +715,7 @@ public final class PlayerViewModel: ObservableObject {
         dropListeningRemindersForTracksNoLongerPresent()
         dropListeningJournalTracksNoLongerPresent()
         dropEpisodeLinksForTracksNoLongerPresent()
+        dropEpisodeSpeedOverridesForTracksNoLongerPresent()
         touch()
         return true
     }
@@ -738,6 +745,7 @@ public final class PlayerViewModel: ObservableObject {
         bingeBuilderPreferences = libraryStore.loadBingeBuilderPreferences()
         weeklyListeningTargetPreferences = libraryStore.loadWeeklyListeningTargetPreferences()
         allBookmarksPreferences = libraryStore.loadAllBookmarksPreferences()
+        episodeSpeedOverrides = EpisodeSpeedOverrideLog.normalized(libraryStore.loadEpisodeSpeedOverrides())
         dropListeningJournalTracksNoLongerPresent()
         userPlaylists = UserPlaylistCollection.normalized(libraryStore.loadUserPlaylists())
         episodeNotes = EpisodeNoteLog.normalized(libraryStore.loadEpisodeNotes())
@@ -770,6 +778,7 @@ public final class PlayerViewModel: ObservableObject {
         dropListeningRemindersForTracksNoLongerPresent()
         dropListeningJournalTracksNoLongerPresent()
         dropEpisodeLinksForTracksNoLongerPresent()
+        dropEpisodeSpeedOverridesForTracksNoLongerPresent()
         hasAppliedSpeedForCurrentTrack = false
         hasAppliedSilenceForCurrentTrack = false
         hasAppliedSkipIntervalsForCurrentTrack = false
@@ -840,6 +849,7 @@ public final class PlayerViewModel: ObservableObject {
         dropListeningRemindersForTracksNoLongerPresent()
         dropListeningJournalTracksNoLongerPresent()
         dropEpisodeLinksForTracksNoLongerPresent()
+        dropEpisodeSpeedOverridesForTracksNoLongerPresent()
         }
         touch()
         return removed
@@ -999,7 +1009,8 @@ public final class PlayerViewModel: ObservableObject {
 
     public func setRate(_ value: Float) {
         controller.setRate(value)
-        if rememberedShowSpeedForCurrentTrack == nil {
+        noteManualRateChangeForEpisodeSpeedOverride()
+        if rememberedShowSpeedForCurrentTrack == nil, currentTrackEpisodeSpeedOverride == nil {
             defaultPlaybackRateBeforeLastManualChange = defaultPlaybackRate
             currentTrackHasManualRateChange = true
             defaultPlaybackRate = controller.rate
@@ -1285,8 +1296,17 @@ public final class PlayerViewModel: ObservableObject {
         applySpeedForCurrentTrack()
     }
 
+    func restoreDefaultSpeedAfterSavingEpisodeSpeed() {
+        guard currentTrackHasManualRateChange,
+              rememberedShowSpeedForCurrentTrack == nil,
+              defaultPlaybackRate != defaultPlaybackRateBeforeLastManualChange else { return }
+        defaultPlaybackRate = defaultPlaybackRateBeforeLastManualChange
+        currentTrackHasManualRateChange = false
+        persistPlaybackPreferences()
+    }
+
     private func applySpeedForCurrentTrack() {
-        let target = rememberedShowSpeedForCurrentTrack ?? defaultPlaybackRate
+        let target = currentTrack.flatMap { effectiveRememberedSpeed(for: $0) } ?? defaultPlaybackRate
         guard controller.rate != target else { return }
         controller.setRate(target.value)
     }
@@ -2755,6 +2775,7 @@ public final class PlayerViewModel: ObservableObject {
         dropListeningRemindersForTracksNoLongerPresent()
         dropListeningJournalTracksNoLongerPresent()
         dropEpisodeLinksForTracksNoLongerPresent()
+        dropEpisodeSpeedOverridesForTracksNoLongerPresent()
         touch()
         return removed
     }
@@ -2789,6 +2810,7 @@ public final class PlayerViewModel: ObservableObject {
         dropListeningRemindersForTracksNoLongerPresent()
         dropListeningJournalTracksNoLongerPresent()
         dropEpisodeLinksForTracksNoLongerPresent()
+        dropEpisodeSpeedOverridesForTracksNoLongerPresent()
         touch()
         return result
     }

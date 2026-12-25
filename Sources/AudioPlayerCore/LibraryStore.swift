@@ -70,6 +70,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
     public var bingeBuilderPreferences: BingeBuilderPreferences
     public var weeklyListeningTargetPreferences: WeeklyListeningTargetPreferences
     public var allBookmarksPreferences: AllBookmarksPreferences
+    public var episodeSpeedOverrides: [EpisodeSpeedOverride]
 
     public init(
         tracks: [AudioTrack],
@@ -108,7 +109,8 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         catchUpPlannerPreferences: CatchUpPlannerPreferences = .standard,
         bingeBuilderPreferences: BingeBuilderPreferences = .standard,
         weeklyListeningTargetPreferences: WeeklyListeningTargetPreferences = .standard,
-        allBookmarksPreferences: AllBookmarksPreferences = .standard
+        allBookmarksPreferences: AllBookmarksPreferences = .standard,
+        episodeSpeedOverrides: [EpisodeSpeedOverride] = []
     ) {
         self.version = version
         self.tracks = tracks.map(StoredTrack.init)
@@ -147,6 +149,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         self.bingeBuilderPreferences = bingeBuilderPreferences
         self.weeklyListeningTargetPreferences = weeklyListeningTargetPreferences
         self.allBookmarksPreferences = allBookmarksPreferences
+        self.episodeSpeedOverrides = EpisodeSpeedOverrideLog.normalized(episodeSpeedOverrides)
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -187,6 +190,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         case bingeBuilderPreferences
         case weeklyListeningTargetPreferences
         case allBookmarksPreferences
+        case episodeSpeedOverrides
     }
 
     public init(from decoder: Decoder) throws {
@@ -228,6 +232,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
             bingeBuilderPreferences = .standard
             weeklyListeningTargetPreferences = .standard
             allBookmarksPreferences = .standard
+            episodeSpeedOverrides = []
             return
         }
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -268,6 +273,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         bingeBuilderPreferences = LibrarySnapshot.decodeBingeBuilderPreferences(from: decoder)
         weeklyListeningTargetPreferences = LibrarySnapshot.decodeWeeklyListeningTargetPreferences(from: decoder)
         allBookmarksPreferences = LibrarySnapshot.decodeAllBookmarksPreferences(from: decoder)
+        episodeSpeedOverrides = LibrarySnapshot.decodeEpisodeSpeedOverrides(from: decoder)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -309,6 +315,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         try container.encode(bingeBuilderPreferences, forKey: .bingeBuilderPreferences)
         try container.encode(weeklyListeningTargetPreferences, forKey: .weeklyListeningTargetPreferences)
         try container.encode(allBookmarksPreferences, forKey: .allBookmarksPreferences)
+        try container.encode(episodeSpeedOverrides, forKey: .episodeSpeedOverrides)
     }
 
     static func decodeTrackTags(from decoder: Decoder) -> [TrackTagAssignment] {
@@ -556,6 +563,7 @@ public final class InMemoryLibraryStore: LibraryStore {
     private var bingeBuilderPreferences: BingeBuilderPreferences
     private var weeklyListeningTargetPreferences: WeeklyListeningTargetPreferences
     private var allBookmarksPreferences: AllBookmarksPreferences
+    private var episodeSpeedOverrides: [EpisodeSpeedOverride]
     public private(set) var saveCount = 0
 
     public init(
@@ -594,7 +602,8 @@ public final class InMemoryLibraryStore: LibraryStore {
         catchUpPlannerPreferences: CatchUpPlannerPreferences = .standard,
         bingeBuilderPreferences: BingeBuilderPreferences = .standard,
         weeklyListeningTargetPreferences: WeeklyListeningTargetPreferences = .standard,
-        allBookmarksPreferences: AllBookmarksPreferences = .standard
+        allBookmarksPreferences: AllBookmarksPreferences = .standard,
+        episodeSpeedOverrides: [EpisodeSpeedOverride] = []
     ) {
         self.tracks = tracks
         self.sourceFolders = LibrarySourceFolders.deduplicated(sourceFolders)
@@ -632,6 +641,7 @@ public final class InMemoryLibraryStore: LibraryStore {
         self.bingeBuilderPreferences = bingeBuilderPreferences
         self.weeklyListeningTargetPreferences = weeklyListeningTargetPreferences
         self.allBookmarksPreferences = allBookmarksPreferences
+        self.episodeSpeedOverrides = EpisodeSpeedOverrideLog.normalized(episodeSpeedOverrides)
     }
 
     public func loadLibrary() -> [AudioTrack] {
@@ -1549,6 +1559,80 @@ extension FileLibraryStore {
     public func saveAllBookmarksPreferences(_ value: AllBookmarksPreferences) {
         var snapshot = existingSnapshotForSaving()
         snapshot.allBookmarksPreferences = value
+        writeSnapshot(snapshot)
+    }
+}
+
+extension LibrarySnapshot {
+    private enum EpisodeSpeedOverrideCodingKeys: String, CodingKey {
+        case episodeSpeedOverrides
+    }
+
+    static func decodeEpisodeSpeedOverrides(from decoder: Decoder) -> [EpisodeSpeedOverride] {
+        guard let container = try? decoder.container(keyedBy: EpisodeSpeedOverrideCodingKeys.self),
+              var array = try? container.nestedUnkeyedContainer(forKey: .episodeSpeedOverrides) else { return [] }
+        var overrides: [EpisodeSpeedOverride] = []
+        while !array.isAtEnd {
+            if let override = try? array.decode(EpisodeSpeedOverride.self) {
+                overrides.append(override)
+            } else if (try? array.decode(SkippedEpisodeSpeedOverrideEntry.self)) == nil {
+                break
+            }
+        }
+        return EpisodeSpeedOverrideLog.normalized(overrides)
+    }
+}
+
+private struct SkippedEpisodeSpeedOverrideEntry: Decodable {
+    private struct AnyKey: CodingKey {
+        var stringValue: String
+        var intValue: Int?
+        init?(stringValue: String) { self.stringValue = stringValue }
+        init?(intValue: Int) { self.intValue = intValue; self.stringValue = String(intValue) }
+    }
+
+    init(from decoder: Decoder) throws {
+        if var unkeyed = try? decoder.unkeyedContainer() {
+            while !unkeyed.isAtEnd {
+                _ = try unkeyed.decode(SkippedEpisodeSpeedOverrideEntry.self)
+            }
+            return
+        }
+        if let keyed = try? decoder.container(keyedBy: AnyKey.self) {
+            for key in keyed.allKeys {
+                _ = try keyed.decode(SkippedEpisodeSpeedOverrideEntry.self, forKey: key)
+            }
+            return
+        }
+        _ = try decoder.singleValueContainer()
+    }
+}
+
+extension LibraryStore {
+    public func loadEpisodeSpeedOverrides() -> [EpisodeSpeedOverride] { [] }
+    public func saveEpisodeSpeedOverrides(_ values: [EpisodeSpeedOverride]) {}
+}
+
+extension InMemoryLibraryStore {
+    public func loadEpisodeSpeedOverrides() -> [EpisodeSpeedOverride] {
+        episodeSpeedOverrides
+    }
+
+    public func saveEpisodeSpeedOverrides(_ values: [EpisodeSpeedOverride]) {
+        episodeSpeedOverrides = EpisodeSpeedOverrideLog.normalized(values)
+        saveCount += 1
+    }
+}
+
+extension FileLibraryStore {
+    public func loadEpisodeSpeedOverrides() -> [EpisodeSpeedOverride] {
+        guard case .decoded(let snapshot) = readSnapshot() else { return [] }
+        return snapshot.episodeSpeedOverrides
+    }
+
+    public func saveEpisodeSpeedOverrides(_ values: [EpisodeSpeedOverride]) {
+        var snapshot = existingSnapshotForSaving()
+        snapshot.episodeSpeedOverrides = EpisodeSpeedOverrideLog.normalized(values)
         writeSnapshot(snapshot)
     }
 }

@@ -30,6 +30,6 @@ extension PlayerViewModel {
 
 extension PlayerViewModel {
     public func playbackRateWhenPlayed(_ track: AudioTrack) -> PlaybackRate {
-        rememberedSpeed(for: track) ?? defaultPlaybackRate
+        effectiveRememberedSpeed(for: track) ?? defaultPlaybackRate
     }
 }
