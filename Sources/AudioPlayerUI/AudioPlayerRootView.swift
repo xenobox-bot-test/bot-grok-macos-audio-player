@@ -119,6 +119,8 @@ public struct PlayerControlBar: View {
     @State private var isShowingCustomSleepTimer = false
     @State private var isShowingErrorHistory = false
     @State private var customSleepMinutesText = ""
+    @State private var isShowingGoToTime = false
+    @State private var goToTimeText = ""
 
     public init(model: PlayerViewModel) {
         self.model = model
@@ -149,6 +151,19 @@ public struct PlayerControlBar: View {
                 Text(TimeFormatting.clock(model.duration))
             }
             .font(.caption.monospacedDigit())
+            if let status = model.goToTimeStatus {
+                HStack(spacing: 6) {
+                    Spacer()
+                    Text(status)
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("goToTimeStatus")
+                    Button { model.clearGoToTimeFeedback() } label: { Image(systemName: "xmark.circle.fill") }
+                        .buttonStyle(.borderless)
+                        .help("Dismiss")
+                        .accessibilityIdentifier("dismissGoToTimeStatusButton")
+                }
+            }
             HStack(spacing: 16) {
                 VStack(alignment: .leading) {
                     Text(model.currentTrack?.title ?? "Nothing playing")
@@ -267,6 +282,10 @@ public struct PlayerControlBar: View {
                 .frame(width: 44)
                 .help(model.resumeRewindHelp)
                 .accessibilityIdentifier("resumeRewindMenu")
+                Button { isShowingGoToTime = true } label: { Image(systemName: "clock.arrow.2.circlepath") }
+                    .disabled(!model.canGoToTime)
+                    .help(model.goToTimeButtonHelp)
+                    .accessibilityIdentifier("goToTimeButton")
                 Button { model.addBookmarkAtCurrentTime() } label: { Image(systemName: "bookmark") }
                     .disabled(model.currentTrack == nil)
                 Button { model.toggleCurrentTrackFavorite() } label: {
@@ -376,6 +395,13 @@ public struct PlayerControlBar: View {
             .buttonStyle(.borderless)
             .popover(isPresented: $isShowingErrorHistory) {
                 PlaybackErrorHistoryList(model: model)
+            }
+            .popover(isPresented: $isShowingGoToTime) {
+                GoToTimeForm(
+                    model: model,
+                    timeText: $goToTimeText,
+                    onJumped: { isShowingGoToTime = false }
+                )
             }
             .popover(isPresented: $isShowingCustomSleepTimer) {
                 CustomSleepTimerForm(
@@ -1029,5 +1055,59 @@ public struct ShowTrimMenu: View {
         .fixedSize()
         .help("Skip intro and outro for this show")
         .accessibilityIdentifier("showTrimMenu")
+    }
+}
+
+public struct GoToTimeForm: View {
+    @ObservedObject private var model: PlayerViewModel
+    @Binding private var timeText: String
+    private let onJumped: () -> Void
+
+    public init(model: PlayerViewModel, timeText: Binding<String>, onJumped: @escaping () -> Void) {
+        self.model = model
+        self._timeText = timeText
+        self.onJumped = onJumped
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Go to Time")
+                .font(.headline)
+            TextField("12:34 or 1:02:03", text: $timeText)
+                .frame(width: 140)
+                .onSubmit(jump)
+                .onChange(of: timeText) { _ in model.clearGoToTimeFeedback() }
+                .accessibilityIdentifier("goToTimeField")
+            Text(model.goToTimeRangeText)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("goToTimeRange")
+            if let error = model.goToTimeError ?? model.goToTimeValidationMessage(for: timeText) {
+                Text(error)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .accessibilityIdentifier("goToTimeError")
+            } else if let preview = model.goToTimePreview(for: timeText) {
+                Text(preview)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("goToTimePreview")
+            }
+            HStack {
+                Spacer()
+                Button("Go", action: jump)
+                    .keyboardShortcut(.defaultAction)
+                    .accessibilityIdentifier("goToTimeSubmitButton")
+            }
+        }
+        .padding(12)
+        .frame(width: 240)
+    }
+
+    private func jump() {
+        if model.goToTime(timeText) {
+            timeText = ""
+            onJumped()
+        }
     }
 }
