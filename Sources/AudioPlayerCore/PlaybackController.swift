@@ -40,6 +40,9 @@ public final class PlaybackController {
     public var sleepChapterEndTime: TimeInterval?
     public private(set) var isSleepFadeOutEnabled = false
     public private(set) var sleepFadeGain: Float = 1
+    public private(set) var crossfade = TrackCrossfade()
+    public private(set) var crossfadeGain: Float = 1
+    private var crossfadeFadeInPending = false
     public var analyzesSilenceOnLoad = true
     public var silenceSettings = SilenceDetectionSettings()
     public var errorRecoveryPolicy = ErrorRecoveryPolicy.automatic
@@ -212,6 +215,59 @@ public final class PlaybackController {
         return ShowTrimTiming.outroStart(outroSeconds: outroSkipSeconds, introSeconds: introSkipSeconds, duration: engine.duration) ?? engine.duration
     }
 
+    public func setCrossfade(enabled: Bool) {
+        crossfade.setEnabled(enabled)
+        if !enabled {
+            crossfadeFadeInPending = false
+        }
+        updateCrossfadeGain()
+    }
+
+    public func setCrossfadeLength(_ length: TrackCrossfadeLength) {
+        crossfade.setLength(length)
+        updateCrossfadeGain()
+    }
+
+    private var crossfadeTrackEnd: TimeInterval {
+        if outroSkipHeldForChosenPosition { return engine.duration }
+        return ShowTrimTiming.outroStart(outroSeconds: outroSkipSeconds, introSeconds: introSkipSeconds, duration: engine.duration) ?? engine.duration
+    }
+
+    private var crossfadeTrackSeconds: TimeInterval {
+        let speed = rate.value.isFinite && rate.value > 0 ? Double(rate.value) : 1
+        return max(0, crossfadeTrackEnd) / speed
+    }
+
+    private var crossfadeRemainingWallTime: TimeInterval {
+        guard engine.isLoaded, engine.duration > 0 else { return .infinity }
+        return SleepFadeOut.remainingTrackTime(currentTime: engine.currentTime, duration: crossfadeTrackEnd, rate: rate.value)
+    }
+
+    private var isCrossfadeFadeOutSuppressed: Bool {
+        segmentLoop.isActive || chapterRepeat.isActive || !stateMachine.isPlaying
+    }
+
+    public var isCrossfadingOut: Bool {
+        crossfade.fadeOutGain(
+            remainingWallTime: crossfadeRemainingWallTime,
+            trackSeconds: crossfadeTrackSeconds,
+            suppressed: isCrossfadeFadeOutSuppressed
+        ) < 1
+    }
+
+    public var isCrossfadingIn: Bool { crossfade.isFadingIn }
+
+    public func updateCrossfadeGain() {
+        let gain = crossfade.gain(
+            remainingWallTime: crossfadeRemainingWallTime,
+            trackSeconds: crossfadeTrackSeconds,
+            fadeOutSuppressed: isCrossfadeFadeOutSuppressed
+        )
+        guard gain != crossfadeGain else { return }
+        crossfadeGain = gain
+        applyVolume()
+    }
+
     public func updateSleepFade() {
         let gain = isSleepFadeOutEnabled ? SleepFadeOut.gain(remaining: sleepFadeRemainingTime) : 1
         guard gain != sleepFadeGain else { return }
@@ -337,6 +393,8 @@ public final class PlaybackController {
         skipSilenceIfNeeded()
         enforceSegmentLoop()
         skipOutroIfNeeded()
+        crossfade.advanceFadeIn(by: elapsed, isPlaying: stateMachine.isPlaying)
+        updateCrossfadeGain()
         return advanceSleepTimer(by: elapsed)
     }
 
@@ -634,6 +692,11 @@ public final class PlaybackController {
         applyResumeRewindIfNeeded()
         let started = engine.play()
         _ = try? stateMachine.handle(.play)
+        if crossfadeFadeInPending {
+            crossfadeFadeInPending = false
+            crossfade.beginFadeIn(trackSeconds: crossfadeTrackSeconds)
+        }
+        updateCrossfadeGain()
         skipIntroIfArmed()
         return started
     }
@@ -659,6 +722,8 @@ public final class PlaybackController {
         engine.stop()
         _ = try? stateMachine.handle(.stop)
         playbackStopCount += 1
+        crossfade.cancelFadeIn()
+        updateCrossfadeGain()
         return true
     }
 
@@ -673,6 +738,8 @@ public final class PlaybackController {
             userSeekCount += 1
             saveCurrentPosition()
             updateSleepFade()
+            crossfade.cancelFadeIn()
+            updateCrossfadeGain()
             return true
         case .idle, .loading, .failed:
             return false
@@ -689,6 +756,7 @@ public final class PlaybackController {
         rate = PlaybackRate(rawValue)
         engine.rate = rate.value
         updateSleepFade()
+        updateCrossfadeGain()
     }
 
     public var effectiveVolume: Float {
@@ -721,7 +789,7 @@ public final class PlaybackController {
     }
 
     private func applyVolume() {
-        engine.setOutputVolume(effectiveVolume * sleepFadeGain)
+        engine.setOutputVolume(effectiveVolume * sleepFadeGain * crossfadeGain)
     }
 
     public func setRepeatMode(_ mode: RepeatMode) {
@@ -861,6 +929,8 @@ public final class PlaybackController {
             return false
         }
         loadedTrackID = track.id
+        crossfadeFadeInPending = true
+        crossfade.cancelFadeIn()
         introSkipArmed = true
         outroSkipHeldForChosenPosition = false
         if let showTrimProvider {
@@ -872,6 +942,7 @@ public final class PlaybackController {
         }
         engine.rate = rate.value
         applyVolume()
+        updateCrossfadeGain()
         _ = try? stateMachine.handle(.loaded)
         clearCurrentError()
         if let resume = resumeStore?.position(for: track.id), resume < engine.duration {
