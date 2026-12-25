@@ -258,6 +258,14 @@ public struct PlayerControlBar: View {
                 .frame(width: 58)
                 .help(model.segmentLoopHelp)
                 .accessibilityIdentifier("segmentLoopMenu")
+                Button { model.toggleChapterRepeat() } label: {
+                    Image(systemName: model.isChapterRepeatActive ? "repeat.1.circle.fill" : "repeat.1.circle")
+                        .foregroundStyle(model.isChapterRepeatActive ? Color.accentColor : Color.primary)
+                }
+                .disabled(!model.canToggleChapterRepeat)
+                .help(model.chapterRepeatButtonHelp)
+                .accessibilityLabel(model.chapterRepeatButtonTitle)
+                .accessibilityIdentifier("chapterRepeatButton")
                 Button { model.cycleRepeatMode() } label: {
                     Image(systemName: model.repeatButtonSymbolName)
                         .foregroundStyle(model.isRepeatActive ? Color.accentColor : Color.secondary)
@@ -516,6 +524,34 @@ public struct SegmentLoopRangeIndicator: View {
                     .buttonStyle(.borderless)
                     .help("Clear A-B loop")
                     .accessibilityIdentifier("clearSegmentLoopButton")
+            }
+            .padding(.horizontal, 4)
+        if model.isChapterRepeatActive {
+            HStack(spacing: 8) {
+                GeometryReader { geometry in
+                    ZStack(alignment: .leading) {
+                        Capsule()
+                            .fill(Color.secondary.opacity(0.18))
+                        if let start = model.chapterRepeatStartProgress, let end = model.chapterRepeatEndProgress {
+                            Capsule()
+                                .fill(Color.accentColor.opacity(0.7))
+                                .frame(width: max(3, geometry.size.width * (end - start)))
+                                .offset(x: geometry.size.width * start)
+                        }
+                    }
+                }
+                .frame(height: 4)
+                if let status = model.chapterRepeatStatusText {
+                    Text(status)
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .accessibilityIdentifier("chapterRepeatStatus")
+                }
+                Button { model.stopChapterRepeat() } label: { Image(systemName: "xmark.circle.fill") }
+                    .buttonStyle(.borderless)
+                    .help("Stop repeating this chapter")
+                    .accessibilityIdentifier("stopChapterRepeatButton")
             }
             .padding(.horizontal, 4)
         }

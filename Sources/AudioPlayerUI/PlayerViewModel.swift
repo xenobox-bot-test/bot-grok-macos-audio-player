@@ -24,6 +24,8 @@ public final class PlayerViewModel: ObservableObject {
     var transcriptsByTrackID: [UUID: TranscriptDocument] = [:]
     var sleepChapterStop: SleepChapterStop?
     var observedSleepSeekCount = 0
+    var observedChapterRepeatSeekCount = 0
+    @Published public internal(set) var chapterRepeatChangeStatus: String?
     @Published public var isTranscriptPanelPresented = false
     @Published public var transcriptSearchText = ""
     @Published public internal(set) var transcriptMatchCursor: Int?
@@ -1406,7 +1408,9 @@ public final class PlayerViewModel: ObservableObject {
         let wasPlaying = controller.isPlaying
         let ticked = controller.tick(elapsed: elapsed)
         skipMarkedChapterIfNeeded()
-        let expired = ticked || enforceSleepAtChapterEnd()
+        let chapterEnded = enforceSleepAtChapterEnd()
+        repeatChapterIfNeeded()
+        let expired = ticked || chapterEnded
         recordListeningTimeIfPlaying(elapsed, wasPlaying: wasPlaying)
         touch()
         return expired
@@ -1420,9 +1424,10 @@ public final class PlayerViewModel: ObservableObject {
         let ticked = controller.tick(elapsed: elapsed)
         skipMarkedChapterIfNeeded()
         let chapterEnded = enforceSleepAtChapterEnd()
+        let chapterLooped = repeatChapterIfNeeded()
         let expired = ticked || chapterEnded
         recordListeningTimeIfPlaying(elapsed, wasPlaying: wasPlaying)
-        if loopedBack || controller.isPlaying || controller.sleepTimer.isActive {
+        if loopedBack || chapterLooped || controller.isPlaying || controller.sleepTimer.isActive {
             touch()
         } else {
             recordFinishedTracksIfNeeded()
