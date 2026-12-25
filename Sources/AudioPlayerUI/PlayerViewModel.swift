@@ -1296,6 +1296,8 @@ public final class PlayerViewModel: ObservableObject {
     }
 
     @Published public private(set) var sleepTimerInputError: String?
+    @Published public internal(set) var goToTimeError: String?
+    @Published public internal(set) var goToTimeStatus: String?
 
     public var canExtendSleepTimer: Bool {
         controller.sleepTimer.isActive && controller.sleepTimer.mode == .countdown
