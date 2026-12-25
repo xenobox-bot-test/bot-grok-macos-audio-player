@@ -36,7 +36,8 @@ public final class PlayerViewModel: ObservableObject {
     @Published public private(set) var defaultPlaybackRate = PlaybackRate.normal
     private var speedAppliedForTrackID: UUID?
     private var hasAppliedSpeedForCurrentTrack = false
-    private var defaultPlaybackRateWhenCurrentTrackStarted = PlaybackRate.normal
+    private var defaultPlaybackRateBeforeLastManualChange = PlaybackRate.normal
+    private var currentTrackHasManualRateChange = false
 
     public init(
         library: [AudioTrack] = [],
@@ -476,6 +477,8 @@ public final class PlayerViewModel: ObservableObject {
     public func setRate(_ value: Float) {
         controller.setRate(value)
         if rememberedShowSpeedForCurrentTrack == nil {
+            defaultPlaybackRateBeforeLastManualChange = defaultPlaybackRate
+            currentTrackHasManualRateChange = true
             defaultPlaybackRate = controller.rate
         }
         persistPlaybackPreferences()
@@ -546,8 +549,9 @@ public final class PlayerViewModel: ObservableObject {
         guard updated != showPlaybackSpeeds else { return false }
         showPlaybackSpeeds = updated
         persistShowPlaybackSpeeds()
-        if !hadRememberedSpeed, defaultPlaybackRate != defaultPlaybackRateWhenCurrentTrackStarted {
-            defaultPlaybackRate = defaultPlaybackRateWhenCurrentTrackStarted
+        if !hadRememberedSpeed, currentTrackHasManualRateChange, defaultPlaybackRate != defaultPlaybackRateBeforeLastManualChange {
+            defaultPlaybackRate = defaultPlaybackRateBeforeLastManualChange
+            currentTrackHasManualRateChange = false
             persistPlaybackPreferences()
         }
         touch()
@@ -594,7 +598,8 @@ public final class PlayerViewModel: ObservableObject {
         guard !hasAppliedSpeedForCurrentTrack || id != speedAppliedForTrackID else { return }
         hasAppliedSpeedForCurrentTrack = true
         speedAppliedForTrackID = id
-        defaultPlaybackRateWhenCurrentTrackStarted = defaultPlaybackRate
+        defaultPlaybackRateBeforeLastManualChange = defaultPlaybackRate
+        currentTrackHasManualRateChange = false
         applySpeedForCurrentTrack()
     }
 
