@@ -35,6 +35,7 @@ extension PlayerViewModel {
         isHiddenTracksSelected = false
         isListenLaterSelected = false
         isRenamedTracksSelected = false
+        isListeningRemindersSelected = false
         touch()
         return true
     }

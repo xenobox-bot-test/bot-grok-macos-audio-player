@@ -144,6 +144,13 @@ public final class PlayerViewModel: ObservableObject {
     @Published public var customTrackNameArtistDraft = ""
     @Published public internal(set) var customTrackNameErrorText: String?
     @Published public internal(set) var customTrackNameStatusText: String?
+    @Published public internal(set) var listeningReminders: [ListeningReminder] = []
+    @Published public internal(set) var isListeningRemindersSelected = false
+    @Published public var listeningReminderFilter: ListeningReminderFilter = .open
+    @Published public var listeningReminderSearchText = ""
+    @Published public internal(set) var listeningReminderErrorText: String?
+    @Published public internal(set) var listeningReminderStatusText: String?
+    @Published public var listeningReminderEditorTarget: ListeningReminderEditorTarget?
     @Published public internal(set) var trackTimeDisplayMode: TrackTimeDisplayMode = .default
     @Published public var episodeNoteEditorTrackID: UUID?
     @Published public var episodeNoteDraft = ""
@@ -196,6 +203,7 @@ public final class PlayerViewModel: ObservableObject {
             self.hiddenTracks = HiddenTrackLog.normalized(libraryStore.loadHiddenTracks())
             self.listenLater = ListenLaterLog.normalized(libraryStore.loadListenLater())
             self.customTrackNames = CustomTrackNameLog.normalized(libraryStore.loadCustomTrackNames())
+            self.listeningReminders = ListeningReminderLog.normalized(libraryStore.loadListeningReminders())
         }
         if let storedPins = libraryStore?.loadPinnedTrackIDs() {
             self.pinnedTrackIDs = PinnedTrackIDs.deduplicated(storedPins)
@@ -570,6 +578,7 @@ public final class PlayerViewModel: ObservableObject {
         isHiddenTracksSelected = false
         isListenLaterSelected = false
         isRenamedTracksSelected = false
+        isListeningRemindersSelected = false
         touch()
     }
 
@@ -599,6 +608,7 @@ public final class PlayerViewModel: ObservableObject {
         dropHiddenTracksNoLongerPresent()
         dropListenLaterTracksNoLongerPresent()
         dropCustomTrackNamesNoLongerPresent()
+        dropListeningRemindersForTracksNoLongerPresent()
         touch()
         return true
     }
@@ -639,10 +649,12 @@ public final class PlayerViewModel: ObservableObject {
         hiddenTracks = HiddenTrackLog.normalized(libraryStore.loadHiddenTracks())
         listenLater = ListenLaterLog.normalized(libraryStore.loadListenLater())
         customTrackNames = CustomTrackNameLog.normalized(libraryStore.loadCustomTrackNames())
+        listeningReminders = ListeningReminderLog.normalized(libraryStore.loadListeningReminders())
         dropAudioClipsForTracksNoLongerPresent()
         dropHiddenTracksNoLongerPresent()
         dropListenLaterTracksNoLongerPresent()
         dropCustomTrackNamesNoLongerPresent()
+        dropListeningRemindersForTracksNoLongerPresent()
         hasAppliedSpeedForCurrentTrack = false
         hasAppliedSilenceForCurrentTrack = false
         hasAppliedSkipIntervalsForCurrentTrack = false
@@ -710,6 +722,7 @@ public final class PlayerViewModel: ObservableObject {
         dropHiddenTracksNoLongerPresent()
         dropListenLaterTracksNoLongerPresent()
         dropCustomTrackNamesNoLongerPresent()
+        dropListeningRemindersForTracksNoLongerPresent()
         }
         touch()
         return removed
@@ -2616,6 +2629,7 @@ public final class PlayerViewModel: ObservableObject {
         dropHiddenTracksNoLongerPresent()
         dropListenLaterTracksNoLongerPresent()
         dropCustomTrackNamesNoLongerPresent()
+        dropListeningRemindersForTracksNoLongerPresent()
         touch()
         return removed
     }
@@ -2647,6 +2661,7 @@ public final class PlayerViewModel: ObservableObject {
         dropHiddenTracksNoLongerPresent()
         dropListenLaterTracksNoLongerPresent()
         dropCustomTrackNamesNoLongerPresent()
+        dropListeningRemindersForTracksNoLongerPresent()
         touch()
         return result
     }
@@ -3477,6 +3492,7 @@ public final class PlayerViewModel: ObservableObject {
         isHiddenTracksSelected = false
         isListenLaterSelected = false
         isRenamedTracksSelected = false
+        isListeningRemindersSelected = false
         touch()
         return true
     }

@@ -142,6 +142,18 @@ public struct PlayerControlBar: View {
             }
             SegmentLoopRangeIndicator(model: model)
             LiveTranscriptCaption(model: model)
+            if let dueText = model.dueReminderBannerText {
+                HStack {
+                    Label(dueText, systemImage: "bell.badge")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                        .accessibilityIdentifier("dueReminderBannerText")
+                    Button("Show Reminders") { model.selectListeningReminders() }
+                        .font(.caption)
+                    Button("Play First Due") { model.playFirstDueReminder() }
+                        .font(.caption)
+                }
+            }
             if let clipStatus = model.activeAudioClipTitle ?? model.audioClipMarksText ?? model.audioClipStatusText {
                 HStack {
                     Label(clipStatus, systemImage: "scissors")

@@ -40,6 +40,7 @@ public struct LibrarySidebarView: View {
             HiddenTracksSidebarSection(model: model, unhideAllPending: $unhideAllPending)
             ListenLaterSidebarSection(model: model, clearPending: $listenLaterClearPending)
             RenamedTracksSidebarSection(model: model, resetAllPending: $resetAllCustomNamesPending)
+            ListeningRemindersSidebarSection(model: model)
             SourceFoldersSidebarSection(model: model, onRequestAddFolder: onRequestAddFolder)
         }
         .listStyle(.sidebar)
@@ -188,6 +189,9 @@ public struct LibrarySidebarView: View {
     private var sectionSelection: Binding<LibrarySidebarSelection?> {
         Binding(
             get: {
+                if model.isListeningRemindersSelected {
+                    return .listeningReminders
+                }
                 if model.isRenamedTracksSelected {
                     return .renamedTracks
                 }
@@ -246,6 +250,8 @@ public struct LibrarySidebarView: View {
                     model.selectListenLater()
                 case .renamedTracks:
                     model.selectRenamedTracks()
+                case .listeningReminders:
+                    model.selectListeningReminders()
                 case nil:
                     break
                 }
@@ -272,7 +278,9 @@ public struct LibraryTrackListView: View {
     }
 
     public var body: some View {
-        if model.isAudioClipLibrarySelected {
+        if model.isListeningRemindersSelected {
+            ListeningRemindersView(model: model, editorTarget: $model.listeningReminderEditorTarget)
+        } else if model.isAudioClipLibrarySelected {
             AudioClipLibraryView(model: model)
         } else if model.isPodcastFeedSelectionActive {
             PodcastFeedEpisodeListView(model: model)
@@ -622,6 +630,9 @@ public struct LibraryTrackListView: View {
         )) {
             EpisodeNoteEditorView(model: model)
         }
+        .sheet(item: $model.listeningReminderEditorTarget) { target in
+            ListeningReminderEditorView(model: model, target: target) { model.listeningReminderEditorTarget = nil }
+        }
         .sheet(isPresented: Binding(
             get: { model.customTrackNameEditorTrackID != nil },
             set: { if !$0 { model.dismissCustomTrackNameEditor() } }
@@ -664,6 +675,7 @@ public struct LibraryTrackListView: View {
                 HiddenTrackMenuButtons(model: model, trackID: track.id)
                 ListenLaterMenuButtons(model: model, trackID: track.id)
                 CustomTrackNameMenuButtons(model: model, trackID: track.id)
+                ListeningReminderMenuButtons(model: model, trackID: track.id, editorTarget: $model.listeningReminderEditorTarget)
                 AddToUserPlaylistMenu(model: model, trackID: track.id, nameEditor: $nameEditor)
                 UserPlaylistTrackMenuButtons(model: model, trackID: track.id)
                 ListeningStatusMenuButtons(model: model, trackID: track.id)

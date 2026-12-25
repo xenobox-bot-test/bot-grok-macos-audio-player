@@ -62,6 +62,7 @@ extension PlayerViewModel {
         isAudioClipLibrarySelected = false
         isHiddenTracksSelected = false
         isRenamedTracksSelected = false
+        isListeningRemindersSelected = false
         touch()
         return true
     }
