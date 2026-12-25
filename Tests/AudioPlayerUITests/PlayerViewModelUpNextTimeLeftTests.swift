@@ -13,7 +13,8 @@ private final class UpNextTimeLeftStubEngine: AudioEngine {
     func load(url: URL) throws {
         isLoaded = true
         isPlaying = false
-        duration = 0
+        let durations: [String: TimeInterval] = ["a": 1800, "b": 600, "c": 1200, "d": 300]
+        duration = durations[url.deletingPathExtension().lastPathComponent] ?? 600
         currentTime = 0
     }
 
