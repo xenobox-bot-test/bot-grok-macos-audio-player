@@ -125,6 +125,8 @@ public struct PlayerControlBar: View {
     @State private var isShowingCustomSleepTimer = false
     @State private var isShowingErrorHistory = false
     @State private var customSleepMinutesText = ""
+    @State private var isShowingClockSleepTimer = false
+    @State private var clockSleepTimeText = ""
     @State private var isShowingGoToTime = false
     @State private var goToTimeText = ""
 
@@ -515,6 +517,14 @@ public struct PlayerControlBar: View {
                         model.startLastCustomSleepTimer()
                     }
                     .disabled(!model.canStartLastCustomSleepTimer)
+                    Button("Stop at time...") {
+                        if clockSleepTimeText.isEmpty {
+                            clockSleepTimeText = model.lastSleepClockTimeText
+                        }
+                        model.clearSleepClockTimeInputError()
+                        isShowingClockSleepTimer = true
+                    }
+                    .accessibilityIdentifier("clockSleepTimerButton")
                     Button("End of track") { model.startSleepTimerAtEndOfTrack() }
                     Button("End of chapter") { model.startSleepTimerAtEndOfChapter() }
                         .disabled(!model.canStartSleepTimerAtEndOfChapter)
@@ -559,6 +569,13 @@ public struct PlayerControlBar: View {
                     model: model,
                     timeText: $goToTimeText,
                     onJumped: { isShowingGoToTime = false }
+                )
+            }
+            .popover(isPresented: $isShowingClockSleepTimer) {
+                ClockSleepTimerForm(
+                    model: model,
+                    timeText: $clockSleepTimeText,
+                    onStarted: { isShowingClockSleepTimer = false }
                 )
             }
             .popover(isPresented: $isShowingCustomSleepTimer) {
@@ -733,6 +750,53 @@ public struct CustomSleepTimerForm: View {
     private func start() {
         if model.startCustomSleepTimer(minutesText: minutesText) {
             minutesText = ""
+            onStarted()
+        }
+    }
+}
+
+public struct ClockSleepTimerForm: View {
+    @ObservedObject private var model: PlayerViewModel
+    @Binding private var timeText: String
+    private let onStarted: () -> Void
+
+    public init(model: PlayerViewModel, timeText: Binding<String>, onStarted: @escaping () -> Void) {
+        self.model = model
+        self._timeText = timeText
+        self.onStarted = onStarted
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Stop at time")
+                .font(.headline)
+            TextField("23:30 or 11:30 PM", text: $timeText)
+                .frame(width: 150)
+                .onSubmit(start)
+                .accessibilityIdentifier("clockSleepTimeField")
+            Text("A time that already passed today stops playback tomorrow")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            if let error = model.sleepClockTimeInputError {
+                Text(error)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .accessibilityIdentifier("clockSleepTimeError")
+            }
+            HStack {
+                Spacer()
+                Button("Start", action: start)
+                    .keyboardShortcut(.defaultAction)
+                    .accessibilityIdentifier("clockSleepTimeStartButton")
+            }
+        }
+        .padding(12)
+        .frame(width: 280)
+    }
+
+    private func start() {
+        if model.startSleepTimerAtClockTime(text: timeText) {
+            timeText = ""
             onStarted()
         }
     }
