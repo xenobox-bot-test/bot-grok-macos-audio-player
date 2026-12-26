@@ -22,6 +22,7 @@ struct AudioPlayerApp: App {
         let folderWatchPreferencesURL = directory.appendingPathComponent("folder-watch-preferences.json")
         let lyricsPreferencesURL = directory.appendingPathComponent("lyrics-preferences.json")
         let outputDisconnectPausePreferencesURL = directory.appendingPathComponent("output-disconnect-pause-preferences.json")
+        let speedBoostPreferencesURL = directory.appendingPathComponent("speed-boost-preferences.json")
         let audioOutputDeviceLister = CoreAudioOutputDeviceLister()
         let viewModel = PlayerViewModel(
             controller: PlaybackController(
@@ -40,7 +41,8 @@ struct AudioPlayerApp: App {
             nowPlayingCenter: SystemNowPlayingCenter(),
             sourceFolderWatchPreferencesStore: FileLibraryFolderWatchPreferencesStore(fileURL: folderWatchPreferencesURL),
             lyricsPreferencesStore: FileLyricsPreferencesStore(fileURL: lyricsPreferencesURL),
-            outputDisconnectPausePreferencesStore: FileOutputDisconnectPausePreferencesStore(fileURL: outputDisconnectPausePreferencesURL)
+            outputDisconnectPausePreferencesStore: FileOutputDisconnectPausePreferencesStore(fileURL: outputDisconnectPausePreferencesURL),
+            speedBoostPreferencesStore: FileSpeedBoostPreferencesStore(fileURL: speedBoostPreferencesURL)
         )
         _model = StateObject(wrappedValue: viewModel)
     }
