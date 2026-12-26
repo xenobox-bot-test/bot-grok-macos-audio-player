@@ -640,6 +640,7 @@ public final class PlayerViewModel: ObservableObject {
             guard queuePlaylistStatusText != nil else { return }
             queuePlayedRemovalStatusText = nil
             upNextSortStatusText = nil
+            upNextShuffleStatusText = nil
         }
     }
     var queueAfterClearingUpNext: PlaybackController.QueueArrangement?
@@ -651,6 +652,7 @@ public final class PlayerViewModel: ObservableObject {
             guard queuePlayedRemovalStatusText != nil else { return }
             queuePlaylistStatusText = nil
             upNextSortStatusText = nil
+            upNextShuffleStatusText = nil
         }
     }
     var upNextOrderBeforeLastSort: PlaybackController.QueueArrangement?
@@ -660,6 +662,17 @@ public final class PlayerViewModel: ObservableObject {
             guard upNextSortStatusText != nil else { return }
             queuePlaylistStatusText = nil
             queuePlayedRemovalStatusText = nil
+            upNextShuffleStatusText = nil
+        }
+    }
+    var upNextOrderBeforeLastShuffle: PlaybackController.QueueArrangement?
+    var upNextOrderAfterLastShuffle: PlaybackController.QueueArrangement?
+    @Published public internal(set) var upNextShuffleStatusText: String? {
+        didSet {
+            guard upNextShuffleStatusText != nil else { return }
+            queuePlaylistStatusText = nil
+            queuePlayedRemovalStatusText = nil
+            upNextSortStatusText = nil
         }
     }
     var upNextOrderBeforeLastMove: PlaybackController.QueueArrangement?
