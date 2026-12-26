@@ -135,6 +135,7 @@ public final class PlayerViewModel: ObservableObject {
     @Published public var isMiniPlayerOptionsPresented = false
     @Published public internal(set) var miniPlayerStatusText: String?
     @Published public internal(set) var miniPlayerRecoveryWarningText: String?
+    @Published public internal(set) var miniPlayerSleepStatusText: String?
     @Published var storedMiniPlayerUpNextEditStatusText: String?
     var miniPlayerUpNextEditBefore: PlaybackController.QueueArrangement?
     var miniPlayerUpNextEditAfter: PlaybackController.QueueArrangement?

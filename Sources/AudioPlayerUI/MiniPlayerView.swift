@@ -5,6 +5,7 @@ import AudioPlayerCore
 public struct MiniPlayerView: View {
     @ObservedObject private var model: PlayerViewModel
     @State private var scrubProgress: Double?
+    @State private var showsSleepChoices = false
 
     public init(model: PlayerViewModel) {
         self.model = model
@@ -31,6 +32,27 @@ public struct MiniPlayerView: View {
             if model.miniPlayerShowsUpNext {
                 Divider()
                 upNextSection
+            }
+            if let sleepStatus = model.miniPlayerSleepStatusText {
+                HStack(spacing: 6) {
+                    Image(systemName: "moon.zzz")
+                        .foregroundStyle(.secondary)
+                    Text(sleepStatus)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .accessibilityIdentifier("miniPlayerSleepStatus")
+                    Spacer(minLength: 0)
+                    Button {
+                        model.dismissMiniPlayerSleepStatus()
+                    } label: {
+                        Image(systemName: "xmark")
+                    }
+                    .buttonStyle(.borderless)
+                    .font(.caption)
+                    .help("Dismiss Sleep Timer Status")
+                    .accessibilityIdentifier("miniPlayerDismissSleepStatusButton")
+                }
             }
             if let warning = model.miniPlayerRecoveryWarningText {
                 HStack(spacing: 6) {
@@ -61,6 +83,24 @@ public struct MiniPlayerView: View {
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
                 .accessibilityIdentifier("miniPlayerRate")
+            Button {
+                showsSleepChoices.toggle()
+            } label: {
+                HStack(spacing: 3) {
+                    Image(systemName: model.isMiniPlayerSleepActive ? "moon.fill" : "moon")
+                    if let remaining = model.miniPlayerSleepRemainingText {
+                        Text(remaining)
+                            .font(.caption.monospacedDigit())
+                            .lineLimit(1)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+            .help(model.miniPlayerSleepButtonHelp)
+            .accessibilityIdentifier("miniPlayerSleepButton")
+            .popover(isPresented: $showsSleepChoices, arrowEdge: .bottom) {
+                MiniPlayerSleepChoicesView(model: model)
+            }
             Button {
                 _ = model.toggleMiniPlayerStaysOnTop()
             } label: {
@@ -535,5 +575,59 @@ public struct MiniPlayerCommands: Commands {
             Button(model.miniPlayerToggleTitle) { _ = model.toggleMiniPlayer() }
                 .keyboardShortcut("m", modifiers: [.command, .option])
         }
+    }
+}
+
+public struct MiniPlayerSleepChoicesView: View {
+    @ObservedObject private var model: PlayerViewModel
+
+    public init(model: PlayerViewModel) {
+        self.model = model
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Sleep Timer")
+                .font(.headline)
+            if let remaining = model.miniPlayerSleepRemainingText {
+                Text(remaining)
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("miniPlayerSleepRemaining")
+            }
+            ForEach(model.miniPlayerSleepChoices) { choice in
+                Button {
+                    _ = model.startMiniPlayerSleep(choice)
+                } label: {
+                    HStack {
+                        Text(choice.title)
+                        Spacer(minLength: 12)
+                        if model.isMiniPlayerSleepChoiceSelected(choice) {
+                            Image(systemName: "checkmark")
+                        }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .disabled(!model.canStartMiniPlayerSleep(choice))
+                .accessibilityIdentifier("miniPlayerSleep\(choice.rawValue)Button")
+            }
+            Divider()
+            Button(MiniPlayerSleepText.extendTitle) {
+                _ = model.extendMiniPlayerSleep()
+            }
+            .buttonStyle(.borderless)
+            .disabled(!model.canExtendMiniPlayerSleep)
+            .accessibilityIdentifier("miniPlayerSleepExtendButton")
+            Button(MiniPlayerSleepText.cancelTitle) {
+                _ = model.cancelMiniPlayerSleep()
+            }
+            .buttonStyle(.borderless)
+            .disabled(!model.canCancelMiniPlayerSleep)
+            .accessibilityIdentifier("miniPlayerSleepCancelButton")
+        }
+        .padding(12)
+        .frame(width: 220)
+        .accessibilityIdentifier("miniPlayerSleepChoices")
     }
 }
