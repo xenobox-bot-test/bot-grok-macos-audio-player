@@ -63,6 +63,15 @@ public final class PlayerViewModel: ObservableObject {
     public let audioOutputPreferencesStore: (any AudioOutputPreferencesStore)?
     public let audioOutputDeviceLister: (any AudioOutputDeviceListing)?
     public let audioOutputDeviceObserver: (any AudioOutputDeviceChangeObserving)?
+    public let nowPlayingPreferencesStore: (any NowPlayingPreferencesStore)?
+    public let nowPlayingCenter: (any NowPlayingPublishing)?
+    @Published public internal(set) var showsInNowPlaying = true
+    @Published public internal(set) var acceptsRemoteCommands = true
+    var lastPublishedNowPlaying: NowPlayingInfo?
+    var hasPublishedNowPlaying = false
+    var lastRemoteCommandsEnabled: Bool?
+    var lastRemoteSkipForwardSeconds: Int?
+    var lastRemoteSkipBackwardSeconds: Int?
     @Published public internal(set) var showsWaveformOverview = true
     @Published public internal(set) var showsWaveformMarkers = true
     @Published public internal(set) var waveformZoom: WaveformZoom = .entireTrack
@@ -430,7 +439,9 @@ public final class PlayerViewModel: ObservableObject {
         waveformReader: any WaveformReading = FileWaveformReader(),
         audioOutputPreferencesStore: (any AudioOutputPreferencesStore)? = nil,
         audioOutputDeviceLister: (any AudioOutputDeviceListing)? = nil,
-        audioOutputDeviceObserver: (any AudioOutputDeviceChangeObserving)? = nil
+        audioOutputDeviceObserver: (any AudioOutputDeviceChangeObserving)? = nil,
+        nowPlayingPreferencesStore: (any NowPlayingPreferencesStore)? = nil,
+        nowPlayingCenter: (any NowPlayingPublishing)? = nil
     ) {
         self.libraryStore = libraryStore
         self.preferencesStore = preferencesStore
@@ -442,6 +453,13 @@ public final class PlayerViewModel: ObservableObject {
         self.audioOutputPreferencesStore = audioOutputPreferencesStore
         self.audioOutputDeviceLister = audioOutputDeviceLister
         self.audioOutputDeviceObserver = audioOutputDeviceObserver
+        self.nowPlayingPreferencesStore = nowPlayingPreferencesStore
+        self.nowPlayingCenter = nowPlayingCenter
+        if let nowPlayingPreferencesStore {
+            let nowPlayingPreferences = nowPlayingPreferencesStore.loadNowPlayingPreferences()
+            self.showsInNowPlaying = nowPlayingPreferences.showsInNowPlaying
+            self.acceptsRemoteCommands = nowPlayingPreferences.acceptsRemoteCommands
+        }
         if let audioOutputPreferencesStore {
             self.audioOutputSelection = audioOutputPreferencesStore.loadAudioOutputPreferences().selection
         }
@@ -608,6 +626,7 @@ public final class PlayerViewModel: ObservableObject {
         applyShowTrimForCurrentTrack()
         reconcileFollowedShowInbox()
         startObservingAudioOutputDevices()
+        startNowPlaying()
     }
 
     public var lastCustomSleepMinutesText: String {
@@ -2056,6 +2075,7 @@ public final class PlayerViewModel: ObservableObject {
                 persistListeningStatistics()
             }
         }
+        syncNowPlaying()
         return expired
     }
 
@@ -4020,6 +4040,7 @@ public final class PlayerViewModel: ObservableObject {
             persistListeningStatistics()
         }
         dropDiscardedResumePositions()
+        syncNowPlaying()
         revision += 1
     }
 }

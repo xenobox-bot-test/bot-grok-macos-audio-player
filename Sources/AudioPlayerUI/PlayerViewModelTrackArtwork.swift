@@ -65,6 +65,7 @@ extension PlayerViewModel {
         guard currentTrack?.id == track.id else { return }
         currentTrackArtwork = artwork
         currentTrackArtworkTrackID = track.id
+        syncNowPlaying()
     }
 
     public func artwork(for track: AudioTrack) async -> TrackArtwork? {

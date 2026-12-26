@@ -18,6 +18,7 @@ struct AudioPlayerApp: App {
         let menuBarPlayerPreferencesURL = directory.appendingPathComponent("menu-bar-player-preferences.json")
         let waveformPreferencesURL = directory.appendingPathComponent("waveform-preferences.json")
         let audioOutputPreferencesURL = directory.appendingPathComponent("audio-output-preferences.json")
+        let nowPlayingPreferencesURL = directory.appendingPathComponent("now-playing-preferences.json")
         let audioOutputDeviceLister = CoreAudioOutputDeviceLister()
         let viewModel = PlayerViewModel(
             controller: PlaybackController(
@@ -31,7 +32,9 @@ struct AudioPlayerApp: App {
             waveformPreferencesStore: FileWaveformPreferencesStore(fileURL: waveformPreferencesURL),
             audioOutputPreferencesStore: FileAudioOutputPreferencesStore(fileURL: audioOutputPreferencesURL),
             audioOutputDeviceLister: audioOutputDeviceLister,
-            audioOutputDeviceObserver: audioOutputDeviceLister
+            audioOutputDeviceObserver: audioOutputDeviceLister,
+            nowPlayingPreferencesStore: FileNowPlayingPreferencesStore(fileURL: nowPlayingPreferencesURL),
+            nowPlayingCenter: SystemNowPlayingCenter()
         )
         _model = StateObject(wrappedValue: viewModel)
     }
