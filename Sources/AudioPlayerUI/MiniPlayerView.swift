@@ -6,6 +6,7 @@ public struct MiniPlayerView: View {
     @ObservedObject private var model: PlayerViewModel
     @State private var scrubProgress: Double?
     @State private var showsSleepChoices = false
+    @State private var showsChapterPicker = false
 
     public init(model: PlayerViewModel) {
         self.model = model
@@ -54,6 +55,27 @@ public struct MiniPlayerView: View {
                     .accessibilityIdentifier("miniPlayerDismissSleepStatusButton")
                 }
             }
+            if let chapterStatus = model.miniPlayerChapterStatusText {
+                HStack(spacing: 6) {
+                    Image(systemName: "list.bullet.rectangle")
+                        .foregroundStyle(.secondary)
+                    Text(chapterStatus)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .accessibilityIdentifier("miniPlayerChapterStatus")
+                    Spacer(minLength: 0)
+                    Button {
+                        model.dismissMiniPlayerChapterStatus()
+                    } label: {
+                        Image(systemName: "xmark")
+                    }
+                    .buttonStyle(.borderless)
+                    .font(.caption)
+                    .help("Dismiss Chapter Status")
+                    .accessibilityIdentifier("miniPlayerDismissChapterStatusButton")
+                }
+            }
             if let warning = model.miniPlayerRecoveryWarningText {
                 HStack(spacing: 6) {
                     Image(systemName: "exclamationmark.triangle.fill")
@@ -100,6 +122,17 @@ public struct MiniPlayerView: View {
             .accessibilityIdentifier("miniPlayerSleepButton")
             .popover(isPresented: $showsSleepChoices, arrowEdge: .bottom) {
                 MiniPlayerSleepChoicesView(model: model)
+            }
+            Button {
+                showsChapterPicker.toggle()
+            } label: {
+                Image(systemName: "list.bullet.rectangle")
+            }
+            .buttonStyle(.plain)
+            .help(model.miniPlayerChapterButtonHelp)
+            .accessibilityIdentifier("miniPlayerChaptersButton")
+            .popover(isPresented: $showsChapterPicker, arrowEdge: .bottom) {
+                MiniPlayerChapterPickerView(model: model)
             }
             Button {
                 _ = model.toggleMiniPlayerStaysOnTop()
@@ -629,5 +662,103 @@ public struct MiniPlayerSleepChoicesView: View {
         .padding(12)
         .frame(width: 220)
         .accessibilityIdentifier("miniPlayerSleepChoices")
+    }
+}
+
+public struct MiniPlayerChapterPickerView: View {
+    @ObservedObject private var model: PlayerViewModel
+
+    public init(model: PlayerViewModel) {
+        self.model = model
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(MiniPlayerChapterText.buttonTitle)
+                    .font(.headline)
+                Spacer(minLength: 8)
+                if let position = model.miniPlayerChapterPositionText {
+                    Text(position)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("miniPlayerChapterPosition")
+                }
+            }
+            if let empty = model.miniPlayerChapterEmptyText {
+                Text(empty)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("miniPlayerChapterEmpty")
+            } else {
+                if let headline = model.miniPlayerChapterHeadlineText {
+                    Text(headline)
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(2)
+                        .accessibilityIdentifier("miniPlayerCurrentChapterTitle")
+                }
+                if let current = model.miniPlayerCurrentChapterRow, let fraction = current.progressFraction {
+                    ProgressView(value: fraction)
+                        .accessibilityIdentifier("miniPlayerChapterProgress")
+                    if let progressText = current.progressText {
+                        Text(progressText)
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                            .accessibilityIdentifier("miniPlayerChapterProgressText")
+                    }
+                }
+                HStack {
+                    Button(MiniPlayerChapterText.previousTitle) {
+                        _ = model.jumpToPreviousChapterFromMiniPlayer()
+                    }
+                    .disabled(!model.canJumpToPreviousChapterFromMiniPlayer)
+                    .accessibilityIdentifier("miniPlayerPreviousChapterButton")
+                    Spacer()
+                    Button(MiniPlayerChapterText.nextTitle) {
+                        _ = model.jumpToNextChapterFromMiniPlayer()
+                    }
+                    .disabled(!model.canJumpToNextChapterFromMiniPlayer)
+                    .accessibilityIdentifier("miniPlayerNextChapterButton")
+                }
+                .buttonStyle(.borderless)
+                Divider()
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(model.miniPlayerChapterRows) { row in
+                            Button {
+                                _ = model.jumpToMiniPlayerChapter(row.id)
+                            } label: {
+                                HStack(spacing: 6) {
+                                    Image(systemName: row.isCurrent ? "smallcircle.filled.circle" : "circle")
+                                        .foregroundStyle(row.isCurrent ? Color.accentColor : Color.secondary)
+                                    Text(row.title)
+                                        .lineLimit(1)
+                                        .strikethrough(row.isSkipped)
+                                        .foregroundStyle(row.isSkipped ? Color.secondary : Color.primary)
+                                    if row.isSkipped {
+                                        Text("Skipped")
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Spacer(minLength: 8)
+                                    Text(row.startText)
+                                        .font(.caption.monospacedDigit())
+                                        .foregroundStyle(.secondary)
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(!model.canJumpToMiniPlayerChapter(row.id))
+                            .help(row.title)
+                            .accessibilityIdentifier("miniPlayerChapterRow")
+                        }
+                    }
+                }
+                .frame(maxHeight: 220)
+            }
+        }
+        .padding(12)
+        .frame(width: 260)
+        .accessibilityIdentifier("miniPlayerChapterPicker")
     }
 }
