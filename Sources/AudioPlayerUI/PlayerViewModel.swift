@@ -135,6 +135,10 @@ public final class PlayerViewModel: ObservableObject {
     @Published public var isMiniPlayerOptionsPresented = false
     @Published public internal(set) var miniPlayerStatusText: String?
     @Published public internal(set) var miniPlayerRecoveryWarningText: String?
+    @Published var storedMiniPlayerUpNextEditStatusText: String?
+    var miniPlayerUpNextEditBefore: PlaybackController.QueueArrangement?
+    var miniPlayerUpNextEditAfter: PlaybackController.QueueArrangement?
+    var miniPlayerRemovedTracksLogBeforeEdit: RemovedTracksLog?
     public let ambientSoundStore: (any AmbientSoundStore)?
     public let ambientSoundDriver: (any AmbientSoundAudioDriver)?
     @Published public internal(set) var ambientSoundSettings = AmbientSoundSettings.standard

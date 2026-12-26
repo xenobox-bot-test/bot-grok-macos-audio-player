@@ -236,21 +236,77 @@ public struct MiniPlayerView: View {
                 .foregroundStyle(.secondary)
                 .accessibilityIdentifier("miniPlayerUpNextSummary")
             ForEach(model.miniPlayerUpNextTracks) { track in
-                Button {
-                    _ = model.miniPlayerPlayUpNextTrack(track.id)
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "play.circle")
-                            .foregroundStyle(.secondary)
-                        Text(track.title)
-                            .lineLimit(1)
-                        Spacer(minLength: 0)
+                HStack(spacing: 6) {
+                    Button {
+                        _ = model.miniPlayerPlayUpNextTrack(track.id)
+                    } label: {
+                        HStack(spacing: 6) {
+                            if let position = model.miniPlayerUpNextPositionText(for: track.id) {
+                                Text(position)
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                                    .frame(minWidth: 12, alignment: .trailing)
+                            }
+                            Image(systemName: "play.circle")
+                                .foregroundStyle(.secondary)
+                            Text(track.title)
+                                .lineLimit(1)
+                            Spacer(minLength: 0)
+                        }
+                        .contentShape(Rectangle())
                     }
-                    .contentShape(Rectangle())
+                    .buttonStyle(.plain)
+                    .font(.caption)
+                    .accessibilityIdentifier("miniPlayerUpNextRow")
+                    ForEach(MiniPlayerUpNextEdit.allCases, id: \.self) { edit in
+                        Button {
+                            _ = model.editMiniPlayerUpNext(trackID: track.id, edit)
+                        } label: {
+                            Image(systemName: edit.symbolName)
+                        }
+                        .buttonStyle(.borderless)
+                        .font(.caption)
+                        .disabled(!model.canEditMiniPlayerUpNext(trackID: track.id, edit))
+                        .help("\(edit.actionTitle): \(track.title)")
+                        .accessibilityLabel("\(edit.actionTitle): \(track.title)")
+                        .accessibilityIdentifier("miniPlayerUpNext\(edit.rawValue)Button")
+                    }
                 }
-                .buttonStyle(.plain)
-                .font(.caption)
-                .accessibilityIdentifier("miniPlayerUpNextRow")
+                .contextMenu {
+                    Button("Play") { _ = model.miniPlayerPlayUpNextTrack(track.id) }
+                    Divider()
+                    ForEach(MiniPlayerUpNextEdit.allCases, id: \.self) { edit in
+                        Button(edit.actionTitle, role: edit == .remove ? .destructive : nil) {
+                            _ = model.editMiniPlayerUpNext(trackID: track.id, edit)
+                        }
+                        .disabled(!model.canEditMiniPlayerUpNext(trackID: track.id, edit))
+                    }
+                }
+            }
+            if let status = model.miniPlayerUpNextEditStatusText {
+                HStack(spacing: 6) {
+                    Text(status)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .accessibilityIdentifier("miniPlayerUpNextEditStatus")
+                    Spacer(minLength: 0)
+                    if model.canUndoMiniPlayerUpNextEdit {
+                        Button("Undo") { _ = model.undoMiniPlayerUpNextEdit() }
+                            .buttonStyle(.borderless)
+                            .font(.caption)
+                            .accessibilityIdentifier("miniPlayerUndoUpNextEditButton")
+                    }
+                    Button {
+                        model.dismissMiniPlayerUpNextEditStatus()
+                    } label: {
+                        Image(systemName: "xmark")
+                    }
+                    .buttonStyle(.borderless)
+                    .font(.caption)
+                    .help("Dismiss Up Next change")
+                    .accessibilityIdentifier("miniPlayerDismissUpNextEditButton")
+                }
             }
         }
     }
