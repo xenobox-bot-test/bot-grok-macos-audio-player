@@ -227,9 +227,9 @@ public enum MiniPlayerClipShareText {
 
     public static func savedClip(_ range: MiniPlayerClipRange) -> String {
         if let label = range.label, !label.isEmpty {
-            return "Saved clip \(label), \(rangeText(range))"
+            return "Saved clip \(label), \(MiniPlayerClipShare.rangeText(range))"
         }
-        return "Saved clip \(rangeText(range))"
+        return "Saved clip \(MiniPlayerClipShare.rangeText(range))"
     }
 
     public static func duplicateClip(_ title: String) -> String {
@@ -237,7 +237,7 @@ public enum MiniPlayerClipShareText {
     }
 
     public static func previewing(_ range: MiniPlayerClipRange) -> String {
-        "Previewing the clip from \(clock(range.start))"
+        "Previewing the clip from \(MiniPlayerClipShare.clock(range.start))"
     }
 
     public static func unavailable(_ window: MiniPlayerClipWindow, hasTrack: Bool, hasLoop: Bool, hasChapters: Bool) -> String {
