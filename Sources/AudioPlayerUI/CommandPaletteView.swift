@@ -26,7 +26,7 @@ public struct CommandPaletteView: View {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass")
                     .foregroundStyle(.secondary)
-                TextField("Type a command, tool, show, or episode...", text: $model.commandPaletteQuery)
+                TextField("Type a command, tool, episode, bookmark, chapter, or note...", text: $model.commandPaletteQuery)
                     .textFieldStyle(.roundedBorder)
                     .onSubmit {
                         model.executeTopCommandPaletteMatch()
@@ -61,6 +61,13 @@ public struct CommandPaletteView: View {
                     isOn: Binding(
                         get: { model.commandPalettePreferences.includeLibraryTracks },
                         set: { model.setCommandPaletteIncludeLibraryTracks($0) }
+                    )
+                )
+                Toggle(
+                    "Include Moments",
+                    isOn: Binding(
+                        get: { model.commandPalettePreferences.includeMoments },
+                        set: { model.setCommandPaletteIncludeMoments($0) }
                     )
                 )
                 Spacer()
@@ -125,6 +132,15 @@ public struct CommandPaletteView: View {
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                     }
+                    if let timestampText = match.entry.formattedTimestamp {
+                        Text(timestampText)
+                            .font(.caption2.monospacedDigit())
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Color.accentColor.opacity(0.15))
+                            .foregroundStyle(Color.accentColor)
+                            .clipShape(Capsule())
+                    }
                     if let hint = match.entry.shortcutHint {
                         Text(hint)
                             .font(.caption2.monospaced())
@@ -141,7 +157,7 @@ public struct CommandPaletteView: View {
                     }
                     .buttonStyle(.plain)
                     .help(match.isPinned ? "Unpin Command" : "Pin Command")
-                    Button("Run") {
+                    Button(match.entry.timestampSeconds != nil ? "Jump" : "Run") {
                         model.executeCommandPaletteEntry(match.entry)
                     }
                     .buttonStyle(.borderedProminent)

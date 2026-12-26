@@ -165,4 +165,134 @@ final class PlayerViewModelCommandPaletteTests: XCTestCase {
         XCTAssertEqual(model.commandPaletteStats.topEntryTitle, "Voice & Audio Equalizer")
         XCTAssertFalse(model.visibleCommandPaletteMatches.isEmpty)
     }
+
+    func testGlobalQuickJumperLoadsEpisodeAndSeeksToBookmarkChapterAndResearchNote() throws {
+        let trackA = AudioTrack(
+            url: tempDir.appendingPathComponent("ep-a.mp3"),
+            title: "Compiler Pipeline",
+            album: "Code Craft",
+            duration: 300,
+            kind: .podcast
+        )
+        let trackB = AudioTrack(
+            url: tempDir.appendingPathComponent("ep-b.mp3"),
+            title: "Distributed Consensus",
+            album: "Systems Pod",
+            duration: 300,
+            kind: .podcast
+        )
+        let bookmark = Bookmark(
+            trackID: trackA.id,
+            title: "SSA Optimization Tip",
+            time: 85,
+            note: "Great llvm pass explanation"
+        )
+        let chapter = Chapter(
+            trackID: trackB.id,
+            title: "Raft Leader Election",
+            startTime: 140
+        )
+        let researchNote = ResearchNoteItem(
+            trackID: trackB.id,
+            trackTitle: trackB.title,
+            showName: "Systems Pod",
+            timestampSeconds: 999,
+            kind: .claim,
+            status: .unverified,
+            priority: .high,
+            headline: "Paxos latency comparison",
+            detail: "Verify round-trip claim"
+        )
+
+        let controller = PlaybackController(playlist: Playlist(tracks: []), engine: StubAudioEngine())
+        controller.analyzesSilenceOnLoad = false
+        let model = PlayerViewModel(
+            library: [trackA, trackB],
+            controller: controller,
+            chapters: [chapter],
+            bookmarks: [bookmark],
+            libraryStore: InMemoryLibraryStore(tracks: [trackA, trackB])
+        )
+        model.episodeResearchPreferences.items = [researchNote]
+
+        model.presentCommandPalette()
+        model.setCommandPaletteCategory(.moments)
+        XCTAssertEqual(model.visibleCommandPaletteMatches.count, 3)
+
+        model.commandPaletteQuery = "llvm"
+        XCTAssertTrue(model.executeTopCommandPaletteMatch())
+        XCTAssertFalse(model.isCommandPalettePresented)
+        XCTAssertEqual(model.currentTrack?.id, trackA.id)
+        XCTAssertEqual(model.currentTime, 85, accuracy: 0.5)
+        XCTAssertTrue(model.isPlaying)
+        XCTAssertEqual(model.commandPaletteStatusText, "Jumped to SSA Optimization Tip at 01:25")
+
+        model.presentCommandPalette()
+        model.commandPaletteQuery = "Raft Leader"
+        XCTAssertTrue(model.executeTopCommandPaletteMatch())
+        XCTAssertEqual(model.currentTrack?.id, trackB.id)
+        XCTAssertEqual(model.currentTime, 140, accuracy: 0.5)
+        XCTAssertTrue(model.isPlaying)
+
+        model.presentCommandPalette()
+        model.commandPaletteQuery = "Paxos latency"
+        XCTAssertTrue(model.executeTopCommandPaletteMatch())
+        XCTAssertEqual(model.currentTrack?.id, trackB.id)
+        XCTAssertEqual(model.currentTime, 300, accuracy: 0.5)
+        XCTAssertEqual(model.commandPaletteStats.totalExecutions, 3)
+
+        model.setCommandPaletteIncludeMoments(false)
+        model.commandPaletteQuery = "Raft Leader"
+        XCTAssertTrue(model.visibleCommandPaletteMatches.isEmpty)
+    }
+
+    func testQuickJumperHandlesMissingTrackGracefullyAndPrunesMomentPinsOnRemoval() {
+        let keptTrack = AudioTrack(
+            url: tempDir.appendingPathComponent("kept-moment.mp3"),
+            title: "Kept Talk",
+            album: "Tech Pod",
+            duration: 300,
+            kind: .podcast
+        )
+        let removableTrack = AudioTrack(
+            url: tempDir.appendingPathComponent("removed-moment.mp3"),
+            title: "Removable Talk",
+            album: "Tech Pod",
+            duration: 300,
+            kind: .podcast
+        )
+        let bookmark = Bookmark(
+            trackID: removableTrack.id,
+            title: "Transient Moment",
+            time: 60
+        )
+        let controller = PlaybackController(playlist: Playlist(tracks: []), engine: StubAudioEngine())
+        controller.analyzesSilenceOnLoad = false
+        let model = PlayerViewModel(
+            library: [keptTrack, removableTrack],
+            controller: controller,
+            bookmarks: [bookmark],
+            libraryStore: InMemoryLibraryStore(tracks: [keptTrack, removableTrack])
+        )
+        let bookmarkEntryID = CommandPaletteEngine.bookmarkEntryID(trackID: removableTrack.id, bookmarkID: bookmark.id)
+        XCTAssertTrue(model.togglePinCommandPaletteEntry(entryID: bookmarkEntryID))
+        XCTAssertEqual(model.commandPaletteButtonTitle, "Commands (1)")
+
+        XCTAssertTrue(model.removeFromLibrary(trackID: removableTrack.id))
+        XCTAssertEqual(model.commandPaletteButtonTitle, "Commands")
+        XCTAssertFalse(model.commandPalettePreferences.pinnedEntryIDs.contains(bookmarkEntryID))
+
+        let staleEntry = CommandPaletteEntry(
+            id: bookmarkEntryID,
+            title: "Transient Moment",
+            subtitle: "Bookmark • Removable Talk",
+            category: .moments,
+            symbolName: "bookmark.fill",
+            trackID: removableTrack.id,
+            timestampSeconds: 60
+        )
+        XCTAssertFalse(model.executeCommandPaletteEntry(staleEntry))
+        XCTAssertNotNil(model.commandPaletteErrorText)
+        XCTAssertNil(model.commandPaletteStatusText)
+    }
 }

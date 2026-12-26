@@ -199,4 +199,122 @@ final class CommandPaletteTests: XCTestCase {
         XCTAssertEqual(pruned.pinnedEntryIDs, ["action.openAudioEQ", CommandPaletteEngine.trackEntryID(for: keptID)])
         XCTAssertEqual(Set(pruned.usageHistory.map(\.entryID)), ["action.openAudioEQ", CommandPaletteEngine.trackEntryID(for: keptID)])
     }
+
+    func testMomentEntriesIndexBookmarksChaptersAndResearchNotesWithTimestampBadges() throws {
+        let track = AudioTrack(
+            url: tempDir.appendingPathComponent("systems-talk.mp3"),
+            title: "Memory Allocators Unpacked",
+            album: "Systems Engineering",
+            duration: 3600,
+            kind: .podcast
+        )
+        let bookmark = Bookmark(
+            trackID: track.id,
+            title: "Arena allocator insight",
+            time: 754,
+            note: "Compare jemalloc fragmentation"
+        )
+        let chapter = Chapter(
+            trackID: track.id,
+            title: "Slab Allocation Benchmark",
+            startTime: 3725
+        )
+        let note = ResearchNoteItem(
+            trackID: track.id,
+            trackTitle: track.title,
+            showName: "Systems Engineering",
+            timestampSeconds: 185,
+            kind: .paper,
+            status: .unverified,
+            priority: .high,
+            headline: "Hoard scalability paper",
+            detail: "Check multiprocessor lock contention numbers",
+            tags: ["allocator", "concurrency"]
+        )
+
+        let momentEntries = CommandPaletteEngine.momentEntries(
+            bookmarks: [bookmark],
+            chapters: [chapter],
+            researchNotes: [note],
+            tracks: [track]
+        )
+        XCTAssertEqual(momentEntries.count, 3)
+
+        let bookmarkMatch = try XCTUnwrap(CommandPaletteEngine.search(
+            query: "jemalloc",
+            momentEntries: momentEntries,
+            preferences: .standard
+        ).first)
+        XCTAssertEqual(bookmarkMatch.entry.id, CommandPaletteEngine.bookmarkEntryID(trackID: track.id, bookmarkID: bookmark.id))
+        XCTAssertEqual(bookmarkMatch.entry.category, .moments)
+        XCTAssertEqual(bookmarkMatch.entry.formattedTimestamp, "12:34")
+
+        let chapterMatch = try XCTUnwrap(CommandPaletteEngine.search(
+            query: "Slab Allocation",
+            momentEntries: momentEntries,
+            preferences: .standard
+        ).first)
+        XCTAssertEqual(chapterMatch.entry.id, CommandPaletteEngine.chapterEntryID(trackID: track.id, chapterID: chapter.id))
+        XCTAssertEqual(chapterMatch.entry.formattedTimestamp, "1:02:05")
+
+        let noteMatch = try XCTUnwrap(CommandPaletteEngine.search(
+            query: "Hoard",
+            momentEntries: momentEntries,
+            preferences: .standard
+        ).first)
+        XCTAssertEqual(noteMatch.entry.id, CommandPaletteEngine.researchNoteEntryID(trackID: track.id, noteID: note.id))
+        XCTAssertEqual(noteMatch.entry.formattedTimestamp, "03:05")
+
+        var momentsOnlyPrefs = CommandPalettePreferences.standard
+        momentsOnlyPrefs.selectedCategory = .moments
+        let momentsOnly = CommandPaletteEngine.search(
+            query: "",
+            momentEntries: momentEntries,
+            preferences: momentsOnlyPrefs
+        )
+        XCTAssertEqual(momentsOnly.count, 3)
+        XCTAssertTrue(momentsOnly.allSatisfy { $0.entry.category == .moments })
+
+        var disabledMomentsPrefs = CommandPalettePreferences.standard
+        disabledMomentsPrefs.includeMoments = false
+        let hiddenMoments = CommandPaletteEngine.search(
+            query: "Hoard",
+            momentEntries: momentEntries,
+            preferences: disabledMomentsPrefs
+        )
+        XCTAssertFalse(hiddenMoments.contains { $0.entry.category == .moments })
+    }
+
+    func testPruningOrphanedTrackEntriesAlsoPrunesMomentEntriesForDeletedTracks() {
+        let keptTrackID = UUID()
+        let deletedTrackID = UUID()
+        let keptBookmarkEntry = CommandPaletteEngine.bookmarkEntryID(trackID: keptTrackID, bookmarkID: UUID())
+        let deletedBookmarkEntry = CommandPaletteEngine.bookmarkEntryID(trackID: deletedTrackID, bookmarkID: UUID())
+        let deletedChapterEntry = CommandPaletteEngine.chapterEntryID(trackID: deletedTrackID, chapterID: UUID())
+        let deletedNoteEntry = CommandPaletteEngine.researchNoteEntryID(trackID: deletedTrackID, noteID: UUID())
+        let malformedMomentEntry = "bookmark.not-a-uuid"
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+
+        let prefs = CommandPalettePreferences(
+            pinnedEntryIDs: [
+                "action.openAudioEQ",
+                keptBookmarkEntry,
+                deletedBookmarkEntry,
+                deletedChapterEntry,
+                deletedNoteEntry,
+                malformedMomentEntry
+            ],
+            usageHistory: [
+                CommandPaletteUsageRecord(entryID: keptBookmarkEntry, executionCount: 2, lastExecutedAt: now),
+                CommandPaletteUsageRecord(entryID: deletedBookmarkEntry, executionCount: 3, lastExecutedAt: now),
+                CommandPaletteUsageRecord(entryID: deletedChapterEntry, executionCount: 4, lastExecutedAt: now),
+                CommandPaletteUsageRecord(entryID: deletedNoteEntry, executionCount: 5, lastExecutedAt: now),
+                CommandPaletteUsageRecord(entryID: malformedMomentEntry, executionCount: 1, lastExecutedAt: now)
+            ]
+        )
+
+        let pruned = CommandPaletteEngine.pruningOrphanedTrackEntries(in: prefs, validTrackIDs: [keptTrackID])
+        XCTAssertEqual(pruned.pinnedEntryIDs, ["action.openAudioEQ", keptBookmarkEntry])
+        XCTAssertEqual(pruned.usageHistory.map(\.entryID), [keptBookmarkEntry])
+    }
 }

@@ -7,10 +7,23 @@ extension PlayerViewModel {
         return pinned == 0 ? "Commands" : "Commands (\(pinned))"
     }
 
+    public var commandPaletteMomentEntries: [CommandPaletteEntry] {
+        let tracks = library + controller.queue
+        return CommandPaletteEngine.momentEntries(
+            bookmarks: bookmarkStore.bookmarks,
+            chapters: allKnownChapters,
+            researchNotes: episodeResearchPreferences.items,
+            tracks: tracks
+        )
+    }
+
     public var allCommandPaletteEntries: [CommandPaletteEntry] {
         var entries = CommandPaletteEngine.builtInEntries
         if commandPalettePreferences.includeLibraryTracks {
             entries.append(contentsOf: CommandPaletteEngine.trackEntries(from: library))
+        }
+        if commandPalettePreferences.includeMoments {
+            entries.append(contentsOf: commandPaletteMomentEntries)
         }
         return entries
     }
@@ -20,6 +33,7 @@ extension PlayerViewModel {
             query: commandPaletteQuery,
             builtInEntries: CommandPaletteEngine.builtInEntries,
             trackEntries: CommandPaletteEngine.trackEntries(from: library),
+            momentEntries: commandPaletteMomentEntries,
             preferences: commandPalettePreferences
         )
     }
@@ -32,6 +46,7 @@ extension PlayerViewModel {
             query: "",
             builtInEntries: CommandPaletteEngine.builtInEntries,
             trackEntries: CommandPaletteEngine.trackEntries(from: library),
+            momentEntries: commandPaletteMomentEntries,
             preferences: pinnedPrefs
         )
     }
@@ -58,7 +73,33 @@ extension PlayerViewModel {
     public func executeCommandPaletteEntry(_ entry: CommandPaletteEntry, now: Date = Date()) -> Bool {
         commandPaletteErrorText = nil
         let didRun: Bool
-        if let trackID = entry.trackID {
+        var successMessage = "Ran \(entry.title)"
+
+        if let trackID = entry.trackID, let timestamp = entry.timestampSeconds {
+            isCommandPalettePresented = false
+            guard let track = library.first(where: { $0.id == trackID }) ?? controller.queue.first(where: { $0.id == trackID }) else {
+                commandPaletteStatusText = nil
+                commandPaletteErrorText = "Episode for \(entry.title) is no longer in the library."
+                touch()
+                return false
+            }
+            if currentTrack?.id != track.id {
+                guard playFromLibrary(trackID: track.id), currentTrack?.id == track.id else {
+                    commandPaletteStatusText = nil
+                    commandPaletteErrorText = "Could not load \(displayTitle(for: track))."
+                    touch()
+                    return false
+                }
+            }
+            let maxDuration = controller.duration > 0 ? controller.duration : track.duration
+            let clampedTime = maxDuration > 0 ? min(max(0, timestamp), maxDuration) : max(0, timestamp)
+            let seeked = seek(to: clampedTime)
+            if seeked && !isPlaying {
+                togglePlayPause()
+            }
+            didRun = seeked
+            successMessage = "Jumped to \(entry.title) at \(CommandPaletteEngine.formatTimestamp(clampedTime))"
+        } else if let trackID = entry.trackID {
             isCommandPalettePresented = false
             didRun = playFromLibrary(trackID: trackID)
         } else if let actionID = entry.actionID {
@@ -78,8 +119,9 @@ extension PlayerViewModel {
                 now: now
             )
             persistCommandPalettePreferences()
-            commandPaletteStatusText = "Ran \(entry.title)"
+            commandPaletteStatusText = successMessage
         } else {
+            commandPaletteStatusText = nil
             commandPaletteErrorText = "Could not run \(entry.title)."
         }
         touch()
@@ -128,6 +170,12 @@ extension PlayerViewModel {
 
     public func setCommandPaletteIncludeLibraryTracks(_ value: Bool) {
         commandPalettePreferences.includeLibraryTracks = value
+        persistCommandPalettePreferences()
+        touch()
+    }
+
+    public func setCommandPaletteIncludeMoments(_ value: Bool) {
+        commandPalettePreferences.includeMoments = value
         persistCommandPalettePreferences()
         touch()
     }
