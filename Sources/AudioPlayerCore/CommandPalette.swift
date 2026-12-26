@@ -4,6 +4,7 @@ public enum CommandPaletteCategory: String, Codable, CaseIterable, Equatable, Ha
     case workspace
     case playback
     case library
+    case moments
     case organization
     case diagnostics
 
@@ -12,6 +13,7 @@ public enum CommandPaletteCategory: String, Codable, CaseIterable, Equatable, Ha
         case .workspace: return "Workspace"
         case .playback: return "Playback"
         case .library: return "Library"
+        case .moments: return "Moments"
         case .organization: return "Organization"
         case .diagnostics: return "Diagnostics"
         }
@@ -22,6 +24,7 @@ public enum CommandPaletteCategory: String, Codable, CaseIterable, Equatable, Ha
         case .workspace: return "square.grid.2x2"
         case .playback: return "play.circle"
         case .library: return "music.note.list"
+        case .moments: return "bookmark.fill"
         case .organization: return "folder"
         case .diagnostics: return "stethoscope"
         }
@@ -69,6 +72,7 @@ public struct CommandPaletteEntry: Identifiable, Codable, Equatable, Hashable, S
     public let shortcutHint: String?
     public let actionID: CommandPaletteActionID?
     public let trackID: UUID?
+    public let timestampSeconds: TimeInterval?
 
     public init(
         id: String,
@@ -79,7 +83,8 @@ public struct CommandPaletteEntry: Identifiable, Codable, Equatable, Hashable, S
         symbolName: String,
         shortcutHint: String? = nil,
         actionID: CommandPaletteActionID? = nil,
-        trackID: UUID? = nil
+        trackID: UUID? = nil,
+        timestampSeconds: TimeInterval? = nil
     ) {
         self.id = id
         self.title = title
@@ -90,6 +95,16 @@ public struct CommandPaletteEntry: Identifiable, Codable, Equatable, Hashable, S
         self.shortcutHint = shortcutHint
         self.actionID = actionID
         self.trackID = trackID
+        if let timestampSeconds, timestampSeconds.isFinite {
+            self.timestampSeconds = max(0, timestampSeconds)
+        } else {
+            self.timestampSeconds = nil
+        }
+    }
+
+    public var formattedTimestamp: String? {
+        guard let timestampSeconds else { return nil }
+        return CommandPaletteEngine.formatTimestamp(timestampSeconds)
     }
 }
 
@@ -112,6 +127,7 @@ public struct CommandPalettePreferences: Codable, Equatable, Sendable {
     public var selectedCategory: CommandPaletteCategory?
     public var showPinnedOnly: Bool
     public var includeLibraryTracks: Bool
+    public var includeMoments: Bool
     public var maxRecentHistory: Int
 
     public init(
@@ -121,6 +137,7 @@ public struct CommandPalettePreferences: Codable, Equatable, Sendable {
         selectedCategory: CommandPaletteCategory? = nil,
         showPinnedOnly: Bool = false,
         includeLibraryTracks: Bool = true,
+        includeMoments: Bool = true,
         maxRecentHistory: Int = 12
     ) {
         self.pinnedEntryIDs = pinnedEntryIDs
@@ -129,7 +146,33 @@ public struct CommandPalettePreferences: Codable, Equatable, Sendable {
         self.selectedCategory = selectedCategory
         self.showPinnedOnly = showPinnedOnly
         self.includeLibraryTracks = includeLibraryTracks
+        self.includeMoments = includeMoments
         self.maxRecentHistory = max(1, min(50, maxRecentHistory))
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case pinnedEntryIDs
+        case usageHistory
+        case recentQueries
+        case selectedCategory
+        case showPinnedOnly
+        case includeLibraryTracks
+        case includeMoments
+        case maxRecentHistory
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            pinnedEntryIDs: try container.decodeIfPresent([String].self, forKey: .pinnedEntryIDs) ?? [],
+            usageHistory: try container.decodeIfPresent([CommandPaletteUsageRecord].self, forKey: .usageHistory) ?? [],
+            recentQueries: try container.decodeIfPresent([String].self, forKey: .recentQueries) ?? [],
+            selectedCategory: try container.decodeIfPresent(CommandPaletteCategory.self, forKey: .selectedCategory),
+            showPinnedOnly: try container.decodeIfPresent(Bool.self, forKey: .showPinnedOnly) ?? false,
+            includeLibraryTracks: try container.decodeIfPresent(Bool.self, forKey: .includeLibraryTracks) ?? true,
+            includeMoments: try container.decodeIfPresent(Bool.self, forKey: .includeMoments) ?? true,
+            maxRecentHistory: try container.decodeIfPresent(Int.self, forKey: .maxRecentHistory) ?? 12
+        )
     }
 
     public static let standard = CommandPalettePreferences()
@@ -459,9 +502,35 @@ public enum CommandPaletteEngine {
     ]
 
     public static let trackEntryPrefix = "track."
+    public static let bookmarkEntryPrefix = "bookmark."
+    public static let chapterEntryPrefix = "chapter."
+    public static let researchNoteEntryPrefix = "note."
 
     public static func trackEntryID(for trackID: UUID) -> String {
         "\(trackEntryPrefix)\(trackID.uuidString)"
+    }
+
+    public static func bookmarkEntryID(trackID: UUID, bookmarkID: UUID) -> String {
+        "\(bookmarkEntryPrefix)\(trackID.uuidString).\(bookmarkID.uuidString)"
+    }
+
+    public static func chapterEntryID(trackID: UUID, chapterID: UUID) -> String {
+        "\(chapterEntryPrefix)\(trackID.uuidString).\(chapterID.uuidString)"
+    }
+
+    public static func researchNoteEntryID(trackID: UUID, noteID: UUID) -> String {
+        "\(researchNoteEntryPrefix)\(trackID.uuidString).\(noteID.uuidString)"
+    }
+
+    public static func formatTimestamp(_ seconds: TimeInterval) -> String {
+        let totalSeconds = seconds.isFinite ? max(0, Int(seconds.rounded(.down))) : 0
+        let hours = totalSeconds / 3600
+        let minutes = (totalSeconds % 3600) / 60
+        let remainingSeconds = totalSeconds % 60
+        if hours > 0 {
+            return String(format: "%d:%02d:%02d", hours, minutes, remainingSeconds)
+        }
+        return String(format: "%02d:%02d", minutes, remainingSeconds)
     }
 
     public static func trackEntries(from tracks: [AudioTrack]) -> [CommandPaletteEntry] {
@@ -483,6 +552,137 @@ public enum CommandPaletteEngine {
                 trackID: track.id
             )
         }
+    }
+
+    public static func bookmarkEntries(
+        from bookmarks: [Bookmark],
+        tracks: [AudioTrack]
+    ) -> [CommandPaletteEntry] {
+        let tracksByID = Dictionary(tracks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return bookmarks.map { bookmark in
+            let track = tracksByID[bookmark.trackID]
+            let trackTitle = track?.title ?? "Unknown Episode"
+            let showName = track.flatMap { ShowIdentity.name(for: $0) ?? $0.artist }
+            let timestampText = formatTimestamp(bookmark.time)
+            let subtitle: String
+            if let note = bookmark.note, !note.isEmpty {
+                subtitle = "Bookmark • \(trackTitle) — \(note)"
+            } else {
+                subtitle = "Bookmark • \(trackTitle)"
+            }
+            var keywords = ["bookmark", "moment", "timestamp", timestampText, trackTitle]
+            if let showName, !showName.isEmpty {
+                keywords.append(showName)
+            }
+            if let note = bookmark.note, !note.isEmpty {
+                keywords.append(note)
+            }
+            return CommandPaletteEntry(
+                id: bookmarkEntryID(trackID: bookmark.trackID, bookmarkID: bookmark.id),
+                title: bookmark.title,
+                subtitle: subtitle,
+                category: .moments,
+                keywords: keywords,
+                symbolName: "bookmark.fill",
+                trackID: bookmark.trackID,
+                timestampSeconds: bookmark.time
+            )
+        }
+    }
+
+    public static func chapterEntries(
+        from chapters: [Chapter],
+        tracks: [AudioTrack]
+    ) -> [CommandPaletteEntry] {
+        let tracksByID = Dictionary(tracks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var seenIDs: Set<UUID> = []
+        let uniqueChapters = chapters.filter { seenIDs.insert($0.id).inserted }
+        let sorted = uniqueChapters.sorted { lhs, rhs in
+            if lhs.trackID != rhs.trackID {
+                return lhs.trackID.uuidString < rhs.trackID.uuidString
+            }
+            if lhs.startTime != rhs.startTime {
+                return lhs.startTime < rhs.startTime
+            }
+            return lhs.id.uuidString < rhs.id.uuidString
+        }
+        return sorted.map { chapter in
+            let track = tracksByID[chapter.trackID]
+            let trackTitle = track?.title ?? "Unknown Episode"
+            let showName = track.flatMap { ShowIdentity.name(for: $0) ?? $0.artist }
+            let timestampText = formatTimestamp(chapter.startTime)
+            var keywords = ["chapter", "section", "moment", "timestamp", timestampText, trackTitle]
+            if let showName, !showName.isEmpty {
+                keywords.append(showName)
+            }
+            return CommandPaletteEntry(
+                id: chapterEntryID(trackID: chapter.trackID, chapterID: chapter.id),
+                title: chapter.title,
+                subtitle: "Chapter • \(trackTitle)",
+                category: .moments,
+                keywords: keywords,
+                symbolName: "list.bullet.indent",
+                trackID: chapter.trackID,
+                timestampSeconds: chapter.startTime
+            )
+        }
+    }
+
+    public static func researchNoteEntries(
+        from items: [ResearchNoteItem],
+        tracks: [AudioTrack]
+    ) -> [CommandPaletteEntry] {
+        let tracksByID = Dictionary(tracks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return items.map { item in
+            let track = tracksByID[item.trackID]
+            let trackTitle = track?.title ?? item.trackTitle
+            let timestampText = formatTimestamp(item.timestampSeconds)
+            let subtitle: String
+            if !item.detail.isEmpty {
+                subtitle = "\(item.kind.displayName) • \(trackTitle) — \(item.detail)"
+            } else {
+                subtitle = "\(item.kind.displayName) • \(trackTitle)"
+            }
+            var keywords = [
+                "note",
+                "research",
+                "fact",
+                "moment",
+                item.kind.displayName,
+                item.status.displayName,
+                item.priority.displayName,
+                timestampText,
+                trackTitle
+            ]
+            if !item.showName.isEmpty {
+                keywords.append(item.showName)
+            }
+            if !item.detail.isEmpty {
+                keywords.append(item.detail)
+            }
+            keywords.append(contentsOf: item.tags)
+            return CommandPaletteEntry(
+                id: researchNoteEntryID(trackID: item.trackID, noteID: item.id),
+                title: item.headline,
+                subtitle: subtitle,
+                category: .moments,
+                keywords: keywords,
+                symbolName: item.kind.symbolName,
+                trackID: item.trackID,
+                timestampSeconds: item.timestampSeconds
+            )
+        }
+    }
+
+    public static func momentEntries(
+        bookmarks: [Bookmark],
+        chapters: [Chapter],
+        researchNotes: [ResearchNoteItem],
+        tracks: [AudioTrack]
+    ) -> [CommandPaletteEntry] {
+        bookmarkEntries(from: bookmarks, tracks: tracks)
+            + chapterEntries(from: chapters, tracks: tracks)
+            + researchNoteEntries(from: researchNotes, tracks: tracks)
     }
 
     public static func sanitized(_ preferences: CommandPalettePreferences) -> CommandPalettePreferences {
@@ -547,6 +747,7 @@ public enum CommandPaletteEngine {
             selectedCategory: preferences.selectedCategory,
             showPinnedOnly: preferences.showPinnedOnly,
             includeLibraryTracks: preferences.includeLibraryTracks,
+            includeMoments: preferences.includeMoments,
             maxRecentHistory: clampedMaxHistory
         )
     }
@@ -566,10 +767,23 @@ public enum CommandPaletteEngine {
     }
 
     private static func isEntryIDValid(_ entryID: String, validTrackIDs: Set<UUID>) -> Bool {
-        guard entryID.hasPrefix(trackEntryPrefix) else { return true }
-        let rawUUID = String(entryID.dropFirst(trackEntryPrefix.count))
-        guard let trackID = UUID(uuidString: rawUUID) else { return false }
-        return validTrackIDs.contains(trackID)
+        if entryID.hasPrefix(trackEntryPrefix) {
+            let rawUUID = String(entryID.dropFirst(trackEntryPrefix.count))
+            guard let trackID = UUID(uuidString: rawUUID) else { return false }
+            return validTrackIDs.contains(trackID)
+        }
+        let momentPrefixes = [bookmarkEntryPrefix, chapterEntryPrefix, researchNoteEntryPrefix]
+        for prefix in momentPrefixes where entryID.hasPrefix(prefix) {
+            let remainder = String(entryID.dropFirst(prefix.count))
+            let parts = remainder.split(separator: ".", omittingEmptySubsequences: false)
+            guard parts.count == 2,
+                  let trackID = UUID(uuidString: String(parts[0])),
+                  UUID(uuidString: String(parts[1])) != nil else {
+                return false
+            }
+            return validTrackIDs.contains(trackID)
+        }
+        return true
     }
 
     private static func aggregatedUsageMap(from history: [CommandPaletteUsageRecord]) -> [String: CommandPaletteUsageRecord] {
@@ -645,6 +859,7 @@ public enum CommandPaletteEngine {
         query: String,
         builtInEntries: [CommandPaletteEntry] = CommandPaletteEngine.builtInEntries,
         trackEntries: [CommandPaletteEntry] = [],
+        momentEntries: [CommandPaletteEntry] = [],
         preferences: CommandPalettePreferences
     ) -> [CommandPaletteScoredMatch] {
         let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -654,6 +869,9 @@ public enum CommandPaletteEngine {
         var candidates = builtInEntries
         if preferences.includeLibraryTracks {
             candidates.append(contentsOf: trackEntries)
+        }
+        if preferences.includeMoments {
+            candidates.append(contentsOf: momentEntries)
         }
 
         var results: [CommandPaletteScoredMatch] = []
@@ -672,7 +890,14 @@ public enum CommandPaletteEngine {
             let usageBoost = min(80, executionCount * 12)
 
             if trimmedQuery.isEmpty {
-                let baseScore = entry.trackID == nil ? 200 : 50
+                let baseScore: Int
+                if entry.trackID == nil {
+                    baseScore = 200
+                } else if entry.timestampSeconds != nil {
+                    baseScore = 75
+                } else {
+                    baseScore = 50
+                }
                 results.append(CommandPaletteScoredMatch(
                     entry: entry,
                     score: baseScore + pinBoost + usageBoost,
