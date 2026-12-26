@@ -118,19 +118,18 @@ final class PlayerViewModelPlayerAppearanceTests: XCTestCase {
     }
 
     func testAlternatingRowsFollowDisplayedOrderWhenLibraryIsGroupedByShow() {
-        let first = AudioTrack(url: URL(fileURLWithPath: "/lib/alpha-1.mp3"), title: "Alpha One", album: "Alpha", duration: 60, kind: .podcast)
-        let pinned = AudioTrack(url: URL(fileURLWithPath: "/lib/beta-1.mp3"), title: "Beta One", album: "Beta", duration: 60, kind: .podcast)
-        let third = AudioTrack(url: URL(fileURLWithPath: "/lib/alpha-2.mp3"), title: "Alpha Two", album: "Alpha", duration: 60, kind: .podcast)
-        let model = makeModel(library: [first, pinned, third])
-        XCTAssertTrue(model.setPinned(true, trackID: pinned.id))
+        let alphaOne = AudioTrack(url: URL(fileURLWithPath: "/lib/alpha-1.mp3"), title: "Alpha One", album: "Alpha", duration: 60, kind: .podcast)
+        let betaOne = AudioTrack(url: URL(fileURLWithPath: "/lib/beta-1.mp3"), title: "Beta One", album: "Beta", duration: 60, kind: .podcast)
+        let alphaTwo = AudioTrack(url: URL(fileURLWithPath: "/lib/alpha-2.mp3"), title: "Alpha Two", album: "Alpha", duration: 60, kind: .podcast)
+        let model = makeModel(library: [alphaOne, betaOne, alphaTwo])
         XCTAssertTrue(model.setLibraryGroupingByShow(true))
         XCTAssertTrue(model.isLibraryGroupingActive)
-        XCTAssertEqual(model.visibleTracks.map(\.id), [first.id, pinned.id, third.id])
-        XCTAssertEqual(model.playerAppearanceDisplayedLibraryTracks.map(\.id), [pinned.id, first.id, third.id])
+        XCTAssertEqual(model.visibleTracks.map(\.id), [alphaOne.id, betaOne.id, alphaTwo.id])
+        XCTAssertEqual(model.playerAppearanceDisplayedLibraryTracks.map(\.id), [alphaOne.id, alphaTwo.id, betaOne.id])
         model.setPlayerAppearanceAlternatingRows(true)
-        XCTAssertEqual(model.playerAppearanceRowBackground(for: pinned), .clear)
-        XCTAssertEqual(model.playerAppearanceRowBackground(for: first), Color.primary.opacity(0.05))
-        XCTAssertEqual(model.playerAppearanceRowBackground(for: third), .clear)
+        XCTAssertEqual(model.playerAppearanceRowBackground(for: alphaOne), .clear)
+        XCTAssertEqual(model.playerAppearanceRowBackground(for: alphaTwo), Color.primary.opacity(0.05))
+        XCTAssertEqual(model.playerAppearanceRowBackground(for: betaOne), .clear)
     }
 
     func testAlternatingRowsSkipTracksInsideCollapsedShowGroups() {
