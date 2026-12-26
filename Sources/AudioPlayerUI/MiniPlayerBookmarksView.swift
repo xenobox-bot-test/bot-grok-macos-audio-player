@@ -109,6 +109,8 @@ public struct MiniPlayerBookmarksView: View {
                                     }
                                 }
                             }
+                        }
+                    }
                     .frame(maxHeight: 220)
                 }
             }
