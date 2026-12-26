@@ -26,14 +26,14 @@ final class PlayerViewModelStorageUsageTests: XCTestCase {
     private func makeModel(
         tracks: [AudioTrack],
         store: (any LibraryStore)? = nil,
-        bookmarkStore: BookmarkStore = BookmarkStore()
+        bookmarks: [Bookmark] = []
     ) -> PlayerViewModel {
         let controller = PlaybackController(playlist: Playlist(tracks: []), engine: StubAudioEngine())
         controller.analyzesSilenceOnLoad = false
         return PlayerViewModel(
             library: tracks,
             controller: controller,
-            bookmarkStore: bookmarkStore,
+            bookmarks: bookmarks,
             libraryStore: store ?? InMemoryLibraryStore(tracks: tracks)
         )
     }
@@ -50,9 +50,8 @@ final class PlayerViewModelStorageUsageTests: XCTestCase {
         let unplayedB = AudioTrack(url: unplayedBURL, title: "Show B Ep 2", album: "Show B", duration: 600, kind: .podcast)
 
         let store = InMemoryLibraryStore(tracks: [playedA, pinnedPlayedA, playedB, unplayedB])
-        let bookmarks = BookmarkStore()
-        XCTAssertNotNil(bookmarks.addBookmark(trackID: playedB.id, at: 30, title: "Key point"))
-        let model = makeModel(tracks: [playedA, pinnedPlayedA, playedB, unplayedB], store: store, bookmarkStore: bookmarks)
+        let bookmark = Bookmark(trackID: playedB.id, title: "Key point", time: 30)
+        let model = makeModel(tracks: [playedA, pinnedPlayedA, playedB, unplayedB], store: store, bookmarks: [bookmark])
 
         XCTAssertTrue(model.markPlayed(trackID: playedA.id))
         XCTAssertTrue(model.markPlayed(trackID: pinnedPlayedA.id))
