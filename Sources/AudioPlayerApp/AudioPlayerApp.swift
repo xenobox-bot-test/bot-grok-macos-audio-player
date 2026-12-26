@@ -28,6 +28,7 @@ struct AudioPlayerApp: App {
         let speedTrainerURL = directory.appendingPathComponent("speed-trainer.json")
         let playedThresholdURL = directory.appendingPathComponent("played-threshold.json")
         let libraryBulkSelectionURL = directory.appendingPathComponent("library-bulk-selection.json")
+        let focusListeningURL = directory.appendingPathComponent("focus-listening.json")
         let audioOutputDeviceLister = CoreAudioOutputDeviceLister()
         let viewModel = PlayerViewModel(
             controller: PlaybackController(
@@ -52,7 +53,8 @@ struct AudioPlayerApp: App {
             quietHoursStore: FileQuietHoursStore(fileURL: quietHoursURL),
             speedTrainerStore: FileSpeedTrainerStore(fileURL: speedTrainerURL),
             playedThresholdStore: FilePlayedThresholdStore(fileURL: playedThresholdURL),
-            libraryBulkSelectionStore: FileLibraryBulkSelectionStore(fileURL: libraryBulkSelectionURL)
+            libraryBulkSelectionStore: FileLibraryBulkSelectionStore(fileURL: libraryBulkSelectionURL),
+            focusListeningStore: FileFocusListeningStore(fileURL: focusListeningURL)
         )
         _model = StateObject(wrappedValue: viewModel)
     }

@@ -182,6 +182,9 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isLibraryBulkSelectionPresented) {
             LibraryBulkSelectionView(model: model) { model.closeLibraryBulkSelection() }
         }
+        .sheet(isPresented: $model.isFocusListeningPresented) {
+            FocusListeningView(model: model) { model.closeFocusListening() }
+        }
         .toolbar {
             ToolbarItemGroup {
                 Button { onRequestImportFolder?() } label: { Label("Import Folder", systemImage: "folder.badge.plus") }
@@ -272,6 +275,9 @@ public struct AudioPlayerRootView: View {
                 Button { model.presentEpisodeResearch() } label: { Label(model.episodeResearchButtonTitle, systemImage: "doc.text.magnifyingglass") }
                     .help("Episode Research & Fact-Check Workspace")
                     .accessibilityIdentifier("episodeResearchButton")
+                Button { model.presentFocusListening() } label: { Label(model.focusListeningButtonTitle, systemImage: "timer") }
+                    .help("Focus Listening Sessions")
+                    .accessibilityIdentifier("focusListeningButton")
                 Button { model.presentLibraryBulkSelection() } label: { Label(model.libraryBulkButtonTitle, systemImage: "checklist") }
                     .help("Library Bulk Selection")
                     .accessibilityIdentifier("libraryBulkSelectionButton")

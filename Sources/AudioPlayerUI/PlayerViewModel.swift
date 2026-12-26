@@ -104,6 +104,12 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var libraryBulkSelectionStatusText: String?
     @Published public internal(set) var libraryBulkSelectionErrorText: String?
     @Published public internal(set) var libraryBulkSelectionRecoveryWarningText: String?
+    public let focusListeningStore: (any FocusListeningStore)?
+    @Published public internal(set) var focusListeningState = FocusListeningState.standard
+    @Published public var isFocusListeningPresented = false
+    @Published public internal(set) var focusListeningStatusText: String?
+    @Published public internal(set) var focusListeningErrorText: String?
+    @Published public internal(set) var focusListeningRecoveryWarningText: String?
     @Published public internal(set) var speedBoostStatus: String?
     var speedBoostSession: SpeedBoostSession?
     public let nowPlayingPreferencesStore: (any NowPlayingPreferencesStore)?
@@ -511,7 +517,8 @@ public final class PlayerViewModel: ObservableObject {
         quietHoursStore: (any QuietHoursStore)? = nil,
         speedTrainerStore: (any SpeedTrainerStore)? = nil,
         playedThresholdStore: (any PlayedThresholdStore)? = nil,
-        libraryBulkSelectionStore: (any LibraryBulkSelectionStore)? = nil
+        libraryBulkSelectionStore: (any LibraryBulkSelectionStore)? = nil,
+        focusListeningStore: (any FocusListeningStore)? = nil
     ) {
         self.libraryStore = libraryStore
         self.preferencesStore = preferencesStore
@@ -535,6 +542,7 @@ public final class PlayerViewModel: ObservableObject {
         self.speedTrainerStore = speedTrainerStore
         self.playedThresholdStore = playedThresholdStore
         self.libraryBulkSelectionStore = libraryBulkSelectionStore
+        self.focusListeningStore = focusListeningStore
         if let speedBoostPreferencesStore {
             self.speedBoostPreferences = speedBoostPreferencesStore.loadSpeedBoostPreferences()
         }
@@ -562,6 +570,11 @@ public final class PlayerViewModel: ObservableObject {
             let loaded = libraryBulkSelectionStore.loadLibraryBulkSelectionWithRecovery()
             self.libraryBulkSelection = loaded.state
             self.libraryBulkSelectionRecoveryWarningText = loaded.recoveryWarning
+        }
+        if let focusListeningStore {
+            let loaded = focusListeningStore.loadFocusListeningStateWithRecovery()
+            self.focusListeningState = loaded.state
+            self.focusListeningRecoveryWarningText = loaded.recoveryWarning
         }
         if let outputDisconnectPausePreferencesStore {
             self.outputDisconnectPausePreferences = outputDisconnectPausePreferencesStore.loadOutputDisconnectPausePreferences()
@@ -2181,6 +2194,7 @@ public final class PlayerViewModel: ObservableObject {
         recordListeningTimeIfPlaying(elapsed, wasPlaying: wasPlaying)
         advanceSpeedTrainerIfPlaying(elapsed: elapsed, wasPlaying: wasPlaying)
         evaluatePlayedThresholdForCurrentTrack()
+        advanceFocusListening(elapsed: elapsed, wasPlaying: wasPlaying)
         touch()
         return expired
     }
@@ -2200,6 +2214,7 @@ public final class PlayerViewModel: ObservableObject {
         recordListeningTimeIfPlaying(elapsed, wasPlaying: wasPlaying)
         advanceSpeedTrainerIfPlaying(elapsed: elapsed, wasPlaying: wasPlaying)
         evaluatePlayedThresholdForCurrentTrack()
+        advanceFocusListening(elapsed: elapsed, wasPlaying: wasPlaying)
         if loopedBack || chapterLooped || clipEnded || auditionEnded || controller.isPlaying || controller.sleepTimer.isActive {
             touch()
         } else {
