@@ -48,6 +48,7 @@ struct AudioPlayerApp: App {
         let keepAwakeURL = directory.appendingPathComponent("keep-awake.json")
         let transcriptTimingOffsetURL = directory.appendingPathComponent("transcript-timing-offset.json")
         let trackColorLabelURL = directory.appendingPathComponent("track-color-labels.json")
+        let pauseFadeOutURL = directory.appendingPathComponent("pause-fade-out.json")
         let audioOutputDeviceLister = CoreAudioOutputDeviceLister()
         let viewModel = PlayerViewModel(
             controller: PlaybackController(
@@ -96,7 +97,8 @@ struct AudioPlayerApp: App {
             keepAwakeStore: FileKeepAwakeStore(fileURL: keepAwakeURL),
             keepAwakeActivityManager: SystemKeepAwakeActivityManager(),
             transcriptTimingOffsetStore: FileTranscriptTimingOffsetStore(fileURL: transcriptTimingOffsetURL),
-            trackColorLabelStore: FileTrackColorLabelStore(fileURL: trackColorLabelURL)
+            trackColorLabelStore: FileTrackColorLabelStore(fileURL: trackColorLabelURL),
+            pauseFadeOutStore: FilePauseFadeOutStore(fileURL: pauseFadeOutURL)
         )
         _model = StateObject(wrappedValue: viewModel)
     }

@@ -47,6 +47,10 @@ public final class PlaybackController {
     private var crossfadeFadeInPending = false
     public private(set) var playbackFadeIn = PlaybackFadeInRamp()
     public private(set) var playbackFadeInGain: Float = 1
+    public private(set) var pauseFadeOutSettings = PauseFadeOutSettings.standard
+    public private(set) var pauseFadeOut = PauseFadeOutRamp()
+    public private(set) var pauseFadeOutGain: Float = 1
+    public private(set) var completedPauseFadeOutCount = 0
     private var playbackPausedAfterStart = false
     public var analyzesSilenceOnLoad = true
     public var silenceSettings = SilenceDetectionSettings()
@@ -425,6 +429,7 @@ public final class PlaybackController {
         updateCrossfadeGain()
         playbackFadeIn.advance(by: elapsed, isPlaying: stateMachine.isPlaying)
         updatePlaybackFadeInGain()
+        advancePauseFadeOut(by: elapsed)
         return advanceSleepTimer(by: elapsed)
     }
 
@@ -435,6 +440,7 @@ public final class PlaybackController {
             _ = try? stateMachine.handle(.pause)
         }
         cancelPlaybackFadeIn()
+        cancelPauseFadeOut()
         saveCurrentPosition()
     }
 
@@ -725,6 +731,75 @@ public final class PlaybackController {
         return true
     }
 
+    public var isPauseFadingOut: Bool { pauseFadeOut.isActive }
+
+    public var pauseFadeOutRemainingSeconds: TimeInterval { pauseFadeOut.remainingSeconds }
+
+    public func setPauseFadeOutSettings(_ settings: PauseFadeOutSettings) {
+        pauseFadeOutSettings = settings
+        if !settings.isEnabled, pauseFadeOut.isActive {
+            _ = finishPauseFadeOut()
+        }
+    }
+
+    @discardableResult
+    public func beginPauseFadeOut() -> Bool {
+        guard pauseFadeOutSettings.isEnabled, stateMachine.isPlaying, !pauseFadeOut.isActive else { return false }
+        guard pauseFadeOut.begin(duration: pauseFadeOutSettings.duration.seconds) else { return false }
+        cancelPlaybackFadeIn()
+        updatePauseFadeOutGain()
+        return true
+    }
+
+    @discardableResult
+    public func pauseNowEndingFadeOut() -> Bool {
+        guard pauseFadeOut.isActive else { return pause() }
+        return finishPauseFadeOut()
+    }
+
+    @discardableResult
+    public func keepPlayingEndingFadeOut() -> Bool {
+        guard pauseFadeOut.isActive else { return false }
+        cancelPauseFadeOut()
+        return stateMachine.isPlaying
+    }
+
+    private func advancePauseFadeOut(by elapsed: TimeInterval) {
+        guard pauseFadeOut.isActive else { return }
+        guard stateMachine.isPlaying else {
+            cancelPauseFadeOut()
+            return
+        }
+        if pauseFadeOut.advance(by: elapsed) {
+            completedPauseFadeOutCount += 1
+            _ = finishPauseFadeOut()
+        } else {
+            updatePauseFadeOutGain()
+        }
+    }
+
+    private func finishPauseFadeOut() -> Bool {
+        pauseFadeOut.cancel()
+        pauseFadeOutGain = 1
+        let paused = pause()
+        applyVolume()
+        return paused
+    }
+
+    private func updatePauseFadeOutGain() {
+        let gain = pauseFadeOut.isActive ? pauseFadeOut.gain : 1
+        guard gain != pauseFadeOutGain else { return }
+        pauseFadeOutGain = gain
+        applyVolume()
+    }
+
+    private func cancelPauseFadeOut() {
+        guard pauseFadeOut.isActive || pauseFadeOutGain != 1 else { return }
+        pauseFadeOut.cancel()
+        pauseFadeOutGain = 1
+        applyVolume()
+    }
+
     public func setPlaybackFadeInSettings(_ settings: PlaybackFadeInSettings) {
         playbackFadeIn.updateSettings(settings)
         updatePlaybackFadeInGain()
@@ -746,6 +821,10 @@ public final class PlaybackController {
 
     @discardableResult
     public func play() -> Bool {
+        if pauseFadeOut.isActive {
+            cancelPauseFadeOut()
+            return stateMachine.isPlaying
+        }
         if stateMachine.state == .idle {
             guard loadCurrentTrack() else { return false }
         }
@@ -773,6 +852,7 @@ public final class PlaybackController {
     @discardableResult
     public func pause() -> Bool {
         guard stateMachine.canHandle(.pause) else { return false }
+        cancelPauseFadeOut()
         if stateMachine.isPlaying {
             playbackPausedAfterStart = true
         }
@@ -785,7 +865,18 @@ public final class PlaybackController {
 
     @discardableResult
     public func togglePlayPause() -> Bool {
-        stateMachine.isPlaying ? pause() : play()
+        if pauseFadeOut.isActive {
+            switch pauseFadeOutSettings.secondPress {
+            case .pauseNow:
+                return finishPauseFadeOut()
+            case .keepPlaying:
+                return keepPlayingEndingFadeOut()
+            }
+        }
+        if stateMachine.isPlaying, beginPauseFadeOut() {
+            return true
+        }
+        return stateMachine.isPlaying ? pause() : play()
     }
 
     @discardableResult
@@ -799,6 +890,7 @@ public final class PlaybackController {
         crossfade.cancelFadeIn()
         updateCrossfadeGain()
         cancelPlaybackFadeIn()
+        cancelPauseFadeOut()
         return true
     }
 
@@ -864,7 +956,7 @@ public final class PlaybackController {
     }
 
     private func applyVolume() {
-        engine.setOutputVolume(effectiveVolume * sleepFadeGain * crossfadeGain * playbackFadeInGain)
+        engine.setOutputVolume(effectiveVolume * sleepFadeGain * crossfadeGain * playbackFadeInGain * pauseFadeOutGain)
     }
 
     public func setOutputDeviceUID(_ uid: String?) {
@@ -935,6 +1027,7 @@ public final class PlaybackController {
         playbackStopCount += 1
         engine.stop()
         cancelPlaybackFadeIn()
+        cancelPauseFadeOut()
         let sleepTimerStoppedPlayback = sleepTimer.trackDidFinish()
         if sleepTimerStoppedPlayback {
             sleepTimer.acknowledgeExpiration()
@@ -1087,6 +1180,7 @@ public final class PlaybackController {
     }
 
     private func loadTrack(_ track: AudioTrack) -> Bool {
+        cancelPauseFadeOut()
         segmentLoop.clearIfTrackChanged(to: track.id)
         chapterRepeat.clearIfTrackChanged(to: track.id)
         do {
