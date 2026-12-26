@@ -388,7 +388,7 @@ final class PlayerViewModelCommandPaletteTests: XCTestCase {
             artist: "Tech Pod",
             album: "Tech Pod",
             duration: 600,
-            fileURL: URL(fileURLWithPath: "/tmp/ep-alpha.mp3"),
+            url: URL(fileURLWithPath: "/tmp/ep-alpha.mp3"),
             kind: .podcast
         )
         let trackB = AudioTrack(
@@ -396,7 +396,7 @@ final class PlayerViewModelCommandPaletteTests: XCTestCase {
             artist: "Tech Pod",
             album: "Tech Pod",
             duration: 500,
-            fileURL: URL(fileURLWithPath: "/tmp/ep-beta.mp3"),
+            url: URL(fileURLWithPath: "/tmp/ep-beta.mp3"),
             kind: .podcast
         )
         let trackC = AudioTrack(
@@ -404,7 +404,7 @@ final class PlayerViewModelCommandPaletteTests: XCTestCase {
             artist: "Tech Pod",
             album: "Tech Pod",
             duration: 450,
-            fileURL: URL(fileURLWithPath: "/tmp/ep-gamma.mp3"),
+            url: URL(fileURLWithPath: "/tmp/ep-gamma.mp3"),
             kind: .podcast
         )
         let bookmarkB = Bookmark(

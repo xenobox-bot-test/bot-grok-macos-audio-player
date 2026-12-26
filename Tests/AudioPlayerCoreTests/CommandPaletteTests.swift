@@ -466,7 +466,7 @@ final class CommandPaletteTests: XCTestCase {
             artist: "Kernel Cast",
             album: "Season 2",
             duration: 300,
-            fileURL: URL(fileURLWithPath: "/tmp/systems-perf.mp3"),
+            url: URL(fileURLWithPath: "/tmp/systems-perf.mp3"),
             kind: .podcast
         )
         let earlyBookmark = Bookmark(trackID: track.id, title: "Cold Start", time: 5)
