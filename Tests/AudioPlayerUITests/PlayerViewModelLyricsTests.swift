@@ -88,8 +88,8 @@ final class PlayerViewModelLyricsTests: XCTestCase {
         XCTAssertEqual(model.currentLyricLines.map(\.text), ["First", "Second", "Third"])
         XCTAssertEqual(model.lyricsSourceText, "one.lrc, 3 lines, synced")
         XCTAssertNil(model.activeLyricLineID)
-        model.seek(to: 12)
         model.togglePlayPause()
+        model.seek(to: 12)
         XCTAssertEqual(model.activeLyricLineText, "Second")
     }
 
