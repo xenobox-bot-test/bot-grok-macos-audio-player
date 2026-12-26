@@ -60,6 +60,9 @@ public struct AudioPlayerRootView: View {
                 LibraryDropTargetOverlay()
             }
         }
+        .task {
+            await model.runSourceFolderWatchLoop()
+        }
         .onDrop(of: [.fileURL], isTargeted: libraryDropTargetBinding) { providers in
             guard !providers.isEmpty else { return false }
             Task { @MainActor in

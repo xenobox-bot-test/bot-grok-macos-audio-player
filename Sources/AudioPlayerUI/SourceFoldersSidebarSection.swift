@@ -76,6 +76,21 @@ public struct SourceFoldersSidebarSection: View {
             }
             .buttonStyle(.borderless)
             .font(.caption)
+            if !model.sourceFolderItems.isEmpty {
+                Toggle(isOn: Binding(
+                    get: { model.isSourceFolderWatchEnabled },
+                    set: { model.setSourceFolderWatchEnabled($0) }
+                )) {
+                    Label("Watch for New Files", systemImage: model.sourceFolderWatchSymbolName)
+                }
+                .toggleStyle(.checkbox)
+                .font(.caption)
+                .accessibilityIdentifier("sourceFolderWatchToggle")
+                Text(model.sourceFolderWatchStatusText)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("sourceFolderWatchStatus")
+            }
         } header: {
             Text(model.sourceFoldersSectionTitle)
         }
