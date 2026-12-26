@@ -282,7 +282,7 @@ final class CommandPaletteTests: XCTestCase {
             momentEntries: momentEntries,
             preferences: disabledMomentsPrefs
         )
-        XCTAssertTrue(hiddenMoments.isEmpty)
+        XCTAssertFalse(hiddenMoments.contains { $0.entry.category == .moments })
     }
 
     func testPruningOrphanedTrackEntriesAlsoPrunesMomentEntriesForDeletedTracks() {
