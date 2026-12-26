@@ -34,6 +34,7 @@ struct AudioPlayerApp: App {
         let drivingModeURL = directory.appendingPathComponent("driving-mode.json")
         let miniPlayerURL = directory.appendingPathComponent("mini-player.json")
         let ambientSoundURL = directory.appendingPathComponent("ambient-sound.json")
+        let playbackFadeInURL = directory.appendingPathComponent("playback-fade-in.json")
         let audioOutputDeviceLister = CoreAudioOutputDeviceLister()
         let viewModel = PlayerViewModel(
             controller: PlaybackController(
@@ -65,7 +66,8 @@ struct AudioPlayerApp: App {
             drivingModeStore: FileDrivingModeStore(fileURL: drivingModeURL),
             miniPlayerStore: FileMiniPlayerStore(fileURL: miniPlayerURL),
             ambientSoundStore: FileAmbientSoundStore(fileURL: ambientSoundURL),
-            ambientSoundDriver: AVFoundationAmbientSoundDriver()
+            ambientSoundDriver: AVFoundationAmbientSoundDriver(),
+            playbackFadeInStore: FilePlaybackFadeInStore(fileURL: playbackFadeInURL)
         )
         _model = StateObject(wrappedValue: viewModel)
     }

@@ -193,6 +193,9 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isAmbientSoundPresented) {
             AmbientSoundView(model: model) { model.closeAmbientSound() }
         }
+        .sheet(isPresented: $model.isPlaybackFadeInPresented) {
+            PlaybackFadeInView(model: model) { model.closePlaybackFadeIn() }
+        }
         .sheet(isPresented: $model.isSpeedTrainerPresented) {
             SpeedTrainerView(model: model) { model.closeSpeedTrainer() }
         }
@@ -323,6 +326,9 @@ public struct AudioPlayerRootView: View {
                 Button { model.presentAmbientSound() } label: { Label(model.ambientSoundButtonTitle, systemImage: model.ambientSoundButtonSymbolName) }
                     .help("Ambient Soundscapes")
                     .accessibilityIdentifier("ambientSoundButton")
+                Button { model.presentPlaybackFadeIn() } label: { Label(model.playbackFadeInButtonTitle, systemImage: "speaker.wave.1") }
+                    .help("Playback Fade-In")
+                    .accessibilityIdentifier("playbackFadeInButton")
                 Button { model.presentQueueSnapshots() } label: { Label(model.queueSnapshotsButtonTitle, systemImage: "tray.2") }
                     .help("Queue Snapshots")
                     .accessibilityIdentifier("queueSnapshotsButton")

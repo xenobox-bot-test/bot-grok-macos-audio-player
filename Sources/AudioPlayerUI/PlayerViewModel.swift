@@ -142,6 +142,11 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var ambientSoundStatusText: String?
     @Published public internal(set) var ambientSoundErrorText: String?
     @Published public internal(set) var ambientSoundRecoveryWarningText: String?
+    public let playbackFadeInStore: (any PlaybackFadeInStore)?
+    @Published public internal(set) var playbackFadeInSettings = PlaybackFadeInSettings.standard
+    @Published public var isPlaybackFadeInPresented = false
+    @Published public internal(set) var playbackFadeInStatusText: String?
+    @Published public internal(set) var playbackFadeInRecoveryWarningText: String?
     @Published public internal(set) var speedBoostStatus: String?
     var speedBoostSession: SpeedBoostSession?
     public let nowPlayingPreferencesStore: (any NowPlayingPreferencesStore)?
@@ -556,7 +561,8 @@ public final class PlayerViewModel: ObservableObject {
         drivingModeStore: (any DrivingModeStore)? = nil,
         miniPlayerStore: (any MiniPlayerStore)? = nil,
         ambientSoundStore: (any AmbientSoundStore)? = nil,
-        ambientSoundDriver: (any AmbientSoundAudioDriver)? = nil
+        ambientSoundDriver: (any AmbientSoundAudioDriver)? = nil,
+        playbackFadeInStore: (any PlaybackFadeInStore)? = nil
     ) {
         self.libraryStore = libraryStore
         self.preferencesStore = preferencesStore
@@ -587,6 +593,7 @@ public final class PlayerViewModel: ObservableObject {
         self.miniPlayerStore = miniPlayerStore
         self.ambientSoundStore = ambientSoundStore
         self.ambientSoundDriver = ambientSoundDriver
+        self.playbackFadeInStore = playbackFadeInStore
         if let speedBoostPreferencesStore {
             self.speedBoostPreferences = speedBoostPreferencesStore.loadSpeedBoostPreferences()
         }
@@ -645,6 +652,11 @@ public final class PlayerViewModel: ObservableObject {
             self.ambientSoundSettings = loaded.settings
             self.ambientSoundRecoveryWarningText = loaded.recoveryWarning
         }
+        if let playbackFadeInStore {
+            let loaded = playbackFadeInStore.loadPlaybackFadeInSettingsWithRecovery()
+            self.playbackFadeInSettings = loaded.settings
+            self.playbackFadeInRecoveryWarningText = loaded.recoveryWarning
+        }
         if let outputDisconnectPausePreferencesStore {
             self.outputDisconnectPausePreferences = outputDisconnectPausePreferencesStore.loadOutputDisconnectPausePreferences()
         }
@@ -688,6 +700,7 @@ public final class PlayerViewModel: ObservableObject {
             self.library = library
         }
         self.controller = controller
+        controller.setPlaybackFadeInSettings(self.playbackFadeInSettings)
         self.chapters = chapters
         self.bookmarkStore = BookmarkStore(bookmarks: bookmarks)
         if let storedFolders = libraryStore?.loadSourceFolders() {
