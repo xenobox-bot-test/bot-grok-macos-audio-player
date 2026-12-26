@@ -205,7 +205,34 @@ public struct ChaptersAndBookmarksView: View {
             } header: {
                 HStack(spacing: 8) {
                     Text("Bookmarks")
+                    if let positionText = model.bookmarkNavigationPositionText {
+                        Text(positionText)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .accessibilityIdentifier("bookmarkNavigationPositionText")
+                    }
                     Spacer()
+                    Button {
+                        model.jumpToPreviousBookmark()
+                    } label: {
+                        Image(systemName: "chevron.backward")
+                    }
+                    .buttonStyle(.borderless)
+                    .disabled(!model.canJumpToPreviousBookmark)
+                    .help(model.previousBookmarkButtonHelp)
+                    .accessibilityLabel("Previous bookmark")
+                    .accessibilityIdentifier("previousBookmarkButton")
+                    Button {
+                        model.jumpToNextBookmark()
+                    } label: {
+                        Image(systemName: "chevron.forward")
+                    }
+                    .buttonStyle(.borderless)
+                    .disabled(!model.canJumpToNextBookmark)
+                    .help(model.nextBookmarkButtonHelp)
+                    .accessibilityLabel("Next bookmark")
+                    .accessibilityIdentifier("nextBookmarkButton")
                     Button {
                         model.copyCurrentTrackBookmarks()
                     } label: {
