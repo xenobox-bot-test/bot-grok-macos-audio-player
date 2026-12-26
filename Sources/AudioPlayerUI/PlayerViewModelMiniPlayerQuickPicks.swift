@@ -189,6 +189,14 @@ extension PlayerViewModel {
         library.first { $0.id == trackID } ?? controller.queue.first { $0.id == trackID }
     }
 
+    private func resumeCurrentMiniPlayerQuickPickTrack() -> Bool {
+        if controller.state == .stopped, let currentID = currentTrack?.id {
+            guard controller.load(trackID: currentID) else { return false }
+        }
+        _ = togglePlayPause()
+        return isPlaying
+    }
+
     @discardableResult
     public func playMiniPlayerQuickPickTrack(_ trackID: UUID) -> Bool {
         defer { touch() }
@@ -199,8 +207,7 @@ extension PlayerViewModel {
                 recordMiniPlayerQuickPickStatus(MiniPlayerQuickPicksText.alreadyPlaying(name))
                 return true
             }
-            _ = togglePlayPause()
-            guard isPlaying else {
+            guard resumeCurrentMiniPlayerQuickPickTrack() else {
                 recordMiniPlayerQuickPickStatus(MiniPlayerQuickPicksText.couldNotPlay(name))
                 return false
             }
@@ -296,8 +303,7 @@ extension PlayerViewModel {
         let followers = Array(rows[(startIndex + 1)...])
         if start.isCurrent {
             if !isPlaying {
-                _ = togglePlayPause()
-                guard isPlaying else {
+                guard resumeCurrentMiniPlayerQuickPickTrack() else {
                     recordMiniPlayerQuickPickStatus(MiniPlayerQuickPicksText.couldNotPlay(startName))
                     return false
                 }
