@@ -12,6 +12,7 @@ public struct MiniPlayerView: View {
     @State private var showsEqualizer = false
     @State private var showsSegmentLoop = false
     @State private var showsShowNotes = false
+    @State private var showsSkipTrim = false
 
     public init(model: PlayerViewModel) {
         self.model = model
@@ -165,6 +166,27 @@ public struct MiniPlayerView: View {
                     .accessibilityIdentifier("miniPlayerDismissShowNotesStatusButton")
                 }
             }
+            if let skipTrimStatus = model.miniPlayerSkipTrimStatusText {
+                HStack(spacing: 6) {
+                    Image(systemName: "goforward")
+                        .foregroundStyle(.secondary)
+                    Text(skipTrimStatus)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .accessibilityIdentifier("miniPlayerSkipTrimStatus")
+                    Spacer(minLength: 0)
+                    Button {
+                        model.dismissMiniPlayerSkipTrimStatus()
+                    } label: {
+                        Image(systemName: "xmark")
+                    }
+                    .buttonStyle(.borderless)
+                    .font(.caption)
+                    .help("Dismiss Skip and Trim Status")
+                    .accessibilityIdentifier("miniPlayerDismissSkipTrimStatusButton")
+                }
+            }
             if let loopStatus = model.miniPlayerSegmentLoopStatusText {
                 HStack(spacing: 6) {
                     Image(systemName: "repeat")
@@ -278,6 +300,24 @@ public struct MiniPlayerView: View {
             .accessibilityIdentifier("miniPlayerShowNotesButton")
             .popover(isPresented: $showsShowNotes, arrowEdge: .bottom) {
                 MiniPlayerShowNotesView(model: model)
+            }
+            Button {
+                showsSkipTrim.toggle()
+            } label: {
+                HStack(spacing: 3) {
+                    Image(systemName: "goforward")
+                    Text(model.miniPlayerSkipTrimBadgeText)
+                        .font(.caption.monospacedDigit())
+                        .lineLimit(1)
+                        .fontWeight(model.miniPlayerSkipTrimIsHighlighted ? .semibold : .regular)
+                }
+                .foregroundStyle(model.miniPlayerSkipTrimIsHighlighted ? Color.accentColor : Color.secondary)
+            }
+            .buttonStyle(.plain)
+            .help(model.miniPlayerSkipTrimButtonHelp)
+            .accessibilityIdentifier("miniPlayerSkipTrimButton")
+            .popover(isPresented: $showsSkipTrim, arrowEdge: .bottom) {
+                MiniPlayerSkipTrimView(model: model)
             }
             Button {
                 showsSleepChoices.toggle()
@@ -434,7 +474,7 @@ public struct MiniPlayerView: View {
                 Image(systemName: model.miniPlayerBackwardSymbolName)
             }
             .disabled(!model.miniPlayerHasTrack)
-            .help("Skip Back \(model.miniPlayerSettings.skipInterval.rawValue) Seconds")
+            .help("Skip Back \(model.miniPlayerBackwardSkipSeconds) Seconds")
             .accessibilityIdentifier("miniPlayerSkipBackwardButton")
             Button {
                 _ = model.miniPlayerTogglePlayPause()
@@ -451,7 +491,7 @@ public struct MiniPlayerView: View {
                 Image(systemName: model.miniPlayerForwardSymbolName)
             }
             .disabled(!model.miniPlayerHasTrack)
-            .help("Skip Forward \(model.miniPlayerSettings.skipInterval.rawValue) Seconds")
+            .help("Skip Forward \(model.miniPlayerForwardSkipSeconds) Seconds")
             .accessibilityIdentifier("miniPlayerSkipForwardButton")
             Button {
                 _ = model.miniPlayerNextTrack()

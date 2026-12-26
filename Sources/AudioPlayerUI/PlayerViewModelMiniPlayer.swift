@@ -74,11 +74,11 @@ extension PlayerViewModel {
     }
 
     public var miniPlayerBackwardSymbolName: String {
-        miniPlayerSettings.skipInterval.backwardSymbolName
+        MiniPlayerSkipTrim.symbolName(backward: true, seconds: miniPlayerBackwardSkipSeconds)
     }
 
     public var miniPlayerForwardSymbolName: String {
-        miniPlayerSettings.skipInterval.forwardSymbolName
+        MiniPlayerSkipTrim.symbolName(backward: false, seconds: miniPlayerForwardSkipSeconds)
     }
 
     public var miniPlayerWidth: Double {
@@ -205,7 +205,11 @@ extension PlayerViewModel {
     }
 
     public func setMiniPlayerSkipInterval(_ interval: MiniPlayerSkipInterval) {
-        updateMiniPlayerSettings { $0.skipInterval = interval }
+        updateMiniPlayerSettings {
+            $0.skipInterval = interval
+            $0.backwardSkipSeconds = nil
+            $0.forwardSkipSeconds = nil
+        }
     }
 
     public func setMiniPlayerShowsArtwork(_ shows: Bool) {
@@ -248,13 +252,13 @@ extension PlayerViewModel {
     @discardableResult
     public func miniPlayerSkipBackward() -> Bool {
         guard currentTrack != nil else { return false }
-        return skip(by: -miniPlayerSettings.skipInterval.seconds)
+        return skip(by: -TimeInterval(miniPlayerBackwardSkipSeconds))
     }
 
     @discardableResult
     public func miniPlayerSkipForward() -> Bool {
         guard currentTrack != nil else { return false }
-        return skip(by: miniPlayerSettings.skipInterval.seconds)
+        return skip(by: TimeInterval(miniPlayerForwardSkipSeconds))
     }
 
     @discardableResult

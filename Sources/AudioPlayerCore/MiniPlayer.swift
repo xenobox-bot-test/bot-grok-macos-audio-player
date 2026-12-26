@@ -80,6 +80,8 @@ public struct MiniPlayerSettings: Codable, Equatable, Sendable {
     public var showsUpNext: Bool
     public var upNextLimit: Int
     public var showsProgress: Bool
+    public var backwardSkipSeconds: Int?
+    public var forwardSkipSeconds: Int?
 
     public init(
         isOpen: Bool = false,
@@ -91,7 +93,9 @@ public struct MiniPlayerSettings: Codable, Equatable, Sendable {
         showsVolume: Bool = true,
         showsUpNext: Bool = false,
         upNextLimit: Int = 3,
-        showsProgress: Bool = true
+        showsProgress: Bool = true,
+        backwardSkipSeconds: Int? = nil,
+        forwardSkipSeconds: Int? = nil
     ) {
         self.isOpen = isOpen
         self.size = size
@@ -103,6 +107,8 @@ public struct MiniPlayerSettings: Codable, Equatable, Sendable {
         self.showsUpNext = showsUpNext
         self.upNextLimit = MiniPlayerSettings.clampedUpNextLimit(upNextLimit)
         self.showsProgress = showsProgress
+        self.backwardSkipSeconds = MiniPlayerSkipTrim.storedSkipSeconds(backwardSkipSeconds)
+        self.forwardSkipSeconds = MiniPlayerSkipTrim.storedSkipSeconds(forwardSkipSeconds)
     }
 
     public static func clampedOpacity(_ value: Double) -> Double {
@@ -151,6 +157,8 @@ public struct MiniPlayerSettings: Codable, Equatable, Sendable {
         case showsUpNext
         case upNextLimit
         case showsProgress
+        case backwardSkipSeconds
+        case forwardSkipSeconds
     }
 
     public init(from decoder: Decoder) throws {
@@ -166,6 +174,8 @@ public struct MiniPlayerSettings: Codable, Equatable, Sendable {
         let showsUpNext = (try? container.decodeIfPresent(Bool.self, forKey: .showsUpNext)) ?? false
         let upNextLimit = (try? container.decodeIfPresent(Int.self, forKey: .upNextLimit)) ?? 3
         let showsProgress = (try? container.decodeIfPresent(Bool.self, forKey: .showsProgress)) ?? true
+        let backwardSkipSeconds = (try? container.decodeIfPresent(Int.self, forKey: .backwardSkipSeconds)) ?? nil
+        let forwardSkipSeconds = (try? container.decodeIfPresent(Int.self, forKey: .forwardSkipSeconds)) ?? nil
         self.init(
             isOpen: isOpen,
             size: size,
@@ -176,7 +186,9 @@ public struct MiniPlayerSettings: Codable, Equatable, Sendable {
             showsVolume: showsVolume,
             showsUpNext: showsUpNext,
             upNextLimit: upNextLimit,
-            showsProgress: showsProgress
+            showsProgress: showsProgress,
+            backwardSkipSeconds: backwardSkipSeconds,
+            forwardSkipSeconds: forwardSkipSeconds
         )
     }
 }
