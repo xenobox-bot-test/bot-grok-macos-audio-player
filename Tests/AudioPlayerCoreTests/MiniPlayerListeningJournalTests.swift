@@ -27,7 +27,7 @@ final class MiniPlayerListeningJournalTests: XCTestCase {
         let data = try JSONEncoder().encode(saved)
         XCTAssertEqual(try JSONDecoder().decode(ListeningJournalEntry.self, from: data).position, 150)
 
-        let older = #"{"id":"#(UUID().uuidString)","dayKey":"2026-12-20","text":"Old","createdAt":0,"updatedAt":0}"#
+        let older = "{\"id\":\"" + UUID().uuidString + "\",\"dayKey\":\"2026-12-20\",\"text\":\"Old\",\"createdAt\":0,\"updatedAt\":0}"
         let decoded = try JSONDecoder().decode(ListeningJournalEntry.self, from: Data(older.utf8))
         XCTAssertNil(decoded.position)
         XCTAssertEqual(decoded.text, "Old")
