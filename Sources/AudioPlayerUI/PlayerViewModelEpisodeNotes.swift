@@ -131,6 +131,7 @@ extension PlayerViewModel {
         let originTrackID = currentTrack?.id
         let seeked = controller.seek(to: target)
         rememberPositionBeforeJump(trackID: originTrackID, from: origin, succeeded: seeked)
+        rebaseMiniPlayerSavings()
         if seeked, !controller.isPlaying {
             controller.play()
         }

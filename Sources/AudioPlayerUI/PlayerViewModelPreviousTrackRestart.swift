@@ -95,6 +95,7 @@ extension PlayerViewModel {
             let origin = controller.currentTime
             if controller.seek(to: 0) {
                 rememberPositionBeforeJump(trackID: track.id, from: origin, succeeded: true)
+                rebaseMiniPlayerSavings()
                 previousTrackRestartStatusText = "Restarted \(track.title) from the beginning"
                 touch()
                 return .moved(track)

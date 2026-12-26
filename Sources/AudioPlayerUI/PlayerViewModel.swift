@@ -156,6 +156,8 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var miniPlayerHistoryFilter: MiniPlayerHistoryFilter = .all
     @Published public var miniPlayerHistoryQuery = ""
     @Published var storedMiniPlayerHistoryStatus: (signature: String, text: String)?
+    var miniPlayerSavingsTracker = MiniPlayerSavingsTracker()
+    @Published var storedMiniPlayerGoalsStatus: (signature: String, text: String)?
     var miniPlayerBookmarkEditSeenTrackID: UUID?
     var hasSeenMiniPlayerBookmarkEditTrack = false
     @Published var storedMiniPlayerUpNextEditStatusText: String?
@@ -1708,6 +1710,7 @@ public final class PlayerViewModel: ObservableObject {
 
     @discardableResult
     public func seek(to time: TimeInterval) -> Bool {
+        defer { rebaseMiniPlayerSavings() }
         let origin = controller.currentTime
         let originTrackID = currentTrack?.id
         let result = controller.seek(to: time)
@@ -1724,6 +1727,7 @@ public final class PlayerViewModel: ObservableObject {
 
     @discardableResult
     public func skip(by offset: TimeInterval) -> Bool {
+        defer { rebaseMiniPlayerSavings() }
         let origin = controller.currentTime
         let originTrackID = currentTrack?.id
         let result = controller.skip(by: offset)
@@ -2577,6 +2581,8 @@ public final class PlayerViewModel: ObservableObject {
 
     @discardableResult
     public func synchronizePlayback(elapsed: TimeInterval) -> Bool {
+        let savingsBefore = miniPlayerSavingsSample
+        defer { observeMiniPlayerSavingsTick(elapsed: elapsed, before: savingsBefore) }
         let wasPlaying = controller.isPlaying
         let ticked = controller.tick(elapsed: elapsed)
         skipMarkedChapterIfNeeded()
@@ -2595,6 +2601,8 @@ public final class PlayerViewModel: ObservableObject {
 
     @discardableResult
     public func refreshPlaybackProgress(elapsed: TimeInterval) -> Bool {
+        let savingsBefore = miniPlayerSavingsSample
+        defer { observeMiniPlayerSavingsTick(elapsed: elapsed, before: savingsBefore) }
         advanceTrackGapHold(elapsed: elapsed)
         refreshKeepAwake(elapsed: elapsed)
         let wasPlaying = controller.isPlaying

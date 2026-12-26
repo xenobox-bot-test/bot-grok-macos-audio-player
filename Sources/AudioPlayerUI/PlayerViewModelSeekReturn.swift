@@ -48,6 +48,7 @@ extension PlayerViewModel {
               let point = seekReturnHistory.latestPoint(for: currentTrack?.id) else { return false }
         guard controller.seek(to: point.time) else { return false }
         _ = seekReturnHistory.takeLatestPoint(for: point.trackID)
+        rebaseMiniPlayerSavings()
         touch()
         return true
     }

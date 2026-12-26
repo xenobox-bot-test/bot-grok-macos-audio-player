@@ -397,6 +397,7 @@ extension PlayerViewModel {
             return false
         }
         controller.seek(to: clip.start)
+        rebaseMiniPlayerSavings()
         activeAudioClipID = clip.id
         audioClipErrorText = nil
         audioClipStatusText = "Playing clip \(clip.title)"
