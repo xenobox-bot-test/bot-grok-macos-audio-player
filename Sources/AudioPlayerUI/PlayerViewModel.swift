@@ -124,6 +124,12 @@ public final class PlayerViewModel: ObservableObject {
     @Published public var isPlayerAppearancePresented = false
     @Published public internal(set) var playerAppearanceStatusText: String?
     @Published public internal(set) var playerAppearanceRecoveryWarningText: String?
+    public let drivingModeStore: (any DrivingModeStore)?
+    @Published public internal(set) var drivingModeSettings = DrivingModeSettings.standard
+    @Published public var isDrivingModeSettingsPresented = false
+    @Published public internal(set) var drivingModeStatusText: String?
+    @Published public internal(set) var drivingModeRecoveryWarningText: String?
+    var drivingModeScreenAwakeActivity: (any NSObjectProtocol)?
     @Published public internal(set) var speedBoostStatus: String?
     var speedBoostSession: SpeedBoostSession?
     public let nowPlayingPreferencesStore: (any NowPlayingPreferencesStore)?
@@ -534,7 +540,8 @@ public final class PlayerViewModel: ObservableObject {
         libraryBulkSelectionStore: (any LibraryBulkSelectionStore)? = nil,
         focusListeningStore: (any FocusListeningStore)? = nil,
         wakeUpAlarmStore: (any WakeUpAlarmStore)? = nil,
-        playerAppearanceStore: (any PlayerAppearanceStore)? = nil
+        playerAppearanceStore: (any PlayerAppearanceStore)? = nil,
+        drivingModeStore: (any DrivingModeStore)? = nil
     ) {
         self.libraryStore = libraryStore
         self.preferencesStore = preferencesStore
@@ -561,6 +568,7 @@ public final class PlayerViewModel: ObservableObject {
         self.focusListeningStore = focusListeningStore
         self.wakeUpAlarmStore = wakeUpAlarmStore
         self.playerAppearanceStore = playerAppearanceStore
+        self.drivingModeStore = drivingModeStore
         if let speedBoostPreferencesStore {
             self.speedBoostPreferences = speedBoostPreferencesStore.loadSpeedBoostPreferences()
         }
@@ -603,6 +611,11 @@ public final class PlayerViewModel: ObservableObject {
             let loaded = playerAppearanceStore.loadPlayerAppearanceSettingsWithRecovery()
             self.playerAppearanceSettings = loaded.settings
             self.playerAppearanceRecoveryWarningText = loaded.recoveryWarning
+        }
+        if let drivingModeStore {
+            let loaded = drivingModeStore.loadDrivingModeSettingsWithRecovery()
+            self.drivingModeSettings = loaded.settings
+            self.drivingModeRecoveryWarningText = loaded.recoveryWarning
         }
         if let outputDisconnectPausePreferencesStore {
             self.outputDisconnectPausePreferences = outputDisconnectPausePreferencesStore.loadOutputDisconnectPausePreferences()
@@ -790,6 +803,7 @@ public final class PlayerViewModel: ObservableObject {
         reconcileFollowedShowInbox()
         startObservingAudioOutputDevices()
         startNowPlaying()
+        refreshDrivingModeScreenAwake()
     }
 
     public var lastCustomSleepMinutesText: String {
