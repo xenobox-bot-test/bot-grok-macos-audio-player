@@ -89,6 +89,7 @@ final class PlayerViewModelLyricsTests: XCTestCase {
         XCTAssertEqual(model.lyricsSourceText, "one.lrc, 3 lines, synced")
         XCTAssertNil(model.activeLyricLineID)
         model.seek(to: 12)
+        model.togglePlayPause()
         XCTAssertEqual(model.activeLyricLineText, "Second")
     }
 
@@ -111,6 +112,7 @@ final class PlayerViewModelLyricsTests: XCTestCase {
         let model = makeModel()
         await model.refreshLyricsForCurrentTrack()
         let line = try XCTUnwrap(model.currentLyricLines.first)
+        model.togglePlayPause()
         XCTAssertTrue(model.seek(toLyricLine: line))
         XCTAssertEqual(model.currentTime, 29, accuracy: 0.01)
         model.makeLyricsEarlier()
@@ -126,6 +128,7 @@ final class PlayerViewModelLyricsTests: XCTestCase {
         let model = makeModel()
         await model.refreshLyricsForCurrentTrack()
         XCTAssertFalse(model.canJumpToPreviousLyricLine)
+        model.togglePlayPause()
         XCTAssertTrue(model.jumpToNextLyricLine())
         XCTAssertEqual(model.currentTime, 5, accuracy: 0.01)
         XCTAssertTrue(model.jumpToNextLyricLine())
