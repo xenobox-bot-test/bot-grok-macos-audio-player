@@ -22,6 +22,7 @@ public struct MiniPlayerView: View {
     @State private var showsShowPreferences = false
     @State private var showsQuickPicks = false
     @State private var showsJournal = false
+    @State private var showsTranscript = false
 
     public init(model: PlayerViewModel) {
         self.model = model
@@ -594,6 +595,18 @@ public struct MiniPlayerView: View {
             .accessibilityIdentifier("miniPlayerJournalButton")
             .popover(isPresented: $showsJournal, arrowEdge: .bottom) {
                 MiniPlayerListeningJournalView(model: model)
+            }
+            Button {
+                showsTranscript.toggle()
+            } label: {
+                Image(systemName: model.miniPlayerTranscriptIsHighlighted ? "text.quote" : "text.alignleft")
+                    .foregroundStyle(model.miniPlayerTranscriptIsHighlighted ? Color.accentColor : Color.secondary)
+            }
+            .buttonStyle(.plain)
+            .help(model.miniPlayerTranscriptButtonHelp)
+            .accessibilityIdentifier("miniPlayerTranscriptButton")
+            .popover(isPresented: $showsTranscript, arrowEdge: .bottom) {
+                MiniPlayerTranscriptView(model: model)
             }
             Button {
                 showsSleepChoices.toggle()
