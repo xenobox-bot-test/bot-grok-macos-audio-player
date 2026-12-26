@@ -92,7 +92,7 @@ final class PlayerViewModelTrackArtworkTests: XCTestCase {
         XCTAssertEqual(reader.callCount, 1)
         let revision = model.artworkCacheRevision
         await model.reloadArtwork()
-        XCTAssertEqual(reader.callCount, 3)
+        XCTAssertEqual(reader.callCount, 2)
         XCTAssertGreaterThan(model.artworkCacheRevision, revision)
     }
 

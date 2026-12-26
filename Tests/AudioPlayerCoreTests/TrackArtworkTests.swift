@@ -110,15 +110,12 @@ final class TrackArtworkTests: XCTestCase {
         let audio = try write(Self.id3TaggedMP3(artwork: Self.png), "Tagged.mp3")
         try write(Self.jpeg, "cover.jpg")
         let embedded = await FileTrackArtworkReader().embeddedArtwork(at: audio)
+        XCTAssertEqual(embedded?.source, .embedded)
+        XCTAssertEqual(embedded?.format, .png)
+        XCTAssertEqual(embedded?.data, Self.png)
         let artwork = await FileTrackArtworkReader().artwork(for: audio)
-        if embedded == nil {
-            XCTAssertEqual(artwork?.source, .sidecar)
-        } else {
-            XCTAssertEqual(embedded?.source, .embedded)
-            XCTAssertEqual(embedded?.format, .png)
-            XCTAssertEqual(artwork?.source, .embedded)
-            XCTAssertEqual(artwork?.sourceDescription, "Embedded in the audio file")
-        }
+        XCTAssertEqual(artwork?.source, .embedded)
+        XCTAssertEqual(artwork?.sourceDescription, "Embedded in the audio file")
     }
 
     func testExportFileNameRemovesPathCharactersAndAddsFormatExtension() {
