@@ -163,6 +163,15 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var storageUsageReport = LibraryStorageReport.empty
     @Published public internal(set) var storageUsageErrorText: String?
     @Published public internal(set) var storageUsageStatusText: String?
+    @Published public var isRetentionPolicyPresented = false
+    @Published public var retentionSection: RetentionSection = .preview
+    @Published public var retentionSearchText = ""
+    @Published public var retentionSelectedShowKey: String?
+    @Published public internal(set) var retentionPreferences = EpisodeRetentionPreferences.standard
+    @Published public internal(set) var retentionReport = EpisodeRetentionReport.empty
+    @Published public internal(set) var retentionErrorText: String?
+    @Published public internal(set) var retentionStatusText: String?
+    @Published public internal(set) var retentionLastAppliedHiddenTrackIDs: [UUID] = []
     var showAutoplayLastEventText: String?
     var showAutoplayLastStartedTrackID: UUID?
     var observedShowAutoplayFinishedCount = 0
@@ -357,6 +366,7 @@ public final class PlayerViewModel: ObservableObject {
             self.libraryFileHealthSettings = libraryStore.loadFileHealthSettings()
             self.listeningRecapPreferences = libraryStore.loadListeningRecapPreferences()
             self.storageUsagePreferences = libraryStore.loadStorageUsagePreferences()
+            self.retentionPreferences = libraryStore.loadRetentionPreferences()
         }
         if let storedPins = libraryStore?.loadPinnedTrackIDs() {
             self.pinnedTrackIDs = PinnedTrackIDs.deduplicated(storedPins)
