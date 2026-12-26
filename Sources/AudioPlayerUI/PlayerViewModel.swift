@@ -140,6 +140,7 @@ public final class PlayerViewModel: ObservableObject {
     @Published var storedMiniPlayerBookmarkStatus: (trackID: UUID?, text: String)?
     @Published var storedMiniPlayerBookmarkEdit: MiniPlayerBookmarkEditSession?
     @Published var storedMiniPlayerPlaybackSettingsStatus: (rate: Float, silenceSkipping: Bool, text: String)?
+    @Published var storedMiniPlayerEqualizerStatus: (preferences: AudioEQPreferences, trackID: UUID?, text: String)?
     var miniPlayerBookmarkEditSeenTrackID: UUID?
     var hasSeenMiniPlayerBookmarkEditTrack = false
     @Published var storedMiniPlayerUpNextEditStatusText: String?

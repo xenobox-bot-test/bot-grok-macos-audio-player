@@ -9,6 +9,7 @@ public struct MiniPlayerView: View {
     @State private var showsChapterPicker = false
     @State private var showsBookmarks = false
     @State private var showsPlaybackSettings = false
+    @State private var showsEqualizer = false
 
     public init(model: PlayerViewModel) {
         self.model = model
@@ -120,6 +121,27 @@ public struct MiniPlayerView: View {
                     .accessibilityIdentifier("miniPlayerDismissPlaybackSettingsStatusButton")
                 }
             }
+            if let equalizerStatus = model.miniPlayerEqualizerStatusText {
+                HStack(spacing: 6) {
+                    Image(systemName: "slider.vertical.3")
+                        .foregroundStyle(.secondary)
+                    Text(equalizerStatus)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .accessibilityIdentifier("miniPlayerEqualizerStatus")
+                    Spacer(minLength: 0)
+                    Button {
+                        model.dismissMiniPlayerEqualizerStatus()
+                    } label: {
+                        Image(systemName: "xmark")
+                    }
+                    .buttonStyle(.borderless)
+                    .font(.caption)
+                    .help("Dismiss Equalizer Status")
+                    .accessibilityIdentifier("miniPlayerDismissEqualizerStatusButton")
+                }
+            }
             if let warning = model.miniPlayerRecoveryWarningText {
                 HStack(spacing: 6) {
                     Image(systemName: "exclamationmark.triangle.fill")
@@ -158,6 +180,24 @@ public struct MiniPlayerView: View {
             .accessibilityIdentifier("miniPlayerRate")
             .popover(isPresented: $showsPlaybackSettings, arrowEdge: .bottom) {
                 MiniPlayerPlaybackSettingsView(model: model)
+            }
+            Button {
+                showsEqualizer.toggle()
+            } label: {
+                HStack(spacing: 3) {
+                    Image(systemName: "slider.vertical.3")
+                    Text(model.miniPlayerEqualizerBadgeText)
+                        .font(.caption)
+                        .lineLimit(1)
+                        .fontWeight(model.miniPlayerEqualizerIsHighlighted ? .semibold : .regular)
+                }
+                .foregroundStyle(model.miniPlayerEqualizerIsHighlighted ? Color.accentColor : Color.secondary)
+            }
+            .buttonStyle(.plain)
+            .help(model.miniPlayerEqualizerButtonHelp)
+            .accessibilityIdentifier("miniPlayerEqualizerButton")
+            .popover(isPresented: $showsEqualizer, arrowEdge: .bottom) {
+                MiniPlayerEqualizerView(model: model)
             }
             Button {
                 showsSleepChoices.toggle()
