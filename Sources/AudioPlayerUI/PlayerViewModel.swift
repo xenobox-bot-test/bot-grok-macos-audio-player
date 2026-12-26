@@ -164,6 +164,7 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var miniPlayerSavedFilter: MiniPlayerSavedFilter = .listenLater
     @Published public var miniPlayerSavedQuery = ""
     @Published var storedMiniPlayerSavedStatus: (signature: String, text: String)?
+    @Published var storedMiniPlayerShowPreferencesStatus: (signature: String, text: String)?
     var miniPlayerBookmarkEditSeenTrackID: UUID?
     var hasSeenMiniPlayerBookmarkEditTrack = false
     @Published var storedMiniPlayerUpNextEditStatusText: String?
