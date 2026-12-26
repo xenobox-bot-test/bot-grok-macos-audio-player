@@ -149,6 +149,45 @@ final class PlayerViewModelSpeedBoostTests: XCTestCase {
         XCTAssertNil(model.speedBoostStatus)
     }
 
+    func testSpeedSteppedDownAndBackToTheBoostSpeedWhileHeldStaysAfterRelease() {
+        let model = makePlayingModel()
+        model.beginSpeedBoost()
+        XCTAssertEqual(model.rate, PlaybackRate(2.0))
+        XCTAssertTrue(model.changeSpeedByShortcut(faster: false))
+        XCTAssertEqual(model.rate, PlaybackRate(1.75))
+        XCTAssertTrue(model.changeSpeedByShortcut(faster: true))
+        XCTAssertEqual(model.rate, PlaybackRate(2.0))
+        model.endSpeedBoost()
+        XCTAssertFalse(model.isSpeedBoostActive)
+        XCTAssertEqual(model.rate, PlaybackRate(2.0))
+        XCTAssertEqual(engine.rate, 2.0)
+    }
+
+    func testChoosingTheBoostSpeedAgainWhileHeldStaysAfterRelease() {
+        let model = makePlayingModel()
+        model.setRate(1.5)
+        model.beginSpeedBoost()
+        XCTAssertEqual(model.rate, PlaybackRate(2.0))
+        model.setRate(2.0)
+        model.endSpeedBoost()
+        XCTAssertEqual(model.rate, PlaybackRate(2.0))
+    }
+
+    func testSpeedChosenBackToTheBoostSpeedIsForgottenAfterTheBoostEnds() {
+        let model = makePlayingModel()
+        model.beginSpeedBoost()
+        model.setRate(1.75)
+        model.setRate(2.0)
+        model.endSpeedBoost()
+        model.beginSpeedBoost()
+        XCTAssertFalse(model.isSpeedBoostActive)
+        model.setRate(1.0)
+        model.beginSpeedBoost()
+        XCTAssertTrue(model.isSpeedBoostActive)
+        model.endSpeedBoost()
+        XCTAssertEqual(model.rate, PlaybackRate(1.0))
+    }
+
     func testPausingWhileHeldEndsTheBoostAndRestoresTheSpeed() {
         let model = makePlayingModel()
         model.setRate(1.25)

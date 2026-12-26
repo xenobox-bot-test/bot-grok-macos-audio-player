@@ -1318,6 +1318,7 @@ public final class PlayerViewModel: ObservableObject {
 
     public func setRate(_ value: Float) {
         controller.setRate(value)
+        noteSpeedBoostListenerRateChange()
         noteManualRateChangeForEpisodeSpeedOverride()
         if rememberedShowSpeedForCurrentTrack == nil, currentTrackEpisodeSpeedOverride == nil {
             defaultPlaybackRateBeforeLastManualChange = defaultPlaybackRate

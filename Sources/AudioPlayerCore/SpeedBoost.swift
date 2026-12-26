@@ -71,11 +71,13 @@ public struct SpeedBoostSession: Equatable, Sendable {
     public var restoreRate: PlaybackRate
     public var appliedBoostRate: PlaybackRate
     public var trackID: UUID?
+    public var listenerChangedRate: Bool
 
-    public init(restoreRate: PlaybackRate, appliedBoostRate: PlaybackRate, trackID: UUID?) {
+    public init(restoreRate: PlaybackRate, appliedBoostRate: PlaybackRate, trackID: UUID?, listenerChangedRate: Bool = false) {
         self.restoreRate = restoreRate
         self.appliedBoostRate = appliedBoostRate
         self.trackID = trackID
+        self.listenerChangedRate = listenerChangedRate
     }
 }
 
@@ -114,6 +116,9 @@ public enum SpeedBoostPolicy {
     ) -> SpeedBoostRelease {
         if currentTrackID != session.trackID {
             return currentRate == session.appliedBoostRate ? .applySpeedForCurrentTrack : .keepCurrentRate
+        }
+        if session.listenerChangedRate {
+            return .keepCurrentRate
         }
         return currentRate == session.appliedBoostRate ? .restore(session.restoreRate) : .keepCurrentRate
     }
