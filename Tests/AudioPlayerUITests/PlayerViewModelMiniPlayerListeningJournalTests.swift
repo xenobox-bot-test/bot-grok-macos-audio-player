@@ -436,10 +436,6 @@ final class PlayerViewModelMiniPlayerListeningJournalTests: XCTestCase {
         XCTAssertTrue(model.playFromLibrary(trackID: other.id))
         XCTAssertEqual(
             model.suggestedMiniPlayerListeningJournalExportFileName(format: .markdown),
-            "listening-journal-episode-1-\(today).md"
-        )
-        XCTAssertEqual(
-            model.suggestedMiniPlayerListeningJournalExportFileName(format: .markdown),
             "listening-journal-episode-2-\(today).md"
         )
         model.miniPlayerListeningJournalScope = .allEpisodes
