@@ -9,6 +9,7 @@ public final class AVFoundationAudioEngine: NSObject, AudioEngine, AVAudioPlayer
     private var selectedRate = PlaybackRate.normal
     private var selectedVolume = PlaybackVolume.default
     private var selectedPan = StereoBalance.center
+    private var selectedOutputDeviceUID: String?
     public private(set) var didFinishPlaying = false
     public var onFinish: (@MainActor () -> Void)?
 
@@ -54,6 +55,14 @@ public final class AVFoundationAudioEngine: NSObject, AudioEngine, AVAudioPlayer
         }
     }
 
+    public var outputDeviceUID: String? {
+        get { selectedOutputDeviceUID }
+        set {
+            selectedOutputDeviceUID = newValue
+            player?.currentDevice = newValue
+        }
+    }
+
     public func load(url: URL) throws {
         guard FileManager.default.fileExists(atPath: url.path) else {
             throw AudioEngineError.fileNotFound
@@ -76,6 +85,7 @@ public final class AVFoundationAudioEngine: NSObject, AudioEngine, AVAudioPlayer
         loaded.rate = selectedRate.value
         loaded.volume = selectedVolume
         loaded.pan = selectedPan
+        loaded.currentDevice = selectedOutputDeviceUID
         player?.stop()
         player = loaded
         didFinishPlaying = false

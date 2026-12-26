@@ -56,6 +56,13 @@ public final class PlayerViewModel: ObservableObject {
     public let menuBarPlayerPreferencesStore: (any MenuBarPlayerPreferencesStore)?
     public let waveformPreferencesStore: (any WaveformPreferencesStore)?
     public let waveformReader: any WaveformReading
+    @Published public internal(set) var audioOutputDevices: [AudioOutputDevice] = []
+    @Published public internal(set) var audioOutputDefaultUID: String?
+    @Published public internal(set) var audioOutputSelection: AudioOutputSelection = .systemDefault
+    @Published public internal(set) var audioOutputSelectionStatus: String?
+    public let audioOutputPreferencesStore: (any AudioOutputPreferencesStore)?
+    public let audioOutputDeviceLister: (any AudioOutputDeviceListing)?
+    public let audioOutputDeviceObserver: (any AudioOutputDeviceChangeObserving)?
     @Published public internal(set) var showsWaveformOverview = true
     @Published public internal(set) var showsWaveformMarkers = true
     @Published public internal(set) var waveformZoom: WaveformZoom = .entireTrack
@@ -420,7 +427,10 @@ public final class PlayerViewModel: ObservableObject {
         artworkReader: any TrackArtworkReading = FileTrackArtworkReader(),
         menuBarPlayerPreferencesStore: (any MenuBarPlayerPreferencesStore)? = nil,
         waveformPreferencesStore: (any WaveformPreferencesStore)? = nil,
-        waveformReader: any WaveformReading = FileWaveformReader()
+        waveformReader: any WaveformReading = FileWaveformReader(),
+        audioOutputPreferencesStore: (any AudioOutputPreferencesStore)? = nil,
+        audioOutputDeviceLister: (any AudioOutputDeviceListing)? = nil,
+        audioOutputDeviceObserver: (any AudioOutputDeviceChangeObserving)? = nil
     ) {
         self.libraryStore = libraryStore
         self.preferencesStore = preferencesStore
@@ -429,6 +439,12 @@ public final class PlayerViewModel: ObservableObject {
         self.menuBarPlayerPreferencesStore = menuBarPlayerPreferencesStore
         self.waveformPreferencesStore = waveformPreferencesStore
         self.waveformReader = waveformReader
+        self.audioOutputPreferencesStore = audioOutputPreferencesStore
+        self.audioOutputDeviceLister = audioOutputDeviceLister
+        self.audioOutputDeviceObserver = audioOutputDeviceObserver
+        if let audioOutputPreferencesStore {
+            self.audioOutputSelection = audioOutputPreferencesStore.loadAudioOutputPreferences().selection
+        }
         if let waveformPreferencesStore {
             let waveformPreferences = waveformPreferencesStore.loadWaveformPreferences()
             self.showsWaveformOverview = waveformPreferences.showsWaveform
@@ -591,6 +607,7 @@ public final class PlayerViewModel: ObservableObject {
         }
         applyShowTrimForCurrentTrack()
         reconcileFollowedShowInbox()
+        startObservingAudioOutputDevices()
     }
 
     public var lastCustomSleepMinutesText: String {

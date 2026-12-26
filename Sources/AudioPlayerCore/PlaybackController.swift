@@ -14,6 +14,7 @@ public final class PlaybackController {
     public private(set) var volume = PlaybackVolume.default
     public private(set) var isMuted = false
     public private(set) var stereoBalance = StereoBalance.center
+    public private(set) var outputDeviceUID: String?
     public var wrapsAtBoundaries = false
     public private(set) var repeatMode: RepeatMode = .off
     public private(set) var isShuffleEnabled = false
@@ -826,6 +827,13 @@ public final class PlaybackController {
         engine.setOutputVolume(effectiveVolume * sleepFadeGain * crossfadeGain)
     }
 
+    public func setOutputDeviceUID(_ uid: String?) {
+        outputDeviceUID = uid
+        engine.outputDeviceUID = uid
+    }
+
+    public var appliedOutputDeviceUID: String? { engine.outputDeviceUID }
+
     public func setStereoBalance(_ value: Float) {
         stereoBalance = StereoBalance.clamped(value)
         engine.pan = stereoBalance
@@ -1067,6 +1075,7 @@ public final class PlaybackController {
         }
         engine.rate = rate.value
         engine.pan = stereoBalance
+        engine.outputDeviceUID = outputDeviceUID
         applyVolume()
         updateCrossfadeGain()
         _ = try? stateMachine.handle(.loaded)
