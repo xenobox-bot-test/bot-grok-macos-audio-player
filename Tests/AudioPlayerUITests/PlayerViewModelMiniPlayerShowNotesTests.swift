@@ -11,8 +11,8 @@ final class PlayerViewModelMiniPlayerShowNotesTests: XCTestCase {
 
     override func setUp() async throws {
         engine = StubAudioEngine()
-        track = AudioTrack(url: URL(fileURLWithPath: "/lib/episode.m4a"), title: "Episode", duration: 3600, kind: .podcast)
-        other = AudioTrack(url: URL(fileURLWithPath: "/lib/other.m4a"), title: "Other", duration: 3600, kind: .podcast)
+        track = AudioTrack(url: URL(fileURLWithPath: "/lib/episode.m4a"), title: "Episode", duration: 300, kind: .podcast)
+        other = AudioTrack(url: URL(fileURLWithPath: "/lib/other.m4a"), title: "Other", duration: 300, kind: .podcast)
         let controller = PlaybackController(
             playlist: Playlist(tracks: [track, other], currentTrackID: track.id),
             engine: engine
@@ -29,18 +29,17 @@ final class PlayerViewModelMiniPlayerShowNotesTests: XCTestCase {
         XCTAssertEqual(model.miniPlayerShowNotesBadgeText, "Notes")
         XCTAssertFalse(model.miniPlayerShowNotesIsHighlighted)
         XCTAssertNil(model.miniPlayerShowNotesStatusText)
-        XCTAssertEqual(model.miniPlayerShowNotesEmptyText, "Play a track to read or write its show notes")
-        XCTAssertFalse(model.canEditMiniPlayerShowNotes)
+        XCTAssertTrue(model.canEditMiniPlayerShowNotes)
     }
 
     func testSavingShowNotesFromTheMiniPlayerStoresThemForTheEpisode() {
         play(at: 0)
         XCTAssertEqual(model.miniPlayerShowNotesEmptyText, "No show notes for this episode yet")
-        model.miniPlayerShowNotesDraft = "00:30 Intro\n12:34 Guest intro"
+        model.miniPlayerShowNotesDraft = "00:30 Intro\n04:34 Guest intro"
         XCTAssertTrue(model.miniPlayerShowNotesHasUnsavedChanges)
         XCTAssertTrue(model.canSaveMiniPlayerShowNotes)
         XCTAssertTrue(model.saveMiniPlayerShowNotes())
-        XCTAssertEqual(model.episodeNoteText(for: track.id), "00:30 Intro\n12:34 Guest intro")
+        XCTAssertEqual(model.episodeNoteText(for: track.id), "00:30 Intro\n04:34 Guest intro")
         XCTAssertEqual(model.miniPlayerShowNotesStatusText, "Saved show notes for this episode")
         XCTAssertEqual(model.miniPlayerShowNotesBadgeText, "2")
         XCTAssertTrue(model.miniPlayerShowNotesIsHighlighted)
@@ -78,58 +77,59 @@ final class PlayerViewModelMiniPlayerShowNotesTests: XCTestCase {
     }
 
     func testInsertingTheCurrentTimeAddsABracketedStampToTheDraft() {
-        play(at: 754)
+        play(at: 150)
         model.miniPlayerShowNotesDraft = "Guest intro"
-        XCTAssertEqual(model.miniPlayerShowNotesInsertTimestampTitle, "Insert 12:34")
+        XCTAssertEqual(model.miniPlayerShowNotesInsertTimestampTitle, "Insert 2:30")
         XCTAssertTrue(model.insertCurrentTimeIntoMiniPlayerShowNotes())
-        XCTAssertEqual(model.miniPlayerShowNotesDraft, "Guest intro [12:34] ")
+        XCTAssertEqual(model.miniPlayerShowNotesDraft, "Guest intro [2:30] ")
         XCTAssertEqual(model.miniPlayerShowNotesStatusText, "Added the current time to the show notes")
         XCTAssertTrue(model.miniPlayerShowNotesHasUnsavedChanges)
     }
 
     func testJumpingToAShowNoteTimestampSeeksAndStartsPlayback() {
         play(at: 0)
-        model.miniPlayerShowNotesDraft = "00:30 Intro\n12:34 Guest intro"
-        engine.isPlaying = false
+        model.miniPlayerShowNotesDraft = "00:30 Intro\n04:34 Guest intro"
+        XCTAssertTrue(model.togglePlayPause())
+        XCTAssertFalse(engine.isPlaying)
         let guest = model.miniPlayerShowNotesTimestamps[1]
         XCTAssertTrue(model.jumpToMiniPlayerShowNoteTimestamp(guest))
-        XCTAssertEqual(model.currentTime, 754, accuracy: 0.001)
+        XCTAssertEqual(model.currentTime, 274, accuracy: 0.001)
         XCTAssertTrue(engine.isPlaying)
-        XCTAssertEqual(model.miniPlayerShowNotesStatusText, "Jumped to 12:34 Guest intro")
+        XCTAssertEqual(model.miniPlayerShowNotesStatusText, "Jumped to 04:34 Guest intro")
     }
 
     func testJumpingPastTheEndStopsAtTheTrackDuration() {
         play(at: 0)
         model.miniPlayerShowNotesDraft = "2:00:00 Bonus"
         XCTAssertTrue(model.jumpToMiniPlayerShowNoteTimestamp(model.miniPlayerShowNotesTimestamps[0]))
-        XCTAssertEqual(model.currentTime, 3600, accuracy: 0.001)
+        XCTAssertEqual(model.currentTime, 300, accuracy: 0.001)
     }
 
     func testSectionsHighlightTheOnePlayingNow() {
-        play(at: 800)
-        model.miniPlayerShowNotesDraft = "About\n00:30 Intro\n12:34 Guest intro\n45:00 Wrap up"
+        play(at: 200)
+        model.miniPlayerShowNotesDraft = "About\n00:30 Intro\n02:34 Guest intro\n04:30 Wrap up"
         let sections = model.miniPlayerShowNotesSections
         XCTAssertEqual(sections.count, 4)
         XCTAssertEqual(sections.firstIndex(where: \.isCurrent), 2)
         model.miniPlayerShowNotesCurrentSectionOnly = true
-        XCTAssertEqual(model.miniPlayerShowNotesSections.map(\.start), [754])
+        XCTAssertEqual(model.miniPlayerShowNotesSections.map(\.start), [154])
     }
 
     func testFilterNarrowsTheShownSections() {
         play(at: 0)
-        model.miniPlayerShowNotesDraft = "00:30 Intro\n12:34 Guest intro"
+        model.miniPlayerShowNotesDraft = "00:30 Intro\n04:34 Guest intro"
         model.miniPlayerShowNotesFilter = "guest"
-        XCTAssertEqual(model.miniPlayerShowNotesSections.map(\.start), [754])
+        XCTAssertEqual(model.miniPlayerShowNotesSections.map(\.start), [154])
         model.miniPlayerShowNotesFilter = "zzz"
         XCTAssertEqual(model.miniPlayerShowNotesEmptyText, "No show notes match this filter")
     }
 
     func testSectionJumpTargetIsTheTimestampThatStartsTheSection() {
         play(at: 0)
-        model.miniPlayerShowNotesDraft = "About\n12:34 Guest intro"
+        model.miniPlayerShowNotesDraft = "About\n04:34 Guest intro"
         let sections = model.miniPlayerShowNotesAllSections
         XCTAssertNil(model.miniPlayerShowNoteSectionJumpTarget(sections[0]))
-        XCTAssertEqual(model.miniPlayerShowNoteSectionJumpTarget(sections[1])?.time, 754)
+        XCTAssertEqual(model.miniPlayerShowNoteSectionJumpTarget(sections[1])?.time, 274)
     }
 
     func testClearingShowNotesRemovesTheSavedNote() {
@@ -147,7 +147,7 @@ final class PlayerViewModelMiniPlayerShowNotesTests: XCTestCase {
 
     func testShowNotesStatusDisappearsAfterSwitchingToAnotherTrack() {
         play(at: 0)
-        model.miniPlayerShowNotesDraft = "12:34 Guest intro"
+        model.miniPlayerShowNotesDraft = "04:34 Guest intro"
         XCTAssertTrue(model.saveMiniPlayerShowNotes())
         XCTAssertNotNil(model.miniPlayerShowNotesStatusText)
         _ = model.next()

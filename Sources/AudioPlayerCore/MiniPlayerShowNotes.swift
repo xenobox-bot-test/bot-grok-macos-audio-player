@@ -109,7 +109,7 @@ public enum MiniPlayerShowNotesParser {
     }
 
     private static func isStampNeighbor(_ character: Character) -> Bool {
-        (character.isASCII && character.isNumber) || character == ":" || character == "."
+        (character.isASCII && character.isNumber) || character == ":" || character == "." || character == "["
     }
 
     static func seconds(_ groups: [String]) -> TimeInterval? {
