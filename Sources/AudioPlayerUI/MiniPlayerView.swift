@@ -14,6 +14,7 @@ public struct MiniPlayerView: View {
     @State private var showsShowNotes = false
     @State private var showsSkipTrim = false
     @State private var showsAudioOutputBalance = false
+    @State private var showsClipShare = false
 
     public init(model: PlayerViewModel) {
         self.model = model
@@ -209,6 +210,27 @@ public struct MiniPlayerView: View {
                     .accessibilityIdentifier("miniPlayerDismissAudioOutputBalanceStatusButton")
                 }
             }
+            if let clipShareStatus = model.miniPlayerClipShareStatusText {
+                HStack(spacing: 6) {
+                    Image(systemName: "scissors")
+                        .foregroundStyle(.secondary)
+                    Text(clipShareStatus)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .accessibilityIdentifier("miniPlayerClipShareStatus")
+                    Spacer(minLength: 0)
+                    Button {
+                        model.dismissMiniPlayerClipShareStatus()
+                    } label: {
+                        Image(systemName: "xmark")
+                    }
+                    .buttonStyle(.borderless)
+                    .font(.caption)
+                    .help("Dismiss Clip and Share Status")
+                    .accessibilityIdentifier("miniPlayerDismissClipShareStatusButton")
+                }
+            }
             if let loopStatus = model.miniPlayerSegmentLoopStatusText {
                 HStack(spacing: 6) {
                     Image(systemName: "repeat")
@@ -358,6 +380,24 @@ public struct MiniPlayerView: View {
             .accessibilityIdentifier("miniPlayerAudioOutputBalanceButton")
             .popover(isPresented: $showsAudioOutputBalance, arrowEdge: .bottom) {
                 MiniPlayerAudioOutputBalanceView(model: model)
+            }
+            Button {
+                showsClipShare.toggle()
+            } label: {
+                HStack(spacing: 3) {
+                    Image(systemName: "scissors")
+                    Text(model.miniPlayerClipShareBadgeText)
+                        .font(.caption)
+                        .lineLimit(1)
+                        .fontWeight(model.miniPlayerClipShareIsHighlighted ? .semibold : .regular)
+                }
+                .foregroundStyle(model.miniPlayerClipShareIsHighlighted ? Color.accentColor : Color.secondary)
+            }
+            .buttonStyle(.plain)
+            .help(model.miniPlayerClipShareButtonHelp)
+            .accessibilityIdentifier("miniPlayerClipShareButton")
+            .popover(isPresented: $showsClipShare, arrowEdge: .bottom) {
+                MiniPlayerClipShareView(model: model)
             }
             Button {
                 showsSleepChoices.toggle()
