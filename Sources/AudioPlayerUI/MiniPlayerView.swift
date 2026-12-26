@@ -15,6 +15,7 @@ public struct MiniPlayerView: View {
     @State private var showsSkipTrim = false
     @State private var showsAudioOutputBalance = false
     @State private var showsClipShare = false
+    @State private var showsHistory = false
 
     public init(model: PlayerViewModel) {
         self.model = model
@@ -231,6 +232,27 @@ public struct MiniPlayerView: View {
                     .accessibilityIdentifier("miniPlayerDismissClipShareStatusButton")
                 }
             }
+            if let historyStatus = model.miniPlayerHistoryStatusText {
+                HStack(spacing: 6) {
+                    Image(systemName: "clock.arrow.circlepath")
+                        .foregroundStyle(.secondary)
+                    Text(historyStatus)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .accessibilityIdentifier("miniPlayerHistoryStatus")
+                    Spacer(minLength: 0)
+                    Button {
+                        model.dismissMiniPlayerHistoryStatus()
+                    } label: {
+                        Image(systemName: "xmark")
+                    }
+                    .buttonStyle(.borderless)
+                    .font(.caption)
+                    .help("Dismiss Listening History Status")
+                    .accessibilityIdentifier("miniPlayerDismissHistoryStatusButton")
+                }
+            }
             if let loopStatus = model.miniPlayerSegmentLoopStatusText {
                 HStack(spacing: 6) {
                     Image(systemName: "repeat")
@@ -398,6 +420,24 @@ public struct MiniPlayerView: View {
             .accessibilityIdentifier("miniPlayerClipShareButton")
             .popover(isPresented: $showsClipShare, arrowEdge: .bottom) {
                 MiniPlayerClipShareView(model: model)
+            }
+            Button {
+                showsHistory.toggle()
+            } label: {
+                HStack(spacing: 3) {
+                    Image(systemName: "clock.arrow.circlepath")
+                    Text(model.miniPlayerHistoryBadgeText)
+                        .font(.caption)
+                        .lineLimit(1)
+                        .fontWeight(model.miniPlayerHistoryIsHighlighted ? .semibold : .regular)
+                }
+                .foregroundStyle(model.miniPlayerHistoryIsHighlighted ? Color.accentColor : Color.secondary)
+            }
+            .buttonStyle(.plain)
+            .help(model.miniPlayerHistoryButtonHelp)
+            .accessibilityIdentifier("miniPlayerHistoryButton")
+            .popover(isPresented: $showsHistory, arrowEdge: .bottom) {
+                MiniPlayerListeningHistoryView(model: model)
             }
             Button {
                 showsSleepChoices.toggle()
