@@ -121,16 +121,16 @@ public enum OutputDisconnectPausePolicy {
 
     public static func pausedStatus(deviceName: String, fellBackTo fallbackName: String?) -> String {
         if let fallbackName, !fallbackName.isEmpty {
-            return "Paused because (deviceName) disconnected. Audio would continue on (fallbackName)."
+            return "Paused because \(deviceName) disconnected. Audio would continue on \(fallbackName)."
         }
-        return "Paused because (deviceName) disconnected."
+        return "Paused because \(deviceName) disconnected."
     }
 
     public static func resumedStatus(deviceName: String) -> String {
-        return "Resumed because (deviceName) reconnected."
+        return "Resumed because \(deviceName) reconnected."
     }
 
     public static func waitingStatus(deviceName: String) -> String {
-        return "Paused because (deviceName) disconnected. Playback resumes when it reconnects."
+        return "Paused because \(deviceName) disconnected. Playback resumes when it reconnects."
     }
 }
