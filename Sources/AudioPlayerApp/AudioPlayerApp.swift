@@ -37,6 +37,7 @@ struct AudioPlayerApp: App {
         let playbackFadeInURL = directory.appendingPathComponent("playback-fade-in.json")
         let dockBadgeURL = directory.appendingPathComponent("dock-badge.json")
         let finishNotificationURL = directory.appendingPathComponent("finish-notifications.json")
+        let volumeStepURL = directory.appendingPathComponent("volume-step.json")
         let audioOutputDeviceLister = CoreAudioOutputDeviceLister()
         let viewModel = PlayerViewModel(
             controller: PlaybackController(
@@ -73,7 +74,8 @@ struct AudioPlayerApp: App {
             dockBadgeStore: FileDockBadgeStore(fileURL: dockBadgeURL),
             dockBadgeDisplay: SystemDockBadgeDisplay(),
             finishNotificationStore: FileFinishNotificationStore(fileURL: finishNotificationURL),
-            finishNotificationDelivery: Bundle.main.bundleIdentifier == nil ? UnavailableFinishNotificationDelivery() : SystemFinishNotificationDelivery()
+            finishNotificationDelivery: Bundle.main.bundleIdentifier == nil ? UnavailableFinishNotificationDelivery() : SystemFinishNotificationDelivery(),
+            volumeStepStore: FileVolumeStepStore(fileURL: volumeStepURL)
         )
         _model = StateObject(wrappedValue: viewModel)
     }

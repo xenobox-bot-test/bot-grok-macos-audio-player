@@ -164,6 +164,12 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var finishNotificationErrorText: String?
     @Published public internal(set) var finishNotificationRecoveryWarningText: String?
     var observedFinishNotificationCount = 0
+    public let volumeStepStore: (any VolumeStepStore)?
+    @Published public internal(set) var volumeStepSettings = VolumeStepSettings.standard
+    @Published public var isVolumeStepPresented = false
+    @Published public internal(set) var volumeStepStatusText: String?
+    @Published public internal(set) var volumeStepErrorText: String?
+    @Published public internal(set) var volumeStepRecoveryWarningText: String?
     @Published public internal(set) var speedBoostStatus: String?
     var speedBoostSession: SpeedBoostSession?
     public let nowPlayingPreferencesStore: (any NowPlayingPreferencesStore)?
@@ -583,7 +589,8 @@ public final class PlayerViewModel: ObservableObject {
         dockBadgeStore: (any DockBadgeStore)? = nil,
         dockBadgeDisplay: (any DockBadgeDisplaying)? = nil,
         finishNotificationStore: (any FinishNotificationStore)? = nil,
-        finishNotificationDelivery: (any FinishNotificationDelivering)? = nil
+        finishNotificationDelivery: (any FinishNotificationDelivering)? = nil,
+        volumeStepStore: (any VolumeStepStore)? = nil
     ) {
         self.libraryStore = libraryStore
         self.preferencesStore = preferencesStore
@@ -619,6 +626,7 @@ public final class PlayerViewModel: ObservableObject {
         self.dockBadgeDisplay = dockBadgeDisplay
         self.finishNotificationStore = finishNotificationStore
         self.finishNotificationDelivery = finishNotificationDelivery
+        self.volumeStepStore = volumeStepStore
         if let speedBoostPreferencesStore {
             self.speedBoostPreferences = speedBoostPreferencesStore.loadSpeedBoostPreferences()
         }
@@ -691,6 +699,11 @@ public final class PlayerViewModel: ObservableObject {
             let loaded = finishNotificationStore.loadFinishNotificationStateWithRecovery()
             self.finishNotificationState = loaded.state
             self.finishNotificationRecoveryWarningText = loaded.recoveryWarning
+        }
+        if let volumeStepStore {
+            let loaded = volumeStepStore.loadVolumeStepSettingsWithRecovery()
+            self.volumeStepSettings = loaded.settings
+            self.volumeStepRecoveryWarningText = loaded.recoveryWarning
         }
         if let outputDisconnectPausePreferencesStore {
             self.outputDisconnectPausePreferences = outputDisconnectPausePreferencesStore.loadOutputDisconnectPausePreferences()
@@ -1853,7 +1866,7 @@ public final class PlayerViewModel: ObservableObject {
     }
 
     public func setVolumeFromSlider(_ value: Float) {
-        let clamped = PlaybackVolume.clamped(value)
+        let clamped = VolumeStepCalculator.sliderValue(value, settings: volumeStepSettings)
         if controller.isMuted {
             guard clamped > 0 else { return }
             controller.setMuted(false)
@@ -1867,12 +1880,12 @@ public final class PlayerViewModel: ObservableObject {
 
     @discardableResult
     public func increaseVolume() -> Bool {
-        adjustVolume(by: PlaybackVolume.step)
+        applyVolumeStep(.up)
     }
 
     @discardableResult
     public func decreaseVolume() -> Bool {
-        adjustVolume(by: -PlaybackVolume.step)
+        applyVolumeStep(.down)
     }
 
     @discardableResult
