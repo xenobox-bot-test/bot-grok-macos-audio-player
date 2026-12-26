@@ -2374,7 +2374,6 @@ public final class PlayerViewModel: ObservableObject {
     public func saveResumePosition() {
         controller.saveCurrentPosition()
         dropDiscardedResumePositions()
-        syncAmbientSoundPlaybackState()
     }
 
     public var errorHistory: [PlaybackErrorRecord] { controller.errorHistory }
@@ -4274,6 +4273,7 @@ public final class PlayerViewModel: ObservableObject {
         dropPlayedThresholdHistoryForTracksNoLongerPresent()
         pruneLibraryBulkSelection()
         syncNowPlaying()
+        syncAmbientSoundPlaybackState()
         reconcileSpeedBoostWhileHeld()
         revision += 1
     }
