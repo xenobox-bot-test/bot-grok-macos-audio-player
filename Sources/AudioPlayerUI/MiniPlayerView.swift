@@ -16,6 +16,7 @@ public struct MiniPlayerView: View {
     @State private var showsAudioOutputBalance = false
     @State private var showsClipShare = false
     @State private var showsHistory = false
+    @State private var showsGoals = false
 
     public init(model: PlayerViewModel) {
         self.model = model
@@ -232,6 +233,27 @@ public struct MiniPlayerView: View {
                     .accessibilityIdentifier("miniPlayerDismissClipShareStatusButton")
                 }
             }
+            if let goalsStatus = model.miniPlayerGoalsStatusText {
+                HStack(spacing: 6) {
+                    Image(systemName: "chart.bar")
+                        .foregroundStyle(.secondary)
+                    Text(goalsStatus)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .accessibilityIdentifier("miniPlayerGoalsStatus")
+                    Spacer(minLength: 0)
+                    Button {
+                        model.dismissMiniPlayerGoalsStatus()
+                    } label: {
+                        Image(systemName: "xmark")
+                    }
+                    .buttonStyle(.borderless)
+                    .font(.caption)
+                    .help("Dismiss Goals and Stats Status")
+                    .accessibilityIdentifier("miniPlayerDismissGoalsStatusButton")
+                }
+            }
             if let historyStatus = model.miniPlayerHistoryStatusText {
                 HStack(spacing: 6) {
                     Image(systemName: "clock.arrow.circlepath")
@@ -420,6 +442,24 @@ public struct MiniPlayerView: View {
             .accessibilityIdentifier("miniPlayerClipShareButton")
             .popover(isPresented: $showsClipShare, arrowEdge: .bottom) {
                 MiniPlayerClipShareView(model: model)
+            }
+            Button {
+                showsGoals.toggle()
+            } label: {
+                HStack(spacing: 3) {
+                    Image(systemName: model.miniPlayerGoalsIsReached ? "target" : "chart.bar")
+                    Text(model.miniPlayerGoalsBadgeText)
+                        .font(.caption)
+                        .lineLimit(1)
+                        .fontWeight(model.miniPlayerGoalsIsHighlighted ? .semibold : .regular)
+                }
+                .foregroundStyle(model.miniPlayerGoalsIsHighlighted ? Color.accentColor : Color.secondary)
+            }
+            .buttonStyle(.plain)
+            .help(model.miniPlayerGoalsButtonHelp)
+            .accessibilityIdentifier("miniPlayerGoalsButton")
+            .popover(isPresented: $showsGoals, arrowEdge: .bottom) {
+                MiniPlayerListeningGoalsView(model: model)
             }
             Button {
                 showsHistory.toggle()
