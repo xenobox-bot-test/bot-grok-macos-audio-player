@@ -686,6 +686,17 @@ public final class PlaybackController {
         return true
     }
 
+    @discardableResult
+    public func restoreQueueArrangementSwitchingCurrent(_ arrangement: QueueArrangement) -> Bool {
+        playlist = Playlist(tracks: arrangement.tracks, currentTrackID: arrangement.currentTrackID)
+        if isShuffleEnabled {
+            shuffleOrder.restore(order: arrangement.shuffleOrder, position: arrangement.shufflePosition)
+            shuffleOrder.synchronize(trackIDs: playlist.tracks.map(\.id), currentID: playlist.currentTrackID)
+        }
+        guard let id = playlist.currentTrackID else { return true }
+        return load(trackID: id)
+    }
+
     public enum UpNextMove: Equatable, Sendable {
         case up
         case down

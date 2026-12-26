@@ -26,6 +26,19 @@ public struct MiniPlayerQuickPicksView: View {
                 .controlSize(.small)
                 .disabled(!model.canAddMiniPlayerQuickPickToUpNext)
                 .accessibilityIdentifier("miniPlayerQuickPickAddPickButton")
+                Button(MiniPlayerQuickPicksText.replaceQueueTitle) {
+                    _ = model.replaceQueueWithMiniPlayerQuickPick()
+                }
+                .controlSize(.small)
+                .disabled(!model.canReplaceQueueWithMiniPlayerQuickPick)
+                .accessibilityIdentifier("miniPlayerQuickPickReplaceQueueButton")
+                if model.canUndoMiniPlayerQuickPickReplaceQueue {
+                    Button(MiniPlayerQuickPicksText.undoReplaceQueueTitle) {
+                        _ = model.undoMiniPlayerQuickPickReplaceQueue()
+                    }
+                    .controlSize(.small)
+                    .accessibilityIdentifier("miniPlayerQuickPickUndoReplaceQueueButton")
+                }
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {

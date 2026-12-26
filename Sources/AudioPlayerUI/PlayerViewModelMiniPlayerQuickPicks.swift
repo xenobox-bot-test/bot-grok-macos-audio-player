@@ -326,4 +326,110 @@ extension PlayerViewModel {
         }
         return true
     }
+
+    public var canReplaceQueueWithMiniPlayerQuickPick: Bool {
+        !miniPlayerQuickPickVisibleRows.isEmpty
+    }
+
+    private func clearMiniPlayerQuickPickReplaceUndo() {
+        miniPlayerQuickPickQueueBeforeReplace = nil
+        miniPlayerQuickPickQueueAfterReplace = nil
+        miniPlayerQuickPickStateBeforeReplace = nil
+        miniPlayerQuickPickReplacePickName = nil
+    }
+
+    private func restoreMiniPlayerQuickPickQueue(_ before: PlaybackController.QueueArrangement, previousState: PlaybackState?) -> Bool {
+        let restored: Bool
+        if before.currentTrackID == controller.currentTrack?.id {
+            restored = controller.restoreQueueArrangement(before)
+        } else {
+            restored = controller.restoreQueueArrangementSwitchingCurrent(before)
+            if restored {
+                switch previousState {
+                case .playing?:
+                    controller.play()
+                case .stopped?:
+                    _ = controller.stop()
+                default:
+                    break
+                }
+            }
+        }
+        return restored
+    }
+
+    @discardableResult
+    public func replaceQueueWithMiniPlayerQuickPick() -> Bool {
+        defer { touch() }
+        let pick = miniPlayerQuickPickName
+        let rows = miniPlayerQuickPickVisibleRows
+        guard let start = rows.first else {
+            recordMiniPlayerQuickPickStatus(MiniPlayerQuickPicksText.emptyPick(pick))
+            return false
+        }
+        let tracks = rows.compactMap { miniPlayerQuickPickTrack($0.trackID) }
+        guard tracks.count == rows.count else {
+            recordMiniPlayerQuickPickStatus(MiniPlayerQuickPicksText.couldNotPlay(miniPlayerQuickPickTitle(start)))
+            return false
+        }
+        let startName = miniPlayerQuickPickTitle(start)
+        let alreadyQueue = MiniPlayerQuickPicks.queueMatchesReplacement(
+            queueIDs: controller.queue.map(\.id),
+            currentID: currentTrack?.id,
+            pickIDs: tracks.map(\.id)
+        )
+        if alreadyQueue && isPlaying {
+            recordMiniPlayerQuickPickStatus(MiniPlayerQuickPicksText.queueAlreadyPick(pick))
+            return false
+        }
+        let before = controller.queueArrangement()
+        let previousState = controller.state
+        let replaced = controller.replaceQueue(with: tracks, keepingCurrent: start.trackID)
+        let started: Bool
+        if start.isCurrent {
+            started = isPlaying || resumeCurrentMiniPlayerQuickPickTrack()
+        } else {
+            started = playFromLibrary(trackID: start.trackID)
+        }
+        guard started else {
+            if replaced {
+                _ = restoreMiniPlayerQuickPickQueue(before, previousState: previousState)
+            }
+            recordMiniPlayerQuickPickStatus(MiniPlayerQuickPicksText.couldNotPlay(startName))
+            return false
+        }
+        if replaced {
+            miniPlayerQuickPickQueueBeforeReplace = before
+            miniPlayerQuickPickQueueAfterReplace = controller.queueArrangement()
+            miniPlayerQuickPickStateBeforeReplace = previousState
+            miniPlayerQuickPickReplacePickName = pick
+        }
+        let resumedAt: TimeInterval? = start.isCurrent && previousState != .playing && controller.currentTime > 0 ? controller.currentTime : nil
+        recordMiniPlayerQuickPickStatus(MiniPlayerQuickPicksText.replacedQueue(
+            pick,
+            start: startName,
+            queued: tracks.count - 1,
+            resumedAt: resumedAt
+        ))
+        return true
+    }
+
+    public var canUndoMiniPlayerQuickPickReplaceQueue: Bool {
+        guard let before = miniPlayerQuickPickQueueBeforeReplace,
+              let after = miniPlayerQuickPickQueueAfterReplace else { return false }
+        return controller.queueArrangement() == after && before != after
+    }
+
+    @discardableResult
+    public func undoMiniPlayerQuickPickReplaceQueue() -> Bool {
+        defer { touch() }
+        guard canUndoMiniPlayerQuickPickReplaceQueue, let before = miniPlayerQuickPickQueueBeforeReplace else { return false }
+        let pick = miniPlayerQuickPickReplacePickName ?? miniPlayerQuickPickName
+        let restored = restoreMiniPlayerQuickPickQueue(before, previousState: miniPlayerQuickPickStateBeforeReplace)
+        clearMiniPlayerQuickPickReplaceUndo()
+        recordMiniPlayerQuickPickStatus(restored
+            ? MiniPlayerQuickPicksText.restoredQueueBeforeReplace(pick)
+            : MiniPlayerQuickPicksText.couldNotRestoreQueueBeforeReplace)
+        return restored
+    }
 }

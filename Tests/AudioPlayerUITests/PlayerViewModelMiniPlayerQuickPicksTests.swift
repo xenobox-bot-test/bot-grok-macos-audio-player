@@ -199,3 +199,136 @@ final class PlayerViewModelMiniPlayerQuickPicksStoppedResumeTests: XCTestCase {
         XCTAssertEqual(model.controller.upcomingTrackIDs(), [second.id, third.id])
     }
 }
+
+@MainActor
+final class PlayerViewModelMiniPlayerQuickPicksReplaceQueueTests: XCTestCase {
+    private var engine: StubAudioEngine!
+    private var resumeStore: InMemoryResumePositionStore!
+    private var first: AudioTrack!
+    private var second: AudioTrack!
+    private var third: AudioTrack!
+    private var fourth: AudioTrack!
+    private var model: PlayerViewModel!
+
+    override func setUp() async throws {
+        engine = StubAudioEngine()
+        resumeStore = InMemoryResumePositionStore()
+        first = AudioTrack(url: URL(fileURLWithPath: "/lib/one.m4a"), title: "Morning Brief", artist: "Host", album: "Daily Show", duration: 600, kind: .podcast)
+        second = AudioTrack(url: URL(fileURLWithPath: "/lib/two.m4a"), title: "Night Walk", artist: "Host", album: "Sleep Cast", duration: 1200, kind: .podcast)
+        third = AudioTrack(url: URL(fileURLWithPath: "/lib/three.m4a"), title: "Deep Dive", artist: "Host", album: "Daily Show", duration: 1800, kind: .podcast)
+        fourth = AudioTrack(url: URL(fileURLWithPath: "/lib/four.m4a"), title: "Quick News", artist: "Host", album: "Daily Show", duration: 300, kind: .podcast)
+        let controller = PlaybackController(
+            playlist: Playlist(tracks: [first, second], currentTrackID: first.id),
+            engine: engine,
+            resumeStore: resumeStore
+        )
+        model = PlayerViewModel(library: [first, second, third, fourth], controller: controller)
+        XCTAssertTrue(model.playFromLibrary(trackID: second.id))
+        XCTAssertTrue(model.setFavorite(true, trackID: third.id))
+        XCTAssertTrue(model.setFavorite(true, trackID: fourth.id))
+        XCTAssertTrue(model.selectMiniPlayerQuickPickSource(.favorites))
+        XCTAssertEqual(model.miniPlayerQuickPickRows.map(\.trackID), [third.id, fourth.id])
+        XCTAssertEqual(queueIDs, [first.id, second.id])
+    }
+
+    private var queueIDs: [UUID] {
+        model.controller.queue.map(\.id)
+    }
+
+    func testReplaceQueueSwapsTheQueueForThePickAndStartsItsFirstEpisode() {
+        XCTAssertTrue(model.canReplaceQueueWithMiniPlayerQuickPick)
+        XCTAssertFalse(model.canUndoMiniPlayerQuickPickReplaceQueue)
+        XCTAssertTrue(model.replaceQueueWithMiniPlayerQuickPick())
+        XCTAssertEqual(queueIDs, [third.id, fourth.id])
+        XCTAssertEqual(model.currentTrack?.id, third.id)
+        XCTAssertTrue(model.isPlaying)
+        XCTAssertEqual(model.controller.upcomingTrackIDs(), [fourth.id])
+        XCTAssertEqual(
+            model.miniPlayerQuickPickStatusText,
+            "Replaced the queue with Favorites. Playing Daily Show — Deep Dive, 1 episode from Favorites after it"
+        )
+        XCTAssertTrue(model.canUndoMiniPlayerQuickPickReplaceQueue)
+    }
+
+    func testUndoReplaceQueueBringsBackThePreviousQueueAndEpisode() {
+        XCTAssertTrue(model.seek(to: 45))
+        XCTAssertTrue(model.replaceQueueWithMiniPlayerQuickPick())
+        XCTAssertTrue(model.undoMiniPlayerQuickPickReplaceQueue())
+        XCTAssertEqual(queueIDs, [first.id, second.id])
+        XCTAssertEqual(model.currentTrack?.id, second.id)
+        XCTAssertTrue(model.isPlaying)
+        XCTAssertEqual(model.currentTime, 45, accuracy: 0.01)
+        XCTAssertEqual(model.miniPlayerQuickPickStatusText, "Restored the queue from before replacing it with Favorites")
+        XCTAssertFalse(model.canUndoMiniPlayerQuickPickReplaceQueue)
+        XCTAssertFalse(model.undoMiniPlayerQuickPickReplaceQueue())
+    }
+
+    func testUndoReplaceQueueKeepsAPausedPreviousEpisodePaused() {
+        XCTAssertTrue(model.togglePlayPause())
+        XCTAssertFalse(model.isPlaying)
+        XCTAssertTrue(model.replaceQueueWithMiniPlayerQuickPick())
+        XCTAssertTrue(model.isPlaying)
+        XCTAssertTrue(model.undoMiniPlayerQuickPickReplaceQueue())
+        XCTAssertEqual(model.currentTrack?.id, second.id)
+        XCTAssertFalse(model.isPlaying)
+        XCTAssertEqual(model.state, .paused)
+    }
+
+    func testUndoReplaceQueueDisappearsAfterTheQueueChangesAgain() {
+        XCTAssertTrue(model.replaceQueueWithMiniPlayerQuickPick())
+        XCTAssertTrue(model.controller.enqueue(first))
+        XCTAssertFalse(model.canUndoMiniPlayerQuickPickReplaceQueue)
+        XCTAssertFalse(model.undoMiniPlayerQuickPickReplaceQueue())
+        XCTAssertEqual(queueIDs, [third.id, fourth.id, first.id])
+    }
+
+    func testReplaceQueueUsesOnlyTheEpisodesThatMatchTheSearch() {
+        model.miniPlayerQuickPickQuery = "quick"
+        XCTAssertEqual(model.miniPlayerQuickPickVisibleRows.map(\.trackID), [fourth.id])
+        XCTAssertTrue(model.replaceQueueWithMiniPlayerQuickPick())
+        XCTAssertEqual(queueIDs, [fourth.id])
+        XCTAssertEqual(model.currentTrack?.id, fourth.id)
+        XCTAssertEqual(model.miniPlayerQuickPickStatusText, "Replaced the queue with Favorites. Playing Daily Show — Quick News")
+    }
+
+    func testReplaceQueueStartsAtTheFirstEpisodeEvenWhenALaterPickEpisodeIsCurrent() {
+        XCTAssertTrue(model.playFromLibrary(trackID: fourth.id))
+        XCTAssertTrue(model.replaceQueueWithMiniPlayerQuickPick())
+        XCTAssertEqual(model.currentTrack?.id, third.id)
+        XCTAssertEqual(queueIDs, [third.id, fourth.id])
+        XCTAssertTrue(model.undoMiniPlayerQuickPickReplaceQueue())
+        XCTAssertEqual(model.currentTrack?.id, fourth.id)
+        XCTAssertTrue(model.isPlaying)
+    }
+
+    func testReplacingWithTheQueueThatIsAlreadyThePickReportsItAndOffersNoUndo() {
+        XCTAssertTrue(model.replaceQueueWithMiniPlayerQuickPick())
+        XCTAssertFalse(model.replaceQueueWithMiniPlayerQuickPick())
+        XCTAssertEqual(model.miniPlayerQuickPickStatusText, "The queue is already Favorites")
+        XCTAssertEqual(queueIDs, [third.id, fourth.id])
+    }
+
+    func testReplaceQueueResumesAStoppedFirstEpisodeFromItsSavedPosition() {
+        XCTAssertTrue(model.playFromLibrary(trackID: third.id))
+        XCTAssertTrue(model.seek(to: 120))
+        XCTAssertTrue(model.stop())
+        XCTAssertEqual(model.state, .stopped)
+        XCTAssertTrue(model.replaceQueueWithMiniPlayerQuickPick())
+        XCTAssertEqual(model.currentTrack?.id, third.id)
+        XCTAssertTrue(model.isPlaying)
+        XCTAssertEqual(model.currentTime, 120, accuracy: 0.01)
+        XCTAssertEqual(queueIDs, [third.id, fourth.id])
+        XCTAssertEqual(
+            model.miniPlayerQuickPickStatusText,
+            "Replaced the queue with Favorites. Resumed Daily Show — Deep Dive at 2:00, 1 episode from Favorites after it"
+        )
+    }
+
+    func testReplaceQueueIsUnavailableWhenTheSearchMatchesNothing() {
+        model.miniPlayerQuickPickQuery = "nothing here"
+        XCTAssertFalse(model.canReplaceQueueWithMiniPlayerQuickPick)
+        XCTAssertFalse(model.replaceQueueWithMiniPlayerQuickPick())
+        XCTAssertEqual(queueIDs, [first.id, second.id])
+        XCTAssertEqual(model.currentTrack?.id, second.id)
+    }
+}

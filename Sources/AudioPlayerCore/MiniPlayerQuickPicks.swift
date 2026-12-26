@@ -115,6 +115,8 @@ public enum MiniPlayerQuickPicksText {
     public static let playPickTitle = "Play Pick"
     public static let addPickToUpNextTitle = "Add Pick to Up Next"
     public static let playNextTitle = "Play Next"
+    public static let replaceQueueTitle = "Replace Queue"
+    public static let undoReplaceQueueTitle = "Undo Replace"
     public static let shortUnplayedLimit: TimeInterval = 15 * 60
 
     public static func countText(_ count: Int) -> String {
@@ -173,6 +175,22 @@ public enum MiniPlayerQuickPicksText {
         "Added \(countText(count)) from \(pick) to the end of Up Next"
     }
 
+    public static func replacedQueue(_ pick: String, start: String, queued: Int, resumedAt position: TimeInterval?) -> String {
+        let beginning = position.map { "Resumed \(start) at \(MiniPlayerTimeText.clock($0))" } ?? "Playing \(start)"
+        let tail = queued > 0 ? ", \(countText(queued)) from \(pick) after it" : ""
+        return "Replaced the queue with \(pick). \(beginning)\(tail)"
+    }
+
+    public static func queueAlreadyPick(_ pick: String) -> String {
+        "The queue is already \(pick)"
+    }
+
+    public static func restoredQueueBeforeReplace(_ pick: String) -> String {
+        "Restored the queue from before replacing it with \(pick)"
+    }
+
+    public static let couldNotRestoreQueueBeforeReplace = "The queue from before the replacement could not be restored"
+
     public static func nothingToAdd(_ pick: String) -> String {
         "Every episode in \(pick) is already in Up Next"
     }
@@ -207,6 +225,11 @@ public enum MiniPlayerQuickPicks {
         if isCurrent { return .none }
         if !isInQueue { return .append }
         return isUpNext ? .none : .moveToEnd
+    }
+
+    public static func queueMatchesReplacement(queueIDs: [UUID], currentID: UUID?, pickIDs: [UUID]) -> Bool {
+        guard let first = pickIDs.first else { return false }
+        return queueIDs == pickIDs && currentID == first
     }
 
     public static func playStartIndex(_ rows: [MiniPlayerQuickPickRow]) -> Int? {
