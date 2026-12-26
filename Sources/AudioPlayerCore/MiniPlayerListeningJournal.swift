@@ -1,0 +1,179 @@
+import Foundation
+
+public enum MiniPlayerListeningJournalScope: String, CaseIterable, Equatable, Sendable, Identifiable {
+    case currentEpisode
+    case allEpisodes
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .currentEpisode: return "Current Episode"
+        case .allEpisodes: return "All Episodes"
+        }
+    }
+}
+
+public struct MiniPlayerListeningJournalRow: Identifiable, Equatable, Sendable {
+    public let id: UUID
+    public let text: String
+    public let dayText: String
+    public let episodeText: String?
+    public let position: TimeInterval?
+    public let positionText: String?
+    public let isCurrentEpisode: Bool
+    public let canJump: Bool
+    public let jumpTitle: String
+
+    public init(
+        id: UUID,
+        text: String,
+        dayText: String,
+        episodeText: String?,
+        position: TimeInterval?,
+        positionText: String?,
+        isCurrentEpisode: Bool,
+        canJump: Bool,
+        jumpTitle: String
+    ) {
+        self.id = id
+        self.text = text
+        self.dayText = dayText
+        self.episodeText = episodeText
+        self.position = position
+        self.positionText = positionText
+        self.isCurrentEpisode = isCurrentEpisode
+        self.canJump = canJump
+        self.jumpTitle = jumpTitle
+    }
+}
+
+public enum MiniPlayerListeningJournalText {
+    public static let title = "Listening Journal"
+    public static let draftPlaceholder = "Write about this moment"
+    public static let searchPlaceholder = "Search journal entries"
+    public static let saveTitle = "Save"
+    public static let cancelTitle = "Cancel"
+    public static let editTitle = "Edit"
+    public static let deleteTitle = "Delete"
+    public static let noTrack = "Play an episode to write a journal entry about this moment"
+    public static let noCurrentEpisodeEntries = "No journal entries for this episode yet"
+    public static let noEntries = "No journal entries yet"
+    public static let noSearchMatches = "No journal entries match the search"
+    public static let needsTrackToAdd = "Play an episode before writing a journal entry from the Mini Player"
+    public static let missingEntry = "That journal entry no longer exists"
+    public static let missingEpisode = "The episode for that journal entry is no longer in the library"
+    public static let noMoment = "That journal entry has no saved moment to jump to"
+    public static let jumpFailed = "Could not jump to that journal entry"
+    public static let editUnchanged = "No changes to that journal entry"
+
+    public static func addTitle(timeText: String) -> String {
+        "Add at \(timeText)"
+    }
+
+    public static func badgeText(currentEpisodeCount: Int) -> String {
+        currentEpisodeCount == 0 ? "Journal" : "Journal (\(currentEpisodeCount))"
+    }
+
+    public static func buttonHelp(currentEpisodeCount: Int, hasTrack: Bool) -> String {
+        guard hasTrack else { return title }
+        guard currentEpisodeCount > 0 else { return "\(title), none for this episode" }
+        return currentEpisodeCount == 1 ? "\(title), 1 for this episode" : "\(title), \(currentEpisodeCount) for this episode"
+    }
+
+    public static func countText(_ count: Int) -> String {
+        count == 1 ? "1 entry" : "\(count) entries"
+    }
+
+    public static func addedStatus(episode: String, timeText: String) -> String {
+        "Saved a journal entry for \(episode) at \(timeText)"
+    }
+
+    public static func jumpedStatus(episode: String, timeText: String, switchedEpisode: Bool) -> String {
+        switchedEpisode ? "Opened \(episode) at \(timeText)" : "Jumped to \(timeText) in \(episode)"
+    }
+
+    public static func openedStatus(episode: String) -> String {
+        "Opened \(episode)"
+    }
+
+    public static let updatedStatus = "Updated the journal entry"
+    public static let deletedStatus = "Deleted the journal entry"
+
+    public static func jumpTitle(positionText: String?, isCurrentEpisode: Bool) -> String {
+        if let positionText {
+            return isCurrentEpisode ? "Jump to \(positionText)" : "Open at \(positionText)"
+        }
+        return isCurrentEpisode ? "No Moment" : "Open Episode"
+    }
+}
+
+public enum MiniPlayerListeningJournalList {
+    public static func filtered(
+        _ entries: [ListeningJournalEntry],
+        scope: MiniPlayerListeningJournalScope,
+        currentTrackID: UUID?,
+        search: String,
+        title: (UUID) -> String?
+    ) -> [ListeningJournalEntry] {
+        var scoped = ListeningJournalLog.normalized(entries)
+        if scope == .currentEpisode {
+            guard let currentTrackID else { return [] }
+            scoped = scoped.filter { $0.trackID == currentTrackID }
+        }
+        let query = ListeningJournalLog.cleanedText(search)
+        guard !query.isEmpty else { return scoped }
+        return scoped.filter { entry in
+            if entry.text.localizedCaseInsensitiveContains(query) { return true }
+            if entry.dayKey.contains(query) { return true }
+            if let trackID = entry.trackID, let name = title(trackID), name.localizedCaseInsensitiveContains(query) { return true }
+            if let position = entry.position, MiniPlayerTimeText.clock(position).contains(query) { return true }
+            return false
+        }
+    }
+
+    public static func currentEpisodeCount(_ entries: [ListeningJournalEntry], currentTrackID: UUID?) -> Int {
+        guard let currentTrackID else { return 0 }
+        return ListeningJournalLog.normalized(entries).filter { $0.trackID == currentTrackID }.count
+    }
+
+    public static func row(
+        for entry: ListeningJournalEntry,
+        currentTrackID: UUID?,
+        todayKey: String,
+        title: (UUID) -> String?
+    ) -> MiniPlayerListeningJournalRow {
+        let episodeTitle = entry.trackID.flatMap(title)
+        let isCurrent = entry.trackID != nil && entry.trackID == currentTrackID
+        let positionText = entry.position.map { MiniPlayerTimeText.clock($0) }
+        let canJump = episodeTitle != nil && (entry.position != nil || !isCurrent)
+        return MiniPlayerListeningJournalRow(
+            id: entry.id,
+            text: entry.text,
+            dayText: entry.dayKey == todayKey ? "Today" : entry.dayKey,
+            episodeText: entry.trackID == nil ? nil : (episodeTitle ?? "Missing episode"),
+            position: entry.position,
+            positionText: positionText,
+            isCurrentEpisode: isCurrent,
+            canJump: canJump,
+            jumpTitle: jumpTitle(positionText: positionText, isCurrentEpisode: isCurrent)
+        )
+    }
+
+    private static func jumpTitle(positionText: String?, isCurrentEpisode: Bool) -> String {
+        MiniPlayerListeningJournalText.jumpTitle(positionText: positionText, isCurrentEpisode: isCurrentEpisode)
+    }
+
+    public static func emptyText(
+        totalCount: Int,
+        scope: MiniPlayerListeningJournalScope,
+        hasTrack: Bool,
+        search: String
+    ) -> String {
+        if scope == .currentEpisode, !hasTrack { return MiniPlayerListeningJournalText.noTrack }
+        if !ListeningJournalLog.cleanedText(search).isEmpty { return MiniPlayerListeningJournalText.noSearchMatches }
+        if totalCount == 0 { return MiniPlayerListeningJournalText.noEntries }
+        if scope == .currentEpisode { return MiniPlayerListeningJournalText.noCurrentEpisodeEntries }
+        return MiniPlayerListeningJournalText.noEntries
+    }
+}

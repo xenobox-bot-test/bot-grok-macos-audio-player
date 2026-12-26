@@ -399,6 +399,12 @@ public final class PlayerViewModel: ObservableObject {
     var listeningJournalCalendarDayFilter: String?
     @Published public internal(set) var listeningJournalErrorText: String?
     @Published public internal(set) var listeningJournalStatusText: String?
+    @Published public var miniPlayerListeningJournalScope: MiniPlayerListeningJournalScope = .currentEpisode
+    @Published public var miniPlayerListeningJournalSearchText = ""
+    @Published public var miniPlayerListeningJournalDraft = ""
+    @Published public internal(set) var miniPlayerListeningJournalEditingID: UUID?
+    @Published public var miniPlayerListeningJournalEditDraft = ""
+    @Published public internal(set) var miniPlayerListeningJournalStatusText: String?
     @Published public var isListeningCalendarPresented = false
     @Published public internal(set) var listeningCalendarPreferences = ListeningCalendarPreferences.standard
     @Published public internal(set) var listeningCalendarViewedMonth: ListeningCalendarMonth?

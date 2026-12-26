@@ -1,0 +1,159 @@
+import SwiftUI
+import AudioPlayerCore
+
+public struct MiniPlayerListeningJournalView: View {
+    @ObservedObject private var model: PlayerViewModel
+
+    public init(model: PlayerViewModel) {
+        self.model = model
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(MiniPlayerListeningJournalText.title)
+                    .font(.headline)
+                Spacer(minLength: 8)
+                Text(model.miniPlayerListeningJournalCountText)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("miniPlayerJournalCount")
+            }
+            Text(model.miniPlayerListeningJournalTargetText)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .accessibilityIdentifier("miniPlayerJournalTarget")
+            HStack(spacing: 6) {
+                TextField(MiniPlayerListeningJournalText.draftPlaceholder, text: $model.miniPlayerListeningJournalDraft)
+                    .textFieldStyle(.roundedBorder)
+                    .onSubmit {
+                        _ = model.addMiniPlayerListeningJournalEntry()
+                    }
+                    .accessibilityIdentifier("miniPlayerJournalDraftField")
+                Button(model.miniPlayerListeningJournalAddTitle) {
+                    _ = model.addMiniPlayerListeningJournalEntry()
+                }
+                .disabled(!model.canAddMiniPlayerListeningJournalEntry)
+                .accessibilityIdentifier("miniPlayerJournalAddButton")
+            }
+            HStack(spacing: 6) {
+                Picker("Show", selection: $model.miniPlayerListeningJournalScope) {
+                    ForEach(MiniPlayerListeningJournalScope.allCases) { scope in
+                        Text(scope.title).tag(scope)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .accessibilityIdentifier("miniPlayerJournalScopePicker")
+                TextField(MiniPlayerListeningJournalText.searchPlaceholder, text: $model.miniPlayerListeningJournalSearchText)
+                    .textFieldStyle(.roundedBorder)
+                    .accessibilityIdentifier("miniPlayerJournalSearchField")
+            }
+            Divider()
+            if let empty = model.miniPlayerListeningJournalEmptyText {
+                Text(empty)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("miniPlayerJournalEmpty")
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(model.miniPlayerListeningJournalRows) { row in
+                            MiniPlayerListeningJournalRowView(model: model, row: row)
+                        }
+                    }
+                }
+                .frame(maxHeight: 260)
+            }
+            if let status = model.miniPlayerListeningJournalStatusText {
+                HStack(spacing: 6) {
+                    Text(status)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .accessibilityIdentifier("miniPlayerJournalStatus")
+                    Spacer(minLength: 0)
+                    Button {
+                        model.dismissMiniPlayerListeningJournalStatus()
+                    } label: {
+                        Image(systemName: "xmark")
+                    }
+                    .buttonStyle(.borderless)
+                    .font(.caption)
+                    .accessibilityIdentifier("miniPlayerJournalDismissStatusButton")
+                }
+            }
+        }
+        .padding(12)
+        .frame(width: 380)
+        .accessibilityIdentifier("miniPlayerJournalPopover")
+    }
+}
+
+struct MiniPlayerListeningJournalRowView: View {
+    @ObservedObject var model: PlayerViewModel
+    let row: MiniPlayerListeningJournalRow
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 6) {
+                if let positionText = row.positionText {
+                    Text(positionText)
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(row.isCurrentEpisode ? Color.accentColor : Color.secondary)
+                }
+                Text(row.dayText)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                if let episode = row.episodeText, !row.isCurrentEpisode {
+                    Text(episode)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            if model.isEditingMiniPlayerListeningJournalEntry(row.id) {
+                HStack(spacing: 6) {
+                    TextField(MiniPlayerListeningJournalText.draftPlaceholder, text: $model.miniPlayerListeningJournalEditDraft)
+                        .textFieldStyle(.roundedBorder)
+                        .onSubmit {
+                            _ = model.saveMiniPlayerListeningJournalEdit()
+                        }
+                        .accessibilityIdentifier("miniPlayerJournalEditField_\(row.id.uuidString)")
+                    Button(MiniPlayerListeningJournalText.saveTitle) {
+                        _ = model.saveMiniPlayerListeningJournalEdit()
+                    }
+                    .controlSize(.small)
+                    .accessibilityIdentifier("miniPlayerJournalSaveEditButton_\(row.id.uuidString)")
+                    Button(MiniPlayerListeningJournalText.cancelTitle) {
+                        model.cancelEditingMiniPlayerListeningJournalEntry()
+                    }
+                    .controlSize(.small)
+                    .accessibilityIdentifier("miniPlayerJournalCancelEditButton_\(row.id.uuidString)")
+                }
+            } else {
+                Text(row.text)
+                    .lineLimit(3)
+                    .accessibilityIdentifier("miniPlayerJournalText_\(row.id.uuidString)")
+                HStack(spacing: 6) {
+                    Button(row.jumpTitle) {
+                        _ = model.jumpToMiniPlayerListeningJournalEntry(id: row.id)
+                    }
+                    .disabled(!row.canJump)
+                    .accessibilityIdentifier("miniPlayerJournalJumpButton_\(row.id.uuidString)")
+                    Button(MiniPlayerListeningJournalText.editTitle) {
+                        model.beginEditingMiniPlayerListeningJournalEntry(id: row.id)
+                    }
+                    .accessibilityIdentifier("miniPlayerJournalEditButton_\(row.id.uuidString)")
+                    Button(MiniPlayerListeningJournalText.deleteTitle, role: .destructive) {
+                        _ = model.deleteMiniPlayerListeningJournalEntry(id: row.id)
+                    }
+                    .accessibilityIdentifier("miniPlayerJournalDeleteButton_\(row.id.uuidString)")
+                }
+                .controlSize(.small)
+            }
+        }
+    }
+}
