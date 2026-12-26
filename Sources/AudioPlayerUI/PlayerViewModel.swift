@@ -78,6 +78,12 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var queueSnapshotStatusText: String?
     @Published public internal(set) var queueSnapshotErrorText: String?
     @Published public internal(set) var queueSnapshotRecoveryWarningText: String?
+    public let quietHoursStore: (any QuietHoursStore)?
+    @Published public internal(set) var quietHoursPolicy = QuietHoursPolicy.standard
+    @Published public var isQuietHoursPresented = false
+    @Published public internal(set) var quietHoursStatusText: String?
+    @Published public internal(set) var quietHoursErrorText: String?
+    @Published public internal(set) var quietHoursRecoveryWarningText: String?
     @Published public internal(set) var speedBoostStatus: String?
     var speedBoostSession: SpeedBoostSession?
     public let nowPlayingPreferencesStore: (any NowPlayingPreferencesStore)?
@@ -481,7 +487,8 @@ public final class PlayerViewModel: ObservableObject {
         lyricsReader: any LyricsReading = FileLyricsReader(),
         outputDisconnectPausePreferencesStore: (any OutputDisconnectPausePreferencesStore)? = nil,
         speedBoostPreferencesStore: (any SpeedBoostPreferencesStore)? = nil,
-        queueSnapshotStore: (any QueueSnapshotStore)? = nil
+        queueSnapshotStore: (any QueueSnapshotStore)? = nil,
+        quietHoursStore: (any QuietHoursStore)? = nil
     ) {
         self.libraryStore = libraryStore
         self.preferencesStore = preferencesStore
@@ -501,6 +508,7 @@ public final class PlayerViewModel: ObservableObject {
         self.outputDisconnectPausePreferencesStore = outputDisconnectPausePreferencesStore
         self.speedBoostPreferencesStore = speedBoostPreferencesStore
         self.queueSnapshotStore = queueSnapshotStore
+        self.quietHoursStore = quietHoursStore
         if let speedBoostPreferencesStore {
             self.speedBoostPreferences = speedBoostPreferencesStore.loadSpeedBoostPreferences()
         }
@@ -508,6 +516,11 @@ public final class PlayerViewModel: ObservableObject {
             let loaded = queueSnapshotStore.loadQueueSnapshotsWithRecovery()
             self.queueSnapshots = loaded.snapshots
             self.queueSnapshotRecoveryWarningText = loaded.recoveryWarning
+        }
+        if let quietHoursStore {
+            let loaded = quietHoursStore.loadQuietHoursPolicyWithRecovery()
+            self.quietHoursPolicy = loaded.policy
+            self.quietHoursRecoveryWarningText = loaded.recoveryWarning
         }
         if let outputDisconnectPausePreferencesStore {
             self.outputDisconnectPausePreferences = outputDisconnectPausePreferencesStore.loadOutputDisconnectPausePreferences()
@@ -1224,6 +1237,9 @@ public final class PlayerViewModel: ObservableObject {
     @discardableResult
     public func togglePlayPause() -> Bool {
         let result = controller.togglePlayPause()
+        if result, controller.isPlaying {
+            _ = applyQuietHoursGuardsIfNeeded()
+        }
         touch()
         return result
     }

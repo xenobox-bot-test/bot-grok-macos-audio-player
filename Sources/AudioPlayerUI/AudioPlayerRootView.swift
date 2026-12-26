@@ -170,6 +170,9 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isQueueSnapshotsPresented) {
             QueueSnapshotsView(model: model) { model.closeQueueSnapshots() }
         }
+        .sheet(isPresented: $model.isQuietHoursPresented) {
+            QuietHoursView(model: model) { model.closeQuietHours() }
+        }
         .toolbar {
             ToolbarItemGroup {
                 Button { onRequestImportFolder?() } label: { Label("Import Folder", systemImage: "folder.badge.plus") }
@@ -260,6 +263,9 @@ public struct AudioPlayerRootView: View {
                 Button { model.presentEpisodeResearch() } label: { Label(model.episodeResearchButtonTitle, systemImage: "doc.text.magnifyingglass") }
                     .help("Episode Research & Fact-Check Workspace")
                     .accessibilityIdentifier("episodeResearchButton")
+                Button { model.presentQuietHours() } label: { Label(model.quietHoursButtonTitle, systemImage: "moon.zzz") }
+                    .help("Quiet Hours Schedule")
+                    .accessibilityIdentifier("quietHoursButton")
                 Button { model.presentQueueSnapshots() } label: { Label(model.queueSnapshotsButtonTitle, systemImage: "tray.2") }
                     .help("Queue Snapshots")
                     .accessibilityIdentifier("queueSnapshotsButton")
