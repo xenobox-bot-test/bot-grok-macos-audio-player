@@ -46,6 +46,7 @@ struct AudioPlayerApp: App {
         let removedTracksURL = directory.appendingPathComponent("removed-tracks.json")
         let trackGapURL = directory.appendingPathComponent("track-gap.json")
         let keepAwakeURL = directory.appendingPathComponent("keep-awake.json")
+        let transcriptTimingOffsetURL = directory.appendingPathComponent("transcript-timing-offset.json")
         let audioOutputDeviceLister = CoreAudioOutputDeviceLister()
         let viewModel = PlayerViewModel(
             controller: PlaybackController(
@@ -92,7 +93,8 @@ struct AudioPlayerApp: App {
             removedTracksStore: FileRemovedTracksStore(fileURL: removedTracksURL),
             trackGapStore: FileTrackGapStore(fileURL: trackGapURL),
             keepAwakeStore: FileKeepAwakeStore(fileURL: keepAwakeURL),
-            keepAwakeActivityManager: SystemKeepAwakeActivityManager()
+            keepAwakeActivityManager: SystemKeepAwakeActivityManager(),
+            transcriptTimingOffsetStore: FileTranscriptTimingOffsetStore(fileURL: transcriptTimingOffsetURL)
         )
         _model = StateObject(wrappedValue: viewModel)
     }

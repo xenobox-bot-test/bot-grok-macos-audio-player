@@ -239,6 +239,11 @@ public final class PlayerViewModel: ObservableObject {
     var keepAwakeActivityToken: Any?
     var keepAwakeHeldTarget: KeepAwakeTarget?
     var keepAwakeReleasedUntilIdle = false
+    public let transcriptTimingOffsetStore: (any TranscriptTimingOffsetStore)?
+    @Published public internal(set) var transcriptTimingOffsetSettings = TranscriptTimingOffsetSettings.standard
+    @Published public internal(set) var transcriptTimingStatusText: String?
+    @Published public internal(set) var transcriptTimingErrorText: String?
+    @Published public internal(set) var transcriptTimingRecoveryWarningText: String?
     @Published public internal(set) var speedBoostStatus: String?
     var speedBoostSession: SpeedBoostSession?
     public let nowPlayingPreferencesStore: (any NowPlayingPreferencesStore)?
@@ -668,7 +673,8 @@ public final class PlayerViewModel: ObservableObject {
         removedTracksStore: (any RemovedTracksStore)? = nil,
         trackGapStore: (any TrackGapStore)? = nil,
         keepAwakeStore: (any KeepAwakeStore)? = nil,
-        keepAwakeActivityManager: (any KeepAwakeActivityManaging)? = nil
+        keepAwakeActivityManager: (any KeepAwakeActivityManaging)? = nil,
+        transcriptTimingOffsetStore: (any TranscriptTimingOffsetStore)? = nil
     ) {
         self.libraryStore = libraryStore
         self.preferencesStore = preferencesStore
@@ -714,6 +720,7 @@ public final class PlayerViewModel: ObservableObject {
         self.trackGapStore = trackGapStore
         self.keepAwakeStore = keepAwakeStore
         self.keepAwakeActivityManager = keepAwakeActivityManager
+        self.transcriptTimingOffsetStore = transcriptTimingOffsetStore
         if let speedBoostPreferencesStore {
             self.speedBoostPreferences = speedBoostPreferencesStore.loadSpeedBoostPreferences()
         }
@@ -832,6 +839,11 @@ public final class PlayerViewModel: ObservableObject {
             let loaded = keepAwakeStore.loadKeepAwakeSettingsWithRecovery()
             self.keepAwakeSettings = loaded.settings
             self.keepAwakeRecoveryWarningText = loaded.recoveryWarning
+        }
+        if let transcriptTimingOffsetStore {
+            let loaded = transcriptTimingOffsetStore.loadTranscriptTimingOffsetSettingsWithRecovery()
+            self.transcriptTimingOffsetSettings = loaded.settings
+            self.transcriptTimingRecoveryWarningText = loaded.recoveryWarning
         }
         if let outputDisconnectPausePreferencesStore {
             self.outputDisconnectPausePreferences = outputDisconnectPausePreferencesStore.loadOutputDisconnectPausePreferences()

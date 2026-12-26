@@ -31,13 +31,13 @@ extension PlayerViewModel {
 
     public var activeTranscriptCue: TranscriptCue? {
         let cues = currentTrackTranscriptCues
-        guard let index = TranscriptTimeline.activeCueIndex(in: cues, at: currentTime) else { return nil }
+        guard let index = TranscriptTimeline.activeCueIndex(in: cues, at: transcriptLookupTime) else { return nil }
         return cues[index]
     }
 
     public var followedTranscriptCueID: Int? {
         let cues = currentTrackTranscriptCues
-        guard let index = TranscriptTimeline.cueIndexToFollow(in: cues, at: currentTime) else { return nil }
+        guard let index = TranscriptTimeline.cueIndexToFollow(in: cues, at: transcriptLookupTime) else { return nil }
         return cues[index].id
     }
 
@@ -137,15 +137,15 @@ extension PlayerViewModel {
     @discardableResult
     public func seek(toTranscriptCue cue: TranscriptCue) -> Bool {
         guard currentTrackTranscriptCues.contains(cue) else { return false }
-        return seek(to: cue.startTime)
+        return seek(to: transcriptPlaybackTime(forCueTime: cue.startTime))
     }
 
     public var canJumpToNextTranscriptCue: Bool {
-        TranscriptTimeline.nextCueStart(in: currentTrackTranscriptCues, after: currentTime) != nil && canSeekWithinCurrentTrack
+        TranscriptTimeline.nextCueStart(in: currentTrackTranscriptCues, after: transcriptLookupTime) != nil && canSeekWithinCurrentTrack
     }
 
     public var canJumpToPreviousTranscriptCue: Bool {
-        TranscriptTimeline.previousCueStart(in: currentTrackTranscriptCues, before: currentTime) != nil && canSeekWithinCurrentTrack
+        TranscriptTimeline.previousCueStart(in: currentTrackTranscriptCues, before: transcriptLookupTime) != nil && canSeekWithinCurrentTrack
     }
 
     private var canSeekWithinCurrentTrack: Bool {
@@ -158,15 +158,15 @@ extension PlayerViewModel {
     @discardableResult
     public func jumpToNextTranscriptCue() -> Bool {
         guard canSeekWithinCurrentTrack,
-              let start = TranscriptTimeline.nextCueStart(in: currentTrackTranscriptCues, after: currentTime) else { return false }
-        return seek(to: start)
+              let start = TranscriptTimeline.nextCueStart(in: currentTrackTranscriptCues, after: transcriptLookupTime) else { return false }
+        return seek(to: transcriptPlaybackTime(forCueTime: start))
     }
 
     @discardableResult
     public func jumpToPreviousTranscriptCue() -> Bool {
         guard canSeekWithinCurrentTrack,
-              let start = TranscriptTimeline.previousCueStart(in: currentTrackTranscriptCues, before: currentTime) else { return false }
-        return seek(to: start)
+              let start = TranscriptTimeline.previousCueStart(in: currentTrackTranscriptCues, before: transcriptLookupTime) else { return false }
+        return seek(to: transcriptPlaybackTime(forCueTime: start))
     }
 
     public var canStepThroughTranscriptMatches: Bool {
@@ -190,13 +190,13 @@ extension PlayerViewModel {
         if let cursor = transcriptMatchCursor, cursor < matches.count {
             next = (cursor + step + matches.count) % matches.count
         } else if step > 0 {
-            next = matches.firstIndex(where: { $0.endTime > currentTime }) ?? 0
+            next = matches.firstIndex(where: { $0.endTime > transcriptLookupTime }) ?? 0
         } else {
-            next = matches.lastIndex(where: { $0.startTime < currentTime }) ?? matches.count - 1
+            next = matches.lastIndex(where: { $0.startTime < transcriptLookupTime }) ?? matches.count - 1
         }
         transcriptMatchCursor = next
         guard canSeekWithinCurrentTrack else { return false }
-        return seek(to: matches[next].startTime)
+        return seek(to: transcriptPlaybackTime(forCueTime: matches[next].startTime))
     }
 
     public var focusedTranscriptMatchCueID: Int? {
