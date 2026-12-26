@@ -88,6 +88,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
     public var audioEQPreferences: AudioEQPreferences
     public var guestDirectoryPreferences: GuestDirectoryPreferences
     public var mediaRecoveryPreferences: MediaRecoveryPreferences
+    public var highlightReelPreferences: HighlightReelPreferences
 
     public init(
         tracks: [AudioTrack],
@@ -144,7 +145,8 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         episodeDigestPreferences: EpisodeDigestPreferences = .standard,
         audioEQPreferences: AudioEQPreferences = .standard,
         guestDirectoryPreferences: GuestDirectoryPreferences = .standard,
-        mediaRecoveryPreferences: MediaRecoveryPreferences = .standard
+        mediaRecoveryPreferences: MediaRecoveryPreferences = .standard,
+        highlightReelPreferences: HighlightReelPreferences = .standard
     ) {
         self.version = version
         self.tracks = tracks.map(StoredTrack.init)
@@ -201,6 +203,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         self.audioEQPreferences = audioEQPreferences
         self.guestDirectoryPreferences = guestDirectoryPreferences
         self.mediaRecoveryPreferences = mediaRecoveryPreferences
+        self.highlightReelPreferences = highlightReelPreferences
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -259,6 +262,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         case audioEQPreferences
         case guestDirectoryPreferences
         case mediaRecoveryPreferences
+        case highlightReelPreferences
     }
 
     public init(from decoder: Decoder) throws {
@@ -318,6 +322,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
             audioEQPreferences = .standard
             guestDirectoryPreferences = .standard
             mediaRecoveryPreferences = .standard
+            highlightReelPreferences = .standard
             return
         }
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -376,6 +381,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         audioEQPreferences = ((try? container.decodeIfPresent(AudioEQPreferences.self, forKey: .audioEQPreferences)) ?? nil) ?? .standard
         guestDirectoryPreferences = ((try? container.decodeIfPresent(GuestDirectoryPreferences.self, forKey: .guestDirectoryPreferences)) ?? nil) ?? .standard
         mediaRecoveryPreferences = ((try? container.decodeIfPresent(MediaRecoveryPreferences.self, forKey: .mediaRecoveryPreferences)) ?? nil) ?? .standard
+        highlightReelPreferences = ((try? container.decodeIfPresent(HighlightReelPreferences.self, forKey: .highlightReelPreferences)) ?? nil) ?? .standard
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -435,6 +441,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         try container.encode(audioEQPreferences, forKey: .audioEQPreferences)
         try container.encode(guestDirectoryPreferences, forKey: .guestDirectoryPreferences)
         try container.encode(mediaRecoveryPreferences, forKey: .mediaRecoveryPreferences)
+        try container.encode(highlightReelPreferences, forKey: .highlightReelPreferences)
     }
 
     static func decodeTrackTags(from decoder: Decoder) -> [TrackTagAssignment] {
@@ -613,6 +620,8 @@ public protocol LibraryStore: AnyObject {
     func saveGuestDirectoryPreferences(_ value: GuestDirectoryPreferences)
     func loadMediaRecoveryPreferences() -> MediaRecoveryPreferences
     func saveMediaRecoveryPreferences(_ value: MediaRecoveryPreferences)
+    func loadHighlightReelPreferences() -> HighlightReelPreferences
+    func saveHighlightReelPreferences(_ value: HighlightReelPreferences)
     var corruptionBackupURL: URL? { get }
 }
 
@@ -740,6 +749,7 @@ public final class InMemoryLibraryStore: LibraryStore {
     private var audioEQPreferences: AudioEQPreferences
     private var guestDirectoryPreferences: GuestDirectoryPreferences
     private var mediaRecoveryPreferences: MediaRecoveryPreferences
+    private var highlightReelPreferences: HighlightReelPreferences
     public private(set) var saveCount = 0
 
     public init(
@@ -796,7 +806,8 @@ public final class InMemoryLibraryStore: LibraryStore {
         episodeDigestPreferences: EpisodeDigestPreferences = .standard,
         audioEQPreferences: AudioEQPreferences = .standard,
         guestDirectoryPreferences: GuestDirectoryPreferences = .standard,
-        mediaRecoveryPreferences: MediaRecoveryPreferences = .standard
+        mediaRecoveryPreferences: MediaRecoveryPreferences = .standard,
+        highlightReelPreferences: HighlightReelPreferences = .standard
     ) {
         self.tracks = tracks
         self.sourceFolders = LibrarySourceFolders.deduplicated(sourceFolders)
@@ -852,6 +863,7 @@ public final class InMemoryLibraryStore: LibraryStore {
         self.audioEQPreferences = audioEQPreferences
         self.guestDirectoryPreferences = guestDirectoryPreferences
         self.mediaRecoveryPreferences = mediaRecoveryPreferences
+        self.highlightReelPreferences = highlightReelPreferences
     }
 
     public func loadLibrary() -> [AudioTrack] {
@@ -2082,6 +2094,8 @@ extension LibraryStore {
     public func saveGuestDirectoryPreferences(_ value: GuestDirectoryPreferences) {}
     public func loadMediaRecoveryPreferences() -> MediaRecoveryPreferences { .standard }
     public func saveMediaRecoveryPreferences(_ value: MediaRecoveryPreferences) {}
+    public func loadHighlightReelPreferences() -> HighlightReelPreferences { .standard }
+    public func saveHighlightReelPreferences(_ value: HighlightReelPreferences) {}
 }
 
 extension InMemoryLibraryStore {
@@ -2181,6 +2195,15 @@ extension InMemoryLibraryStore {
 
     public func saveMediaRecoveryPreferences(_ value: MediaRecoveryPreferences) {
         mediaRecoveryPreferences = value
+        saveCount += 1
+    }
+
+    public func loadHighlightReelPreferences() -> HighlightReelPreferences {
+        highlightReelPreferences
+    }
+
+    public func saveHighlightReelPreferences(_ value: HighlightReelPreferences) {
+        highlightReelPreferences = value
         saveCount += 1
     }
 }
@@ -2304,6 +2327,17 @@ extension FileLibraryStore {
     public func saveMediaRecoveryPreferences(_ value: MediaRecoveryPreferences) {
         var snapshot = existingSnapshotForSaving()
         snapshot.mediaRecoveryPreferences = value
+        writeSnapshot(snapshot)
+    }
+
+    public func loadHighlightReelPreferences() -> HighlightReelPreferences {
+        guard case .decoded(let snapshot) = readSnapshot() else { return .standard }
+        return snapshot.highlightReelPreferences
+    }
+
+    public func saveHighlightReelPreferences(_ value: HighlightReelPreferences) {
+        var snapshot = existingSnapshotForSaving()
+        snapshot.highlightReelPreferences = value
         writeSnapshot(snapshot)
     }
 }

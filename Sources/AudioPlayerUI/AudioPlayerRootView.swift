@@ -131,6 +131,9 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isMediaRecoveryPresented) {
             MediaRecoveryVaultView(model: model) { model.closeMediaRecovery() }
         }
+        .sheet(isPresented: $model.isHighlightReelPresented) {
+            HighlightReelStudioView(model: model) { model.closeHighlightReelStudio() }
+        }
         .toolbar {
             ToolbarItemGroup {
                 Button { onRequestImportFolder?() } label: { Label("Import Folder", systemImage: "folder.badge.plus") }
@@ -212,6 +215,9 @@ public struct AudioPlayerRootView: View {
                 Button { model.presentMediaRecovery() } label: { Label(model.mediaRecoveryButtonTitle, systemImage: "wrench.and.screwdriver") }
                     .help("Corrupt Media Quarantine & Recovery Vault")
                     .accessibilityIdentifier("mediaRecoveryButton")
+                Button { model.presentHighlightReelStudio() } label: { Label(model.highlightReelButtonTitle, systemImage: "scissors") }
+                    .help("Highlight Reel Studio")
+                    .accessibilityIdentifier("highlightReelButton")
                 Button { model.presentEpisodeNoteEditorForCurrentTrack() } label: { Label("Note", systemImage: "note.text") }
                     .disabled(!model.canOpenEpisodeNoteForCurrentTrack)
                     .help("Episode Note")

@@ -219,6 +219,10 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var mediaRecoveryCandidates: [RelinkCandidate] = []
     @Published public internal(set) var mediaRecoveryErrorText: String?
     @Published public internal(set) var mediaRecoveryStatusText: String?
+    @Published public var isHighlightReelPresented = false
+    @Published public internal(set) var highlightReelPreferences = HighlightReelPreferences.standard
+    @Published public internal(set) var highlightReelErrorText: String?
+    @Published public internal(set) var highlightReelStatusText: String?
     var showAutoplayLastEventText: String?
     var showAutoplayLastStartedTrackID: UUID?
     var observedShowAutoplayFinishedCount = 0
@@ -422,6 +426,7 @@ public final class PlayerViewModel: ObservableObject {
             self.audioEQPreferences = libraryStore.loadAudioEQPreferences()
             self.guestDirectoryPreferences = libraryStore.loadGuestDirectoryPreferences()
             self.mediaRecoveryPreferences = libraryStore.loadMediaRecoveryPreferences()
+            self.highlightReelPreferences = libraryStore.loadHighlightReelPreferences()
         }
         if let storedPins = libraryStore?.loadPinnedTrackIDs() {
             self.pinnedTrackIDs = PinnedTrackIDs.deduplicated(storedPins)
