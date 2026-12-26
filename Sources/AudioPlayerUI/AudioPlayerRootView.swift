@@ -110,6 +110,9 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isSessionMixPresented) {
             SessionMixView(model: model) { model.closeSessionMix() }
         }
+        .sheet(isPresented: $model.isShowCadencePresented) {
+            ShowCadenceView(model: model) { model.closeShowCadence() }
+        }
         .toolbar {
             ToolbarItemGroup {
                 Button { onRequestImportFolder?() } label: { Label("Import Folder", systemImage: "folder.badge.plus") }
@@ -170,6 +173,9 @@ public struct AudioPlayerRootView: View {
                 Button { model.presentSessionMix() } label: { Label(model.sessionMixButtonTitle, systemImage: "shuffle.circle") }
                     .help("Session Mix Generator")
                     .accessibilityIdentifier("sessionMixButton")
+                Button { model.presentShowCadence() } label: { Label(model.showCadenceButtonTitle, systemImage: "waveform.path.ecg") }
+                    .help("Show Cadence & Backlog Forecast")
+                    .accessibilityIdentifier("showCadenceButton")
                 Button { model.presentEpisodeNoteEditorForCurrentTrack() } label: { Label("Note", systemImage: "note.text") }
                     .disabled(!model.canOpenEpisodeNoteForCurrentTrack)
                     .help("Episode Note")

@@ -179,6 +179,13 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var sessionMixPlan = SessionMixPlan.empty
     @Published public internal(set) var sessionMixErrorText: String?
     @Published public internal(set) var sessionMixStatusText: String?
+    @Published public var isShowCadencePresented = false
+    @Published public var showCadenceFilter: ShowCadenceFilter = .all
+    @Published public var showCadenceSearchText = ""
+    @Published public internal(set) var showCadencePreferences = ShowCadencePreferences.standard
+    @Published public internal(set) var showCadenceReport = ShowCadenceReport.empty
+    @Published public internal(set) var showCadenceErrorText: String?
+    @Published public internal(set) var showCadenceStatusText: String?
     var showAutoplayLastEventText: String?
     var showAutoplayLastStartedTrackID: UUID?
     var observedShowAutoplayFinishedCount = 0
@@ -375,6 +382,7 @@ public final class PlayerViewModel: ObservableObject {
             self.storageUsagePreferences = libraryStore.loadStorageUsagePreferences()
             self.retentionPreferences = libraryStore.loadRetentionPreferences()
             self.sessionMixPreferences = libraryStore.loadSessionMixPreferences()
+            self.showCadencePreferences = libraryStore.loadShowCadencePreferences()
         }
         if let storedPins = libraryStore?.loadPinnedTrackIDs() {
             self.pinnedTrackIDs = PinnedTrackIDs.deduplicated(storedPins)
