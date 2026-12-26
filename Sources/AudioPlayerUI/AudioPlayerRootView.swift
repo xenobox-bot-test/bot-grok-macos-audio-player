@@ -176,6 +176,9 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isWakeUpAlarmPresented) {
             WakeUpAlarmView(model: model) { model.closeWakeUpAlarm() }
         }
+        .sheet(isPresented: $model.isPlayerAppearancePresented) {
+            PlayerAppearanceView(model: model) { model.closePlayerAppearance() }
+        }
         .sheet(isPresented: $model.isSpeedTrainerPresented) {
             SpeedTrainerView(model: model) { model.closeSpeedTrainer() }
         }
@@ -295,6 +298,8 @@ public struct AudioPlayerRootView: View {
                     .accessibilityIdentifier("quietHoursButton")
                 Button { model.presentWakeUpAlarm() } label: { Label(model.wakeUpAlarmButtonTitle, systemImage: "alarm") }
                     .accessibilityIdentifier("wakeUpAlarmButton")
+                Button { model.presentPlayerAppearance() } label: { Label(model.playerAppearanceButtonTitle, systemImage: "paintpalette") }
+                    .accessibilityIdentifier("playerAppearanceButton")
                 Button { model.presentQueueSnapshots() } label: { Label(model.queueSnapshotsButtonTitle, systemImage: "tray.2") }
                     .help("Queue Snapshots")
                     .accessibilityIdentifier("queueSnapshotsButton")
