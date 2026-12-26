@@ -121,6 +121,20 @@ public struct PlaybackQueueView: View {
                 .disabled(model.userPlaylists.isEmpty)
                 .fixedSize()
                 .accessibilityIdentifier("loadPlaylistIntoQueueMenu")
+                Menu("Sort Up Next") {
+                    ForEach(model.upNextSortOrders, id: \.self) { order in
+                        Button(model.upNextSortTitle(for: order)) { model.sortUpNext(by: order) }
+                            .disabled(!model.canSortUpNext(by: order))
+                    }
+                }
+                .disabled(!model.canSortUpNext)
+                .fixedSize()
+                .help(model.sortUpNextMenuHelp)
+                .accessibilityIdentifier("sortUpNextMenu")
+                if model.canUndoUpNextSort {
+                    Button("Undo Sort") { model.undoUpNextSort() }
+                        .accessibilityIdentifier("undoUpNextSortButton")
+                }
                 Button(model.removePlayedFromQueueButtonTitle) { model.removePlayedTracksFromQueue() }
                     .disabled(!model.canRemovePlayedTracksFromQueue)
                     .help(model.removePlayedFromQueueHelp)
@@ -139,7 +153,7 @@ public struct PlaybackQueueView: View {
         }
         .navigationTitle("Playback Queue")
         .safeAreaInset(edge: .bottom) {
-            if let status = model.queuePlayedRemovalStatusText ?? model.queuePlaylistStatusText {
+            if let status = model.upNextSortStatusText ?? model.queuePlayedRemovalStatusText ?? model.queuePlaylistStatusText {
                 HStack {
                     Text(status)
                         .font(.caption)
@@ -147,7 +161,9 @@ public struct PlaybackQueueView: View {
                         .accessibilityIdentifier("queuePlaylistStatusText")
                     Spacer()
                     Button {
-                        if model.queuePlayedRemovalStatusText != nil {
+                        if model.upNextSortStatusText != nil {
+                            model.upNextSortStatusText = nil
+                        } else if model.queuePlayedRemovalStatusText != nil {
                             model.queuePlayedRemovalStatusText = nil
                         } else {
                             model.clearQueuePlaylistStatus()
