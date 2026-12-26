@@ -162,4 +162,51 @@ final class PlayerViewModelMenuBarPlayerTests: XCTestCase {
         XCTAssertFalse(empty.menuBarAddBookmark())
         XCTAssertEqual(empty.menuBarPlayerBookmarkStatusText, "Nothing is playing to bookmark")
     }
+
+    func testMenuBarDrivesProgressOnlyWhileMainPlayerBarIsNotMounted() {
+        XCTAssertTrue(model.menuBarDrivesPlaybackProgress)
+        model.mainPlayerProgressDriverDidAppear()
+        XCTAssertFalse(model.menuBarDrivesPlaybackProgress)
+        model.mainPlayerProgressDriverDidDisappear()
+        XCTAssertTrue(model.menuBarDrivesPlaybackProgress)
+    }
+
+    func testMenuBarRefreshDoesNotAdvanceSleepTimerWhileMainPlayerBarIsMounted() {
+        startFirst()
+        model.startSleepTimer(minutes: 10)
+        let before = model.sleepTimer.remaining
+        model.mainPlayerProgressDriverDidAppear()
+        XCTAssertFalse(model.refreshPlaybackProgressFromMenuBar(elapsed: 30))
+        XCTAssertEqual(model.sleepTimer.remaining, before, accuracy: 0.001)
+        model.refreshPlaybackProgress(elapsed: 30)
+        XCTAssertEqual(model.sleepTimer.remaining, before - 30, accuracy: 0.001)
+    }
+
+    func testMenuBarRefreshAdvancesSleepTimerOnceMainPlayerBarIsGone() {
+        startFirst()
+        model.startSleepTimer(minutes: 10)
+        let before = model.sleepTimer.remaining
+        model.mainPlayerProgressDriverDidAppear()
+        model.mainPlayerProgressDriverDidDisappear()
+        XCTAssertTrue(model.menuBarDrivesPlaybackProgress)
+        model.refreshPlaybackProgressFromMenuBar(elapsed: 30)
+        XCTAssertEqual(model.sleepTimer.remaining, before - 30, accuracy: 0.001)
+    }
+
+    func testMenuBarStaysOutOfProgressWhileAnyMainPlayerWindowRemains() {
+        model.mainPlayerProgressDriverDidAppear()
+        model.mainPlayerProgressDriverDidAppear()
+        model.mainPlayerProgressDriverDidDisappear()
+        XCTAssertFalse(model.menuBarDrivesPlaybackProgress)
+        model.mainPlayerProgressDriverDidDisappear()
+        XCTAssertTrue(model.menuBarDrivesPlaybackProgress)
+    }
+
+    func testUnbalancedDisappearKeepsMenuBarDrivingProgress() {
+        model.mainPlayerProgressDriverDidDisappear()
+        XCTAssertEqual(model.mainPlayerProgressDriverCount, 0)
+        XCTAssertTrue(model.menuBarDrivesPlaybackProgress)
+        model.mainPlayerProgressDriverDidAppear()
+        XCTAssertFalse(model.menuBarDrivesPlaybackProgress)
+    }
 }

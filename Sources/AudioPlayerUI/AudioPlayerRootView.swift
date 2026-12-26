@@ -821,6 +821,12 @@ public struct PlayerControlBar: View {
         .sheet(item: $audioClipEditorTarget) { target in
             AudioClipEditorView(model: model, target: target) { audioClipEditorTarget = nil }
         }
+        .onAppear {
+            model.mainPlayerProgressDriverDidAppear()
+        }
+        .onDisappear {
+            model.mainPlayerProgressDriverDidDisappear()
+        }
         .onReceive(Timer.publish(every: 0.25, on: .main, in: .common).autoconnect()) { _ in
             model.refreshPlaybackProgress(elapsed: 0.25)
         }

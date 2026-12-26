@@ -165,6 +165,24 @@ extension PlayerViewModel {
         seek(toProgress: fraction)
     }
 
+    public var menuBarDrivesPlaybackProgress: Bool {
+        mainPlayerProgressDriverCount == 0
+    }
+
+    public func mainPlayerProgressDriverDidAppear() {
+        mainPlayerProgressDriverCount += 1
+    }
+
+    public func mainPlayerProgressDriverDidDisappear() {
+        mainPlayerProgressDriverCount = max(0, mainPlayerProgressDriverCount - 1)
+    }
+
+    @discardableResult
+    public func refreshPlaybackProgressFromMenuBar(elapsed: TimeInterval) -> Bool {
+        guard menuBarDrivesPlaybackProgress else { return false }
+        return refreshPlaybackProgress(elapsed: elapsed)
+    }
+
     private func persistMenuBarPlayerPreferences() {
         menuBarPlayerPreferencesStore?.saveMenuBarPlayerPreferences(menuBarPlayerPreferences)
     }

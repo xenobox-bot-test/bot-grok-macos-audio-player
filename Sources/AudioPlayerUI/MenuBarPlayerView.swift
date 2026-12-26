@@ -4,12 +4,6 @@ import AudioPlayerCore
 
 @MainActor
 enum MenuBarPlayerWindowProbe {
-    static func isMainPlayerWindowVisible(in windows: [NSWindow] = NSApp?.windows ?? []) -> Bool {
-        windows.contains { window in
-            window.isVisible && window.styleMask.contains(.titled) && !(window is NSPanel)
-        }
-    }
-
     static func bringMainPlayerWindowForward() {
         NSApp.activate(ignoringOtherApps: true)
         let windows = NSApp.windows.filter { $0.styleMask.contains(.titled) && !($0 is NSPanel) }
@@ -69,9 +63,7 @@ public struct MenuBarPlayerView: View {
             await model.refreshCurrentTrackArtwork()
         }
         .onReceive(Timer.publish(every: 0.25, on: .main, in: .common).autoconnect()) { _ in
-            if !MenuBarPlayerWindowProbe.isMainPlayerWindowVisible() {
-                model.refreshPlaybackProgress(elapsed: 0.25)
-            }
+            model.refreshPlaybackProgressFromMenuBar(elapsed: 0.25)
         }
     }
 
