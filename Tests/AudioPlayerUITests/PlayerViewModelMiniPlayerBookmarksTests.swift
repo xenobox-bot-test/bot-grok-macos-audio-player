@@ -189,4 +189,54 @@ final class PlayerViewModelMiniPlayerBookmarksTests: XCTestCase {
         model.dismissMiniPlayerBookmarkStatus()
         XCTAssertNil(model.miniPlayerBookmarkStatusText)
     }
+
+    func testBookmarkStatusHidesAfterSwitchingToAnotherTrack() {
+        XCTAssertTrue(model.seek(to: 30))
+        XCTAssertTrue(model.addMiniPlayerBookmark(label: "Key idea"))
+        XCTAssertEqual(model.miniPlayerBookmarkStatusText, "Bookmarked Key idea at 0:30 from the Mini Player")
+        XCTAssertTrue(model.selectQueueTrack(id: other.id))
+        XCTAssertEqual(model.currentTrack?.id, other.id)
+        XCTAssertNil(model.miniPlayerBookmarkStatusText)
+        XCTAssertTrue(model.miniPlayerBookmarkRows.isEmpty)
+    }
+
+    func testRemovedBookmarkStatusDoesNotFollowTheNextTrack() {
+        XCTAssertTrue(model.seek(to: 20))
+        XCTAssertTrue(model.addMiniPlayerBookmark(label: "Early"))
+        let early = model.miniPlayerBookmarkRows[0]
+        XCTAssertTrue(model.removeMiniPlayerBookmark(early.id))
+        XCTAssertEqual(model.miniPlayerBookmarkStatusText, "Removed Early from the Mini Player")
+        XCTAssertEqual(model.next(), .moved(other))
+        XCTAssertEqual(model.currentTrack?.id, other.id)
+        XCTAssertNil(model.miniPlayerBookmarkStatusText)
+    }
+
+    func testBookmarkStatusReturnsWhenTheSameTrackIsLoadedAgain() {
+        XCTAssertTrue(model.seek(to: 45))
+        XCTAssertTrue(model.addMiniPlayerBookmark(label: "Guest story"))
+        XCTAssertTrue(model.selectQueueTrack(id: other.id))
+        XCTAssertNil(model.miniPlayerBookmarkStatusText)
+        XCTAssertTrue(model.selectQueueTrack(id: track.id))
+        XCTAssertEqual(model.miniPlayerBookmarkStatusText, "Bookmarked Guest story at 0:45 from the Mini Player")
+    }
+
+    func testMissingTrackBookmarkPromptClearsOnceATrackIsLoaded() {
+        makeModel(withCurrentTrack: false)
+        XCTAssertFalse(model.addMiniPlayerBookmark())
+        XCTAssertEqual(model.miniPlayerBookmarkStatusText, "Play a track before bookmarking from the Mini Player")
+        XCTAssertTrue(model.selectQueueTrack(id: track.id))
+        XCTAssertEqual(model.currentTrack?.id, track.id)
+        XCTAssertNil(model.miniPlayerBookmarkStatusText)
+    }
+
+    func testBookmarkStatusOnTheNewTrackReplacesThePreviousTrackStatus() {
+        XCTAssertTrue(model.seek(to: 10))
+        XCTAssertTrue(model.addMiniPlayerBookmark(label: "First"))
+        XCTAssertTrue(model.selectQueueTrack(id: other.id))
+        XCTAssertTrue(model.seek(to: 70))
+        XCTAssertTrue(model.addMiniPlayerBookmark(label: "Second"))
+        XCTAssertEqual(model.miniPlayerBookmarkStatusText, "Bookmarked Second at 1:10 from the Mini Player")
+        XCTAssertTrue(model.selectQueueTrack(id: track.id))
+        XCTAssertNil(model.miniPlayerBookmarkStatusText)
+    }
 }
