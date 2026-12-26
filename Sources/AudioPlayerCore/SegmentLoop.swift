@@ -52,3 +52,23 @@ public struct SegmentLoop: Equatable, Sendable {
         return start
     }
 }
+
+extension SegmentLoop {
+    @discardableResult
+    public mutating func setRange(start newStart: TimeInterval, end newEnd: TimeInterval, trackID newTrackID: UUID) -> Bool {
+        guard newStart.isFinite, newEnd.isFinite else { return false }
+        let clampedStart = max(0, newStart)
+        guard newEnd - clampedStart >= Self.minimumLength else { return false }
+        trackID = newTrackID
+        start = clampedStart
+        end = newEnd
+        return true
+    }
+
+    public mutating func restoreStart(_ savedStart: TimeInterval, trackID savedTrackID: UUID) {
+        guard savedStart.isFinite else { return }
+        trackID = savedTrackID
+        start = max(0, savedStart)
+        end = nil
+    }
+}
