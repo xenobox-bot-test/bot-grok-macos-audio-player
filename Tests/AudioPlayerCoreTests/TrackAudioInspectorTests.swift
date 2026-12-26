@@ -92,6 +92,38 @@ final class TrackAudioInspectorTests: XCTestCase {
         XCTAssertEqual(details.durationText, "Unknown")
     }
 
+    func testDirectoryAtTrackPathReportsMissingWithoutFolderSizeOrDate() throws {
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("Replaced.mp3", isDirectory: true)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        let track = AudioTrack(url: url, title: "Replaced", duration: 45)
+
+        let details = TrackAudioInspector.inspect(track)
+
+        XCTAssertEqual(details.availability, .missing)
+        XCTAssertEqual(details.availability.message, "The file is missing from its original location")
+        XCTAssertNil(details.fileSizeBytes)
+        XCTAssertEqual(details.fileSizeText, "Unknown")
+        XCTAssertNil(details.modifiedAt)
+        XCTAssertEqual(details.formatName, "MP3")
+        XCTAssertEqual(details.sampleRateText, "Unknown")
+        XCTAssertEqual(details.bitrateText, "Unknown")
+        XCTAssertEqual(details.durationText, "0:45")
+    }
+
+    func testRegularFileNextToDirectoryWithAudioNameStillReads() throws {
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory.appendingPathComponent("Folder.wav"), withIntermediateDirectories: true)
+        let url = try writeWAV(in: directory, name: "Real", sampleRate: 44_100, channels: 2, duration: 1)
+
+        let details = TrackAudioInspector.inspect(AudioTrack(url: url, duration: 1))
+
+        XCTAssertEqual(details.availability, .readable)
+        XCTAssertNotNil(details.fileSizeBytes)
+    }
+
     func testCustomTitleOverridesFileTitle() throws {
         let directory = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }

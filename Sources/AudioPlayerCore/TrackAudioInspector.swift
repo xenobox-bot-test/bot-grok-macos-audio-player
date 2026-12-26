@@ -89,7 +89,8 @@ public enum TrackAudioInspector {
     public static func inspect(_ track: AudioTrack, title: String? = nil, fileManager: FileManager = .default) -> TrackAudioDetails {
         let url = track.url
         let displayTitle = title ?? track.title
-        let exists = url.isFileURL && fileManager.fileExists(atPath: url.path)
+        var isDirectory: ObjCBool = false
+        let exists = url.isFileURL && fileManager.fileExists(atPath: url.path, isDirectory: &isDirectory) && !isDirectory.boolValue
         let attributes = exists ? (try? fileManager.attributesOfItem(atPath: url.path)) : nil
         let size = (attributes?[.size] as? NSNumber)?.int64Value
         let modified = attributes?[.modificationDate] as? Date
