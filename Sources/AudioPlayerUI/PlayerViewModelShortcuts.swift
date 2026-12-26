@@ -123,6 +123,10 @@ extension PlayerViewModel {
             return jumpToPreviousChapter()
         case .nextChapter:
             return jumpToNextChapter()
+        case .previousBookmark:
+            return jumpToPreviousBookmark()
+        case .nextBookmark:
+            return jumpToNextBookmark()
         case .volumeUp:
             return increaseVolume()
         case .volumeDown:

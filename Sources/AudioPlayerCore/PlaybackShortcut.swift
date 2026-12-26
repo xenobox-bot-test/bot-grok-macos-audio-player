@@ -9,6 +9,8 @@ public enum PlaybackShortcutAction: String, CaseIterable, Codable, Identifiable,
     case nextTrack
     case previousChapter
     case nextChapter
+    case previousBookmark
+    case nextBookmark
     case volumeUp
     case volumeDown
     case toggleMute
@@ -32,6 +34,8 @@ public enum PlaybackShortcutAction: String, CaseIterable, Codable, Identifiable,
         case .nextTrack: return "Next Track"
         case .previousChapter: return "Previous Chapter"
         case .nextChapter: return "Next Chapter"
+        case .previousBookmark: return "Previous Bookmark"
+        case .nextBookmark: return "Next Bookmark"
         case .volumeUp: return "Volume Up"
         case .volumeDown: return "Volume Down"
         case .toggleMute: return "Mute or Unmute"
@@ -49,7 +53,7 @@ public enum PlaybackShortcutAction: String, CaseIterable, Codable, Identifiable,
         switch self {
         case .togglePlayPause, .stop, .skipBackward, .skipForward:
             return .playback
-        case .previousTrack, .nextTrack, .previousChapter, .nextChapter:
+        case .previousTrack, .nextTrack, .previousChapter, .nextChapter, .previousBookmark, .nextBookmark:
             return .navigation
         case .volumeUp, .volumeDown, .toggleMute, .speedUp, .speedDown:
             return .soundAndSpeed
@@ -297,6 +301,8 @@ public enum PlaybackShortcutMap {
         .nextTrack: PlaybackShortcutBinding(key: .rightArrow, modifiers: [.command]),
         .previousChapter: PlaybackShortcutBinding(key: .leftArrow, modifiers: [.command, .shift]),
         .nextChapter: PlaybackShortcutBinding(key: .rightArrow, modifiers: [.command, .shift]),
+        .previousBookmark: PlaybackShortcutBinding(key: .leftArrow, modifiers: [.command, .option, .shift]),
+        .nextBookmark: PlaybackShortcutBinding(key: .rightArrow, modifiers: [.command, .option, .shift]),
         .volumeUp: PlaybackShortcutBinding(key: .upArrow, modifiers: [.command]),
         .volumeDown: PlaybackShortcutBinding(key: .downArrow, modifiers: [.command]),
         .toggleMute: .character("m", .command, .option),
