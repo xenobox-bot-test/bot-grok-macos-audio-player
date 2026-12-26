@@ -93,4 +93,61 @@ final class MiniPlayerListeningJournalTests: XCTestCase {
         XCTAssertEqual(MiniPlayerListeningJournalText.addTitle(timeText: "1:05"), "Add at 1:05")
         XCTAssertEqual(MiniPlayerListeningJournalScope.allCases.map(\.title), ["Current Episode", "All Episodes"])
     }
+
+    func testMarkdownGroupsVisibleNotesByEpisodeWithDayAndMoment() {
+        let entries = [
+            entry("Key argument", track: episode, position: 95, day: "2026-12-21", created: 30),
+            entry("Second thought", track: other, position: 3725, day: "2026-12-20", created: 20),
+            entry("Loose note", track: nil, day: "2026-12-19", created: 10),
+            entry("Gone", track: UUID(), day: "2026-12-18", created: 5)
+        ]
+        let expected = [
+            "# Listening Journal",
+            "",
+            "## Episode 1",
+            "- 2026-12-21 at 1:35: Key argument",
+            "",
+            "## Episode 2",
+            "- 2026-12-20 at 1:02:05: Second thought",
+            "",
+            "## No Episode",
+            "- 2026-12-19: Loose note",
+            "",
+            "## Missing Episode",
+            "- 2026-12-18: Gone"
+        ].joined(separator: "\n")
+        XCTAssertEqual(MiniPlayerListeningJournalMarkdown.text(entries, title: title), expected)
+    }
+
+    func testMarkdownKeepsEntriesOfOneEpisodeTogetherAndFlattensLineBreaks() {
+        let entries = [
+            entry("Later", track: episode, day: "2026-12-22", created: 40),
+            entry("Middle", track: other, position: 10, day: "2026-12-21", created: 30),
+            entry("First line\nsecond line", track: episode, position: 5, day: "2026-12-20", created: 20)
+        ]
+        let markdown = MiniPlayerListeningJournalMarkdown.text(entries, title: title)
+        XCTAssertEqual(markdown.components(separatedBy: "## ").count, 3)
+        XCTAssertTrue(markdown.contains("## Episode 1\n- 2026-12-22: Later\n- 2026-12-20 at 0:05: First line second line"))
+        XCTAssertEqual(MiniPlayerListeningJournalMarkdown.text([], title: title), "")
+    }
+
+    func testDeletionCanBeRestoredOnlyWhileTheJournalIsUnchangedSinceTheDelete() {
+        let kept = entry("Kept", track: episode, created: 10)
+        let removed = entry("Removed", track: episode, position: 42, created: 20)
+        let added = entry("Added later", track: other, created: 30)
+        let deletion = MiniPlayerListeningJournalDeletion(entry: removed, journalAfterDelete: [kept])
+        XCTAssertTrue(deletion.canRestore(into: [kept]))
+        XCTAssertFalse(deletion.canRestore(into: [kept, added]))
+        XCTAssertFalse(deletion.canRestore(into: [kept, removed]))
+        XCTAssertFalse(deletion.canRestore(into: []))
+    }
+
+    func testUndoPromptShortensLongNotesAndCopyStatusCountsEntries() {
+        XCTAssertEqual(MiniPlayerListeningJournalText.deletedStatusWithUndo(text: "Short"), "Deleted the journal entry \u{201C}Short\u{201D}")
+        let long = String(repeating: "a", count: 60)
+        XCTAssertEqual(MiniPlayerListeningJournalText.shortened(long).count, 40)
+        XCTAssertTrue(MiniPlayerListeningJournalText.shortened(long).hasSuffix("\u{2026}"))
+        XCTAssertEqual(MiniPlayerListeningJournalText.copiedStatus(count: 1), "Copied 1 visible journal entry as Markdown")
+        XCTAssertEqual(MiniPlayerListeningJournalText.copiedStatus(count: 3), "Copied 3 visible journal entries as Markdown")
+    }
 }

@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 import AudioPlayerCore
 @testable import AudioPlayerUI
@@ -142,5 +143,140 @@ final class PlayerViewModelMiniPlayerListeningJournalTests: XCTestCase {
         XCTAssertFalse(model.deleteMiniPlayerListeningJournalEntry(id: id))
         model.dismissMiniPlayerListeningJournalStatus()
         XCTAssertNil(model.miniPlayerListeningJournalStatusText)
+    }
+
+    func testCopyingVisibleNotesWritesFilteredMarkdownToThePasteboard() {
+        XCTAssertFalse(model.canCopyVisibleMiniPlayerListeningJournalNotes)
+        let pasteboard = NSPasteboard(name: NSPasteboard.Name("mini-journal-copy-\(UUID().uuidString)"))
+        XCTAssertFalse(model.copyVisibleMiniPlayerListeningJournalNotes(to: pasteboard))
+        XCTAssertEqual(model.miniPlayerListeningJournalStatusText, MiniPlayerListeningJournalText.nothingVisibleToCopy)
+
+        XCTAssertTrue(model.playFromLibrary(trackID: track.id))
+        XCTAssertTrue(model.seek(to: 95))
+        model.miniPlayerListeningJournalDraft = "Key argument"
+        XCTAssertTrue(model.addMiniPlayerListeningJournalEntry())
+        XCTAssertNotNil(model.addListeningJournalEntry(text: "Other moment", day: model.currentDate(), trackID: other.id, position: 40))
+        let today = ListeningStatisticsLog.dayKey(for: model.currentDate())
+
+        XCTAssertTrue(model.canCopyVisibleMiniPlayerListeningJournalNotes)
+        XCTAssertTrue(model.copyVisibleMiniPlayerListeningJournalNotes(to: pasteboard))
+        XCTAssertEqual(
+            pasteboard.string(forType: .string),
+            "# Listening Journal\n\n## Episode 1\n- \(today) at 1:35: Key argument"
+        )
+        XCTAssertEqual(model.miniPlayerListeningJournalStatusText, "Copied 1 visible journal entry as Markdown")
+
+        model.miniPlayerListeningJournalScope = .allEpisodes
+        XCTAssertTrue(model.copyVisibleMiniPlayerListeningJournalNotes(to: pasteboard))
+        let copied = pasteboard.string(forType: .string) ?? ""
+        XCTAssertTrue(copied.contains("## Episode 1\n- \(today) at 1:35: Key argument"))
+        XCTAssertTrue(copied.contains("## Episode 2\n- \(today) at 0:40: Other moment"))
+        XCTAssertEqual(model.miniPlayerListeningJournalStatusText, "Copied 2 visible journal entries as Markdown")
+
+        model.miniPlayerListeningJournalSearchText = "Other moment"
+        XCTAssertTrue(model.copyVisibleMiniPlayerListeningJournalNotes(to: pasteboard))
+        XCTAssertEqual(pasteboard.string(forType: .string), model.miniPlayerListeningJournalMarkdownText)
+        XCTAssertFalse((pasteboard.string(forType: .string) ?? "").contains("Key argument"))
+        XCTAssertEqual(model.miniPlayerListeningJournalStatusText, "Copied 1 visible journal entry as Markdown")
+
+        model.miniPlayerListeningJournalSearchText = "zzz"
+        XCTAssertFalse(model.canCopyVisibleMiniPlayerListeningJournalNotes)
+        XCTAssertFalse(model.copyVisibleMiniPlayerListeningJournalNotes(to: pasteboard))
+        XCTAssertEqual(model.miniPlayerListeningJournalStatusText, MiniPlayerListeningJournalText.nothingVisibleToCopy)
+    }
+
+    func testUndoDeleteRestoresTheEntryWithItsIdentityMomentAndDates() throws {
+        XCTAssertFalse(model.canUndoMiniPlayerListeningJournalDelete)
+        XCTAssertNil(model.miniPlayerListeningJournalUndoText)
+        XCTAssertTrue(model.playFromLibrary(trackID: track.id))
+        XCTAssertTrue(model.seek(to: 75))
+        model.miniPlayerListeningJournalDraft = "Bring me back"
+        XCTAssertTrue(model.addMiniPlayerListeningJournalEntry())
+        model.miniPlayerListeningJournalDraft = "Stay"
+        XCTAssertTrue(model.addMiniPlayerListeningJournalEntry())
+        let target = try XCTUnwrap(model.listeningJournal.first { $0.text == "Bring me back" })
+
+        XCTAssertTrue(model.deleteMiniPlayerListeningJournalEntry(id: target.id))
+        XCTAssertFalse(model.listeningJournal.contains { $0.id == target.id })
+        XCTAssertTrue(model.canUndoMiniPlayerListeningJournalDelete)
+        XCTAssertEqual(model.miniPlayerListeningJournalUndoText, "Deleted the journal entry \u{201C}Bring me back\u{201D}")
+
+        XCTAssertTrue(model.undoMiniPlayerListeningJournalDelete())
+        let restored = try XCTUnwrap(model.listeningJournal.first { $0.id == target.id })
+        XCTAssertEqual(restored, target)
+        XCTAssertEqual(restored.position, 75)
+        XCTAssertEqual(restored.createdAt, target.createdAt)
+        XCTAssertEqual(restored.updatedAt, target.updatedAt)
+        XCTAssertEqual(restored.dayKey, target.dayKey)
+        XCTAssertEqual(restored.trackID, track.id)
+        XCTAssertEqual(model.listeningJournal.count, 2)
+        XCTAssertFalse(model.canUndoMiniPlayerListeningJournalDelete)
+        XCTAssertEqual(model.miniPlayerListeningJournalStatusText, "Restored the deleted journal entry")
+        XCTAssertFalse(model.undoMiniPlayerListeningJournalDelete())
+        XCTAssertEqual(model.miniPlayerListeningJournalStatusText, MiniPlayerListeningJournalText.nothingToUndo)
+    }
+
+    func testUndoDeleteIsSavedToTheLibraryStore() throws {
+        let store = InMemoryLibraryStore()
+        let controller = PlaybackController(playlist: Playlist(tracks: [track], currentTrackID: track.id), engine: engine)
+        let stored = PlayerViewModel(library: [track], controller: controller, libraryStore: store)
+        stored.miniPlayerListeningJournalDraft = "Persist me"
+        XCTAssertTrue(stored.addMiniPlayerListeningJournalEntry())
+        let id = try XCTUnwrap(stored.listeningJournal.first?.id)
+        XCTAssertTrue(stored.deleteMiniPlayerListeningJournalEntry(id: id))
+        XCTAssertTrue(store.loadListeningJournal().isEmpty)
+        XCTAssertTrue(stored.undoMiniPlayerListeningJournalDelete())
+        XCTAssertEqual(store.loadListeningJournal().map(\.id), [id])
+    }
+
+    func testSavingANewEntryClearsTheUndoDeleteOffer() throws {
+        model.miniPlayerListeningJournalDraft = "Old note"
+        XCTAssertTrue(model.addMiniPlayerListeningJournalEntry())
+        let id = try XCTUnwrap(model.listeningJournal.first?.id)
+        XCTAssertTrue(model.deleteMiniPlayerListeningJournalEntry(id: id))
+        XCTAssertTrue(model.canUndoMiniPlayerListeningJournalDelete)
+        model.miniPlayerListeningJournalDraft = "New note"
+        XCTAssertTrue(model.addMiniPlayerListeningJournalEntry())
+        XCTAssertFalse(model.canUndoMiniPlayerListeningJournalDelete)
+        XCTAssertNil(model.miniPlayerListeningJournalUndoText)
+        XCTAssertFalse(model.undoMiniPlayerListeningJournalDelete())
+        XCTAssertEqual(model.listeningJournal.map(\.text), ["New note"])
+    }
+
+    func testEditingOrDeletingElsewhereClearsTheUndoDeleteOffer() throws {
+        model.miniPlayerListeningJournalDraft = "First"
+        XCTAssertTrue(model.addMiniPlayerListeningJournalEntry())
+        model.miniPlayerListeningJournalDraft = "Second"
+        XCTAssertTrue(model.addMiniPlayerListeningJournalEntry())
+        let first = try XCTUnwrap(model.listeningJournal.first { $0.text == "First" }?.id)
+        let second = try XCTUnwrap(model.listeningJournal.first { $0.text == "Second" }?.id)
+        XCTAssertTrue(model.deleteMiniPlayerListeningJournalEntry(id: first))
+        XCTAssertTrue(model.canUndoMiniPlayerListeningJournalDelete)
+        XCTAssertTrue(model.updateListeningJournalEntry(id: second, text: "Second edited", day: model.currentDate()))
+        XCTAssertFalse(model.canUndoMiniPlayerListeningJournalDelete)
+
+        model.miniPlayerListeningJournalDraft = "Third"
+        XCTAssertTrue(model.addMiniPlayerListeningJournalEntry())
+        let third = try XCTUnwrap(model.listeningJournal.first { $0.text == "Third" }?.id)
+        XCTAssertTrue(model.deleteMiniPlayerListeningJournalEntry(id: second))
+        XCTAssertTrue(model.canUndoMiniPlayerListeningJournalDelete)
+        XCTAssertTrue(model.deleteListeningJournalEntry(id: third))
+        XCTAssertFalse(model.canUndoMiniPlayerListeningJournalDelete)
+    }
+
+    func testDeletingAgainMovesTheUndoDeleteOfferToTheLatestDeletion() throws {
+        model.miniPlayerListeningJournalDraft = "Alpha"
+        XCTAssertTrue(model.addMiniPlayerListeningJournalEntry())
+        model.miniPlayerListeningJournalDraft = "Beta"
+        XCTAssertTrue(model.addMiniPlayerListeningJournalEntry())
+        let alpha = try XCTUnwrap(model.listeningJournal.first { $0.text == "Alpha" })
+        let beta = try XCTUnwrap(model.listeningJournal.first { $0.text == "Beta" })
+        XCTAssertTrue(model.deleteMiniPlayerListeningJournalEntry(id: alpha.id))
+        XCTAssertTrue(model.deleteMiniPlayerListeningJournalEntry(id: beta.id))
+        XCTAssertEqual(model.miniPlayerListeningJournalUndoText, "Deleted the journal entry \u{201C}Beta\u{201D}")
+        XCTAssertTrue(model.undoMiniPlayerListeningJournalDelete())
+        XCTAssertEqual(model.listeningJournal.map(\.id), [beta.id])
+        XCTAssertFalse(model.deleteMiniPlayerListeningJournalEntry(id: UUID()))
+        XCTAssertFalse(model.canUndoMiniPlayerListeningJournalDelete)
     }
 }

@@ -106,6 +106,26 @@ public enum MiniPlayerListeningJournalText {
         }
         return isCurrentEpisode ? "No Moment" : "Open Episode"
     }
+    public static let copyVisibleTitle = "Copy Visible Notes"
+    public static let undoDeleteTitle = "Undo Delete"
+    public static let nothingVisibleToCopy = "No visible journal entries to copy"
+    public static let copyFailed = "Could not copy the visible journal entries"
+    public static let nothingToUndo = "There is no deleted journal entry to restore"
+    public static let restoredStatus = "Restored the deleted journal entry"
+
+    public static func copiedStatus(count: Int) -> String {
+        count == 1 ? "Copied 1 visible journal entry as Markdown" : "Copied \(count) visible journal entries as Markdown"
+    }
+
+    public static func deletedStatusWithUndo(text: String) -> String {
+        "Deleted the journal entry \u{201C}\(shortened(text))\u{201D}"
+    }
+
+    public static func shortened(_ text: String, limit: Int = 40) -> String {
+        let single = text.split(whereSeparator: \.isNewline).joined(separator: " ")
+        guard single.count > limit else { return single }
+        return String(single.prefix(limit - 1)) + "\u{2026}"
+    }
 }
 
 public enum MiniPlayerListeningJournalList {
@@ -175,5 +195,63 @@ public enum MiniPlayerListeningJournalList {
         if totalCount == 0 { return MiniPlayerListeningJournalText.noEntries }
         if scope == .currentEpisode { return MiniPlayerListeningJournalText.noCurrentEpisodeEntries }
         return MiniPlayerListeningJournalText.noEntries
+    }
+}
+
+public struct MiniPlayerListeningJournalDeletion: Equatable, Sendable {
+    public let entry: ListeningJournalEntry
+    public let journalAfterDelete: [ListeningJournalEntry]
+
+    public init(entry: ListeningJournalEntry, journalAfterDelete: [ListeningJournalEntry]) {
+        self.entry = entry
+        self.journalAfterDelete = journalAfterDelete
+    }
+
+    public func canRestore(into journal: [ListeningJournalEntry]) -> Bool {
+        journal == journalAfterDelete && !journal.contains { $0.id == entry.id }
+    }
+}
+
+public enum MiniPlayerListeningJournalMarkdown {
+    public static let heading = "# Listening Journal"
+    public static let noEpisodeHeading = "No Episode"
+    public static let missingEpisodeHeading = "Missing Episode"
+
+    public static func episodeHeading(for entry: ListeningJournalEntry, title: (UUID) -> String?) -> String {
+        guard let trackID = entry.trackID else { return noEpisodeHeading }
+        return title(trackID) ?? missingEpisodeHeading
+    }
+
+    public static func line(for entry: ListeningJournalEntry) -> String {
+        var label = entry.dayKey
+        if let position = entry.position {
+            label += " at \(MiniPlayerTimeText.clock(position))"
+        }
+        let body = entry.text
+            .split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .joined(separator: " ")
+        return "- \(label): \(body)"
+    }
+
+    public static func text(_ entries: [ListeningJournalEntry], title: (UUID) -> String?) -> String {
+        let sorted = ListeningJournalLog.normalized(entries)
+        guard !sorted.isEmpty else { return "" }
+        var headings: [String] = []
+        var grouped: [String: [ListeningJournalEntry]] = [:]
+        for entry in sorted {
+            let heading = episodeHeading(for: entry, title: title)
+            if grouped[heading] == nil {
+                headings.append(heading)
+                grouped[heading] = []
+            }
+            grouped[heading]?.append(entry)
+        }
+        var blocks = [heading]
+        for heading in headings {
+            let lines = (grouped[heading] ?? []).map { line(for: $0) }
+            blocks.append((["## \(heading)"] + lines).joined(separator: "\n"))
+        }
+        return blocks.joined(separator: "\n\n")
     }
 }

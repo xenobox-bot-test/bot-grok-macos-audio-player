@@ -50,6 +50,15 @@ public struct MiniPlayerListeningJournalView: View {
                     .textFieldStyle(.roundedBorder)
                     .accessibilityIdentifier("miniPlayerJournalSearchField")
             }
+            HStack {
+                Spacer(minLength: 0)
+                Button(MiniPlayerListeningJournalText.copyVisibleTitle) {
+                    _ = model.copyVisibleMiniPlayerListeningJournalNotes()
+                }
+                .controlSize(.small)
+                .disabled(!model.canCopyVisibleMiniPlayerListeningJournalNotes)
+                .accessibilityIdentifier("miniPlayerJournalCopyVisibleButton")
+            }
             Divider()
             if let empty = model.miniPlayerListeningJournalEmptyText {
                 Text(empty)
@@ -65,6 +74,20 @@ public struct MiniPlayerListeningJournalView: View {
                     }
                 }
                 .frame(maxHeight: 260)
+            }
+            if let undoText = model.miniPlayerListeningJournalUndoText {
+                HStack(spacing: 6) {
+                    Text(undoText)
+                        .font(.caption)
+                        .lineLimit(1)
+                        .accessibilityIdentifier("miniPlayerJournalUndoText")
+                    Spacer(minLength: 0)
+                    Button(MiniPlayerListeningJournalText.undoDeleteTitle) {
+                        _ = model.undoMiniPlayerListeningJournalDelete()
+                    }
+                    .controlSize(.small)
+                    .accessibilityIdentifier("miniPlayerJournalUndoDeleteButton")
+                }
             }
             if let status = model.miniPlayerListeningJournalStatusText {
                 HStack(spacing: 6) {
