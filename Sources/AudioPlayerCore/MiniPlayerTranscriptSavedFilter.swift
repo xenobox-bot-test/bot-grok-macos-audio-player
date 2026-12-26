@@ -60,10 +60,18 @@ extension MiniPlayerTranscriptList {
         filter: MiniPlayerTranscriptSavedFilter,
         searchMatchCount: Int
     ) -> String? {
-        let base = emptyText(status: status, hasTrack: hasTrack, totalCount: totalCount, search: search)
-        if let base { return base }
-        guard status == .loaded, totalCount > 0, filter != .all, searchMatchCount > 0 else { return nil }
-        return MiniPlayerTranscriptText.noLinesForFilter(filter, search: search)
+        guard hasTrack else { return MiniPlayerTranscriptText.noTrack }
+        switch status {
+        case .missing: return MiniPlayerTranscriptText.missing
+        case .unreadable: return MiniPlayerTranscriptText.unreadable
+        case .empty: return MiniPlayerTranscriptText.emptyFile
+        case .loaded:
+            guard totalCount > 0 else { return MiniPlayerTranscriptText.emptyFile }
+            if searchMatchCount == 0 {
+                return TranscriptSearch.normalized(search).isEmpty ? nil : MiniPlayerTranscriptText.noMatches(search: search)
+            }
+            return filter == .all ? nil : MiniPlayerTranscriptText.noLinesForFilter(filter, search: search)
+        }
     }
 }
 
