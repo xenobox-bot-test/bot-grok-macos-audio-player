@@ -152,8 +152,14 @@ extension PlayerViewModel {
         !listenLater.isEmpty
     }
 
+    private func miniPlayerSavedListenLaterNeedsQueue(_ track: AudioTrack) -> Bool {
+        guard currentTrack?.id != track.id else { return false }
+        guard controller.queue.contains(where: { $0.id == track.id }) else { return true }
+        return !controller.upcomingTrackIDs().contains(track.id)
+    }
+
     public var canQueueAllMiniPlayerSavedListenLater: Bool {
-        listenLaterTracks.contains { track in !controller.queue.contains { $0.id == track.id } }
+        listenLaterTracks.contains { miniPlayerSavedListenLaterNeedsQueue($0) }
     }
 
     public func miniPlayerSavedTitle(_ row: MiniPlayerSavedRow) -> String {
@@ -340,7 +346,13 @@ extension PlayerViewModel {
     @discardableResult
     public func queueAllMiniPlayerSavedListenLater() -> Int {
         defer { touch() }
-        let added = addListenLaterToQueue()
+        var added = 0
+        for track in listenLaterTracks where miniPlayerSavedListenLaterNeedsQueue(track) {
+            let queued = controller.queue.contains(where: { $0.id == track.id })
+                ? controller.playLast(track)
+                : controller.enqueue(track)
+            if queued { added += 1 }
+        }
         recordMiniPlayerSavedStatus(added > 0
             ? MiniPlayerSavedEpisodesText.queuedAll(added)
             : MiniPlayerSavedEpisodesText.nothingToQueue)
