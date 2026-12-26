@@ -139,6 +139,7 @@ public final class PlayerViewModel: ObservableObject {
     var miniPlayerUpNextEditBefore: PlaybackController.QueueArrangement?
     var miniPlayerUpNextEditAfter: PlaybackController.QueueArrangement?
     var miniPlayerRemovedTracksLogBeforeEdit: RemovedTracksLog?
+    var miniPlayerRemovedTracksLogAfterEdit: RemovedTracksLog?
     public let ambientSoundStore: (any AmbientSoundStore)?
     public let ambientSoundDriver: (any AmbientSoundAudioDriver)?
     @Published public internal(set) var ambientSoundSettings = AmbientSoundSettings.standard
