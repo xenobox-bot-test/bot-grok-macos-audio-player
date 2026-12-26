@@ -10,6 +10,7 @@ public struct MiniPlayerView: View {
     @State private var showsBookmarks = false
     @State private var showsPlaybackSettings = false
     @State private var showsEqualizer = false
+    @State private var showsSegmentLoop = false
 
     public init(model: PlayerViewModel) {
         self.model = model
@@ -142,6 +143,27 @@ public struct MiniPlayerView: View {
                     .accessibilityIdentifier("miniPlayerDismissEqualizerStatusButton")
                 }
             }
+            if let loopStatus = model.miniPlayerSegmentLoopStatusText {
+                HStack(spacing: 6) {
+                    Image(systemName: "repeat")
+                        .foregroundStyle(.secondary)
+                    Text(loopStatus)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .accessibilityIdentifier("miniPlayerSegmentLoopStatus")
+                    Spacer(minLength: 0)
+                    Button {
+                        model.dismissMiniPlayerSegmentLoopStatus()
+                    } label: {
+                        Image(systemName: "xmark")
+                    }
+                    .buttonStyle(.borderless)
+                    .font(.caption)
+                    .help("Dismiss A-B Loop Status")
+                    .accessibilityIdentifier("miniPlayerDismissSegmentLoopStatusButton")
+                }
+            }
             if let warning = model.miniPlayerRecoveryWarningText {
                 HStack(spacing: 6) {
                     Image(systemName: "exclamationmark.triangle.fill")
@@ -198,6 +220,24 @@ public struct MiniPlayerView: View {
             .accessibilityIdentifier("miniPlayerEqualizerButton")
             .popover(isPresented: $showsEqualizer, arrowEdge: .bottom) {
                 MiniPlayerEqualizerView(model: model)
+            }
+            Button {
+                showsSegmentLoop.toggle()
+            } label: {
+                HStack(spacing: 3) {
+                    Image(systemName: "repeat")
+                    Text(model.miniPlayerSegmentLoopBadgeText)
+                        .font(.caption)
+                        .lineLimit(1)
+                        .fontWeight(model.miniPlayerSegmentLoopIsHighlighted ? .semibold : .regular)
+                }
+                .foregroundStyle(model.miniPlayerSegmentLoopIsHighlighted ? Color.accentColor : Color.secondary)
+            }
+            .buttonStyle(.plain)
+            .help(model.miniPlayerSegmentLoopButtonHelp)
+            .accessibilityIdentifier("miniPlayerSegmentLoopButton")
+            .popover(isPresented: $showsSegmentLoop, arrowEdge: .bottom) {
+                MiniPlayerSegmentLoopView(model: model)
             }
             Button {
                 showsSleepChoices.toggle()

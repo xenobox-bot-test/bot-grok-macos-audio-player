@@ -364,6 +364,22 @@ public final class PlaybackController {
     }
 
     @discardableResult
+    public func setSegmentLoop(start: TimeInterval, end: TimeInterval) -> Bool {
+        guard canMarkSegmentLoop, let trackID = loadedTrackID else { return false }
+        guard segmentLoop.setRange(start: start, end: min(end, engine.duration), trackID: trackID) else { return false }
+        chapterRepeat.clear()
+        return true
+    }
+
+    @discardableResult
+    public func restoreSegmentLoopStart(_ start: TimeInterval) -> Bool {
+        guard canMarkSegmentLoop, let trackID = loadedTrackID, start.isFinite else { return false }
+        segmentLoop.restoreStart(start, trackID: trackID)
+        chapterRepeat.clear()
+        return true
+    }
+
+    @discardableResult
     public func startChapterRepeat(_ range: ChapterRepeatRange) -> Bool {
         guard engine.isLoaded, loadedTrackID == range.trackID else { return false }
         if case .failed = stateMachine.state { return false }
