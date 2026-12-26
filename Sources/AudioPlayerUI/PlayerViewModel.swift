@@ -63,6 +63,12 @@ public final class PlayerViewModel: ObservableObject {
     public let audioOutputPreferencesStore: (any AudioOutputPreferencesStore)?
     public let audioOutputDeviceLister: (any AudioOutputDeviceListing)?
     public let audioOutputDeviceObserver: (any AudioOutputDeviceChangeObserving)?
+    public let outputDisconnectPausePreferencesStore: (any OutputDisconnectPausePreferencesStore)?
+    @Published public internal(set) var outputDisconnectPausePreferences = OutputDisconnectPausePreferences()
+    @Published public internal(set) var outputDisconnectPauseStatus: String?
+    var lastKnownActiveOutputDevice: AudioOutputDevice?
+    var outputDisconnectPauseArm: OutputDisconnectPauseArm?
+    var hasObservedActiveOutputDevice = false
     public let nowPlayingPreferencesStore: (any NowPlayingPreferencesStore)?
     public let nowPlayingCenter: (any NowPlayingPublishing)?
     @Published public internal(set) var showsInNowPlaying = true
@@ -461,7 +467,8 @@ public final class PlayerViewModel: ObservableObject {
         nowPlayingCenter: (any NowPlayingPublishing)? = nil,
         sourceFolderWatchPreferencesStore: (any LibraryFolderWatchPreferencesStore)? = nil,
         lyricsPreferencesStore: (any LyricsPreferencesStore)? = nil,
-        lyricsReader: any LyricsReading = FileLyricsReader()
+        lyricsReader: any LyricsReading = FileLyricsReader(),
+        outputDisconnectPausePreferencesStore: (any OutputDisconnectPausePreferencesStore)? = nil
     ) {
         self.libraryStore = libraryStore
         self.preferencesStore = preferencesStore
@@ -478,6 +485,10 @@ public final class PlayerViewModel: ObservableObject {
         self.sourceFolderWatchPreferencesStore = sourceFolderWatchPreferencesStore
         self.lyricsPreferencesStore = lyricsPreferencesStore
         self.lyricsReader = lyricsReader
+        self.outputDisconnectPausePreferencesStore = outputDisconnectPausePreferencesStore
+        if let outputDisconnectPausePreferencesStore {
+            self.outputDisconnectPausePreferences = outputDisconnectPausePreferencesStore.loadOutputDisconnectPausePreferences()
+        }
         if let lyricsPreferencesStore {
             let lyricsPreferences = lyricsPreferencesStore.loadLyricsPreferences()
             self.isLyricsPanelPresented = lyricsPreferences.isPanelPresented

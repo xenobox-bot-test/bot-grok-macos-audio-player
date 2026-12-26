@@ -75,9 +75,13 @@ extension PlayerViewModel {
 
     public func refreshAudioOutputDevices() {
         guard let audioOutputDeviceLister else { return }
+        let previousActive = hasObservedActiveOutputDevice ? lastKnownActiveOutputDevice : activeOutputDevice
         audioOutputDevices = audioOutputDeviceLister.outputDevices()
         audioOutputDefaultUID = audioOutputDeviceLister.systemDefaultOutputUID()
         applyResolvedAudioOutput()
+        applyOutputDisconnectPauseTransition(previousActiveDevice: previousActive)
+        lastKnownActiveOutputDevice = activeOutputDevice
+        hasObservedActiveOutputDevice = true
     }
 
     public func useSystemDefaultAudioOutput() {
