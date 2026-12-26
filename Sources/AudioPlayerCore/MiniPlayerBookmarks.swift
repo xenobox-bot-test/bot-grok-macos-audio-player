@@ -42,6 +42,15 @@ public enum MiniPlayerBookmarkText {
     public static let jumpFailed = "Could not jump to that bookmark"
     public static let removeFailed = "Could not remove that bookmark"
     public static let playheadTolerance: TimeInterval = 1
+    public static let editTitle = "Edit Bookmark"
+    public static let saveTitle = "Save"
+    public static let cancelTitle = "Cancel"
+    public static let editLabelPlaceholder = "Label"
+    public static let nothingToEdit = "That bookmark is not in this track"
+    public static let needsTrackToEdit = "Play a track before editing a bookmark from the Mini Player"
+    public static let editSaveFailed = "Could not save that bookmark"
+    public static let labelTooLong = "Label can be up to \(MiniPlayerBookmarkEdit.labelLimit) characters"
+    public static let noteTooLong = "Note can be up to \(MiniPlayerBookmarkEdit.noteLimit) characters"
 
     public static func addedStatus(title: String, timeText: String) -> String {
         "Bookmarked \(title) at \(timeText) from the Mini Player"
@@ -73,6 +82,18 @@ public enum MiniPlayerBookmarkText {
         guard hasTrack else { return buttonTitle }
         guard count > 0 else { return "\(buttonTitle), none in this track" }
         return count == 1 ? "\(buttonTitle), 1 in this track" : "\(buttonTitle), \(count) in this track"
+    }
+
+    public static func savedStatus(title: String, timeText: String) -> String {
+        "Saved \(title) at \(timeText) from the Mini Player"
+    }
+
+    public static func unchangedStatus(title: String) -> String {
+        "No changes to \(title)"
+    }
+
+    public static func editHelp(title: String) -> String {
+        "Edit \(title)"
     }
 
     public static func removeHelp(title: String) -> String {
