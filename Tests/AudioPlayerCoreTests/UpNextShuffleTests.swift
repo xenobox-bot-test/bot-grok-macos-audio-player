@@ -11,7 +11,7 @@ private struct ScriptedGenerator: RandomNumberGenerator {
 }
 
 private struct ConstantGenerator: RandomNumberGenerator {
-    mutating func next() -> UInt64 { UInt64.max }
+    mutating func next() -> UInt64 { 1 }
 }
 
 final class UpNextShuffleTests: XCTestCase {
