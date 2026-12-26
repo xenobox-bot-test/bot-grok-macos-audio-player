@@ -228,6 +228,17 @@ public final class PlayerViewModel: ObservableObject {
     var trackGapHeldTrackID: UUID?
     var observedTrackGapFinishedCount = 0
     var observedTrackGapSleepStopCount = 0
+    public let keepAwakeStore: (any KeepAwakeStore)?
+    public let keepAwakeActivityManager: (any KeepAwakeActivityManaging)?
+    @Published public internal(set) var keepAwakeSettings = KeepAwakeSettings.standard
+    @Published public var isKeepAwakePresented = false
+    @Published public internal(set) var keepAwakeStatusText: String?
+    @Published public internal(set) var keepAwakeErrorText: String?
+    @Published public internal(set) var keepAwakeRecoveryWarningText: String?
+    @Published public internal(set) var keepAwakeGraceRemainingSeconds: Double?
+    var keepAwakeActivityToken: Any?
+    var keepAwakeHeldTarget: KeepAwakeTarget?
+    var keepAwakeReleasedUntilIdle = false
     @Published public internal(set) var speedBoostStatus: String?
     var speedBoostSession: SpeedBoostSession?
     public let nowPlayingPreferencesStore: (any NowPlayingPreferencesStore)?
@@ -655,7 +666,9 @@ public final class PlayerViewModel: ObservableObject {
         speedPresetStore: (any SpeedPresetStore)? = nil,
         launchPlaybackStore: (any LaunchPlaybackStore)? = nil,
         removedTracksStore: (any RemovedTracksStore)? = nil,
-        trackGapStore: (any TrackGapStore)? = nil
+        trackGapStore: (any TrackGapStore)? = nil,
+        keepAwakeStore: (any KeepAwakeStore)? = nil,
+        keepAwakeActivityManager: (any KeepAwakeActivityManaging)? = nil
     ) {
         self.libraryStore = libraryStore
         self.preferencesStore = preferencesStore
@@ -699,6 +712,8 @@ public final class PlayerViewModel: ObservableObject {
         self.launchPlaybackStore = launchPlaybackStore
         self.removedTracksStore = removedTracksStore
         self.trackGapStore = trackGapStore
+        self.keepAwakeStore = keepAwakeStore
+        self.keepAwakeActivityManager = keepAwakeActivityManager
         if let speedBoostPreferencesStore {
             self.speedBoostPreferences = speedBoostPreferencesStore.loadSpeedBoostPreferences()
         }
@@ -813,6 +828,11 @@ public final class PlayerViewModel: ObservableObject {
             self.trackGapRecoveryWarningText = loaded.recoveryWarning
         }
         observedTrackGapFinishedCount = controller.finishedPlaybackCount
+        if let keepAwakeStore {
+            let loaded = keepAwakeStore.loadKeepAwakeSettingsWithRecovery()
+            self.keepAwakeSettings = loaded.settings
+            self.keepAwakeRecoveryWarningText = loaded.recoveryWarning
+        }
         if let outputDisconnectPausePreferencesStore {
             self.outputDisconnectPausePreferences = outputDisconnectPausePreferencesStore.loadOutputDisconnectPausePreferences()
         }
@@ -1005,6 +1025,7 @@ public final class PlayerViewModel: ObservableObject {
         observedFinishNotificationCount = controller.finishedPlaybackCount
         applyLaunchVolumeAtStartup()
         applyLaunchPlaybackAtStartup()
+        refreshKeepAwake(elapsed: 0)
     }
 
     public var lastCustomSleepMinutesText: String {
@@ -2453,6 +2474,7 @@ public final class PlayerViewModel: ObservableObject {
     @discardableResult
     public func refreshPlaybackProgress(elapsed: TimeInterval) -> Bool {
         advanceTrackGapHold(elapsed: elapsed)
+        refreshKeepAwake(elapsed: elapsed)
         let wasPlaying = controller.isPlaying
         loadEmbeddedChaptersForCurrentTrackIfNeeded()
         let loopedBack = controller.enforceSegmentLoop()
@@ -4458,6 +4480,7 @@ public final class PlayerViewModel: ObservableObject {
         continuePlaybackAfterFinishIfNeeded()
         continueShowAutoplayIfNeeded()
         holdNextTrackForGapIfNeeded()
+        refreshKeepAwake(elapsed: 0)
         recordStatisticsCompletionsIfNeeded()
         if !controller.isPlaying, unsavedListeningSeconds > 0 {
             persistListeningStatistics()

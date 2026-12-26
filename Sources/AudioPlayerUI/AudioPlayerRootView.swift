@@ -226,6 +226,9 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isTrackGapPresented) {
             TrackGapView(model: model) { model.closeTrackGap() }
         }
+        .sheet(isPresented: $model.isKeepAwakePresented) {
+            KeepAwakeView(model: model) { model.closeKeepAwake() }
+        }
         .sheet(isPresented: $model.isSpeedTrainerPresented) {
             SpeedTrainerView(model: model) { model.closeSpeedTrainer() }
         }
@@ -389,6 +392,9 @@ public struct AudioPlayerRootView: View {
                 Button { model.presentTrackGap() } label: { Label(model.trackGapButtonTitle, systemImage: "pause.rectangle") }
                     .help("Track Gap")
                     .accessibilityIdentifier("trackGapButton")
+                Button { model.presentKeepAwake() } label: { Label(model.keepAwakeButtonTitle, systemImage: "sun.max") }
+                    .help("Keep Awake")
+                    .accessibilityIdentifier("keepAwakeButton")
                 Button { model.presentQueueSnapshots() } label: { Label(model.queueSnapshotsButtonTitle, systemImage: "tray.2") }
                     .help("Queue Snapshots")
                     .accessibilityIdentifier("queueSnapshotsButton")
