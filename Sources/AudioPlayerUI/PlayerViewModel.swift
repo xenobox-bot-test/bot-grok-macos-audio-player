@@ -207,6 +207,12 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var audioEQPreferences = AudioEQPreferences.standard
     @Published public internal(set) var audioEQErrorText: String?
     @Published public internal(set) var audioEQStatusText: String?
+    @Published public var isGuestDirectoryPresented = false
+    @Published public internal(set) var guestDirectoryPreferences = GuestDirectoryPreferences.standard
+    @Published public var guestDirectorySearchText = ""
+    @Published public internal(set) var guestDirectorySuggestions: [GuestAutoSuggestion] = []
+    @Published public internal(set) var guestDirectoryErrorText: String?
+    @Published public internal(set) var guestDirectoryStatusText: String?
     var showAutoplayLastEventText: String?
     var showAutoplayLastStartedTrackID: UUID?
     var observedShowAutoplayFinishedCount = 0
@@ -408,6 +414,7 @@ public final class PlayerViewModel: ObservableObject {
             self.seriesTrackerPreferences = libraryStore.loadSeriesTrackerPreferences()
             self.episodeDigestPreferences = libraryStore.loadEpisodeDigestPreferences()
             self.audioEQPreferences = libraryStore.loadAudioEQPreferences()
+            self.guestDirectoryPreferences = libraryStore.loadGuestDirectoryPreferences()
         }
         if let storedPins = libraryStore?.loadPinnedTrackIDs() {
             self.pinnedTrackIDs = PinnedTrackIDs.deduplicated(storedPins)

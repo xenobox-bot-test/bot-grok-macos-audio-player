@@ -86,6 +86,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
     public var seriesTrackerPreferences: SeriesTrackerPreferences
     public var episodeDigestPreferences: EpisodeDigestPreferences
     public var audioEQPreferences: AudioEQPreferences
+    public var guestDirectoryPreferences: GuestDirectoryPreferences
 
     public init(
         tracks: [AudioTrack],
@@ -140,7 +141,8 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         sponsorSkipPreferences: SponsorSkipPreferences = .standard,
         seriesTrackerPreferences: SeriesTrackerPreferences = .standard,
         episodeDigestPreferences: EpisodeDigestPreferences = .standard,
-        audioEQPreferences: AudioEQPreferences = .standard
+        audioEQPreferences: AudioEQPreferences = .standard,
+        guestDirectoryPreferences: GuestDirectoryPreferences = .standard
     ) {
         self.version = version
         self.tracks = tracks.map(StoredTrack.init)
@@ -195,6 +197,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         self.seriesTrackerPreferences = seriesTrackerPreferences
         self.episodeDigestPreferences = episodeDigestPreferences
         self.audioEQPreferences = audioEQPreferences
+        self.guestDirectoryPreferences = guestDirectoryPreferences
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -251,6 +254,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         case seriesTrackerPreferences
         case episodeDigestPreferences
         case audioEQPreferences
+        case guestDirectoryPreferences
     }
 
     public init(from decoder: Decoder) throws {
@@ -308,6 +312,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
             seriesTrackerPreferences = .standard
             episodeDigestPreferences = .standard
             audioEQPreferences = .standard
+            guestDirectoryPreferences = .standard
             return
         }
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -364,6 +369,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         seriesTrackerPreferences = ((try? container.decodeIfPresent(SeriesTrackerPreferences.self, forKey: .seriesTrackerPreferences)) ?? nil) ?? .standard
         episodeDigestPreferences = ((try? container.decodeIfPresent(EpisodeDigestPreferences.self, forKey: .episodeDigestPreferences)) ?? nil) ?? .standard
         audioEQPreferences = ((try? container.decodeIfPresent(AudioEQPreferences.self, forKey: .audioEQPreferences)) ?? nil) ?? .standard
+        guestDirectoryPreferences = ((try? container.decodeIfPresent(GuestDirectoryPreferences.self, forKey: .guestDirectoryPreferences)) ?? nil) ?? .standard
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -421,6 +427,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         try container.encode(seriesTrackerPreferences, forKey: .seriesTrackerPreferences)
         try container.encode(episodeDigestPreferences, forKey: .episodeDigestPreferences)
         try container.encode(audioEQPreferences, forKey: .audioEQPreferences)
+        try container.encode(guestDirectoryPreferences, forKey: .guestDirectoryPreferences)
     }
 
     static func decodeTrackTags(from decoder: Decoder) -> [TrackTagAssignment] {
@@ -595,6 +602,8 @@ public protocol LibraryStore: AnyObject {
     func saveEpisodeDigestPreferences(_ value: EpisodeDigestPreferences)
     func loadAudioEQPreferences() -> AudioEQPreferences
     func saveAudioEQPreferences(_ value: AudioEQPreferences)
+    func loadGuestDirectoryPreferences() -> GuestDirectoryPreferences
+    func saveGuestDirectoryPreferences(_ value: GuestDirectoryPreferences)
     var corruptionBackupURL: URL? { get }
 }
 
@@ -720,6 +729,7 @@ public final class InMemoryLibraryStore: LibraryStore {
     private var seriesTrackerPreferences: SeriesTrackerPreferences
     private var episodeDigestPreferences: EpisodeDigestPreferences
     private var audioEQPreferences: AudioEQPreferences
+    private var guestDirectoryPreferences: GuestDirectoryPreferences
     public private(set) var saveCount = 0
 
     public init(
@@ -774,7 +784,8 @@ public final class InMemoryLibraryStore: LibraryStore {
         sponsorSkipPreferences: SponsorSkipPreferences = .standard,
         seriesTrackerPreferences: SeriesTrackerPreferences = .standard,
         episodeDigestPreferences: EpisodeDigestPreferences = .standard,
-        audioEQPreferences: AudioEQPreferences = .standard
+        audioEQPreferences: AudioEQPreferences = .standard,
+        guestDirectoryPreferences: GuestDirectoryPreferences = .standard
     ) {
         self.tracks = tracks
         self.sourceFolders = LibrarySourceFolders.deduplicated(sourceFolders)
@@ -828,6 +839,7 @@ public final class InMemoryLibraryStore: LibraryStore {
         self.seriesTrackerPreferences = seriesTrackerPreferences
         self.episodeDigestPreferences = episodeDigestPreferences
         self.audioEQPreferences = audioEQPreferences
+        self.guestDirectoryPreferences = guestDirectoryPreferences
     }
 
     public func loadLibrary() -> [AudioTrack] {
@@ -2054,6 +2066,8 @@ extension LibraryStore {
     public func saveEpisodeDigestPreferences(_ value: EpisodeDigestPreferences) {}
     public func loadAudioEQPreferences() -> AudioEQPreferences { .standard }
     public func saveAudioEQPreferences(_ value: AudioEQPreferences) {}
+    public func loadGuestDirectoryPreferences() -> GuestDirectoryPreferences { .standard }
+    public func saveGuestDirectoryPreferences(_ value: GuestDirectoryPreferences) {}
 }
 
 extension InMemoryLibraryStore {
@@ -2135,6 +2149,15 @@ extension InMemoryLibraryStore {
 
     public func saveAudioEQPreferences(_ value: AudioEQPreferences) {
         audioEQPreferences = value
+        saveCount += 1
+    }
+
+    public func loadGuestDirectoryPreferences() -> GuestDirectoryPreferences {
+        guestDirectoryPreferences
+    }
+
+    public func saveGuestDirectoryPreferences(_ value: GuestDirectoryPreferences) {
+        guestDirectoryPreferences = value
         saveCount += 1
     }
 }
@@ -2236,6 +2259,17 @@ extension FileLibraryStore {
     public func saveAudioEQPreferences(_ value: AudioEQPreferences) {
         var snapshot = existingSnapshotForSaving()
         snapshot.audioEQPreferences = value
+        writeSnapshot(snapshot)
+    }
+
+    public func loadGuestDirectoryPreferences() -> GuestDirectoryPreferences {
+        guard case .decoded(let snapshot) = readSnapshot() else { return .standard }
+        return snapshot.guestDirectoryPreferences
+    }
+
+    public func saveGuestDirectoryPreferences(_ value: GuestDirectoryPreferences) {
+        var snapshot = existingSnapshotForSaving()
+        snapshot.guestDirectoryPreferences = value
         writeSnapshot(snapshot)
     }
 }
