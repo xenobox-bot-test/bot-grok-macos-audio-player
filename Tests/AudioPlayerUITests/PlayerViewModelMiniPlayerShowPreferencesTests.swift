@@ -17,7 +17,7 @@ final class PlayerViewModelMiniPlayerShowPreferencesTests: XCTestCase {
         nextEpisode = AudioTrack(url: URL(fileURLWithPath: "/lib/episode2.m4a"), title: "Episode 2", artist: "Host", album: "Daily Show", duration: 300, kind: .podcast)
         otherShow = AudioTrack(url: URL(fileURLWithPath: "/lib/news.m4a"), title: "News", artist: "Host B", album: "Morning News", duration: 300, kind: .podcast)
         plain = AudioTrack(url: URL(fileURLWithPath: "/lib/plain.mp3"), title: "Plain", duration: 300, kind: .music)
-        let tracks = [episode, nextEpisode, otherShow, plain]
+        let tracks: [AudioTrack] = [episode, nextEpisode, otherShow, plain]
         let controller = PlaybackController(
             playlist: Playlist(tracks: tracks, currentTrackID: episode.id),
             engine: engine
