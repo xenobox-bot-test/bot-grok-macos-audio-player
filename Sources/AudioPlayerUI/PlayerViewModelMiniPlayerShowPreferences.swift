@@ -184,6 +184,10 @@ extension PlayerViewModel {
         return true
     }
 
+    var miniPlayerShowPreferencesEpisodeDuration: TimeInterval {
+        controller.duration > 0 ? controller.duration : (currentTrack?.duration ?? 0)
+    }
+
     public func isMiniPlayerShowPreferencesIntroSelected(_ seconds: TimeInterval) -> Bool {
         currentShowIntroSeconds == seconds
     }
@@ -199,7 +203,7 @@ extension PlayerViewModel {
     @discardableResult
     public func setMiniPlayerShowPreferencesIntro(_ seconds: TimeInterval) -> Bool {
         guard let name = miniPlayerShowPreferencesShowNameOrRecordUnavailable() else { return false }
-        if let rejected = MiniPlayerSkipTrim.rejectedIntroText(introSeconds: seconds, outroSeconds: currentShowOutroSeconds, duration: controller.duration) {
+        if let rejected = MiniPlayerSkipTrim.rejectedIntroText(introSeconds: seconds, outroSeconds: currentShowOutroSeconds, duration: miniPlayerShowPreferencesEpisodeDuration) {
             recordMiniPlayerShowPreferencesStatus(rejected)
             touch()
             return false
@@ -217,7 +221,7 @@ extension PlayerViewModel {
     @discardableResult
     public func setMiniPlayerShowPreferencesOutro(_ seconds: TimeInterval) -> Bool {
         guard let name = miniPlayerShowPreferencesShowNameOrRecordUnavailable() else { return false }
-        if let rejected = MiniPlayerSkipTrim.rejectedOutroText(outroSeconds: seconds, introSeconds: currentShowIntroSeconds, duration: controller.duration) {
+        if let rejected = MiniPlayerSkipTrim.rejectedOutroText(outroSeconds: seconds, introSeconds: currentShowIntroSeconds, duration: miniPlayerShowPreferencesEpisodeDuration) {
             recordMiniPlayerShowPreferencesStatus(rejected)
             touch()
             return false
