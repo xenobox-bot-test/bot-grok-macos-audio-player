@@ -30,6 +30,7 @@ struct AudioPlayerApp: App {
         let libraryBulkSelectionURL = directory.appendingPathComponent("library-bulk-selection.json")
         let focusListeningURL = directory.appendingPathComponent("focus-listening.json")
         let wakeUpAlarmURL = directory.appendingPathComponent("wake-up-alarm.json")
+        let playerAppearanceURL = directory.appendingPathComponent("player-appearance.json")
         let audioOutputDeviceLister = CoreAudioOutputDeviceLister()
         let viewModel = PlayerViewModel(
             controller: PlaybackController(
@@ -56,7 +57,8 @@ struct AudioPlayerApp: App {
             playedThresholdStore: FilePlayedThresholdStore(fileURL: playedThresholdURL),
             libraryBulkSelectionStore: FileLibraryBulkSelectionStore(fileURL: libraryBulkSelectionURL),
             focusListeningStore: FileFocusListeningStore(fileURL: focusListeningURL),
-            wakeUpAlarmStore: FileWakeUpAlarmStore(fileURL: wakeUpAlarmURL)
+            wakeUpAlarmStore: FileWakeUpAlarmStore(fileURL: wakeUpAlarmURL),
+            playerAppearanceStore: FilePlayerAppearanceStore(fileURL: playerAppearanceURL)
         )
         _model = StateObject(wrappedValue: viewModel)
     }
@@ -68,6 +70,10 @@ struct AudioPlayerApp: App {
                 onRequestImportFolder: { presentFolderPanel() },
                 onRequestImportFiles: { presentFilePanel() }
             )
+            .preferredColorScheme(model.playerAppearancePreferredColorScheme)
+            .playerAppearanceAccent(model.playerAppearanceAccentColor)
+            .controlSize(model.playerAppearanceControlSize)
+            .dynamicTypeSize(model.playerAppearanceDynamicTypeSize)
         }
         .commands {
             PlaybackShortcutCommands(model: model)

@@ -704,6 +704,8 @@ public struct LibraryTrackListView: View {
             }
             libraryTrackRowContent(track)
         }
+        .padding(.vertical, model.playerAppearanceRowVerticalPadding - 2)
+        .listRowBackground(model.playerAppearanceRowBackground(for: track))
     }
 
     @ViewBuilder
