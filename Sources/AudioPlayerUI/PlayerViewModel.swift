@@ -158,6 +158,9 @@ public final class PlayerViewModel: ObservableObject {
     @Published var storedMiniPlayerHistoryStatus: (signature: String, text: String)?
     var miniPlayerSavingsTracker = MiniPlayerSavingsTracker()
     @Published var storedMiniPlayerGoalsStatus: (signature: String, text: String)?
+    @Published var miniPlayerReviewStoredTagDraft = ""
+    @Published var miniPlayerReviewTagDraftTrackID: UUID?
+    @Published var storedMiniPlayerReviewStatus: (signature: String, text: String)?
     var miniPlayerBookmarkEditSeenTrackID: UUID?
     var hasSeenMiniPlayerBookmarkEditTrack = false
     @Published var storedMiniPlayerUpNextEditStatusText: String?

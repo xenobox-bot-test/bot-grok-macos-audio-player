@@ -17,6 +17,7 @@ public struct MiniPlayerView: View {
     @State private var showsClipShare = false
     @State private var showsHistory = false
     @State private var showsGoals = false
+    @State private var showsReview = false
 
     public init(model: PlayerViewModel) {
         self.model = model
@@ -275,6 +276,27 @@ public struct MiniPlayerView: View {
                     .accessibilityIdentifier("miniPlayerDismissHistoryStatusButton")
                 }
             }
+            if let reviewStatus = model.miniPlayerReviewStatusText {
+                HStack(spacing: 6) {
+                    Image(systemName: "star")
+                        .foregroundStyle(.secondary)
+                    Text(reviewStatus)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .accessibilityIdentifier("miniPlayerReviewStatus")
+                    Spacer(minLength: 0)
+                    Button {
+                        model.dismissMiniPlayerReviewStatus()
+                    } label: {
+                        Image(systemName: "xmark")
+                    }
+                    .buttonStyle(.borderless)
+                    .font(.caption)
+                    .help("Dismiss Notes, Tags and Rating Status")
+                    .accessibilityIdentifier("miniPlayerDismissReviewStatusButton")
+                }
+            }
             if let loopStatus = model.miniPlayerSegmentLoopStatusText {
                 HStack(spacing: 6) {
                     Image(systemName: "repeat")
@@ -478,6 +500,24 @@ public struct MiniPlayerView: View {
             .accessibilityIdentifier("miniPlayerHistoryButton")
             .popover(isPresented: $showsHistory, arrowEdge: .bottom) {
                 MiniPlayerListeningHistoryView(model: model)
+            }
+            Button {
+                showsReview.toggle()
+            } label: {
+                HStack(spacing: 3) {
+                    Image(systemName: "star")
+                    Text(model.miniPlayerReviewBadgeText)
+                        .font(.caption)
+                        .lineLimit(1)
+                        .fontWeight(model.miniPlayerReviewIsHighlighted ? .semibold : .regular)
+                }
+                .foregroundStyle(model.miniPlayerReviewIsHighlighted ? Color.accentColor : Color.secondary)
+            }
+            .buttonStyle(.plain)
+            .help(model.miniPlayerReviewButtonHelp)
+            .accessibilityIdentifier("miniPlayerReviewButton")
+            .popover(isPresented: $showsReview, arrowEdge: .bottom) {
+                MiniPlayerEpisodeReviewView(model: model)
             }
             Button {
                 showsSleepChoices.toggle()
