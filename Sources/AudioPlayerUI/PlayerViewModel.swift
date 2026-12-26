@@ -3016,7 +3016,9 @@ public final class PlayerViewModel: ObservableObject {
         if rememberSourceFolder(folder) {
             persistSourceFolders()
         }
-        return await importAudio(from: [folder], recursive: recursive)
+        let result = await importAudio(from: [folder], recursive: recursive)
+        recordImportedSourceFolderInWatchBaseline(folder, recursive: recursive)
+        return result
     }
 
     public var missingLibraryTracks: [AudioTrack] {

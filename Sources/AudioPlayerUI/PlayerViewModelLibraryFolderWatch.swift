@@ -47,6 +47,31 @@ extension PlayerViewModel {
         persistSourceFolderWatchPreferences()
     }
 
+    func recordImportedSourceFolderInWatchBaseline(_ folder: URL, recursive: Bool) {
+        guard let baseline = sourceFolderWatchTracker.baseline else { return }
+        let key = LibrarySourceFolders.normalizedKey(folder)
+        let imported = LibraryFolderSnapshotReader.snapshot(sourceFolders: [folder], recursive: recursive)
+        let prefix = key.hasSuffix("/") ? key : key + "/"
+        var files = baseline.files.filter { !($0.path == key || $0.path.hasPrefix(prefix)) }
+        files.append(contentsOf: imported.files)
+        var folderKeys = Set(baseline.sourceFolderKeys)
+        folderKeys.insert(key)
+        var missing = Set(baseline.missingFolderKeys)
+        if imported.missingFolderKeys.contains(key) {
+            missing.insert(key)
+        } else {
+            missing.remove(key)
+        }
+        sourceFolderWatchTracker.mergeBaseline(
+            LibraryFolderSnapshot(
+                sourceFolderKeys: folderKeys.sorted(),
+                missingFolderKeys: missing.sorted(),
+                files: files.sorted { $0.path < $1.path }
+            )
+        )
+        persistSourceFolderWatchPreferences()
+    }
+
     @discardableResult
     public func checkSourceFoldersForChanges() async -> LibraryFolderWatchObservation {
         guard isSourceFolderWatchEnabled, !librarySourceFolders.isEmpty else { return .unchanged }
