@@ -164,4 +164,85 @@ final class PlayerViewModelMiniPlayerTranscriptTests: XCTestCase {
         XCTAssertFalse(empty.reloadMiniPlayerTranscript())
         XCTAssertEqual(empty.miniPlayerTranscriptStatusText, MiniPlayerTranscriptText.noTrack)
     }
+
+    private func stoppedTranscriptModel(resumeStore: InMemoryResumePositionStore?) -> PlayerViewModel {
+        let controller = PlaybackController(
+            playlist: Playlist(tracks: [episode, plain], currentTrackID: episode.id),
+            engine: StubAudioEngine(),
+            resumeStore: resumeStore
+        )
+        let stopped = PlayerViewModel(library: [episode, plain], controller: controller)
+        stopped.playFromLibrary(trackID: episode.id)
+        return stopped
+    }
+
+    func testStoppedPlaybackFollowsTheSavedStoppedLineInsteadOfTheStart() {
+        let resumeStore = InMemoryResumePositionStore()
+        let stopped = stoppedTranscriptModel(resumeStore: resumeStore)
+        XCTAssertTrue(stopped.seek(to: 73))
+        XCTAssertTrue(stopped.stop())
+        XCTAssertEqual(stopped.state, .stopped)
+        XCTAssertEqual(stopped.currentTime, 0)
+        XCTAssertEqual(resumeStore.position(for: episode.id), 73)
+        XCTAssertEqual(stopped.miniPlayerTranscriptPlaybackTime, 73)
+        XCTAssertEqual(stopped.miniPlayerFollowedTranscriptCueID, 2)
+        XCTAssertEqual(stopped.miniPlayerTranscriptRows.filter(\.isCurrent).map(\.cueID), [2])
+        XCTAssertEqual(stopped.miniPlayerTranscriptCurrentLineText, "1:12  Sleep helps memory")
+        XCTAssertTrue(stopped.canCopyCurrentMiniPlayerTranscriptLine)
+        XCTAssertTrue(stopped.canSaveCurrentMiniPlayerTranscriptLine)
+    }
+
+    func testNextAndPreviousLineWhileStoppedStepFromTheSavedStoppedLine() {
+        let resumeStore = InMemoryResumePositionStore()
+        let stopped = stoppedTranscriptModel(resumeStore: resumeStore)
+        XCTAssertTrue(stopped.seek(to: 73))
+        XCTAssertTrue(stopped.stop())
+        XCTAssertTrue(stopped.canJumpToNextMiniPlayerTranscriptLine)
+        XCTAssertTrue(stopped.jumpToNextMiniPlayerTranscriptLine())
+        XCTAssertEqual(stopped.currentTime, 78, accuracy: 0.01)
+        XCTAssertEqual(stopped.miniPlayerTranscriptStatusText, "Jumped to the transcript line at 1:18")
+        XCTAssertEqual(stopped.miniPlayerTranscriptRows.filter(\.isCurrent).map(\.cueID), [3])
+    }
+
+    func testPreviousLineWhileStoppedStepsBackFromTheSavedStoppedLine() {
+        let resumeStore = InMemoryResumePositionStore()
+        let stopped = stoppedTranscriptModel(resumeStore: resumeStore)
+        XCTAssertTrue(stopped.seek(to: 74.5))
+        XCTAssertTrue(stopped.stop())
+        XCTAssertTrue(stopped.canJumpToPreviousMiniPlayerTranscriptLine)
+        XCTAssertTrue(stopped.jumpToPreviousMiniPlayerTranscriptLine())
+        XCTAssertEqual(stopped.currentTime, 72, accuracy: 0.01)
+        XCTAssertEqual(stopped.miniPlayerTranscriptRows.filter(\.isCurrent).map(\.cueID), [2])
+    }
+
+    func testSeekingWhileStoppedFollowsTheNewPlayheadInTheTranscript() {
+        let resumeStore = InMemoryResumePositionStore()
+        let stopped = stoppedTranscriptModel(resumeStore: resumeStore)
+        XCTAssertTrue(stopped.seek(to: 73))
+        XCTAssertTrue(stopped.stop())
+        XCTAssertTrue(stopped.seek(to: 66))
+        XCTAssertEqual(stopped.state, .stopped)
+        XCTAssertEqual(stopped.miniPlayerTranscriptPlaybackTime, 66)
+        XCTAssertEqual(stopped.miniPlayerTranscriptCurrentLineText, "1:05  Today we talk about sleep")
+    }
+
+    func testStoppedPlaybackWithoutASavedPositionFollowsThePlayhead() {
+        let stopped = stoppedTranscriptModel(resumeStore: nil)
+        XCTAssertTrue(stopped.seek(to: 73))
+        XCTAssertTrue(stopped.stop())
+        XCTAssertEqual(stopped.miniPlayerTranscriptPlaybackTime, 0)
+        XCTAssertNil(stopped.miniPlayerTranscriptCurrentLine)
+        XCTAssertEqual(stopped.miniPlayerTranscriptCurrentLineText, MiniPlayerTranscriptText.noCurrentLine)
+    }
+
+    func testPausedPlaybackKeepsFollowingThePausedLine() {
+        let resumeStore = InMemoryResumePositionStore()
+        let paused = stoppedTranscriptModel(resumeStore: resumeStore)
+        XCTAssertTrue(paused.playFromLibrary(trackID: episode.id))
+        XCTAssertTrue(paused.seek(to: 66))
+        XCTAssertTrue(paused.togglePlayPause())
+        XCTAssertEqual(paused.state, .paused)
+        XCTAssertEqual(paused.miniPlayerTranscriptPlaybackTime, 66)
+        XCTAssertEqual(paused.miniPlayerTranscriptCurrentLineText, "1:05  Today we talk about sleep")
+    }
 }

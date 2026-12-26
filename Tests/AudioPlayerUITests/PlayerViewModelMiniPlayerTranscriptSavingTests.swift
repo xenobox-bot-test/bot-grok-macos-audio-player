@@ -147,4 +147,26 @@ final class PlayerViewModelMiniPlayerTranscriptSavingTests: XCTestCase {
         XCTAssertFalse(empty.bookmarkMiniPlayerTranscriptRow(foreign))
         XCTAssertEqual(empty.miniPlayerTranscriptStatusText, MiniPlayerTranscriptText.noTrack)
     }
+
+    func testSavingTheCurrentLineAfterStoppingUsesTheSavedStoppedLine() throws {
+        let resumeStore = InMemoryResumePositionStore()
+        let controller = PlaybackController(
+            playlist: Playlist(tracks: [episode, plain], currentTrackID: episode.id),
+            engine: StubAudioEngine(),
+            resumeStore: resumeStore
+        )
+        let stopped = PlayerViewModel(library: [episode, plain], controller: controller)
+        XCTAssertTrue(stopped.playFromLibrary(trackID: episode.id))
+        XCTAssertTrue(stopped.seek(to: 66))
+        XCTAssertTrue(stopped.stop())
+        XCTAssertEqual(stopped.currentTime, 0)
+        XCTAssertTrue(stopped.canSaveCurrentMiniPlayerTranscriptLine)
+        XCTAssertTrue(stopped.bookmarkCurrentMiniPlayerTranscriptLine())
+        XCTAssertEqual(stopped.currentTrackBookmarks.first?.time, 65)
+        XCTAssertEqual(stopped.miniPlayerTranscriptStatusText, "Bookmarked at 1:05")
+        XCTAssertTrue(stopped.saveCurrentMiniPlayerTranscriptLineToJournal())
+        XCTAssertEqual(stopped.listeningJournal.first?.position, 65)
+        XCTAssertEqual(stopped.listeningJournal.first?.text, "\u{201C}Today we talk about sleep\u{201D}")
+        XCTAssertEqual(stopped.miniPlayerTranscriptStatusText, "Saved to Journal at 1:05")
+    }
 }
