@@ -10,8 +10,8 @@ extension PlayerViewModel {
             LibraryStorageTrackInput(
                 trackID: track.id,
                 title: displayTitle(for: track),
-                showKey: ShowIdentity.key(for: track),
-                showName: ShowIdentity.name(for: track),
+                showKey: ShowIdentity.key(for: track) ?? "__ungrouped__",
+                showName: ShowIdentity.name(for: track) ?? "Single Episodes",
                 url: track.url,
                 duration: track.duration,
                 status: listeningStatus(for: track.id),

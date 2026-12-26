@@ -70,7 +70,8 @@ final class PlayerViewModelStorageUsageTests: XCTestCase {
         model.setStorageKeepBookmarkedEpisodes(false)
         XCTAssertEqual(Set(model.storageUsageReport.reclaimableTrackIDs), Set([playedA.id, playedB.id]))
 
-        let removedFromB = model.removeReclaimablePlayedTracks(forShowKey: ShowIdentity.key(for: playedB))
+        let showBKey = try XCTUnwrap(ShowIdentity.key(for: playedB))
+        let removedFromB = model.removeReclaimablePlayedTracks(forShowKey: showBKey)
         XCTAssertEqual(removedFromB, 1)
         XCTAssertFalse(model.library.contains(where: { $0.id == playedB.id }))
 
