@@ -163,6 +163,77 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var storageUsageReport = LibraryStorageReport.empty
     @Published public internal(set) var storageUsageErrorText: String?
     @Published public internal(set) var storageUsageStatusText: String?
+    @Published public var isRetentionPolicyPresented = false
+    @Published public var retentionSection: RetentionSection = .preview
+    @Published public var retentionSearchText = ""
+    @Published public var retentionSelectedShowKey: String?
+    @Published public internal(set) var retentionPreferences = EpisodeRetentionPreferences.standard
+    @Published public internal(set) var retentionReport = EpisodeRetentionReport.empty
+    @Published public internal(set) var retentionErrorText: String?
+    @Published public internal(set) var retentionStatusText: String?
+    @Published public internal(set) var retentionLastAppliedHiddenTrackIDs: [UUID] = []
+    @Published public var isSessionMixPresented = false
+    @Published public internal(set) var sessionMixPreferences = SessionMixPreferences.standard
+    @Published public internal(set) var sessionMixLockedTrackIDs: [UUID] = []
+    @Published public internal(set) var sessionMixExcludedTrackIDs: [UUID] = []
+    @Published public internal(set) var sessionMixPlan = SessionMixPlan.empty
+    @Published public internal(set) var sessionMixErrorText: String?
+    @Published public internal(set) var sessionMixStatusText: String?
+    @Published public var isShowCadencePresented = false
+    @Published public var showCadenceFilter: ShowCadenceFilter = .all
+    @Published public var showCadenceSearchText = ""
+    @Published public internal(set) var showCadencePreferences = ShowCadencePreferences.standard
+    @Published public internal(set) var showCadenceReport = ShowCadenceReport.empty
+    @Published public internal(set) var showCadenceErrorText: String?
+    @Published public internal(set) var showCadenceStatusText: String?
+    @Published public var isSponsorSkipPresented = false
+    @Published public internal(set) var sponsorSkipPreferences = SponsorSkipPreferences.standard
+    @Published public internal(set) var lastAutoSkippedSponsorSegment: SponsorSegment?
+    @Published public internal(set) var sponsorSkipErrorText: String?
+    @Published public internal(set) var sponsorSkipStatusText: String?
+    @Published public var isSeriesTrackerPresented = false
+    @Published public var seriesTrackerSearchText = ""
+    @Published public internal(set) var seriesTrackerPreferences = SeriesTrackerPreferences.standard
+    @Published public internal(set) var seriesAutoSuggestions: [SeriesAutoSuggestion] = []
+    @Published public internal(set) var seriesTrackerErrorText: String?
+    @Published public internal(set) var seriesTrackerStatusText: String?
+    @Published public var isEpisodeDigestPresented = false
+    @Published public internal(set) var episodeDigestPreferences = EpisodeDigestPreferences.standard
+    @Published public internal(set) var episodeDigestCustomTrackIDs: Set<UUID> = []
+    @Published public internal(set) var episodeDigestOutput = EpisodeDigestOutput.empty
+    @Published public internal(set) var episodeDigestErrorText: String?
+    @Published public internal(set) var episodeDigestStatusText: String?
+    @Published public var isAudioEQPresented = false
+    @Published public internal(set) var audioEQPreferences = AudioEQPreferences.standard
+    @Published public internal(set) var audioEQErrorText: String?
+    @Published public internal(set) var audioEQStatusText: String?
+    @Published public var isGuestDirectoryPresented = false
+    @Published public internal(set) var guestDirectoryPreferences = GuestDirectoryPreferences.standard
+    @Published public var guestDirectorySearchText = ""
+    @Published public internal(set) var guestDirectorySuggestions: [GuestAutoSuggestion] = []
+    @Published public internal(set) var guestDirectoryErrorText: String?
+    @Published public internal(set) var guestDirectoryStatusText: String?
+    @Published public var isMediaRecoveryPresented = false
+    @Published public internal(set) var mediaRecoveryPreferences = MediaRecoveryPreferences.standard
+    @Published public internal(set) var mediaRecoveryFindings: [MediaScanFinding] = []
+    @Published public internal(set) var mediaRecoveryCandidates: [RelinkCandidate] = []
+    @Published public internal(set) var mediaRecoveryErrorText: String?
+    @Published public internal(set) var mediaRecoveryStatusText: String?
+    @Published public var isHighlightReelPresented = false
+    @Published public internal(set) var highlightReelPreferences = HighlightReelPreferences.standard
+    @Published public internal(set) var highlightReelErrorText: String?
+    @Published public internal(set) var highlightReelStatusText: String?
+    @Published public var isOPMLCatalogPresented = false
+    @Published public var opmlCatalogSearchText = ""
+    @Published public internal(set) var opmlCatalogPreferences = OPMLCatalogPreferences.standard
+    @Published public internal(set) var opmlCatalogAuditIssues: [OPMLAuditIssue] = []
+    @Published public internal(set) var opmlCatalogErrorText: String?
+    @Published public internal(set) var opmlCatalogStatusText: String?
+    @Published public var isEpisodeResearchPresented = false
+    @Published public var episodeResearchSearchText = ""
+    @Published public internal(set) var episodeResearchPreferences = EpisodeResearchPreferences.standard
+    @Published public internal(set) var episodeResearchErrorText: String?
+    @Published public internal(set) var episodeResearchStatusText: String?
     var showAutoplayLastEventText: String?
     var showAutoplayLastStartedTrackID: UUID?
     var observedShowAutoplayFinishedCount = 0
@@ -357,6 +428,18 @@ public final class PlayerViewModel: ObservableObject {
             self.libraryFileHealthSettings = libraryStore.loadFileHealthSettings()
             self.listeningRecapPreferences = libraryStore.loadListeningRecapPreferences()
             self.storageUsagePreferences = libraryStore.loadStorageUsagePreferences()
+            self.retentionPreferences = libraryStore.loadRetentionPreferences()
+            self.sessionMixPreferences = libraryStore.loadSessionMixPreferences()
+            self.showCadencePreferences = libraryStore.loadShowCadencePreferences()
+            self.sponsorSkipPreferences = libraryStore.loadSponsorSkipPreferences()
+            self.seriesTrackerPreferences = libraryStore.loadSeriesTrackerPreferences()
+            self.episodeDigestPreferences = libraryStore.loadEpisodeDigestPreferences()
+            self.audioEQPreferences = libraryStore.loadAudioEQPreferences()
+            self.guestDirectoryPreferences = libraryStore.loadGuestDirectoryPreferences()
+            self.mediaRecoveryPreferences = libraryStore.loadMediaRecoveryPreferences()
+            self.highlightReelPreferences = libraryStore.loadHighlightReelPreferences()
+            self.opmlCatalogPreferences = libraryStore.loadOPMLCatalogPreferences()
+            self.episodeResearchPreferences = libraryStore.loadEpisodeResearchPreferences()
         }
         if let storedPins = libraryStore?.loadPinnedTrackIDs() {
             self.pinnedTrackIDs = PinnedTrackIDs.deduplicated(storedPins)

@@ -104,6 +104,42 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isStorageUsagePresented) {
             StorageUsageView(model: model) { model.closeStorageUsage() }
         }
+        .sheet(isPresented: $model.isRetentionPolicyPresented) {
+            RetentionPolicyView(model: model) { model.closeRetentionPolicy() }
+        }
+        .sheet(isPresented: $model.isSessionMixPresented) {
+            SessionMixView(model: model) { model.closeSessionMix() }
+        }
+        .sheet(isPresented: $model.isShowCadencePresented) {
+            ShowCadenceView(model: model) { model.closeShowCadence() }
+        }
+        .sheet(isPresented: $model.isSponsorSkipPresented) {
+            SponsorSegmentView(model: model) { model.closeSponsorSkip() }
+        }
+        .sheet(isPresented: $model.isSeriesTrackerPresented) {
+            SeriesTrackerView(model: model) { model.closeSeriesTracker() }
+        }
+        .sheet(isPresented: $model.isEpisodeDigestPresented) {
+            EpisodeDigestView(model: model) { model.closeEpisodeDigest() }
+        }
+        .sheet(isPresented: $model.isAudioEQPresented) {
+            AudioEQView(model: model) { model.closeAudioEQ() }
+        }
+        .sheet(isPresented: $model.isGuestDirectoryPresented) {
+            GuestDirectoryView(model: model) { model.closeGuestDirectory() }
+        }
+        .sheet(isPresented: $model.isMediaRecoveryPresented) {
+            MediaRecoveryVaultView(model: model) { model.closeMediaRecovery() }
+        }
+        .sheet(isPresented: $model.isHighlightReelPresented) {
+            HighlightReelStudioView(model: model) { model.closeHighlightReelStudio() }
+        }
+        .sheet(isPresented: $model.isOPMLCatalogPresented) {
+            OPMLCatalogView(model: model) { model.closeOPMLCatalog() }
+        }
+        .sheet(isPresented: $model.isEpisodeResearchPresented) {
+            EpisodeResearchView(model: model) { model.closeEpisodeResearch() }
+        }
         .toolbar {
             ToolbarItemGroup {
                 Button { onRequestImportFolder?() } label: { Label("Import Folder", systemImage: "folder.badge.plus") }
@@ -158,6 +194,42 @@ public struct AudioPlayerRootView: View {
                 Button { model.presentStorageUsage() } label: { Label(model.storageUsageButtonTitle, systemImage: "internaldrive") }
                     .help("Library Storage")
                     .accessibilityIdentifier("storageUsageButton")
+                Button { model.presentRetentionPolicy() } label: { Label(model.retentionButtonTitle, systemImage: "archivebox") }
+                    .help("Episode Retention Policy")
+                    .accessibilityIdentifier("retentionPolicyButton")
+                Button { model.presentSessionMix() } label: { Label(model.sessionMixButtonTitle, systemImage: "shuffle.circle") }
+                    .help("Session Mix Generator")
+                    .accessibilityIdentifier("sessionMixButton")
+                Button { model.presentShowCadence() } label: { Label(model.showCadenceButtonTitle, systemImage: "waveform.path.ecg") }
+                    .help("Show Cadence & Backlog Forecast")
+                    .accessibilityIdentifier("showCadenceButton")
+                Button { model.presentSponsorSkip() } label: { Label(model.sponsorSkipButtonTitle, systemImage: "scissors") }
+                    .help("Sponsor & Ad Auto-Skipper")
+                    .accessibilityIdentifier("sponsorSkipButton")
+                Button { model.presentSeriesTracker() } label: { Label(model.seriesTrackerButtonTitle, systemImage: "books.vertical") }
+                    .help("Episode Series & Arc Tracker")
+                    .accessibilityIdentifier("seriesTrackerButton")
+                Button { model.presentEpisodeDigest() } label: { Label(model.episodeDigestButtonTitle, systemImage: "doc.richtext") }
+                    .help("Episode Show Notes & Digest Builder")
+                    .accessibilityIdentifier("episodeDigestButton")
+                Button { model.presentAudioEQ() } label: { Label(model.audioEQButtonTitle, systemImage: "slider.vertical.3") }
+                    .help("Voice & Audio Equalizer")
+                    .accessibilityIdentifier("audioEQButton")
+                Button { model.presentGuestDirectory() } label: { Label(model.guestDirectoryButtonTitle, systemImage: "person.2.wave.2") }
+                    .help("Podcast Guest & Host Directory")
+                    .accessibilityIdentifier("guestDirectoryButton")
+                Button { model.presentMediaRecovery() } label: { Label(model.mediaRecoveryButtonTitle, systemImage: "wrench.and.screwdriver") }
+                    .help("Corrupt Media Quarantine & Recovery Vault")
+                    .accessibilityIdentifier("mediaRecoveryButton")
+                Button { model.presentHighlightReelStudio() } label: { Label(model.highlightReelButtonTitle, systemImage: "scissors") }
+                    .help("Highlight Reel Studio")
+                    .accessibilityIdentifier("highlightReelButton")
+                Button { model.presentOPMLCatalog() } label: { Label(model.opmlCatalogButtonTitle, systemImage: "dot.radiowaves.left.and.right") }
+                    .help("OPML & Podcast Subscription Catalog")
+                    .accessibilityIdentifier("opmlCatalogButton")
+                Button { model.presentEpisodeResearch() } label: { Label(model.episodeResearchButtonTitle, systemImage: "doc.text.magnifyingglass") }
+                    .help("Episode Research & Fact-Check Workspace")
+                    .accessibilityIdentifier("episodeResearchButton")
                 Button { model.presentEpisodeNoteEditorForCurrentTrack() } label: { Label("Note", systemImage: "note.text") }
                     .disabled(!model.canOpenEpisodeNoteForCurrentTrack)
                     .help("Episode Note")
