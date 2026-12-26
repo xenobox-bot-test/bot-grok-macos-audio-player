@@ -26,6 +26,7 @@ struct AudioPlayerApp: App {
         let queueSnapshotsURL = directory.appendingPathComponent("queue-snapshots.json")
         let quietHoursURL = directory.appendingPathComponent("quiet-hours.json")
         let speedTrainerURL = directory.appendingPathComponent("speed-trainer.json")
+        let playedThresholdURL = directory.appendingPathComponent("played-threshold.json")
         let audioOutputDeviceLister = CoreAudioOutputDeviceLister()
         let viewModel = PlayerViewModel(
             controller: PlaybackController(
@@ -48,7 +49,8 @@ struct AudioPlayerApp: App {
             speedBoostPreferencesStore: FileSpeedBoostPreferencesStore(fileURL: speedBoostPreferencesURL),
             queueSnapshotStore: FileQueueSnapshotStore(fileURL: queueSnapshotsURL),
             quietHoursStore: FileQuietHoursStore(fileURL: quietHoursURL),
-            speedTrainerStore: FileSpeedTrainerStore(fileURL: speedTrainerURL)
+            speedTrainerStore: FileSpeedTrainerStore(fileURL: speedTrainerURL),
+            playedThresholdStore: FilePlayedThresholdStore(fileURL: playedThresholdURL)
         )
         _model = StateObject(wrappedValue: viewModel)
     }

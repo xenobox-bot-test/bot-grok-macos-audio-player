@@ -91,6 +91,13 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var speedTrainerErrorText: String?
     @Published public internal(set) var speedTrainerRecoveryWarningText: String?
     var isApplyingSpeedTrainerRate = false
+    public let playedThresholdStore: (any PlayedThresholdStore)?
+    @Published public internal(set) var playedThresholdSettings = PlayedThresholdSettings.standard
+    @Published public var isPlayedThresholdPresented = false
+    @Published public internal(set) var playedThresholdStatusText: String?
+    @Published public internal(set) var playedThresholdErrorText: String?
+    @Published public internal(set) var playedThresholdRecoveryWarningText: String?
+    var playedThresholdSuppressedTrackID: UUID?
     @Published public internal(set) var speedBoostStatus: String?
     var speedBoostSession: SpeedBoostSession?
     public let nowPlayingPreferencesStore: (any NowPlayingPreferencesStore)?
@@ -496,7 +503,8 @@ public final class PlayerViewModel: ObservableObject {
         speedBoostPreferencesStore: (any SpeedBoostPreferencesStore)? = nil,
         queueSnapshotStore: (any QueueSnapshotStore)? = nil,
         quietHoursStore: (any QuietHoursStore)? = nil,
-        speedTrainerStore: (any SpeedTrainerStore)? = nil
+        speedTrainerStore: (any SpeedTrainerStore)? = nil,
+        playedThresholdStore: (any PlayedThresholdStore)? = nil
     ) {
         self.libraryStore = libraryStore
         self.preferencesStore = preferencesStore
@@ -518,6 +526,7 @@ public final class PlayerViewModel: ObservableObject {
         self.queueSnapshotStore = queueSnapshotStore
         self.quietHoursStore = quietHoursStore
         self.speedTrainerStore = speedTrainerStore
+        self.playedThresholdStore = playedThresholdStore
         if let speedBoostPreferencesStore {
             self.speedBoostPreferences = speedBoostPreferencesStore.loadSpeedBoostPreferences()
         }
@@ -535,6 +544,11 @@ public final class PlayerViewModel: ObservableObject {
             let loaded = speedTrainerStore.loadSpeedTrainerStateWithRecovery()
             self.speedTrainerState = loaded.state
             self.speedTrainerRecoveryWarningText = loaded.recoveryWarning
+        }
+        if let playedThresholdStore {
+            let loaded = playedThresholdStore.loadPlayedThresholdSettingsWithRecovery()
+            self.playedThresholdSettings = loaded.settings
+            self.playedThresholdRecoveryWarningText = loaded.recoveryWarning
         }
         if let outputDisconnectPausePreferencesStore {
             self.outputDisconnectPausePreferences = outputDisconnectPausePreferencesStore.loadOutputDisconnectPausePreferences()
@@ -2153,6 +2167,7 @@ public final class PlayerViewModel: ObservableObject {
         let expired = ticked || chapterEnded
         recordListeningTimeIfPlaying(elapsed, wasPlaying: wasPlaying)
         advanceSpeedTrainerIfPlaying(elapsed: elapsed, wasPlaying: wasPlaying)
+        evaluatePlayedThresholdForCurrentTrack()
         touch()
         return expired
     }
@@ -2171,6 +2186,7 @@ public final class PlayerViewModel: ObservableObject {
         let expired = ticked || chapterEnded
         recordListeningTimeIfPlaying(elapsed, wasPlaying: wasPlaying)
         advanceSpeedTrainerIfPlaying(elapsed: elapsed, wasPlaying: wasPlaying)
+        evaluatePlayedThresholdForCurrentTrack()
         if loopedBack || chapterLooped || clipEnded || auditionEnded || controller.isPlaying || controller.sleepTimer.isActive {
             touch()
         } else {
@@ -3737,6 +3753,10 @@ public final class PlayerViewModel: ObservableObject {
         persistListeningStatuses()
     }
 
+    func applyListeningStatusKeepingResumePosition(_ status: ListeningStatus, for trackID: UUID) {
+        setListeningStatus(status, for: trackID)
+    }
+
     private func discardResumePosition(for trackID: UUID) {
         controller.resumeStore?.remove(trackID: trackID)
         trackIDsWithDiscardedResumePosition.insert(trackID)
@@ -4150,6 +4170,7 @@ public final class PlayerViewModel: ObservableObject {
             persistListeningStatistics()
         }
         dropDiscardedResumePositions()
+        dropPlayedThresholdHistoryForTracksNoLongerPresent()
         syncNowPlaying()
         reconcileSpeedBoostWhileHeld()
         revision += 1

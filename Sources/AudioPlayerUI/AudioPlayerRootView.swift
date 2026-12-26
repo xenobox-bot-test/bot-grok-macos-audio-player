@@ -176,6 +176,9 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isSpeedTrainerPresented) {
             SpeedTrainerView(model: model) { model.closeSpeedTrainer() }
         }
+        .sheet(isPresented: $model.isPlayedThresholdPresented) {
+            PlayedThresholdView(model: model) { model.closePlayedThreshold() }
+        }
         .toolbar {
             ToolbarItemGroup {
                 Button { onRequestImportFolder?() } label: { Label("Import Folder", systemImage: "folder.badge.plus") }
@@ -266,6 +269,9 @@ public struct AudioPlayerRootView: View {
                 Button { model.presentEpisodeResearch() } label: { Label(model.episodeResearchButtonTitle, systemImage: "doc.text.magnifyingglass") }
                     .help("Episode Research & Fact-Check Workspace")
                     .accessibilityIdentifier("episodeResearchButton")
+                Button { model.presentPlayedThreshold() } label: { Label(model.playedThresholdButtonTitle, systemImage: "checkmark.circle") }
+                    .help("Auto-Mark Played Threshold")
+                    .accessibilityIdentifier("playedThresholdButton")
                 Button { model.presentSpeedTrainer() } label: { Label(model.speedTrainerButtonTitle, systemImage: "gauge.with.dots.needle.67percent") }
                     .help("Gradual Speed Trainer")
                     .accessibilityIdentifier("speedTrainerButton")
