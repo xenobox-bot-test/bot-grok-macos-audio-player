@@ -35,7 +35,7 @@ extension PlayerViewModel {
         miniPlayerUpNextEditBefore = before
         miniPlayerUpNextEditAfter = controller.queueArrangement()
         miniPlayerRemovedTracksLogBeforeEdit = removedLogBefore
-        miniPlayerUpNextEditStatusText = edit.statusText(trackTitle: title)
+        storedMiniPlayerUpNextEditStatusText = edit.statusText(trackTitle: title)
         touch()
         return true
     }
