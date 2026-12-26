@@ -133,3 +133,69 @@ final class PlayerViewModelMiniPlayerQuickPicksTests: XCTestCase {
         XCTAssertNil(model.miniPlayerQuickPickStatusText)
     }
 }
+
+@MainActor
+final class PlayerViewModelMiniPlayerQuickPicksStoppedResumeTests: XCTestCase {
+    private var engine: StubAudioEngine!
+    private var resumeStore: InMemoryResumePositionStore!
+    private var first: AudioTrack!
+    private var second: AudioTrack!
+    private var third: AudioTrack!
+    private var model: PlayerViewModel!
+
+    override func setUp() async throws {
+        engine = StubAudioEngine()
+        resumeStore = InMemoryResumePositionStore()
+        first = AudioTrack(url: URL(fileURLWithPath: "/lib/one.m4a"), title: "Morning Brief", artist: "Host", album: "Daily Show", duration: 600, kind: .podcast)
+        second = AudioTrack(url: URL(fileURLWithPath: "/lib/two.m4a"), title: "Night Walk", artist: "Host", album: "Sleep Cast", duration: 1200, kind: .podcast)
+        third = AudioTrack(url: URL(fileURLWithPath: "/lib/three.m4a"), title: "Deep Dive", artist: "Host", album: "Daily Show", duration: 1800, kind: .podcast)
+        let controller = PlaybackController(
+            playlist: Playlist(tracks: [first], currentTrackID: first.id),
+            engine: engine,
+            resumeStore: resumeStore
+        )
+        model = PlayerViewModel(library: [first, second, third], controller: controller)
+        XCTAssertTrue(model.setFavorite(true, trackID: first.id))
+        XCTAssertTrue(model.setFavorite(true, trackID: second.id))
+        XCTAssertTrue(model.setFavorite(true, trackID: third.id))
+        XCTAssertTrue(model.selectMiniPlayerQuickPickSource(.favorites))
+    }
+
+    private func listenToFirstThenStop(at time: TimeInterval) {
+        XCTAssertTrue(model.playFromLibrary(trackID: first.id))
+        XCTAssertTrue(model.seek(to: time))
+        XCTAssertTrue(model.stop())
+        XCTAssertEqual(model.state, .stopped)
+        XCTAssertEqual(model.currentTime, 0)
+        XCTAssertEqual(resumeStore.position(for: first.id), time)
+    }
+
+    func testPlayPickResumesAStoppedCurrentEpisodeFromItsSavedPosition() {
+        listenToFirstThenStop(at: 90)
+        XCTAssertTrue(model.playMiniPlayerQuickPick())
+        XCTAssertEqual(model.currentTrack?.id, first.id)
+        XCTAssertTrue(model.isPlaying)
+        XCTAssertEqual(model.currentTime, 90, accuracy: 0.01)
+        XCTAssertEqual(model.controller.upcomingTrackIDs(), [second.id, third.id])
+        XCTAssertEqual(model.miniPlayerQuickPickStatusText, "Continuing Daily Show — Morning Brief, 2 episodes from Favorites queued after it")
+    }
+
+    func testRowResumeRestartsAStoppedCurrentEpisodeFromItsSavedPosition() {
+        listenToFirstThenStop(at: 75)
+        XCTAssertTrue(model.playMiniPlayerQuickPickTrack(first.id))
+        XCTAssertTrue(model.isPlaying)
+        XCTAssertEqual(model.currentTime, 75, accuracy: 0.01)
+        XCTAssertEqual(model.miniPlayerQuickPickStatusText, "Resumed Daily Show — Morning Brief at 1:15")
+    }
+
+    func testPlayPickKeepsThePositionOfAPausedCurrentEpisode() {
+        XCTAssertTrue(model.playFromLibrary(trackID: first.id))
+        XCTAssertTrue(model.seek(to: 60))
+        XCTAssertTrue(model.togglePlayPause())
+        XCTAssertFalse(model.isPlaying)
+        XCTAssertTrue(model.playMiniPlayerQuickPick())
+        XCTAssertTrue(model.isPlaying)
+        XCTAssertEqual(model.currentTime, 60, accuracy: 0.01)
+        XCTAssertEqual(model.controller.upcomingTrackIDs(), [second.id, third.id])
+    }
+}
