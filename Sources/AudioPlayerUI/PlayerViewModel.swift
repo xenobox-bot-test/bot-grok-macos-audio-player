@@ -84,6 +84,13 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var quietHoursStatusText: String?
     @Published public internal(set) var quietHoursErrorText: String?
     @Published public internal(set) var quietHoursRecoveryWarningText: String?
+    public let speedTrainerStore: (any SpeedTrainerStore)?
+    @Published public internal(set) var speedTrainerState = SpeedTrainerState.standard
+    @Published public var isSpeedTrainerPresented = false
+    @Published public internal(set) var speedTrainerStatusText: String?
+    @Published public internal(set) var speedTrainerErrorText: String?
+    @Published public internal(set) var speedTrainerRecoveryWarningText: String?
+    var isApplyingSpeedTrainerRate = false
     @Published public internal(set) var speedBoostStatus: String?
     var speedBoostSession: SpeedBoostSession?
     public let nowPlayingPreferencesStore: (any NowPlayingPreferencesStore)?
@@ -336,7 +343,7 @@ public final class PlayerViewModel: ObservableObject {
     var hasAppliedVolumeForCurrentTrack = false
     var defaultPlaybackVolumeBeforeLastManualChange = PlaybackVolume.default
     var currentTrackHasManualVolumeChange = false
-    @Published public private(set) var defaultPlaybackRate = PlaybackRate.normal
+    @Published public internal(set) var defaultPlaybackRate = PlaybackRate.normal
     private var speedAppliedForTrackID: UUID?
     private var hasAppliedSpeedForCurrentTrack = false
     private var defaultPlaybackRateBeforeLastManualChange = PlaybackRate.normal
@@ -488,7 +495,8 @@ public final class PlayerViewModel: ObservableObject {
         outputDisconnectPausePreferencesStore: (any OutputDisconnectPausePreferencesStore)? = nil,
         speedBoostPreferencesStore: (any SpeedBoostPreferencesStore)? = nil,
         queueSnapshotStore: (any QueueSnapshotStore)? = nil,
-        quietHoursStore: (any QuietHoursStore)? = nil
+        quietHoursStore: (any QuietHoursStore)? = nil,
+        speedTrainerStore: (any SpeedTrainerStore)? = nil
     ) {
         self.libraryStore = libraryStore
         self.preferencesStore = preferencesStore
@@ -509,6 +517,7 @@ public final class PlayerViewModel: ObservableObject {
         self.speedBoostPreferencesStore = speedBoostPreferencesStore
         self.queueSnapshotStore = queueSnapshotStore
         self.quietHoursStore = quietHoursStore
+        self.speedTrainerStore = speedTrainerStore
         if let speedBoostPreferencesStore {
             self.speedBoostPreferences = speedBoostPreferencesStore.loadSpeedBoostPreferences()
         }
@@ -521,6 +530,11 @@ public final class PlayerViewModel: ObservableObject {
             let loaded = quietHoursStore.loadQuietHoursPolicyWithRecovery()
             self.quietHoursPolicy = loaded.policy
             self.quietHoursRecoveryWarningText = loaded.recoveryWarning
+        }
+        if let speedTrainerStore {
+            let loaded = speedTrainerStore.loadSpeedTrainerStateWithRecovery()
+            self.speedTrainerState = loaded.state
+            self.speedTrainerRecoveryWarningText = loaded.recoveryWarning
         }
         if let outputDisconnectPausePreferencesStore {
             self.outputDisconnectPausePreferences = outputDisconnectPausePreferencesStore.loadOutputDisconnectPausePreferences()
@@ -1350,6 +1364,7 @@ public final class PlayerViewModel: ObservableObject {
         controller.setRate(value)
         noteSpeedBoostListenerRateChange()
         noteManualRateChangeForEpisodeSpeedOverride()
+        noteManualRateChangeForSpeedTrainer()
         if rememberedShowSpeedForCurrentTrack == nil, currentTrackEpisodeSpeedOverride == nil {
             defaultPlaybackRateBeforeLastManualChange = defaultPlaybackRate
             currentTrackHasManualRateChange = true
@@ -2137,6 +2152,7 @@ public final class PlayerViewModel: ObservableObject {
         _ = evaluateCommandPaletteAuditionBoundary()
         let expired = ticked || chapterEnded
         recordListeningTimeIfPlaying(elapsed, wasPlaying: wasPlaying)
+        advanceSpeedTrainerIfPlaying(elapsed: elapsed, wasPlaying: wasPlaying)
         touch()
         return expired
     }
@@ -2154,6 +2170,7 @@ public final class PlayerViewModel: ObservableObject {
         let auditionEnded = evaluateCommandPaletteAuditionBoundary() != .none
         let expired = ticked || chapterEnded
         recordListeningTimeIfPlaying(elapsed, wasPlaying: wasPlaying)
+        advanceSpeedTrainerIfPlaying(elapsed: elapsed, wasPlaying: wasPlaying)
         if loopedBack || chapterLooped || clipEnded || auditionEnded || controller.isPlaying || controller.sleepTimer.isActive {
             touch()
         } else {

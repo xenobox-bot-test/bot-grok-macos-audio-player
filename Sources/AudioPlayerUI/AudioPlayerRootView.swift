@@ -173,6 +173,9 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isQuietHoursPresented) {
             QuietHoursView(model: model) { model.closeQuietHours() }
         }
+        .sheet(isPresented: $model.isSpeedTrainerPresented) {
+            SpeedTrainerView(model: model) { model.closeSpeedTrainer() }
+        }
         .toolbar {
             ToolbarItemGroup {
                 Button { onRequestImportFolder?() } label: { Label("Import Folder", systemImage: "folder.badge.plus") }
@@ -263,6 +266,9 @@ public struct AudioPlayerRootView: View {
                 Button { model.presentEpisodeResearch() } label: { Label(model.episodeResearchButtonTitle, systemImage: "doc.text.magnifyingglass") }
                     .help("Episode Research & Fact-Check Workspace")
                     .accessibilityIdentifier("episodeResearchButton")
+                Button { model.presentSpeedTrainer() } label: { Label(model.speedTrainerButtonTitle, systemImage: "gauge.with.dots.needle.67percent") }
+                    .help("Gradual Speed Trainer")
+                    .accessibilityIdentifier("speedTrainerButton")
                 Button { model.presentQuietHours() } label: { Label(model.quietHoursButtonTitle, systemImage: "moon.zzz") }
                     .help("Quiet Hours Schedule")
                     .accessibilityIdentifier("quietHoursButton")
