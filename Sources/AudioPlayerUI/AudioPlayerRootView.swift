@@ -167,6 +167,24 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isCommandPalettePresented) {
             CommandPaletteView(model: model) { model.closeCommandPalette() }
         }
+        .sheet(isPresented: $model.isQueueSnapshotsPresented) {
+            QueueSnapshotsView(model: model) { model.closeQueueSnapshots() }
+        }
+        .sheet(isPresented: $model.isQuietHoursPresented) {
+            QuietHoursView(model: model) { model.closeQuietHours() }
+        }
+        .sheet(isPresented: $model.isSpeedTrainerPresented) {
+            SpeedTrainerView(model: model) { model.closeSpeedTrainer() }
+        }
+        .sheet(isPresented: $model.isPlayedThresholdPresented) {
+            PlayedThresholdView(model: model) { model.closePlayedThreshold() }
+        }
+        .sheet(isPresented: $model.isLibraryBulkSelectionPresented) {
+            LibraryBulkSelectionView(model: model) { model.closeLibraryBulkSelection() }
+        }
+        .sheet(isPresented: $model.isFocusListeningPresented) {
+            FocusListeningView(model: model) { model.closeFocusListening() }
+        }
         .toolbar {
             ToolbarItemGroup {
                 Button { onRequestImportFolder?() } label: { Label("Import Folder", systemImage: "folder.badge.plus") }
@@ -257,6 +275,24 @@ public struct AudioPlayerRootView: View {
                 Button { model.presentEpisodeResearch() } label: { Label(model.episodeResearchButtonTitle, systemImage: "doc.text.magnifyingglass") }
                     .help("Episode Research & Fact-Check Workspace")
                     .accessibilityIdentifier("episodeResearchButton")
+                Button { model.presentFocusListening() } label: { Label(model.focusListeningButtonTitle, systemImage: "timer") }
+                    .help("Focus Listening Sessions")
+                    .accessibilityIdentifier("focusListeningButton")
+                Button { model.presentLibraryBulkSelection() } label: { Label(model.libraryBulkButtonTitle, systemImage: "checklist") }
+                    .help("Library Bulk Selection")
+                    .accessibilityIdentifier("libraryBulkSelectionButton")
+                Button { model.presentPlayedThreshold() } label: { Label(model.playedThresholdButtonTitle, systemImage: "checkmark.circle") }
+                    .help("Auto-Mark Played Threshold")
+                    .accessibilityIdentifier("playedThresholdButton")
+                Button { model.presentSpeedTrainer() } label: { Label(model.speedTrainerButtonTitle, systemImage: "gauge.with.dots.needle.67percent") }
+                    .help("Gradual Speed Trainer")
+                    .accessibilityIdentifier("speedTrainerButton")
+                Button { model.presentQuietHours() } label: { Label(model.quietHoursButtonTitle, systemImage: "moon.zzz") }
+                    .help("Quiet Hours Schedule")
+                    .accessibilityIdentifier("quietHoursButton")
+                Button { model.presentQueueSnapshots() } label: { Label(model.queueSnapshotsButtonTitle, systemImage: "tray.2") }
+                    .help("Queue Snapshots")
+                    .accessibilityIdentifier("queueSnapshotsButton")
                 Button { model.presentCommandPalette() } label: { Label(model.commandPaletteButtonTitle, systemImage: "command") }
                     .keyboardShortcut("k", modifiers: .command)
                     .help("Workspace Command Palette")

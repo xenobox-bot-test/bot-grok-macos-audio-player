@@ -71,6 +71,45 @@ public final class PlayerViewModel: ObservableObject {
     var hasObservedActiveOutputDevice = false
     public let speedBoostPreferencesStore: (any SpeedBoostPreferencesStore)?
     @Published public internal(set) var speedBoostPreferences = SpeedBoostPreferences()
+    public let queueSnapshotStore: (any QueueSnapshotStore)?
+    @Published public internal(set) var queueSnapshots: [QueueSnapshot] = []
+    @Published public var isQueueSnapshotsPresented = false
+    @Published public var queueSnapshotSearchText = ""
+    @Published public internal(set) var queueSnapshotStatusText: String?
+    @Published public internal(set) var queueSnapshotErrorText: String?
+    @Published public internal(set) var queueSnapshotRecoveryWarningText: String?
+    public let quietHoursStore: (any QuietHoursStore)?
+    @Published public internal(set) var quietHoursPolicy = QuietHoursPolicy.standard
+    @Published public var isQuietHoursPresented = false
+    @Published public internal(set) var quietHoursStatusText: String?
+    @Published public internal(set) var quietHoursErrorText: String?
+    @Published public internal(set) var quietHoursRecoveryWarningText: String?
+    public let speedTrainerStore: (any SpeedTrainerStore)?
+    @Published public internal(set) var speedTrainerState = SpeedTrainerState.standard
+    @Published public var isSpeedTrainerPresented = false
+    @Published public internal(set) var speedTrainerStatusText: String?
+    @Published public internal(set) var speedTrainerErrorText: String?
+    @Published public internal(set) var speedTrainerRecoveryWarningText: String?
+    var isApplyingSpeedTrainerRate = false
+    public let playedThresholdStore: (any PlayedThresholdStore)?
+    @Published public internal(set) var playedThresholdSettings = PlayedThresholdSettings.standard
+    @Published public var isPlayedThresholdPresented = false
+    @Published public internal(set) var playedThresholdStatusText: String?
+    @Published public internal(set) var playedThresholdErrorText: String?
+    @Published public internal(set) var playedThresholdRecoveryWarningText: String?
+    var playedThresholdSuppressedTrackID: UUID?
+    public let libraryBulkSelectionStore: (any LibraryBulkSelectionStore)?
+    @Published public internal(set) var libraryBulkSelection = LibraryBulkSelectionState.standard
+    @Published public var isLibraryBulkSelectionPresented = false
+    @Published public internal(set) var libraryBulkSelectionStatusText: String?
+    @Published public internal(set) var libraryBulkSelectionErrorText: String?
+    @Published public internal(set) var libraryBulkSelectionRecoveryWarningText: String?
+    public let focusListeningStore: (any FocusListeningStore)?
+    @Published public internal(set) var focusListeningState = FocusListeningState.standard
+    @Published public var isFocusListeningPresented = false
+    @Published public internal(set) var focusListeningStatusText: String?
+    @Published public internal(set) var focusListeningErrorText: String?
+    @Published public internal(set) var focusListeningRecoveryWarningText: String?
     @Published public internal(set) var speedBoostStatus: String?
     var speedBoostSession: SpeedBoostSession?
     public let nowPlayingPreferencesStore: (any NowPlayingPreferencesStore)?
@@ -323,7 +362,7 @@ public final class PlayerViewModel: ObservableObject {
     var hasAppliedVolumeForCurrentTrack = false
     var defaultPlaybackVolumeBeforeLastManualChange = PlaybackVolume.default
     var currentTrackHasManualVolumeChange = false
-    @Published public private(set) var defaultPlaybackRate = PlaybackRate.normal
+    @Published public internal(set) var defaultPlaybackRate = PlaybackRate.normal
     private var speedAppliedForTrackID: UUID?
     private var hasAppliedSpeedForCurrentTrack = false
     private var defaultPlaybackRateBeforeLastManualChange = PlaybackRate.normal
@@ -473,7 +512,13 @@ public final class PlayerViewModel: ObservableObject {
         lyricsPreferencesStore: (any LyricsPreferencesStore)? = nil,
         lyricsReader: any LyricsReading = FileLyricsReader(),
         outputDisconnectPausePreferencesStore: (any OutputDisconnectPausePreferencesStore)? = nil,
-        speedBoostPreferencesStore: (any SpeedBoostPreferencesStore)? = nil
+        speedBoostPreferencesStore: (any SpeedBoostPreferencesStore)? = nil,
+        queueSnapshotStore: (any QueueSnapshotStore)? = nil,
+        quietHoursStore: (any QuietHoursStore)? = nil,
+        speedTrainerStore: (any SpeedTrainerStore)? = nil,
+        playedThresholdStore: (any PlayedThresholdStore)? = nil,
+        libraryBulkSelectionStore: (any LibraryBulkSelectionStore)? = nil,
+        focusListeningStore: (any FocusListeningStore)? = nil
     ) {
         self.libraryStore = libraryStore
         self.preferencesStore = preferencesStore
@@ -492,8 +537,44 @@ public final class PlayerViewModel: ObservableObject {
         self.lyricsReader = lyricsReader
         self.outputDisconnectPausePreferencesStore = outputDisconnectPausePreferencesStore
         self.speedBoostPreferencesStore = speedBoostPreferencesStore
+        self.queueSnapshotStore = queueSnapshotStore
+        self.quietHoursStore = quietHoursStore
+        self.speedTrainerStore = speedTrainerStore
+        self.playedThresholdStore = playedThresholdStore
+        self.libraryBulkSelectionStore = libraryBulkSelectionStore
+        self.focusListeningStore = focusListeningStore
         if let speedBoostPreferencesStore {
             self.speedBoostPreferences = speedBoostPreferencesStore.loadSpeedBoostPreferences()
+        }
+        if let queueSnapshotStore {
+            let loaded = queueSnapshotStore.loadQueueSnapshotsWithRecovery()
+            self.queueSnapshots = loaded.snapshots
+            self.queueSnapshotRecoveryWarningText = loaded.recoveryWarning
+        }
+        if let quietHoursStore {
+            let loaded = quietHoursStore.loadQuietHoursPolicyWithRecovery()
+            self.quietHoursPolicy = loaded.policy
+            self.quietHoursRecoveryWarningText = loaded.recoveryWarning
+        }
+        if let speedTrainerStore {
+            let loaded = speedTrainerStore.loadSpeedTrainerStateWithRecovery()
+            self.speedTrainerState = loaded.state
+            self.speedTrainerRecoveryWarningText = loaded.recoveryWarning
+        }
+        if let playedThresholdStore {
+            let loaded = playedThresholdStore.loadPlayedThresholdSettingsWithRecovery()
+            self.playedThresholdSettings = loaded.settings
+            self.playedThresholdRecoveryWarningText = loaded.recoveryWarning
+        }
+        if let libraryBulkSelectionStore {
+            let loaded = libraryBulkSelectionStore.loadLibraryBulkSelectionWithRecovery()
+            self.libraryBulkSelection = loaded.state
+            self.libraryBulkSelectionRecoveryWarningText = loaded.recoveryWarning
+        }
+        if let focusListeningStore {
+            let loaded = focusListeningStore.loadFocusListeningStateWithRecovery()
+            self.focusListeningState = loaded.state
+            self.focusListeningRecoveryWarningText = loaded.recoveryWarning
         }
         if let outputDisconnectPausePreferencesStore {
             self.outputDisconnectPausePreferences = outputDisconnectPausePreferencesStore.loadOutputDisconnectPausePreferences()
@@ -1210,6 +1291,9 @@ public final class PlayerViewModel: ObservableObject {
     @discardableResult
     public func togglePlayPause() -> Bool {
         let result = controller.togglePlayPause()
+        if result, controller.isPlaying {
+            _ = applyQuietHoursGuardsIfNeeded()
+        }
         touch()
         return result
     }
@@ -1320,6 +1404,7 @@ public final class PlayerViewModel: ObservableObject {
         controller.setRate(value)
         noteSpeedBoostListenerRateChange()
         noteManualRateChangeForEpisodeSpeedOverride()
+        noteManualRateChangeForSpeedTrainer()
         if rememberedShowSpeedForCurrentTrack == nil, currentTrackEpisodeSpeedOverride == nil {
             defaultPlaybackRateBeforeLastManualChange = defaultPlaybackRate
             currentTrackHasManualRateChange = true
@@ -2107,6 +2192,9 @@ public final class PlayerViewModel: ObservableObject {
         _ = evaluateCommandPaletteAuditionBoundary()
         let expired = ticked || chapterEnded
         recordListeningTimeIfPlaying(elapsed, wasPlaying: wasPlaying)
+        advanceSpeedTrainerIfPlaying(elapsed: elapsed, wasPlaying: wasPlaying)
+        evaluatePlayedThresholdForCurrentTrack()
+        advanceFocusListening(elapsed: elapsed, wasPlaying: wasPlaying)
         touch()
         return expired
     }
@@ -2124,6 +2212,9 @@ public final class PlayerViewModel: ObservableObject {
         let auditionEnded = evaluateCommandPaletteAuditionBoundary() != .none
         let expired = ticked || chapterEnded
         recordListeningTimeIfPlaying(elapsed, wasPlaying: wasPlaying)
+        advanceSpeedTrainerIfPlaying(elapsed: elapsed, wasPlaying: wasPlaying)
+        evaluatePlayedThresholdForCurrentTrack()
+        advanceFocusListening(elapsed: elapsed, wasPlaying: wasPlaying)
         if loopedBack || chapterLooped || clipEnded || auditionEnded || controller.isPlaying || controller.sleepTimer.isActive {
             touch()
         } else {
@@ -3690,6 +3781,10 @@ public final class PlayerViewModel: ObservableObject {
         persistListeningStatuses()
     }
 
+    func applyListeningStatusKeepingResumePosition(_ status: ListeningStatus, for trackID: UUID) {
+        setListeningStatus(status, for: trackID)
+    }
+
     private func discardResumePosition(for trackID: UUID) {
         controller.resumeStore?.remove(trackID: trackID)
         trackIDsWithDiscardedResumePosition.insert(trackID)
@@ -4103,6 +4198,8 @@ public final class PlayerViewModel: ObservableObject {
             persistListeningStatistics()
         }
         dropDiscardedResumePositions()
+        dropPlayedThresholdHistoryForTracksNoLongerPresent()
+        pruneLibraryBulkSelection()
         syncNowPlaying()
         reconcileSpeedBoostWhileHeld()
         revision += 1
