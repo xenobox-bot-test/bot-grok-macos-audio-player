@@ -255,6 +255,9 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var pauseFadeOutStatusText: String?
     @Published public internal(set) var pauseFadeOutRecoveryWarningText: String?
     @Published public var isPauseFadeOutPresented = false
+    @Published public var isTrackAudioInspectorPresented = false
+    @Published public internal(set) var trackAudioInspectorTrackID: UUID?
+    @Published public internal(set) var trackAudioInspectorStatusText: String?
     @Published public internal(set) var speedBoostStatus: String?
     var speedBoostSession: SpeedBoostSession?
     public let nowPlayingPreferencesStore: (any NowPlayingPreferencesStore)?
