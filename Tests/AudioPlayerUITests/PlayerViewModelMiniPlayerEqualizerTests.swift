@@ -113,12 +113,26 @@ final class PlayerViewModelMiniPlayerEqualizerTests: XCTestCase {
         XCTAssertFalse(model.isMiniPlayerVoiceBoostOn)
     }
 
-    func testTurningVoiceBoostBackOnReusesTheMatchingPreset() {
+    func testTurningVoiceBoostBackOnACustomPresetRestoresItInPlace() {
         model.chooseMiniPlayerEQPreset(AudioEQPreset.voiceClarity.id)
         model.setMiniPlayerVoiceBoost(false)
+        let custom = model.miniPlayerEqualizerPreset
         let count = model.allAudioEQPresets.count
         XCTAssertTrue(model.setMiniPlayerVoiceBoost(true))
-        XCTAssertEqual(model.miniPlayerEqualizerPreset.id, AudioEQPreset.voiceClarity.id)
+        XCTAssertEqual(model.miniPlayerEqualizerPreset.id, custom.id)
+        XCTAssertTrue(model.miniPlayerEqualizerPreset.voiceBoostEnabled)
+        XCTAssertEqual(model.allAudioEQPresets.count, count)
+    }
+
+    func testTurningOnVoiceBoostOnABuiltInPresetReusesAnExistingMatchingPreset() {
+        model.chooseMiniPlayerEQPreset(AudioEQPreset.bassBoost.id)
+        model.setMiniPlayerVoiceBoost(true)
+        let variant = model.miniPlayerEqualizerPreset
+        XCTAssertEqual(variant.name, "Bass Boost Voice Boost")
+        model.chooseMiniPlayerEQPreset(AudioEQPreset.bassBoost.id)
+        let count = model.allAudioEQPresets.count
+        XCTAssertTrue(model.setMiniPlayerVoiceBoost(true))
+        XCTAssertEqual(model.miniPlayerEqualizerPreset.id, variant.id)
         XCTAssertEqual(model.allAudioEQPresets.count, count)
     }
 
