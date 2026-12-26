@@ -23,6 +23,11 @@ extension PlayerViewModel {
         "Press and hold to play at \(SpeedBoostPolicy.rateLabel(speedBoostRate)). Release to return to the speed you were using."
     }
 
+    func noteSpeedBoostListenerRateChange() {
+        guard speedBoostSession != nil else { return }
+        speedBoostSession?.listenerChangedRate = true
+    }
+
     public func setSpeedBoostRate(_ value: Float) {
         let normalized = SpeedBoostPreferences.normalized(value)
         guard normalized != speedBoostPreferences.boostRate else { return }

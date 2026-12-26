@@ -56,6 +56,16 @@ final class SpeedBoostTests: XCTestCase {
         XCTAssertEqual(SpeedBoostPolicy.release(session: session, currentRate: PlaybackRate(2.0), currentTrackID: trackID), .restore(PlaybackRate(1.5)))
     }
 
+    func testReleasingKeepsTheBoostSpeedWhenTheListenerChoseItAgainWhileHolding() {
+        let session = SpeedBoostSession(restoreRate: .normal, appliedBoostRate: PlaybackRate(2.0), trackID: trackID, listenerChangedRate: true)
+        XCTAssertEqual(SpeedBoostPolicy.release(session: session, currentRate: PlaybackRate(2.0), currentTrackID: trackID), .keepCurrentRate)
+    }
+
+    func testTrackChangeStillAppliesTheNewTrackSpeedAfterTheListenerChangedSpeedWhileHolding() {
+        let session = SpeedBoostSession(restoreRate: .normal, appliedBoostRate: PlaybackRate(2.0), trackID: trackID, listenerChangedRate: true)
+        XCTAssertEqual(SpeedBoostPolicy.release(session: session, currentRate: PlaybackRate(2.0), currentTrackID: UUID()), .applySpeedForCurrentTrack)
+    }
+
     func testReleasingKeepsASpeedTheListenerChoseWhileHolding() {
         let session = SpeedBoostSession(restoreRate: .normal, appliedBoostRate: PlaybackRate(2.0), trackID: trackID)
         XCTAssertEqual(SpeedBoostPolicy.release(session: session, currentRate: PlaybackRate(0.75), currentTrackID: trackID), .keepCurrentRate)
