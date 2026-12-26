@@ -170,4 +170,73 @@ final class PlayerViewModelMiniPlayerListeningHistoryTests: XCTestCase {
         model.dismissMiniPlayerHistoryStatus()
         XCTAssertNil(model.miniPlayerHistoryStatusText)
     }
+
+    func testStoppedCurrentEpisodeShowsItsSavedPositionInsteadOfZero() {
+        listen(first, until: 120)
+        XCTAssertTrue(model.stop())
+        XCTAssertEqual(model.currentTime, 0, accuracy: 0.001)
+        XCTAssertEqual(resumeStore.position(for: first.id) ?? -1, 120, accuracy: 0.001)
+        guard let current = row(first) else { return XCTFail("missing") }
+        XCTAssertTrue(current.isCurrent)
+        XCTAssertEqual(current.progress, .inProgress(position: 120))
+        XCTAssertEqual(model.miniPlayerHistoryProgressText(current), "2:00 of 5:00, 3:00 left")
+        XCTAssertEqual(model.miniPlayerHistoryResumeTitle(current), "Resume 2:00")
+        XCTAssertTrue(model.canStartOverMiniPlayerHistoryRow(current))
+        XCTAssertEqual(model.miniPlayerHistoryUnfinishedCount, 1)
+    }
+
+    func testResumingTheStoppedCurrentEpisodeReturnsToItsSavedPosition() {
+        listen(first, until: 120)
+        XCTAssertTrue(model.stop())
+        XCTAssertTrue(model.resumeMiniPlayerHistoryTrack(first.id))
+        XCTAssertEqual(model.currentTrack?.id, first.id)
+        XCTAssertTrue(model.isPlaying)
+        XCTAssertEqual(model.currentTime, 120, accuracy: 0.001)
+        XCTAssertEqual(model.miniPlayerHistoryStatusText, "Resumed Daily Show — Episode 1 at 2:00")
+        XCTAssertEqual(row(first).map(model.miniPlayerHistoryResumeTitle), "Playing")
+    }
+
+    func testResumingTheStoppedCurrentEpisodeKeepsTheSavedPositionWithResumeRewind() {
+        listen(first, until: 120)
+        XCTAssertTrue(model.setResumeRewind(seconds: 15))
+        XCTAssertTrue(model.stop())
+        XCTAssertTrue(model.resumeMiniPlayerHistoryTrack(first.id))
+        XCTAssertTrue(model.isPlaying)
+        XCTAssertEqual(model.currentTime, 120, accuracy: 0.001)
+    }
+
+    func testResumingThePausedCurrentEpisodeContinuesFromWhereItPaused() {
+        listen(first, until: 75)
+        XCTAssertTrue(model.togglePlayPause())
+        XCTAssertFalse(model.isPlaying)
+        guard let current = row(first) else { return XCTFail("missing") }
+        XCTAssertEqual(model.miniPlayerHistoryResumeTitle(current), "Resume 1:15")
+        XCTAssertTrue(model.resumeMiniPlayerHistoryTrack(first.id))
+        XCTAssertTrue(model.isPlaying)
+        XCTAssertEqual(model.currentTime, 75, accuracy: 0.001)
+        XCTAssertEqual(model.miniPlayerHistoryStatusText, "Resumed Daily Show — Episode 1 at 1:15")
+    }
+
+    func testStartingOverTheStoppedCurrentEpisodePlaysFromTheBeginning() {
+        listen(first, until: 120)
+        XCTAssertTrue(model.stop())
+        XCTAssertTrue(model.startOverMiniPlayerHistoryTrack(first.id))
+        XCTAssertTrue(model.isPlaying)
+        XCTAssertEqual(model.currentTime, 0, accuracy: 0.001)
+        XCTAssertNil(resumeStore.position(for: first.id))
+        XCTAssertEqual(model.miniPlayerHistoryStatusText, "Started Daily Show — Episode 1 over from 0:00")
+    }
+
+    func testFinishedCurrentEpisodeOffersPlayAgainFromTheStart() {
+        listen(first, until: 120)
+        XCTAssertTrue(model.markPlayed(trackID: first.id))
+        XCTAssertTrue(model.stop())
+        guard let current = row(first) else { return XCTFail("missing") }
+        XCTAssertEqual(current.progress, .completed)
+        XCTAssertEqual(model.miniPlayerHistoryResumeTitle(current), "Play Again")
+        XCTAssertTrue(model.resumeMiniPlayerHistoryTrack(first.id))
+        XCTAssertTrue(model.isPlaying)
+        XCTAssertEqual(model.currentTime, 0, accuracy: 0.001)
+        XCTAssertEqual(model.miniPlayerHistoryStatusText, "Playing Daily Show — Episode 1 from the start")
+    }
 }
