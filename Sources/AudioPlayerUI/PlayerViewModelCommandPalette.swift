@@ -75,6 +75,152 @@ extension PlayerViewModel {
         )
     }
 
+    public var selectedCommandPaletteAuditionWindow: CommandPaletteAuditionWindow? {
+        guard let match = selectedCommandPaletteMatch else { return nil }
+        let tracks = library + controller.queue
+        return CommandPaletteEngine.auditionWindow(for: match.entry, tracks: tracks)
+    }
+
+    public var canQueueSelectedCommandPaletteEntryNext: Bool {
+        guard let match = selectedCommandPaletteMatch,
+              let trackID = CommandPaletteEngine.resolvableTrackID(for: match.entry) else {
+            return false
+        }
+        return canPlayNext(trackID: trackID)
+    }
+
+    @discardableResult
+    public func auditionSelectedCommandPaletteEntry(
+        leadInSeconds: Double = 15,
+        tailSeconds: Double = 15
+    ) -> Bool {
+        commandPaletteErrorText = nil
+        guard let match = selectedCommandPaletteMatch else {
+            commandPaletteErrorText = CommandPaletteError.entryNotFound.localizedDescription
+            touch()
+            return false
+        }
+        let tracks = library + controller.queue
+        guard let window = CommandPaletteEngine.auditionWindow(
+            for: match.entry,
+            tracks: tracks,
+            leadInSeconds: leadInSeconds,
+            tailSeconds: tailSeconds
+        ) else {
+            commandPaletteStatusText = nil
+            commandPaletteErrorText = "Cannot audition \(match.entry.title)."
+            touch()
+            return false
+        }
+
+        let capturedReturnPoint: CommandPaletteAuditionReturnPoint?
+        if let existing = commandPaletteAuditionReturnPoint {
+            capturedReturnPoint = existing
+        } else if let priorTrack = currentTrack {
+            capturedReturnPoint = CommandPaletteAuditionReturnPoint(
+                trackID: priorTrack.id,
+                positionSeconds: currentTime,
+                wasPlaying: isPlaying
+            )
+        } else {
+            capturedReturnPoint = nil
+        }
+
+        if currentTrack?.id != window.trackID {
+            guard playFromLibrary(trackID: window.trackID), currentTrack?.id == window.trackID else {
+                commandPaletteStatusText = nil
+                commandPaletteErrorText = "Could not load track for \(match.entry.title)."
+                touch()
+                return false
+            }
+        }
+
+        guard seek(to: window.startSeconds) else {
+            commandPaletteStatusText = nil
+            commandPaletteErrorText = "Could not seek to audition start for \(match.entry.title)."
+            touch()
+            return false
+        }
+
+        if !isPlaying {
+            togglePlayPause()
+        }
+
+        commandPaletteAuditionReturnPoint = capturedReturnPoint
+        activeCommandPaletteAuditionWindow = window
+        commandPaletteStatusText = "Auditioning \(match.entry.title) (\(window.formattedRange))"
+        touch()
+        return true
+    }
+
+    @discardableResult
+    public func restoreCommandPaletteAuditionReturnPoint() -> Bool {
+        commandPaletteErrorText = nil
+        guard let returnPoint = commandPaletteAuditionReturnPoint else {
+            return false
+        }
+        if currentTrack?.id != returnPoint.trackID {
+            guard playFromLibrary(trackID: returnPoint.trackID), currentTrack?.id == returnPoint.trackID else {
+                commandPaletteStatusText = nil
+                commandPaletteErrorText = "Could not restore prior playback track."
+                touch()
+                return false
+            }
+        }
+        guard seek(to: returnPoint.positionSeconds) else {
+            commandPaletteStatusText = nil
+            commandPaletteErrorText = "Could not restore prior playback position."
+            touch()
+            return false
+        }
+        if isPlaying != returnPoint.wasPlaying {
+            togglePlayPause()
+        }
+        commandPaletteAuditionReturnPoint = nil
+        activeCommandPaletteAuditionWindow = nil
+        commandPaletteStatusText = "Returned to \(returnPoint.formattedPosition)"
+        touch()
+        return true
+    }
+
+    public func keepListeningAtCommandPaletteAuditionPosition() {
+        commandPaletteAuditionReturnPoint = nil
+        activeCommandPaletteAuditionWindow = nil
+        commandPaletteStatusText = "Staying at current playback position"
+        touch()
+    }
+
+    @discardableResult
+    public func queueSelectedCommandPaletteEntryNext() -> Bool {
+        commandPaletteErrorText = nil
+        guard let match = selectedCommandPaletteMatch,
+              let trackID = CommandPaletteEngine.resolvableTrackID(for: match.entry) else {
+            commandPaletteErrorText = CommandPaletteError.entryNotFound.localizedDescription
+            touch()
+            return false
+        }
+        guard let track = library.first(where: { $0.id == trackID }) ?? controller.queue.first(where: { $0.id == trackID }) else {
+            commandPaletteStatusText = nil
+            commandPaletteErrorText = "Episode for \(match.entry.title) is no longer in the library."
+            touch()
+            return false
+        }
+        guard canPlayNext(trackID: trackID) else {
+            commandPaletteStatusText = "\(displayTitle(for: track)) is already playing or up next"
+            touch()
+            return false
+        }
+        let queued = playNextFromLibrary(trackID: trackID)
+        if queued {
+            commandPaletteStatusText = "Queued \(displayTitle(for: track)) to play next"
+        } else {
+            commandPaletteStatusText = nil
+            commandPaletteErrorText = "Could not queue \(displayTitle(for: track)) next."
+        }
+        touch()
+        return queued
+    }
+
     public func reconcileCommandPaletteSelection() {
         selectedCommandPaletteEntryID = CommandPaletteSelectionNavigator.reconciledSelectionID(
             currentID: selectedCommandPaletteEntryID,

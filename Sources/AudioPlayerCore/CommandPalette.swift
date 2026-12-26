@@ -220,6 +220,59 @@ public enum CommandPalettePreviewKind: String, Codable, Equatable, Hashable, Sen
     }
 }
 
+public struct CommandPaletteAuditionWindow: Equatable, Sendable, Hashable {
+    public var trackID: UUID
+    public var anchorSeconds: Double
+    public var startSeconds: Double
+    public var endSeconds: Double
+    public var leadInSeconds: Double
+    public var tailSeconds: Double
+
+    public init(
+        trackID: UUID,
+        anchorSeconds: Double,
+        startSeconds: Double,
+        endSeconds: Double,
+        leadInSeconds: Double,
+        tailSeconds: Double
+    ) {
+        self.trackID = trackID
+        self.anchorSeconds = anchorSeconds
+        self.startSeconds = startSeconds
+        self.endSeconds = endSeconds
+        self.leadInSeconds = leadInSeconds
+        self.tailSeconds = tailSeconds
+    }
+
+    public var durationSeconds: Double {
+        max(0, endSeconds - startSeconds)
+    }
+
+    public var formattedRange: String {
+        "\(CommandPaletteEngine.formatTimestamp(startSeconds)) - \(CommandPaletteEngine.formatTimestamp(endSeconds))"
+    }
+}
+
+public struct CommandPaletteAuditionReturnPoint: Equatable, Sendable, Hashable {
+    public var trackID: UUID
+    public var positionSeconds: Double
+    public var wasPlaying: Bool
+
+    public init(
+        trackID: UUID,
+        positionSeconds: Double,
+        wasPlaying: Bool
+    ) {
+        self.trackID = trackID
+        self.positionSeconds = max(0, positionSeconds.isFinite ? positionSeconds : 0)
+        self.wasPlaying = wasPlaying
+    }
+
+    public var formattedPosition: String {
+        CommandPaletteEngine.formatTimestamp(positionSeconds)
+    }
+}
+
 public struct CommandPalettePreviewContext: Equatable, Sendable {
     public let entryID: String
     public let kind: CommandPalettePreviewKind
@@ -1346,6 +1399,39 @@ public enum CommandPaletteEngine {
             isPinned: isPinned,
             executionCount: executionCount,
             primaryActionLabel: primaryActionLabel
+        )
+    }
+
+    public static func resolvableTrackID(for entry: CommandPaletteEntry) -> UUID? {
+        entry.trackID
+    }
+
+    public static func auditionWindow(
+        for entry: CommandPaletteEntry,
+        tracks: [AudioTrack],
+        leadInSeconds: Double = 15,
+        tailSeconds: Double = 15
+    ) -> CommandPaletteAuditionWindow? {
+        guard let trackID = resolvableTrackID(for: entry),
+              let track = tracks.first(where: { $0.id == trackID }) else {
+            return nil
+        }
+        let maxDuration = (track.duration.isFinite && track.duration > 0) ? track.duration : 0
+        guard maxDuration > 0 else { return nil }
+        let safeLeadIn = (leadInSeconds.isFinite && leadInSeconds >= 0) ? leadInSeconds : 0
+        let safeTail = (tailSeconds.isFinite && tailSeconds >= 0) ? tailSeconds : 0
+        let rawAnchor = entry.timestampSeconds ?? 0
+        let finiteAnchor = rawAnchor.isFinite ? rawAnchor : 0
+        let anchor = min(max(0, finiteAnchor), maxDuration)
+        let start = max(0, anchor - safeLeadIn)
+        let end = min(maxDuration, anchor + safeTail)
+        return CommandPaletteAuditionWindow(
+            trackID: trackID,
+            anchorSeconds: anchor,
+            startSeconds: start,
+            endSeconds: end,
+            leadInSeconds: safeLeadIn,
+            tailSeconds: safeTail
         )
     }
 

@@ -240,6 +240,8 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var commandPalettePreferences = CommandPalettePreferences.standard
     @Published public internal(set) var commandPaletteErrorText: String?
     @Published public internal(set) var commandPaletteStatusText: String?
+    @Published public internal(set) var commandPaletteAuditionReturnPoint: CommandPaletteAuditionReturnPoint?
+    @Published public internal(set) var activeCommandPaletteAuditionWindow: CommandPaletteAuditionWindow?
     var showAutoplayLastEventText: String?
     var showAutoplayLastStartedTrackID: UUID?
     var observedShowAutoplayFinishedCount = 0

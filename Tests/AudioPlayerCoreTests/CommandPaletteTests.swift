@@ -459,4 +459,86 @@ final class CommandPaletteTests: XCTestCase {
         XCTAssertNil(toolPreview.episodeTitle)
         XCTAssertEqual(toolPreview.primaryActionLabel, "Run Command")
     }
+
+    func testAuditionWindowClampingAndResolvableTrackID() {
+        let track = AudioTrack(
+            url: URL(fileURLWithPath: "/tmp/systems-perf.mp3"),
+            title: "Systems Performance",
+            artist: "Kernel Cast",
+            album: "Season 2",
+            duration: 300,
+            kind: .podcast
+        )
+        let earlyBookmark = Bookmark(trackID: track.id, title: "Cold Start", time: 5)
+        let midChapter = Chapter(trackID: track.id, title: "Flame Graphs", startTime: 120)
+        let lateNote = ResearchNoteItem(
+            trackID: track.id,
+            trackTitle: track.title,
+            showName: "Kernel Cast",
+            timestampSeconds: 295,
+            kind: .claim,
+            status: .unverified,
+            priority: .medium,
+            headline: "Tail latency claim",
+            detail: "Check p99",
+            tags: ["perf"]
+        )
+
+        let earlyEntry = CommandPaletteEngine.bookmarkEntries(from: [earlyBookmark], tracks: [track])[0]
+        let midEntry = CommandPaletteEngine.chapterEntries(from: [midChapter], tracks: [track])[0]
+        let lateEntry = CommandPaletteEngine.researchNoteEntries(from: [lateNote], tracks: [track])[0]
+        let episodeEntry = CommandPaletteEngine.trackEntries(from: [track])[0]
+        let toolEntry = CommandPaletteEngine.builtInEntries[0]
+
+        XCTAssertEqual(CommandPaletteEngine.resolvableTrackID(for: earlyEntry), track.id)
+        XCTAssertEqual(CommandPaletteEngine.resolvableTrackID(for: midEntry), track.id)
+        XCTAssertEqual(CommandPaletteEngine.resolvableTrackID(for: lateEntry), track.id)
+        XCTAssertEqual(CommandPaletteEngine.resolvableTrackID(for: episodeEntry), track.id)
+        XCTAssertNil(CommandPaletteEngine.resolvableTrackID(for: toolEntry))
+
+        let earlyWindow = CommandPaletteEngine.auditionWindow(for: earlyEntry, tracks: [track])
+        XCTAssertEqual(earlyWindow?.startSeconds, 0)
+        XCTAssertEqual(earlyWindow?.endSeconds, 20)
+        XCTAssertEqual(earlyWindow?.durationSeconds, 20)
+        XCTAssertEqual(earlyWindow?.formattedRange, "00:00 - 00:20")
+
+        let midWindow = CommandPaletteEngine.auditionWindow(for: midEntry, tracks: [track])
+        XCTAssertEqual(midWindow?.startSeconds, 105)
+        XCTAssertEqual(midWindow?.endSeconds, 135)
+        XCTAssertEqual(midWindow?.durationSeconds, 30)
+        XCTAssertEqual(midWindow?.formattedRange, "01:45 - 02:15")
+
+        let customMidWindow = CommandPaletteEngine.auditionWindow(
+            for: midEntry,
+            tracks: [track],
+            leadInSeconds: 10,
+            tailSeconds: 25
+        )
+        XCTAssertEqual(customMidWindow?.startSeconds, 110)
+        XCTAssertEqual(customMidWindow?.endSeconds, 145)
+        XCTAssertEqual(customMidWindow?.durationSeconds, 35)
+        XCTAssertEqual(customMidWindow?.formattedRange, "01:50 - 02:25")
+
+        let lateWindow = CommandPaletteEngine.auditionWindow(for: lateEntry, tracks: [track])
+        XCTAssertEqual(lateWindow?.startSeconds, 280)
+        XCTAssertEqual(lateWindow?.endSeconds, 300)
+        XCTAssertEqual(lateWindow?.durationSeconds, 20)
+        XCTAssertEqual(lateWindow?.formattedRange, "04:40 - 05:00")
+
+        let episodeWindow = CommandPaletteEngine.auditionWindow(for: episodeEntry, tracks: [track])
+        XCTAssertEqual(episodeWindow?.anchorSeconds, 0)
+        XCTAssertEqual(episodeWindow?.startSeconds, 0)
+        XCTAssertEqual(episodeWindow?.endSeconds, 15)
+        XCTAssertEqual(episodeWindow?.formattedRange, "00:00 - 00:15")
+
+        XCTAssertNil(CommandPaletteEngine.auditionWindow(for: toolEntry, tracks: [track]))
+        XCTAssertNil(CommandPaletteEngine.auditionWindow(for: midEntry, tracks: []))
+
+        let returnPoint = CommandPaletteAuditionReturnPoint(
+            trackID: track.id,
+            positionSeconds: 83,
+            wasPlaying: false
+        )
+        XCTAssertEqual(returnPoint.formattedPosition, "01:23")
+    }
 }
