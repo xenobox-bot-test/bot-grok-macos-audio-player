@@ -2319,6 +2319,7 @@ public final class PlayerViewModel: ObservableObject {
         if controller.sleepTimer.mode == .endOfTrack { return "End of track" }
         if controller.sleepTimer.mode == .endOfChapter { return sleepChapterStopText ?? "End of chapter" }
         if controller.sleepTimer.mode == .endOfQueue { return endOfQueueSleepText }
+        if controller.sleepTimer.mode == .episodeCount { return episodeSleepStatusText }
         if let clockText = sleepClockTimeStatusText { return clockText }
         return TimeFormatting.clock(controller.sleepTimer.remaining.rounded(.up))
     }

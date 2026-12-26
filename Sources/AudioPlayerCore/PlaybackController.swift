@@ -187,6 +187,25 @@ public final class PlaybackController {
         updateSleepFade()
     }
 
+    @discardableResult
+    public func startSleepTimerAfterEpisodes(_ count: Int) -> Bool {
+        guard sleepTimer.startAfterEpisodes(count) else { return false }
+        sleepChapterEndTime = nil
+        updateSleepFade()
+        return true
+    }
+
+    @discardableResult
+    public func addEpisodeToSleepTimer() -> Bool {
+        guard sleepTimer.addEpisode() else { return false }
+        updateSleepFade()
+        return true
+    }
+
+    public var isSleepTimerCountingEpisodes: Bool {
+        sleepTimer.isCountingEpisodes
+    }
+
     public var isSleepTimerWaitingForQueueEnd: Bool {
         sleepTimer.isActive && sleepTimer.mode == .endOfQueue
     }
@@ -237,6 +256,9 @@ public final class PlaybackController {
             return SleepFadeOut.remainingTrackTime(currentTime: engine.currentTime, duration: end, rate: rate.value)
         }
         if sleepTimer.mode == .endOfQueue, !upcomingTrackIDs().isEmpty {
+            return .infinity
+        }
+        if sleepTimer.mode == .episodeCount, sleepTimer.remainingEpisodes > 1 {
             return .infinity
         }
         return SleepFadeOut.remainingTrackTime(currentTime: engine.currentTime, duration: sleepFadeTrackEnd, rate: rate.value)
@@ -384,7 +406,7 @@ public final class PlaybackController {
         guard engine.isLoaded else { return false }
         guard chapterRepeat.restartsAfterTrackEnd(trackID: loadedTrackID, duration: engine.duration) else { return false }
         guard let start = chapterRepeat.range?.chapterStart else { return false }
-        if sleepTimer.isActive, sleepTimer.mode == .endOfTrack || sleepTimer.mode == .endOfChapter || sleepTimer.mode == .endOfQueue {
+        if sleepTimer.isActive, sleepTimer.mode == .endOfTrack || sleepTimer.mode == .endOfChapter || sleepTimer.mode == .endOfQueue || sleepTimer.mode == .episodeCount {
             return false
         }
         engine.currentTime = PlaybackTime.clamped(start, duration: engine.duration)
@@ -1035,6 +1057,27 @@ public final class PlaybackController {
             updateSleepFade()
             return
         }
+        if sleepTimer.isActive, sleepTimer.mode == .episodeCount {
+            switch sleepTimer.episodeDidFinish() {
+            case .continuePlaying:
+                if continueEpisodeSleep() {
+                    updateSleepFade()
+                    return
+                }
+                _ = sleepTimer.episodeQueueDidEnd()
+                sleepTimer.acknowledgeExpiration()
+                sleepStoppedFinishCount += 1
+                updateSleepFade()
+                return
+            case .stop:
+                sleepTimer.acknowledgeExpiration()
+                sleepStoppedFinishCount += 1
+                updateSleepFade()
+                return
+            case .notCounting:
+                break
+            }
+        }
         if sleepTimer.isActive, sleepTimer.mode == .endOfQueue {
             if continueToNextTrackForQueueSleep() {
                 updateSleepFade()
@@ -1048,6 +1091,14 @@ public final class PlaybackController {
         }
         updateSleepFade()
         continueAfterFinish()
+    }
+
+    private func continueEpisodeSleep() -> Bool {
+        if repeatMode == .one {
+            guard loadCurrentTrack() else { return false }
+            return play()
+        }
+        return continueToNextTrackForQueueSleep()
     }
 
     private func continueToNextTrackForQueueSleep() -> Bool {
