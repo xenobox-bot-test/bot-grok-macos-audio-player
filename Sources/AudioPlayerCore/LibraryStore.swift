@@ -636,8 +636,8 @@ public protocol LibraryStore: AnyObject {
     func saveMediaRecoveryPreferences(_ value: MediaRecoveryPreferences)
     func loadHighlightReelPreferences() -> HighlightReelPreferences
     func saveHighlightReelPreferences(_ value: HighlightReelPreferences)
-    func loadOpmlCatalogPreferences() -> OPMLCatalogPreferences
-    func saveOpmlCatalogPreferences(_ value: OPMLCatalogPreferences)
+    func loadOPMLCatalogPreferences() -> OPMLCatalogPreferences
+    func saveOPMLCatalogPreferences(_ value: OPMLCatalogPreferences)
     func loadEpisodeResearchPreferences() -> EpisodeResearchPreferences
     func saveEpisodeResearchPreferences(_ value: EpisodeResearchPreferences)
     var corruptionBackupURL: URL? { get }
@@ -2120,8 +2120,8 @@ extension LibraryStore {
     public func saveMediaRecoveryPreferences(_ value: MediaRecoveryPreferences) {}
     public func loadHighlightReelPreferences() -> HighlightReelPreferences { .standard }
     public func saveHighlightReelPreferences(_ value: HighlightReelPreferences) {}
-    public func loadOpmlCatalogPreferences() -> OPMLCatalogPreferences { .standard }
-    public func saveOpmlCatalogPreferences(_ value: OPMLCatalogPreferences) {}
+    public func loadOPMLCatalogPreferences() -> OPMLCatalogPreferences { .standard }
+    public func saveOPMLCatalogPreferences(_ value: OPMLCatalogPreferences) {}
     public func loadEpisodeResearchPreferences() -> EpisodeResearchPreferences { .standard }
     public func saveEpisodeResearchPreferences(_ value: EpisodeResearchPreferences) {}
 }
@@ -2235,11 +2235,11 @@ extension InMemoryLibraryStore {
         saveCount += 1
     }
 
-    public func loadOpmlCatalogPreferences() -> OPMLCatalogPreferences {
+    public func loadOPMLCatalogPreferences() -> OPMLCatalogPreferences {
         opmlCatalogPreferences
     }
 
-    public func saveOpmlCatalogPreferences(_ value: OPMLCatalogPreferences) {
+    public func saveOPMLCatalogPreferences(_ value: OPMLCatalogPreferences) {
         opmlCatalogPreferences = value
         saveCount += 1
     }
@@ -2387,12 +2387,12 @@ extension FileLibraryStore {
         writeSnapshot(snapshot)
     }
 
-    public func loadOpmlCatalogPreferences() -> OPMLCatalogPreferences {
+    public func loadOPMLCatalogPreferences() -> OPMLCatalogPreferences {
         guard case .decoded(let snapshot) = readSnapshot() else { return .standard }
         return snapshot.opmlCatalogPreferences
     }
 
-    public func saveOpmlCatalogPreferences(_ value: OPMLCatalogPreferences) {
+    public func saveOPMLCatalogPreferences(_ value: OPMLCatalogPreferences) {
         var snapshot = existingSnapshotForSaving()
         snapshot.opmlCatalogPreferences = value
         writeSnapshot(snapshot)
