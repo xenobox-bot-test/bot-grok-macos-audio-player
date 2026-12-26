@@ -1,6 +1,7 @@
 import XCTest
 @testable import AudioPlayerCore
 
+@MainActor
 final class WaveformOverviewTests: XCTestCase {
     func testPeaksFollowLoudAndQuietSectionsOfTheSamples() {
         var samples = Array(repeating: Float(0.1), count: 40)
