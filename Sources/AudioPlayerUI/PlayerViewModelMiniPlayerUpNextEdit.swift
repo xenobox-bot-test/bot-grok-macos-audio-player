@@ -35,6 +35,7 @@ extension PlayerViewModel {
         miniPlayerUpNextEditBefore = before
         miniPlayerUpNextEditAfter = controller.queueArrangement()
         miniPlayerRemovedTracksLogBeforeEdit = removedLogBefore
+        miniPlayerRemovedTracksLogAfterEdit = removedTracksLog
         storedMiniPlayerUpNextEditStatusText = edit.statusText(trackTitle: title)
         touch()
         return true
@@ -54,8 +55,8 @@ extension PlayerViewModel {
     public func undoMiniPlayerUpNextEdit() -> Bool {
         guard canUndoMiniPlayerUpNextEdit, let before = miniPlayerUpNextEditBefore else { return false }
         let restored = controller.restoreQueueArrangement(before)
-        if restored, let logBefore = miniPlayerRemovedTracksLogBeforeEdit, logBefore != removedTracksLog {
-            restoreRemovedTracksLogAfterMiniPlayerUndo(logBefore)
+        if restored {
+            reconcileRemovedTracksLogAfterMiniPlayerUndo()
         }
         clearMiniPlayerUpNextEdit()
         if restored {
@@ -63,6 +64,23 @@ extension PlayerViewModel {
         }
         touch()
         return restored
+    }
+
+    private func reconcileRemovedTracksLogAfterMiniPlayerUndo() {
+        guard let logBefore = miniPlayerRemovedTracksLogBeforeEdit,
+              let logAfter = miniPlayerRemovedTracksLogAfterEdit else { return }
+        if removedTracksLog == logAfter {
+            if logBefore != removedTracksLog {
+                restoreRemovedTracksLogAfterMiniPlayerUndo(logBefore)
+            }
+            return
+        }
+        let recordedByEdit = Set(logAfter.records.map(\.id)).subtracting(logBefore.records.map(\.id))
+        guard !recordedByEdit.isEmpty else { return }
+        let kept = removedTracksLog.removing(recordIDs: recordedByEdit)
+        if kept != removedTracksLog {
+            restoreRemovedTracksLogAfterMiniPlayerUndo(kept)
+        }
     }
 
     public func dismissMiniPlayerUpNextEditStatus() {
@@ -73,6 +91,7 @@ extension PlayerViewModel {
         miniPlayerUpNextEditBefore = nil
         miniPlayerUpNextEditAfter = nil
         miniPlayerRemovedTracksLogBeforeEdit = nil
+        miniPlayerRemovedTracksLogAfterEdit = nil
         storedMiniPlayerUpNextEditStatusText = nil
     }
 

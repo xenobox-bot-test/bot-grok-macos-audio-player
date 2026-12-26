@@ -158,4 +158,41 @@ final class PlayerViewModelMiniPlayerUpNextEditTests: XCTestCase {
         XCTAssertTrue(model.undoMiniPlayerUpNextEdit())
         XCTAssertEqual(upNextTitles(), before)
     }
+
+    func testUndoOfARemovalKeepsALibraryRemovalRecordedAfterwards() {
+        XCTAssertTrue(model.editMiniPlayerUpNext(trackID: tracks[2].id, .remove))
+        XCTAssertTrue(model.removeFromLibrary(trackID: tracks[4].id))
+        XCTAssertTrue(model.canUndoMiniPlayerUpNextEdit)
+        XCTAssertTrue(model.undoMiniPlayerUpNextEdit())
+        XCTAssertEqual(upNextTitles(), ["Episode 1", "Episode 2", "Episode 3", "Episode 4", "Episode 5"])
+        XCTAssertEqual(model.removedTracksLog.records.map(\.trackID), [tracks[4].id])
+        XCTAssertEqual(model.removedTracksLog.records.map(\.source), [.library])
+    }
+
+    func testUndoOfAMoveKeepsALibraryRemovalRecordedAfterwards() {
+        XCTAssertTrue(model.editMiniPlayerUpNext(trackID: tracks[3].id, .moveUp))
+        XCTAssertTrue(model.removeFromLibrary(trackID: tracks[5].id))
+        XCTAssertTrue(model.undoMiniPlayerUpNextEdit())
+        XCTAssertEqual(upNextTitles(), ["Episode 1", "Episode 2", "Episode 3", "Episode 4", "Episode 5"])
+        XCTAssertEqual(model.removedTracksLog.records.map(\.trackID), [tracks[5].id])
+    }
+
+    func testUndoOfARemovalKeepsEarlierRecordsWhenTheHistoryWasClearedAfterwards() {
+        XCTAssertTrue(model.removeFromLibrary(trackID: tracks[5].id))
+        XCTAssertTrue(model.editMiniPlayerUpNext(trackID: tracks[2].id, .remove))
+        XCTAssertEqual(model.removedTracksLog.records.count, 2)
+        XCTAssertEqual(model.clearRemovedTracks(), 2)
+        XCTAssertTrue(model.undoMiniPlayerUpNextEdit())
+        XCTAssertEqual(upNextTitles(), ["Episode 1", "Episode 2", "Episode 3", "Episode 4", "Episode 5"])
+        XCTAssertTrue(model.removedTracksLog.records.isEmpty)
+    }
+
+    func testUndoOfARemovalDropsOnlyItsOwnRecordWhenAnotherRemovalFollowed() {
+        XCTAssertTrue(model.removeFromLibrary(trackID: tracks[5].id))
+        XCTAssertTrue(model.editMiniPlayerUpNext(trackID: tracks[2].id, .remove))
+        XCTAssertTrue(model.removeFromLibrary(trackID: tracks[4].id))
+        XCTAssertTrue(model.undoMiniPlayerUpNextEdit())
+        XCTAssertEqual(upNextTitles(), ["Episode 1", "Episode 2", "Episode 3", "Episode 4", "Episode 5"])
+        XCTAssertEqual(Set(model.removedTracksLog.records.map(\.trackID)), Set([tracks[4].id, tracks[5].id]))
+    }
 }
