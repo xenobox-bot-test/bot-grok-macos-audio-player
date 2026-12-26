@@ -119,7 +119,7 @@ final class PlayerViewModelMiniPlayerShowNotesTests: XCTestCase {
         play(at: 0)
         model.miniPlayerShowNotesDraft = "00:30 Intro\n04:34 Guest intro"
         model.miniPlayerShowNotesFilter = "guest"
-        XCTAssertEqual(model.miniPlayerShowNotesSections.map(\.start), [154])
+        XCTAssertEqual(model.miniPlayerShowNotesSections.map(\.start), [274])
         model.miniPlayerShowNotesFilter = "zzz"
         XCTAssertEqual(model.miniPlayerShowNotesEmptyText, "No show notes match this filter")
     }
