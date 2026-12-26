@@ -541,4 +541,54 @@ final class CommandPaletteTests: XCTestCase {
         )
         XCTAssertEqual(returnPoint.formattedPosition, "01:23")
     }
+
+    func testAuditionWindowSanitizesNonFiniteAndInvertedBounds() {
+        let trackID = UUID()
+        let sanitized = CommandPaletteAuditionWindow(
+            trackID: trackID,
+            anchorSeconds: .nan,
+            startSeconds: 90,
+            endSeconds: 45,
+            leadInSeconds: -10,
+            tailSeconds: .infinity
+        )
+        XCTAssertEqual(sanitized.anchorSeconds, 0)
+        XCTAssertEqual(sanitized.startSeconds, 90)
+        XCTAssertEqual(sanitized.endSeconds, 90)
+        XCTAssertEqual(sanitized.durationSeconds, 0)
+        XCTAssertEqual(sanitized.leadInSeconds, 0)
+        XCTAssertEqual(sanitized.tailSeconds, 0)
+        XCTAssertEqual(sanitized.formattedRange, "01:30 - 01:30")
+
+        let track = AudioTrack(
+            url: URL(fileURLWithPath: "/tmp/non-finite-audition.mp3"),
+            title: "Non-Finite Test",
+            artist: "Host",
+            album: "Show",
+            duration: 120,
+            kind: .podcast
+        )
+        let chapter = Chapter(trackID: track.id, title: "Mid", startTime: 60)
+        let chapterEntry = CommandPaletteEngine.chapterEntries(from: [chapter], tracks: [track])[0]
+        let nonFiniteWindow = CommandPaletteEngine.auditionWindow(
+            for: chapterEntry,
+            tracks: [track],
+            leadInSeconds: .nan,
+            tailSeconds: -.infinity
+        )
+        XCTAssertEqual(nonFiniteWindow?.startSeconds, 60)
+        XCTAssertEqual(nonFiniteWindow?.endSeconds, 60)
+        XCTAssertEqual(nonFiniteWindow?.durationSeconds, 0)
+
+        let zeroDurationTrack = AudioTrack(
+            url: URL(fileURLWithPath: "/tmp/zero-duration.mp3"),
+            title: "Empty",
+            artist: "Host",
+            album: "Show",
+            duration: 0,
+            kind: .podcast
+        )
+        let zeroEntry = CommandPaletteEngine.trackEntries(from: [zeroDurationTrack])[0]
+        XCTAssertNil(CommandPaletteEngine.auditionWindow(for: zeroEntry, tracks: [zeroDurationTrack]))
+    }
 }
