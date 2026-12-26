@@ -115,11 +115,11 @@ public struct MiniPlayerTranscriptView: View {
                     }
                     .frame(maxHeight: 280)
                     .onAppear {
-                        if let id = model.followedTranscriptCueID {
+                        if let id = model.miniPlayerFollowedTranscriptCueID {
                             proxy.scrollTo(id, anchor: .center)
                         }
                     }
-                    .onChange(of: model.followedTranscriptCueID) { id in
+                    .onChange(of: model.miniPlayerFollowedTranscriptCueID) { id in
                         if let id {
                             withAnimation { proxy.scrollTo(id, anchor: .center) }
                         }

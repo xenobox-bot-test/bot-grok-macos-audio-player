@@ -4,11 +4,26 @@ import AudioPlayerCore
 
 @MainActor
 extension PlayerViewModel {
+    public var miniPlayerTranscriptPlaybackTime: TimeInterval {
+        guard state == .stopped, currentTime <= 0, let trackID = currentTrack?.id else { return currentTime }
+        return controller.resumeStore?.position(for: trackID) ?? currentTime
+    }
+
+    public var miniPlayerTranscriptLookupTime: TimeInterval {
+        TranscriptTimingOffset.transcriptTime(playbackTime: miniPlayerTranscriptPlaybackTime, offset: currentTranscriptTimingOffset)
+    }
+
+    public var miniPlayerFollowedTranscriptCueID: Int? {
+        let cues = currentTrackTranscriptCues
+        guard let index = TranscriptTimeline.cueIndexToFollow(in: cues, at: miniPlayerTranscriptLookupTime) else { return nil }
+        return cues[index].id
+    }
+
     public var miniPlayerTranscriptRows: [MiniPlayerTranscriptRow] {
         MiniPlayerTranscriptList.rows(
             cues: currentTrackTranscriptCues,
             search: miniPlayerTranscriptSearchText,
-            currentCueID: followedTranscriptCueID
+            currentCueID: miniPlayerFollowedTranscriptCueID
         )
     }
 
@@ -45,7 +60,7 @@ extension PlayerViewModel {
     }
 
     public var miniPlayerTranscriptCurrentLine: MiniPlayerTranscriptRow? {
-        guard let id = followedTranscriptCueID else { return nil }
+        guard let id = miniPlayerFollowedTranscriptCueID else { return nil }
         return MiniPlayerTranscriptList.rows(cues: currentTrackTranscriptCues, search: "", currentCueID: id).first { $0.cueID == id }
     }
 
@@ -81,12 +96,12 @@ extension PlayerViewModel {
 
     public var canJumpToNextMiniPlayerTranscriptLine: Bool {
         miniPlayerTranscriptHasLines && canSeekWithinMiniPlayerTranscript
-            && TranscriptTimeline.nextCueStart(in: currentTrackTranscriptCues, after: transcriptLookupTime) != nil
+            && TranscriptTimeline.nextCueStart(in: currentTrackTranscriptCues, after: miniPlayerTranscriptLookupTime) != nil
     }
 
     public var canJumpToPreviousMiniPlayerTranscriptLine: Bool {
         miniPlayerTranscriptHasLines && canSeekWithinMiniPlayerTranscript
-            && TranscriptTimeline.previousCueStart(in: currentTrackTranscriptCues, before: transcriptLookupTime) != nil
+            && TranscriptTimeline.previousCueStart(in: currentTrackTranscriptCues, before: miniPlayerTranscriptLookupTime) != nil
     }
 
     public func canJumpToMiniPlayerTranscriptRow(_ row: MiniPlayerTranscriptRow) -> Bool {
@@ -119,7 +134,9 @@ extension PlayerViewModel {
     @discardableResult
     public func jumpToNextMiniPlayerTranscriptLine() -> Bool {
         defer { touch() }
-        guard canJumpToNextMiniPlayerTranscriptLine, jumpToNextTranscriptCue() else {
+        guard canJumpToNextMiniPlayerTranscriptLine,
+              let start = TranscriptTimeline.nextCueStart(in: currentTrackTranscriptCues, after: miniPlayerTranscriptLookupTime),
+              seek(to: transcriptPlaybackTime(forCueTime: start)) else {
             miniPlayerTranscriptStatusText = MiniPlayerTranscriptText.noNextLine
             return false
         }
@@ -130,7 +147,9 @@ extension PlayerViewModel {
     @discardableResult
     public func jumpToPreviousMiniPlayerTranscriptLine() -> Bool {
         defer { touch() }
-        guard canJumpToPreviousMiniPlayerTranscriptLine, jumpToPreviousTranscriptCue() else {
+        guard canJumpToPreviousMiniPlayerTranscriptLine,
+              let start = TranscriptTimeline.previousCueStart(in: currentTrackTranscriptCues, before: miniPlayerTranscriptLookupTime),
+              seek(to: transcriptPlaybackTime(forCueTime: start)) else {
             miniPlayerTranscriptStatusText = MiniPlayerTranscriptText.noPreviousLine
             return false
         }
