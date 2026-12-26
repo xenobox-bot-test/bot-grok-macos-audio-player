@@ -77,6 +77,16 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var lastSourceFolderWatchAddedCount: Int?
     @Published public internal(set) var lastSourceFolderWatchRejectedCount = 0
     @Published public internal(set) var lastSourceFolderWatchAddedTracks: [AudioTrack] = []
+    public let lyricsPreferencesStore: (any LyricsPreferencesStore)?
+    public let lyricsReader: any LyricsReading
+    @Published public internal(set) var isLyricsPanelPresented = false
+    @Published public internal(set) var followsLyricsPlayback = true
+    @Published public var lyricsSearchText = ""
+    @Published public internal(set) var lyricsCopyStatus: String?
+    @Published var loadedLyrics: LyricsDocument?
+    @Published var lyricsTrackID: UUID?
+    var lyricsOffsetsByTrackPath: [String: TimeInterval] = [:]
+    var lyricsLoadGeneration = 0
     var lastRemoteSkipForwardSeconds: Int?
     var lastRemoteSkipBackwardSeconds: Int?
     @Published public internal(set) var showsWaveformOverview = true
@@ -449,7 +459,9 @@ public final class PlayerViewModel: ObservableObject {
         audioOutputDeviceObserver: (any AudioOutputDeviceChangeObserving)? = nil,
         nowPlayingPreferencesStore: (any NowPlayingPreferencesStore)? = nil,
         nowPlayingCenter: (any NowPlayingPublishing)? = nil,
-        sourceFolderWatchPreferencesStore: (any LibraryFolderWatchPreferencesStore)? = nil
+        sourceFolderWatchPreferencesStore: (any LibraryFolderWatchPreferencesStore)? = nil,
+        lyricsPreferencesStore: (any LyricsPreferencesStore)? = nil,
+        lyricsReader: any LyricsReading = FileLyricsReader()
     ) {
         self.libraryStore = libraryStore
         self.preferencesStore = preferencesStore
@@ -464,6 +476,14 @@ public final class PlayerViewModel: ObservableObject {
         self.nowPlayingPreferencesStore = nowPlayingPreferencesStore
         self.nowPlayingCenter = nowPlayingCenter
         self.sourceFolderWatchPreferencesStore = sourceFolderWatchPreferencesStore
+        self.lyricsPreferencesStore = lyricsPreferencesStore
+        self.lyricsReader = lyricsReader
+        if let lyricsPreferencesStore {
+            let lyricsPreferences = lyricsPreferencesStore.loadLyricsPreferences()
+            self.isLyricsPanelPresented = lyricsPreferences.isPanelPresented
+            self.followsLyricsPlayback = lyricsPreferences.followsPlayback
+            self.lyricsOffsetsByTrackPath = lyricsPreferences.offsetsByTrackPath
+        }
         if let sourceFolderWatchPreferencesStore {
             let folderWatchPreferences = sourceFolderWatchPreferencesStore.loadLibraryFolderWatchPreferences()
             self.isSourceFolderWatchEnabled = folderWatchPreferences.isEnabled
