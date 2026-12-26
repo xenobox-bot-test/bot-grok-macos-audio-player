@@ -20,6 +20,7 @@ public struct MiniPlayerView: View {
     @State private var showsReview = false
     @State private var showsSaved = false
     @State private var showsShowPreferences = false
+    @State private var showsQuickPicks = false
 
     public init(model: PlayerViewModel) {
         self.model = model
@@ -556,6 +557,24 @@ public struct MiniPlayerView: View {
             .accessibilityIdentifier("miniPlayerShowPreferencesButton")
             .popover(isPresented: $showsShowPreferences, arrowEdge: .bottom) {
                 MiniPlayerShowPreferencesView(model: model)
+            }
+            Button {
+                showsQuickPicks.toggle()
+            } label: {
+                HStack(spacing: 3) {
+                    Image(systemName: "sparkles.rectangle.stack")
+                    Text(model.miniPlayerQuickPickBadgeText)
+                        .font(.caption)
+                        .lineLimit(1)
+                        .fontWeight(model.miniPlayerQuickPickIsHighlighted ? .semibold : .regular)
+                }
+                .foregroundStyle(model.miniPlayerQuickPickIsHighlighted ? Color.accentColor : Color.secondary)
+            }
+            .buttonStyle(.plain)
+            .help(model.miniPlayerQuickPickButtonHelp)
+            .accessibilityIdentifier("miniPlayerQuickPicksButton")
+            .popover(isPresented: $showsQuickPicks, arrowEdge: .bottom) {
+                MiniPlayerQuickPicksView(model: model)
             }
             Button {
                 showsSleepChoices.toggle()
