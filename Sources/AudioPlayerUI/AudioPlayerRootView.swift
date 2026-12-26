@@ -199,6 +199,9 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isPauseFadeOutPresented) {
             PauseFadeOutView(model: model) { model.closePauseFadeOut() }
         }
+        .sheet(isPresented: $model.isTrackAudioInspectorPresented) {
+            TrackAudioInspectorView(model: model) { model.closeTrackAudioInspector() }
+        }
         .sheet(isPresented: $model.isDockBadgePresented) {
             DockBadgeView(model: model) { model.closeDockBadge() }
         }
@@ -368,6 +371,10 @@ public struct AudioPlayerRootView: View {
                 Button { model.presentPauseFadeOut() } label: { Label(model.pauseFadeOutButtonTitle, systemImage: "speaker.wave.3") }
                     .help("Pause Fade-Out")
                     .accessibilityIdentifier("pauseFadeOutButton")
+                Button { model.presentCurrentTrackAudioInspector() } label: { Label(model.trackAudioInspectorButtonTitle, systemImage: "info.circle") }
+                    .help("Show audio format, sample rate, bitrate and file location of the current track")
+                    .disabled(!model.canInspectCurrentTrackAudio)
+                    .accessibilityIdentifier("trackAudioInspectorButton")
                 Button { model.presentDockBadge() } label: { Label(model.dockBadgeButtonTitle, systemImage: "app.badge") }
                     .help("Dock Badge")
                     .accessibilityIdentifier("dockBadgeButton")

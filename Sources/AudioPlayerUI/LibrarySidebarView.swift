@@ -728,6 +728,7 @@ public struct LibraryTrackListView: View {
             }
             .contextMenu {
                 Button("Play") { model.playFromLibrary(trackID: track.id) }
+                Button("Audio Info…") { model.presentTrackAudioInspector(for: track.id) }
                 Button(model.playNextMenuTitle(for: track.id)) { model.playNextFromLibrary(trackID: track.id) }
                     .disabled(!model.canPlayNext(trackID: track.id))
                 Button(model.playLastMenuTitle(for: track.id)) { model.playLastFromLibrary(trackID: track.id) }
