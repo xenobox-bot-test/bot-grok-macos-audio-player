@@ -40,6 +40,7 @@ struct AudioPlayerApp: App {
         let volumeStepURL = directory.appendingPathComponent("volume-step.json")
         let launchVolumeURL = directory.appendingPathComponent("launch-volume.json")
         let followCurrentTrackURL = directory.appendingPathComponent("follow-current-track.json")
+        let continuousPlayURL = directory.appendingPathComponent("continuous-play.json")
         let audioOutputDeviceLister = CoreAudioOutputDeviceLister()
         let viewModel = PlayerViewModel(
             controller: PlaybackController(
@@ -79,7 +80,8 @@ struct AudioPlayerApp: App {
             finishNotificationDelivery: Bundle.main.bundleIdentifier == nil ? UnavailableFinishNotificationDelivery() : SystemFinishNotificationDelivery(),
             volumeStepStore: FileVolumeStepStore(fileURL: volumeStepURL),
             launchVolumeStore: FileLaunchVolumeStore(fileURL: launchVolumeURL),
-            followCurrentTrackStore: FileFollowCurrentTrackStore(fileURL: followCurrentTrackURL)
+            followCurrentTrackStore: FileFollowCurrentTrackStore(fileURL: followCurrentTrackURL),
+            continuousPlayStore: FileContinuousPlayStore(fileURL: continuousPlayURL)
         )
         _model = StateObject(wrappedValue: viewModel)
     }

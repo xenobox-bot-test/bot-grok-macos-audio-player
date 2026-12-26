@@ -184,6 +184,17 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var followCurrentTrackErrorText: String?
     @Published public internal(set) var followCurrentTrackRecoveryWarningText: String?
     @Published public internal(set) var followCurrentTrackManualRequestCount = 0
+    public let continuousPlayStore: (any ContinuousPlayStore)?
+    @Published public internal(set) var continuousPlaySettings = ContinuousPlaySettings.standard
+    @Published public var isContinuousPlayPresented = false
+    @Published public internal(set) var continuousPlayStatusText: String?
+    @Published public internal(set) var continuousPlayErrorText: String?
+    @Published public internal(set) var continuousPlayLastEventText: String?
+    @Published public internal(set) var continuousPlayRecoveryWarningText: String?
+    @Published public internal(set) var continuousPlayStopAfterCurrentArmed = false
+    @Published public internal(set) var continuousPlayContinuedCount = 0
+    var observedContinuousPlayFinishedCount = 0
+    var observedContinuousPlaySleepStopCount = 0
     @Published public internal(set) var speedBoostStatus: String?
     var speedBoostSession: SpeedBoostSession?
     public let nowPlayingPreferencesStore: (any NowPlayingPreferencesStore)?
@@ -606,7 +617,8 @@ public final class PlayerViewModel: ObservableObject {
         finishNotificationDelivery: (any FinishNotificationDelivering)? = nil,
         volumeStepStore: (any VolumeStepStore)? = nil,
         launchVolumeStore: (any LaunchVolumeStore)? = nil,
-        followCurrentTrackStore: (any FollowCurrentTrackStore)? = nil
+        followCurrentTrackStore: (any FollowCurrentTrackStore)? = nil,
+        continuousPlayStore: (any ContinuousPlayStore)? = nil
     ) {
         self.libraryStore = libraryStore
         self.preferencesStore = preferencesStore
@@ -645,6 +657,7 @@ public final class PlayerViewModel: ObservableObject {
         self.volumeStepStore = volumeStepStore
         self.launchVolumeStore = launchVolumeStore
         self.followCurrentTrackStore = followCurrentTrackStore
+        self.continuousPlayStore = continuousPlayStore
         if let speedBoostPreferencesStore {
             self.speedBoostPreferences = speedBoostPreferencesStore.loadSpeedBoostPreferences()
         }
@@ -732,6 +745,11 @@ public final class PlayerViewModel: ObservableObject {
             let loaded = followCurrentTrackStore.loadFollowCurrentTrackSettingsWithRecovery()
             self.followCurrentTrackSettings = loaded.settings
             self.followCurrentTrackRecoveryWarningText = loaded.recoveryWarning
+        }
+        if let continuousPlayStore {
+            let loaded = continuousPlayStore.loadContinuousPlaySettingsWithRecovery()
+            self.continuousPlaySettings = loaded.settings
+            self.continuousPlayRecoveryWarningText = loaded.recoveryWarning
         }
         if let outputDisconnectPausePreferencesStore {
             self.outputDisconnectPausePreferences = outputDisconnectPausePreferencesStore.loadOutputDisconnectPausePreferences()
@@ -2383,6 +2401,7 @@ public final class PlayerViewModel: ObservableObject {
             touch()
         } else {
             recordFinishedTracksIfNeeded()
+            continuePlaybackAfterFinishIfNeeded()
             continueShowAutoplayIfNeeded()
             recordStatisticsCompletionsIfNeeded()
             if unsavedListeningSeconds > 0 {
@@ -4364,6 +4383,7 @@ public final class PlayerViewModel: ObservableObject {
         applyShowTrimForCurrentTrack()
         recordListeningStartIfNeeded()
         recordFinishedTracksIfNeeded()
+        continuePlaybackAfterFinishIfNeeded()
         continueShowAutoplayIfNeeded()
         recordStatisticsCompletionsIfNeeded()
         if !controller.isPlaying, unsavedListeningSeconds > 0 {

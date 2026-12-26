@@ -211,6 +211,9 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isFollowCurrentTrackPresented) {
             FollowCurrentTrackView(model: model) { model.closeFollowCurrentTrack() }
         }
+        .sheet(isPresented: $model.isContinuousPlayPresented) {
+            ContinuousPlayView(model: model) { model.closeContinuousPlay() }
+        }
         .sheet(isPresented: $model.isSpeedTrainerPresented) {
             SpeedTrainerView(model: model) { model.closeSpeedTrainer() }
         }
@@ -359,6 +362,9 @@ public struct AudioPlayerRootView: View {
                 Button { model.presentFollowCurrentTrack() } label: { Label(model.followCurrentTrackButtonTitle, systemImage: "scope") }
                     .help("Follow Current Track")
                     .accessibilityIdentifier("followCurrentTrackButton")
+                Button { model.presentContinuousPlay() } label: { Label(model.continuousPlayButtonTitle, systemImage: "infinity") }
+                    .help("Continuous Play")
+                    .accessibilityIdentifier("continuousPlayButton")
                 Button { model.presentQueueSnapshots() } label: { Label(model.queueSnapshotsButtonTitle, systemImage: "tray.2") }
                     .help("Queue Snapshots")
                     .accessibilityIdentifier("queueSnapshotsButton")
