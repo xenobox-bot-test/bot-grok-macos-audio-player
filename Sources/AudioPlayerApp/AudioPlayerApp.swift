@@ -35,6 +35,7 @@ struct AudioPlayerApp: App {
         let miniPlayerURL = directory.appendingPathComponent("mini-player.json")
         let ambientSoundURL = directory.appendingPathComponent("ambient-sound.json")
         let playbackFadeInURL = directory.appendingPathComponent("playback-fade-in.json")
+        let dockBadgeURL = directory.appendingPathComponent("dock-badge.json")
         let audioOutputDeviceLister = CoreAudioOutputDeviceLister()
         let viewModel = PlayerViewModel(
             controller: PlaybackController(
@@ -67,7 +68,9 @@ struct AudioPlayerApp: App {
             miniPlayerStore: FileMiniPlayerStore(fileURL: miniPlayerURL),
             ambientSoundStore: FileAmbientSoundStore(fileURL: ambientSoundURL),
             ambientSoundDriver: AVFoundationAmbientSoundDriver(),
-            playbackFadeInStore: FilePlaybackFadeInStore(fileURL: playbackFadeInURL)
+            playbackFadeInStore: FilePlaybackFadeInStore(fileURL: playbackFadeInURL),
+            dockBadgeStore: FileDockBadgeStore(fileURL: dockBadgeURL),
+            dockBadgeDisplay: SystemDockBadgeDisplay()
         )
         _model = StateObject(wrappedValue: viewModel)
     }

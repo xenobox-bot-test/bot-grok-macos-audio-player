@@ -147,6 +147,14 @@ public final class PlayerViewModel: ObservableObject {
     @Published public var isPlaybackFadeInPresented = false
     @Published public internal(set) var playbackFadeInStatusText: String?
     @Published public internal(set) var playbackFadeInRecoveryWarningText: String?
+    public let dockBadgeStore: (any DockBadgeStore)?
+    public let dockBadgeDisplay: (any DockBadgeDisplaying)?
+    @Published public internal(set) var dockBadgeSettings = DockBadgeSettings.standard
+    @Published public var isDockBadgePresented = false
+    @Published public internal(set) var dockBadgeStatusText: String?
+    @Published public internal(set) var dockBadgeRecoveryWarningText: String?
+    var lastAppliedDockBadgeLabel: String?
+    var hasAppliedDockBadge = false
     @Published public internal(set) var speedBoostStatus: String?
     var speedBoostSession: SpeedBoostSession?
     public let nowPlayingPreferencesStore: (any NowPlayingPreferencesStore)?
@@ -562,7 +570,9 @@ public final class PlayerViewModel: ObservableObject {
         miniPlayerStore: (any MiniPlayerStore)? = nil,
         ambientSoundStore: (any AmbientSoundStore)? = nil,
         ambientSoundDriver: (any AmbientSoundAudioDriver)? = nil,
-        playbackFadeInStore: (any PlaybackFadeInStore)? = nil
+        playbackFadeInStore: (any PlaybackFadeInStore)? = nil,
+        dockBadgeStore: (any DockBadgeStore)? = nil,
+        dockBadgeDisplay: (any DockBadgeDisplaying)? = nil
     ) {
         self.libraryStore = libraryStore
         self.preferencesStore = preferencesStore
@@ -594,6 +604,8 @@ public final class PlayerViewModel: ObservableObject {
         self.ambientSoundStore = ambientSoundStore
         self.ambientSoundDriver = ambientSoundDriver
         self.playbackFadeInStore = playbackFadeInStore
+        self.dockBadgeStore = dockBadgeStore
+        self.dockBadgeDisplay = dockBadgeDisplay
         if let speedBoostPreferencesStore {
             self.speedBoostPreferences = speedBoostPreferencesStore.loadSpeedBoostPreferences()
         }
@@ -656,6 +668,11 @@ public final class PlayerViewModel: ObservableObject {
             let loaded = playbackFadeInStore.loadPlaybackFadeInSettingsWithRecovery()
             self.playbackFadeInSettings = loaded.settings
             self.playbackFadeInRecoveryWarningText = loaded.recoveryWarning
+        }
+        if let dockBadgeStore {
+            let loaded = dockBadgeStore.loadDockBadgeSettingsWithRecovery()
+            self.dockBadgeSettings = loaded.settings
+            self.dockBadgeRecoveryWarningText = loaded.recoveryWarning
         }
         if let outputDisconnectPausePreferencesStore {
             self.outputDisconnectPausePreferences = outputDisconnectPausePreferencesStore.loadOutputDisconnectPausePreferences()
@@ -845,6 +862,7 @@ public final class PlayerViewModel: ObservableObject {
         startObservingAudioOutputDevices()
         startNowPlaying()
         refreshDrivingModeScreenAwake()
+        syncDockBadge()
     }
 
     public var lastCustomSleepMinutesText: String {
@@ -4287,6 +4305,7 @@ public final class PlayerViewModel: ObservableObject {
         pruneLibraryBulkSelection()
         syncNowPlaying()
         syncAmbientSoundPlaybackState()
+        syncDockBadge()
         reconcileSpeedBoostWhileHeld()
         revision += 1
     }

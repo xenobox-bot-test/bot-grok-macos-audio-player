@@ -196,6 +196,9 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isPlaybackFadeInPresented) {
             PlaybackFadeInView(model: model) { model.closePlaybackFadeIn() }
         }
+        .sheet(isPresented: $model.isDockBadgePresented) {
+            DockBadgeView(model: model) { model.closeDockBadge() }
+        }
         .sheet(isPresented: $model.isSpeedTrainerPresented) {
             SpeedTrainerView(model: model) { model.closeSpeedTrainer() }
         }
@@ -329,6 +332,9 @@ public struct AudioPlayerRootView: View {
                 Button { model.presentPlaybackFadeIn() } label: { Label(model.playbackFadeInButtonTitle, systemImage: "speaker.wave.1") }
                     .help("Playback Fade-In")
                     .accessibilityIdentifier("playbackFadeInButton")
+                Button { model.presentDockBadge() } label: { Label(model.dockBadgeButtonTitle, systemImage: "app.badge") }
+                    .help("Dock Badge")
+                    .accessibilityIdentifier("dockBadgeButton")
                 Button { model.presentQueueSnapshots() } label: { Label(model.queueSnapshotsButtonTitle, systemImage: "tray.2") }
                     .help("Queue Snapshots")
                     .accessibilityIdentifier("queueSnapshotsButton")
