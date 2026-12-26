@@ -37,7 +37,7 @@ final class PlayerViewModelEpisodeResearchTests: XCTestCase {
         XCTAssertTrue(model.isEpisodeResearchPresented)
 
         XCTAssertTrue(model.playFromLibrary(trackID: track.id))
-        XCTAssertTrue(model.seek(to: 310))
+        XCTAssertTrue(model.seek(to: 180))
 
         let item = try XCTUnwrap(model.captureCurrentTrackResearchItem(
             kind: .book,
@@ -47,7 +47,7 @@ final class PlayerViewModelEpisodeResearchTests: XCTestCase {
             sourceURLString: "https://dataintensive.net",
             tagsText: "systems, database"
         ))
-        XCTAssertEqual(item.timestampSeconds, 310)
+        XCTAssertEqual(item.timestampSeconds, 180)
         XCTAssertEqual(model.episodeResearchButtonTitle, "Research (1)")
 
         XCTAssertTrue(model.cycleEpisodeResearchStatus(id: item.id))

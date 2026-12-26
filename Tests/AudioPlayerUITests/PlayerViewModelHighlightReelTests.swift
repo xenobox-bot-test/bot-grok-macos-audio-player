@@ -60,7 +60,8 @@ final class PlayerViewModelHighlightReelTests: XCTestCase {
         XCTAssertEqual(model.currentTrack?.id, track1.id)
 
         let queued = model.queueHighlightReelTracks(reelID: reel.id)
-        XCTAssertEqual(queued, 2)
+        XCTAssertEqual(queued, 1)
+        XCTAssertEqual(model.queue.count, 2)
 
         let md = try XCTUnwrap(model.copyHighlightReelMarkdown(reelID: reel.id))
         XCTAssertTrue(md.contains("Captured live"))
