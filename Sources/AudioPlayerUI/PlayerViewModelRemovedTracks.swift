@@ -61,8 +61,8 @@ extension PlayerViewModel {
 
     private func insertRestoredLibraryTrack(_ track: AudioTrack, at index: Int) {
         guard !library.contains(where: { $0.id == track.id }) else { return }
-        let target = removedTracksLog.restoresToOriginalPosition ? min(max(0, index), library.count) : library.count
-        library.insert(track, at: target)
+        let target = removedTracksLog.restoresToOriginalPosition ? index : library.count
+        insertLibraryTrack(track, at: target)
         persistLibrary()
     }
 

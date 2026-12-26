@@ -1372,6 +1372,10 @@ public final class PlayerViewModel: ObservableObject {
         library.append(contentsOf: tracks)
     }
 
+    func insertLibraryTrack(_ track: AudioTrack, at index: Int) {
+        library.insert(track, at: min(max(0, index), library.count))
+    }
+
     public func persistLibrary() {
         libraryStore?.saveLibrary(library)
     }
