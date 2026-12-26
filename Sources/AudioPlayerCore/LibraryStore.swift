@@ -89,6 +89,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
     public var guestDirectoryPreferences: GuestDirectoryPreferences
     public var mediaRecoveryPreferences: MediaRecoveryPreferences
     public var highlightReelPreferences: HighlightReelPreferences
+    public var opmlCatalogPreferences: OPMLCatalogPreferences
 
     public init(
         tracks: [AudioTrack],
@@ -146,7 +147,8 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         audioEQPreferences: AudioEQPreferences = .standard,
         guestDirectoryPreferences: GuestDirectoryPreferences = .standard,
         mediaRecoveryPreferences: MediaRecoveryPreferences = .standard,
-        highlightReelPreferences: HighlightReelPreferences = .standard
+        highlightReelPreferences: HighlightReelPreferences = .standard,
+        opmlCatalogPreferences: OPMLCatalogPreferences = .standard
     ) {
         self.version = version
         self.tracks = tracks.map(StoredTrack.init)
@@ -204,6 +206,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         self.guestDirectoryPreferences = guestDirectoryPreferences
         self.mediaRecoveryPreferences = mediaRecoveryPreferences
         self.highlightReelPreferences = highlightReelPreferences
+        self.opmlCatalogPreferences = opmlCatalogPreferences
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -263,6 +266,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         case guestDirectoryPreferences
         case mediaRecoveryPreferences
         case highlightReelPreferences
+        case opmlCatalogPreferences
     }
 
     public init(from decoder: Decoder) throws {
@@ -323,6 +327,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
             guestDirectoryPreferences = .standard
             mediaRecoveryPreferences = .standard
             highlightReelPreferences = .standard
+            opmlCatalogPreferences = .standard
             return
         }
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -382,6 +387,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         guestDirectoryPreferences = ((try? container.decodeIfPresent(GuestDirectoryPreferences.self, forKey: .guestDirectoryPreferences)) ?? nil) ?? .standard
         mediaRecoveryPreferences = ((try? container.decodeIfPresent(MediaRecoveryPreferences.self, forKey: .mediaRecoveryPreferences)) ?? nil) ?? .standard
         highlightReelPreferences = ((try? container.decodeIfPresent(HighlightReelPreferences.self, forKey: .highlightReelPreferences)) ?? nil) ?? .standard
+        opmlCatalogPreferences = ((try? container.decodeIfPresent(OPMLCatalogPreferences.self, forKey: .opmlCatalogPreferences)) ?? nil) ?? .standard
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -442,6 +448,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         try container.encode(guestDirectoryPreferences, forKey: .guestDirectoryPreferences)
         try container.encode(mediaRecoveryPreferences, forKey: .mediaRecoveryPreferences)
         try container.encode(highlightReelPreferences, forKey: .highlightReelPreferences)
+        try container.encode(opmlCatalogPreferences, forKey: .opmlCatalogPreferences)
     }
 
     static func decodeTrackTags(from decoder: Decoder) -> [TrackTagAssignment] {
@@ -622,6 +629,8 @@ public protocol LibraryStore: AnyObject {
     func saveMediaRecoveryPreferences(_ value: MediaRecoveryPreferences)
     func loadHighlightReelPreferences() -> HighlightReelPreferences
     func saveHighlightReelPreferences(_ value: HighlightReelPreferences)
+    func loadOpmlCatalogPreferences() -> OPMLCatalogPreferences
+    func saveOpmlCatalogPreferences(_ value: OPMLCatalogPreferences)
     var corruptionBackupURL: URL? { get }
 }
 
@@ -750,6 +759,7 @@ public final class InMemoryLibraryStore: LibraryStore {
     private var guestDirectoryPreferences: GuestDirectoryPreferences
     private var mediaRecoveryPreferences: MediaRecoveryPreferences
     private var highlightReelPreferences: HighlightReelPreferences
+    private var opmlCatalogPreferences: OPMLCatalogPreferences
     public private(set) var saveCount = 0
 
     public init(
@@ -807,7 +817,8 @@ public final class InMemoryLibraryStore: LibraryStore {
         audioEQPreferences: AudioEQPreferences = .standard,
         guestDirectoryPreferences: GuestDirectoryPreferences = .standard,
         mediaRecoveryPreferences: MediaRecoveryPreferences = .standard,
-        highlightReelPreferences: HighlightReelPreferences = .standard
+        highlightReelPreferences: HighlightReelPreferences = .standard,
+        opmlCatalogPreferences: OPMLCatalogPreferences = .standard
     ) {
         self.tracks = tracks
         self.sourceFolders = LibrarySourceFolders.deduplicated(sourceFolders)
@@ -864,6 +875,7 @@ public final class InMemoryLibraryStore: LibraryStore {
         self.guestDirectoryPreferences = guestDirectoryPreferences
         self.mediaRecoveryPreferences = mediaRecoveryPreferences
         self.highlightReelPreferences = highlightReelPreferences
+        self.opmlCatalogPreferences = opmlCatalogPreferences
     }
 
     public func loadLibrary() -> [AudioTrack] {
@@ -2096,6 +2108,8 @@ extension LibraryStore {
     public func saveMediaRecoveryPreferences(_ value: MediaRecoveryPreferences) {}
     public func loadHighlightReelPreferences() -> HighlightReelPreferences { .standard }
     public func saveHighlightReelPreferences(_ value: HighlightReelPreferences) {}
+    public func loadOpmlCatalogPreferences() -> OPMLCatalogPreferences { .standard }
+    public func saveOpmlCatalogPreferences(_ value: OPMLCatalogPreferences) {}
 }
 
 extension InMemoryLibraryStore {
@@ -2204,6 +2218,15 @@ extension InMemoryLibraryStore {
 
     public func saveHighlightReelPreferences(_ value: HighlightReelPreferences) {
         highlightReelPreferences = value
+        saveCount += 1
+    }
+
+    public func loadOpmlCatalogPreferences() -> OPMLCatalogPreferences {
+        opmlCatalogPreferences
+    }
+
+    public func saveOpmlCatalogPreferences(_ value: OPMLCatalogPreferences) {
+        opmlCatalogPreferences = value
         saveCount += 1
     }
 }
@@ -2338,6 +2361,17 @@ extension FileLibraryStore {
     public func saveHighlightReelPreferences(_ value: HighlightReelPreferences) {
         var snapshot = existingSnapshotForSaving()
         snapshot.highlightReelPreferences = value
+        writeSnapshot(snapshot)
+    }
+
+    public func loadOpmlCatalogPreferences() -> OPMLCatalogPreferences {
+        guard case .decoded(let snapshot) = readSnapshot() else { return .standard }
+        return snapshot.opmlCatalogPreferences
+    }
+
+    public func saveOpmlCatalogPreferences(_ value: OPMLCatalogPreferences) {
+        var snapshot = existingSnapshotForSaving()
+        snapshot.opmlCatalogPreferences = value
         writeSnapshot(snapshot)
     }
 }

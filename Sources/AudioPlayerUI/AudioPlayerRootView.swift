@@ -134,6 +134,9 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isHighlightReelPresented) {
             HighlightReelStudioView(model: model) { model.closeHighlightReelStudio() }
         }
+        .sheet(isPresented: $model.isOPMLCatalogPresented) {
+            OPMLCatalogView(model: model) { model.closeOPMLCatalog() }
+        }
         .toolbar {
             ToolbarItemGroup {
                 Button { onRequestImportFolder?() } label: { Label("Import Folder", systemImage: "folder.badge.plus") }
@@ -218,6 +221,9 @@ public struct AudioPlayerRootView: View {
                 Button { model.presentHighlightReelStudio() } label: { Label(model.highlightReelButtonTitle, systemImage: "scissors") }
                     .help("Highlight Reel Studio")
                     .accessibilityIdentifier("highlightReelButton")
+                Button { model.presentOPMLCatalog() } label: { Label(model.opmlCatalogButtonTitle, systemImage: "dot.radiowaves.left.and.right") }
+                    .help("OPML & Podcast Subscription Catalog")
+                    .accessibilityIdentifier("opmlCatalogButton")
                 Button { model.presentEpisodeNoteEditorForCurrentTrack() } label: { Label("Note", systemImage: "note.text") }
                     .disabled(!model.canOpenEpisodeNoteForCurrentTrack)
                     .help("Episode Note")
