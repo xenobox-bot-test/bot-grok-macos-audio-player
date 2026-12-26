@@ -926,11 +926,20 @@ public struct PlayerControlBar: View {
                         .accessibilityIdentifier("endOfChapterSleepButton")
                     Button("End of queue") { model.startSleepTimerAtEndOfQueue() }
                         .accessibilityIdentifier("endOfQueueSleepButton")
+                    Menu("Stop after episodes") {
+                        ForEach(model.episodeSleepPresetCounts, id: \.self) { count in
+                            Button(model.episodeSleepMenuTitle(for: count)) { model.startSleepTimerAfterEpisodes(count) }
+                        }
+                    }
+                    .accessibilityIdentifier("episodeSleepMenu")
                     Divider()
                     ForEach(SleepTimerInput.extensionMinutes, id: \.self) { minutes in
                         Button("Add \(Int(minutes)) minutes") { model.extendSleepTimer(byMinutes: minutes) }
                             .disabled(!model.canExtendSleepTimer)
                     }
+                    Button("Add 1 episode") { model.addEpisodeToSleepTimer() }
+                        .disabled(!model.canAddEpisodeToSleepTimer)
+                        .accessibilityIdentifier("addEpisodeToSleepButton")
                     Button("Cancel timer") { model.cancelSleepTimer() }
                         .disabled(!model.sleepTimer.isActive)
                     Divider()
