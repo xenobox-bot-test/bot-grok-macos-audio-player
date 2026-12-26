@@ -42,6 +42,9 @@ public enum MiniPlayerSkipTrim {
 
     public static func playableRangeText(introSeconds: TimeInterval, outroSeconds: TimeInterval, duration: TimeInterval) -> String {
         guard duration.isFinite, duration > 0 else { return MiniPlayerSkipTrimText.rangeUnknown }
+        if let ignored = ignoredTrimText(introSeconds: introSeconds, outroSeconds: outroSeconds, duration: duration) {
+            return ignored
+        }
         let start = playableStart(introSeconds: introSeconds, outroSeconds: outroSeconds, duration: duration)
         let end = playableEnd(introSeconds: introSeconds, outroSeconds: outroSeconds, duration: duration)
         let length = MiniPlayerTimeText.clock(max(end - start, 0))
@@ -49,6 +52,62 @@ public enum MiniPlayerSkipTrim {
             return "Plays the whole episode, \(MiniPlayerTimeText.clock(duration)) long"
         }
         return "Plays \(MiniPlayerTimeText.clock(start)) to \(MiniPlayerTimeText.clock(end)), \(length) of \(MiniPlayerTimeText.clock(duration))"
+    }
+
+    public static func introApplies(introSeconds: TimeInterval, outroSeconds: TimeInterval, duration: TimeInterval) -> Bool {
+        ShowTrimTiming.introTarget(introSeconds: introSeconds, outroSeconds: outroSeconds, duration: duration) != nil
+    }
+
+    public static func outroApplies(introSeconds: TimeInterval, outroSeconds: TimeInterval, duration: TimeInterval) -> Bool {
+        ShowTrimTiming.outroStart(outroSeconds: outroSeconds, introSeconds: introSeconds, duration: duration) != nil
+    }
+
+    public static func ignoredTrimText(introSeconds: TimeInterval, outroSeconds: TimeInterval, duration: TimeInterval) -> String? {
+        guard duration.isFinite, duration > 0 else { return nil }
+        let intro = ShowTrim.sanitized(introSeconds)
+        let outro = ShowTrim.sanitized(outroSeconds)
+        let introIgnored = intro > 0 && !introApplies(introSeconds: intro, outroSeconds: outro, duration: duration)
+        let outroIgnored = outro > 0 && !outroApplies(introSeconds: intro, outroSeconds: outro, duration: duration)
+        let whole = MiniPlayerTimeText.clock(duration)
+        if introIgnored, outroIgnored {
+            if intro < duration, outro < duration {
+                return "Intro and outro skip overlap, so the whole episode plays, \(whole) long"
+            }
+            return "Intro and outro skip reach past this episode, so the whole episode plays, \(whole) long"
+        }
+        if introIgnored {
+            return "Intro skip is not shorter than this episode, so the whole episode plays, \(whole) long"
+        }
+        if outroIgnored {
+            let start = playableStart(introSeconds: intro, outroSeconds: outro, duration: duration)
+            if start > 0 {
+                return "Outro skip is not shorter than this episode, so it plays from \(MiniPlayerTimeText.clock(start)) to the end"
+            }
+            return "Outro skip is not shorter than this episode, so the whole episode plays, \(whole) long"
+        }
+        return nil
+    }
+
+    public static func rejectedIntroText(introSeconds: TimeInterval, outroSeconds: TimeInterval, duration: TimeInterval) -> String? {
+        let intro = ShowTrim.sanitized(introSeconds)
+        guard intro > 0, duration.isFinite, duration > 0 else { return nil }
+        guard !introApplies(introSeconds: intro, outroSeconds: outroSeconds, duration: duration) else { return nil }
+        let clock = MiniPlayerTimeText.clock(intro)
+        if intro >= duration {
+            return "Intro skip of \(clock) is not shorter than this \(MiniPlayerTimeText.clock(duration)) episode, so it was not changed"
+        }
+        return "Intro skip of \(clock) would overlap the outro skip, so it was not changed"
+    }
+
+    public static func rejectedOutroText(outroSeconds: TimeInterval, introSeconds: TimeInterval, duration: TimeInterval) -> String? {
+        let outro = ShowTrim.sanitized(outroSeconds)
+        guard outro > 0, duration.isFinite, duration > 0 else { return nil }
+        guard !outroApplies(introSeconds: introSeconds, outroSeconds: outro, duration: duration) else { return nil }
+        let clock = MiniPlayerTimeText.clock(outro)
+        if outro >= duration {
+            return "Outro skip of \(clock) is not shorter than this \(MiniPlayerTimeText.clock(duration)) episode, so it was not changed"
+        }
+        return "Outro skip of \(clock) would overlap the intro skip, so it was not changed"
     }
 
     public static func badgeText(backwardSeconds: Int, forwardSeconds: Int, introSeconds: TimeInterval, outroSeconds: TimeInterval) -> String {

@@ -88,4 +88,57 @@ final class MiniPlayerSkipTrimTests: XCTestCase {
         XCTAssertNil(settings.backwardSkipSeconds)
         XCTAssertEqual(settings.forwardSkipSeconds, 60)
     }
+
+
+    func testOverlappingIntroAndOutroAreReportedAsIgnored() {
+        XCTAssertEqual(
+            MiniPlayerSkipTrim.playableRangeText(introSeconds: 200, outroSeconds: 150, duration: 300),
+            "Intro and outro skip overlap, so the whole episode plays, 5:00 long"
+        )
+    }
+
+    func testIntroPastTheEndIsReportedAsIgnored() {
+        XCTAssertEqual(
+            MiniPlayerSkipTrim.playableRangeText(introSeconds: 300, outroSeconds: 0, duration: 300),
+            "Intro skip is not shorter than this episode, so the whole episode plays, 5:00 long"
+        )
+    }
+
+    func testOutroPastTheEndKeepsAnAppliedIntro() {
+        XCTAssertEqual(
+            MiniPlayerSkipTrim.playableRangeText(introSeconds: 30, outroSeconds: 400, duration: 300),
+            "Outro skip is not shorter than this episode, so it plays from 0:30 to the end"
+        )
+        XCTAssertEqual(
+            MiniPlayerSkipTrim.playableRangeText(introSeconds: 0, outroSeconds: 300, duration: 300),
+            "Outro skip is not shorter than this episode, so the whole episode plays, 5:00 long"
+        )
+    }
+
+    func testRejectedIntroTextExplainsOverlapAndLength() {
+        XCTAssertEqual(
+            MiniPlayerSkipTrim.rejectedIntroText(introSeconds: 250, outroSeconds: 60, duration: 300),
+            "Intro skip of 4:10 would overlap the outro skip, so it was not changed"
+        )
+        XCTAssertEqual(
+            MiniPlayerSkipTrim.rejectedIntroText(introSeconds: 300, outroSeconds: 0, duration: 300),
+            "Intro skip of 5:00 is not shorter than this 5:00 episode, so it was not changed"
+        )
+        XCTAssertNil(MiniPlayerSkipTrim.rejectedIntroText(introSeconds: 30, outroSeconds: 60, duration: 300))
+        XCTAssertNil(MiniPlayerSkipTrim.rejectedIntroText(introSeconds: 0, outroSeconds: 60, duration: 300))
+        XCTAssertNil(MiniPlayerSkipTrim.rejectedIntroText(introSeconds: 290, outroSeconds: 60, duration: 0))
+    }
+
+    func testRejectedOutroTextExplainsOverlapAndLength() {
+        XCTAssertEqual(
+            MiniPlayerSkipTrim.rejectedOutroText(outroSeconds: 120, introSeconds: 200, duration: 300),
+            "Outro skip of 2:00 would overlap the intro skip, so it was not changed"
+        )
+        XCTAssertEqual(
+            MiniPlayerSkipTrim.rejectedOutroText(outroSeconds: 360, introSeconds: 0, duration: 300),
+            "Outro skip of 6:00 is not shorter than this 5:00 episode, so it was not changed"
+        )
+        XCTAssertNil(MiniPlayerSkipTrim.rejectedOutroText(outroSeconds: 60, introSeconds: 30, duration: 300))
+        XCTAssertNil(MiniPlayerSkipTrim.rejectedOutroText(outroSeconds: 0, introSeconds: 290, duration: 300))
+    }
 }

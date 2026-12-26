@@ -172,4 +172,59 @@ final class PlayerViewModelMiniPlayerSkipTrimTests: XCTestCase {
         XCTAssertEqual(model.currentTrack?.id, episode.id)
         XCTAssertEqual(model.miniPlayerPlayableRangeText, "Play this episode to preview the part that plays")
     }
+
+
+    func testIntroToNowInsideTheOutroIsRejectedAndKeepsTheTrim() {
+        play(episode, at: 0)
+        XCTAssertTrue(model.setMiniPlayerOutroSkip(60))
+        XCTAssertTrue(model.seek(to: 250))
+        XCTAssertTrue(model.canSetMiniPlayerIntroToNow)
+        XCTAssertFalse(model.setMiniPlayerIntroSkipToNow())
+        XCTAssertEqual(model.currentShowIntroSeconds, 0)
+        XCTAssertEqual(model.currentShowOutroSeconds, 60)
+        XCTAssertEqual(model.miniPlayerSkipTrimStatusText, "Intro skip of 4:10 would overlap the outro skip, so it was not changed")
+        XCTAssertEqual(model.miniPlayerPlayableRangeText, "Plays 0:00 to 4:00, 4:00 of 5:00")
+    }
+
+    func testOutroFromNowBeforeTheIntroEndsIsRejectedAndKeepsTheTrim() {
+        play(episode, at: 0)
+        XCTAssertTrue(model.setMiniPlayerIntroSkip(120))
+        XCTAssertTrue(model.seek(to: 100))
+        XCTAssertTrue(model.canSetMiniPlayerOutroFromNow)
+        XCTAssertFalse(model.setMiniPlayerOutroSkipFromNow())
+        XCTAssertEqual(model.currentShowIntroSeconds, 120)
+        XCTAssertEqual(model.currentShowOutroSeconds, 0)
+        XCTAssertEqual(model.miniPlayerSkipTrimStatusText, "Outro skip of 3:20 would overlap the intro skip, so it was not changed")
+    }
+
+    func testIntroPresetThatOverlapsTheOutroIsRejected() {
+        play(episode, at: 0)
+        XCTAssertTrue(model.seek(to: 100))
+        XCTAssertTrue(model.setMiniPlayerOutroSkipFromNow())
+        XCTAssertEqual(model.currentShowOutroSeconds, 200)
+        XCTAssertFalse(model.setMiniPlayerIntroSkip(120))
+        XCTAssertEqual(model.currentShowIntroSeconds, 0)
+        XCTAssertEqual(model.miniPlayerSkipTrimStatusText, "Intro skip of 2:00 would overlap the outro skip, so it was not changed")
+        XCTAssertTrue(model.setMiniPlayerIntroSkip(90))
+        XCTAssertEqual(model.currentShowIntroSeconds, 90)
+    }
+
+    func testOutroPresetThatOverlapsTheIntroIsRejected() {
+        play(episode, at: 0)
+        XCTAssertTrue(model.seek(to: 200))
+        XCTAssertTrue(model.setMiniPlayerIntroSkipToNow())
+        XCTAssertEqual(model.currentShowIntroSeconds, 200)
+        XCTAssertFalse(model.setMiniPlayerOutroSkip(120))
+        XCTAssertEqual(model.currentShowOutroSeconds, 0)
+        XCTAssertEqual(model.miniPlayerSkipTrimStatusText, "Outro skip of 2:00 would overlap the intro skip, so it was not changed")
+    }
+
+    func testClearingTrimStillWorksAfterARejectedChange() {
+        play(episode, at: 0)
+        XCTAssertTrue(model.seek(to: 100))
+        XCTAssertTrue(model.setMiniPlayerOutroSkipFromNow())
+        XCTAssertFalse(model.setMiniPlayerIntroSkip(120))
+        XCTAssertTrue(model.clearMiniPlayerTrim())
+        XCTAssertFalse(model.currentShowHasTrim)
+    }
 }

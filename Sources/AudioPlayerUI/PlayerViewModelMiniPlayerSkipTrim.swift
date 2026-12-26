@@ -160,6 +160,10 @@ extension PlayerViewModel {
             return false
         }
         guard seconds.isFinite, seconds >= 0 else { return false }
+        if let rejected = MiniPlayerSkipTrim.rejectedIntroText(introSeconds: seconds, outroSeconds: currentShowOutroSeconds, duration: controller.duration) {
+            recordMiniPlayerSkipTrimStatus(rejected)
+            return false
+        }
         guard setIntroSkipForCurrentShow(seconds) else { return false }
         if seconds > 0 {
             recordMiniPlayerSkipTrimStatus(MiniPlayerSkipTrimText.introSetStatus(seconds))
@@ -177,6 +181,10 @@ extension PlayerViewModel {
             return false
         }
         guard seconds.isFinite, seconds >= 0 else { return false }
+        if let rejected = MiniPlayerSkipTrim.rejectedOutroText(outroSeconds: seconds, introSeconds: currentShowIntroSeconds, duration: controller.duration) {
+            recordMiniPlayerSkipTrimStatus(rejected)
+            return false
+        }
         guard setOutroSkipForCurrentShow(seconds) else { return false }
         if seconds > 0 {
             recordMiniPlayerSkipTrimStatus(MiniPlayerSkipTrimText.outroSetStatus(seconds))
@@ -199,6 +207,10 @@ extension PlayerViewModel {
         defer { touch() }
         guard canSetMiniPlayerIntroToNow else { return false }
         let seconds = controller.currentTime.rounded()
+        if let rejected = MiniPlayerSkipTrim.rejectedIntroText(introSeconds: seconds, outroSeconds: currentShowOutroSeconds, duration: controller.duration) {
+            recordMiniPlayerSkipTrimStatus(rejected)
+            return false
+        }
         guard setIntroSkipForCurrentShow(seconds) else { return false }
         recordMiniPlayerSkipTrimStatus(MiniPlayerSkipTrimText.introSetStatus(currentShowIntroSeconds))
         return true
@@ -209,6 +221,10 @@ extension PlayerViewModel {
         defer { touch() }
         guard canSetMiniPlayerOutroFromNow else { return false }
         let seconds = (controller.duration - controller.currentTime).rounded()
+        if let rejected = MiniPlayerSkipTrim.rejectedOutroText(outroSeconds: seconds, introSeconds: currentShowIntroSeconds, duration: controller.duration) {
+            recordMiniPlayerSkipTrimStatus(rejected)
+            return false
+        }
         guard setOutroSkipForCurrentShow(seconds) else { return false }
         recordMiniPlayerSkipTrimStatus(MiniPlayerSkipTrimText.outroSetStatus(currentShowOutroSeconds))
         return true
