@@ -22,6 +22,7 @@ public protocol AudioEngine: AnyObject {
     func stop()
     func setOutputVolume(_ volume: Float)
     var pan: Float { get set }
+    var outputDeviceUID: String? { get set }
 }
 
 public extension AudioEngine {
@@ -36,6 +37,11 @@ public extension AudioEngine {
 
     var pan: Float {
         get { StereoBalance.center }
+        set {}
+    }
+
+    var outputDeviceUID: String? {
+        get { nil }
         set {}
     }
 }

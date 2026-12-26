@@ -533,6 +533,7 @@ public struct PlayerControlBar: View {
                 ShowTrimMenu(model: model)
                 VolumeControl(model: model)
                 StereoBalanceMenu(model: model)
+                AudioOutputDeviceMenu(model: model)
                 Menu {
                     Toggle("Crossfade between tracks", isOn: Binding(
                         get: { model.isCrossfadeEnabled },
