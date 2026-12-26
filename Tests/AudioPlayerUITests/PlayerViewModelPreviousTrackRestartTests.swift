@@ -157,7 +157,8 @@ final class PlayerViewModelPreviousTrackRestartTests: XCTestCase {
         model.touch()
         XCTAssertEqual(model.previousTrackRestartPreviewText, "Previous would restart Episode Two from the beginning")
         XCTAssertTrue(model.previousButtonHelp.hasPrefix("Restart this track when it is more than 3 sec in"))
-        XCTAssertTrue(model.setPreviousTrackRestartThreshold(.threeSeconds) == false)
+        XCTAssertFalse(model.setPreviousTrackRestartThreshold(.threeSeconds))
+        XCTAssertTrue(model.setPreviousTrackRestartThreshold(.tenSeconds))
         XCTAssertTrue(model.resetPreviousTrackRestartSettings())
         XCTAssertEqual(model.previousTrackRestartSettings, .standard)
     }
