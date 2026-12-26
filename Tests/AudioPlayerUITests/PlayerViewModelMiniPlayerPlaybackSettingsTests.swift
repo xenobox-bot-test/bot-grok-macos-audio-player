@@ -36,17 +36,19 @@ private final class MiniPlayerPlaybackSettingsStubEngine: AudioEngine {
 @MainActor
 final class PlayerViewModelMiniPlayerPlaybackSettingsTests: XCTestCase {
     private var episode: AudioTrack!
+    private var otherEpisode: AudioTrack!
     private var song: AudioTrack!
     private var model: PlayerViewModel!
 
     override func setUp() async throws {
         episode = AudioTrack(url: URL(fileURLWithPath: "/lib/episode.m4a"), title: "Episode", album: "Daily Show", duration: 240, kind: .podcast)
+        otherEpisode = AudioTrack(url: URL(fileURLWithPath: "/lib/other.m4a"), title: "Other", album: "Weekly Show", duration: 240, kind: .podcast)
         song = AudioTrack(url: URL(fileURLWithPath: "/lib/song.m4a"), title: "Song", duration: 200, kind: .music)
         let controller = PlaybackController(
-            playlist: Playlist(tracks: [episode, song], currentTrackID: episode.id),
+            playlist: Playlist(tracks: [episode, otherEpisode, song], currentTrackID: episode.id),
             engine: MiniPlayerPlaybackSettingsStubEngine()
         )
-        model = PlayerViewModel(library: [episode, song], controller: controller)
+        model = PlayerViewModel(library: [episode, otherEpisode, song], controller: controller)
         model.selectQueueTrack(id: episode.id)
         model.setRate(1.0)
         model.setSilenceSkipping(enabled: false)
@@ -146,6 +148,39 @@ final class PlayerViewModelMiniPlayerPlaybackSettingsTests: XCTestCase {
         XCTAssertEqual(model.miniPlayerPlaybackSettingsStatusText, "Daily Show will play at 1.5x from now on")
         XCTAssertEqual(model.miniPlayerRememberedShowSpeedNote, "Daily Show remembers 1.5x")
         XCTAssertFalse(model.canRememberMiniPlayerSpeedForShow)
+    }
+
+    func testSpeedStatusDisappearsAfterSwitchingToAnotherTrackAtTheSameSpeed() {
+        model.chooseMiniPlayerSpeed(1.5)
+        XCTAssertNotNil(model.miniPlayerPlaybackSettingsStatusText)
+        model.selectQueueTrack(id: otherEpisode.id)
+        model.setRate(1.5)
+        XCTAssertEqual(model.rate.value, 1.5, accuracy: 0.001)
+        XCTAssertNil(model.miniPlayerPlaybackSettingsStatusText)
+    }
+
+    func testRememberedShowSpeedStatusDoesNotFollowToAnotherShowAtTheSameSpeed() {
+        model.chooseMiniPlayerSpeed(1.5)
+        XCTAssertTrue(model.rememberMiniPlayerSpeedForShow())
+        XCTAssertEqual(model.miniPlayerPlaybackSettingsStatusText, "Daily Show will play at 1.5x from now on")
+        model.selectQueueTrack(id: otherEpisode.id)
+        model.setRate(1.5)
+        XCTAssertNil(model.miniPlayerPlaybackSettingsStatusText)
+    }
+
+    func testSilenceSkipStatusDisappearsAfterSwitchingTracksWithTheSameSetting() {
+        model.setMiniPlayerSilenceSkipping(true)
+        XCTAssertNotNil(model.miniPlayerPlaybackSettingsStatusText)
+        model.selectQueueTrack(id: song.id)
+        model.setSilenceSkipping(enabled: true)
+        XCTAssertTrue(model.isSilenceSkippingEnabled)
+        XCTAssertNil(model.miniPlayerPlaybackSettingsStatusText)
+    }
+
+    func testStatusStaysVisibleWhileTheSameTrackKeepsPlaying() {
+        model.chooseMiniPlayerSpeed(1.25)
+        model.selectQueueTrack(id: episode.id)
+        XCTAssertEqual(model.miniPlayerPlaybackSettingsStatusText, "Speed set to 1.25x from the Mini Player")
     }
 
     func testButtonHelpReflectsSpeedAndSilenceSkip() {

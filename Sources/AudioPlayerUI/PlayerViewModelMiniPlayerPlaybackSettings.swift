@@ -7,11 +7,12 @@ extension PlayerViewModel {
         guard let status = storedMiniPlayerPlaybackSettingsStatus else { return nil }
         guard MiniPlayerPlaybackSettingsMath.sameRate(status.rate, rate.value) else { return nil }
         guard status.silenceSkipping == isSilenceSkippingEnabled else { return nil }
+        guard status.trackID == currentTrack?.id else { return nil }
         return status.text
     }
 
     func recordMiniPlayerPlaybackSettingsStatus(_ text: String) {
-        storedMiniPlayerPlaybackSettingsStatus = (rate.value, isSilenceSkippingEnabled, text)
+        storedMiniPlayerPlaybackSettingsStatus = (rate.value, isSilenceSkippingEnabled, currentTrack?.id, text)
     }
 
     public var miniPlayerSpeedChoices: [MiniPlayerSpeedChoice] {
