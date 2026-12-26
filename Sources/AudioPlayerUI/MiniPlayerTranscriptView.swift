@@ -50,6 +50,15 @@ public struct MiniPlayerTranscriptView: View {
                     .accessibilityIdentifier("miniPlayerTranscriptClearSearchButton")
                 }
             }
+            Picker(MiniPlayerTranscriptText.title, selection: $model.miniPlayerTranscriptSavedFilter) {
+                ForEach(MiniPlayerTranscriptSavedFilter.allCases) { filter in
+                    Text(model.miniPlayerTranscriptFilterTitle(filter)).tag(filter)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .disabled(!model.miniPlayerTranscriptHasLines)
+            .accessibilityIdentifier("miniPlayerTranscriptSavedFilterPicker")
             HStack(spacing: 6) {
                 Button(MiniPlayerTranscriptText.previousLineTitle) {
                     _ = model.jumpToPreviousMiniPlayerTranscriptLine()
@@ -103,6 +112,13 @@ public struct MiniPlayerTranscriptView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("miniPlayerTranscriptEmpty")
+                if model.canShowAllMiniPlayerTranscriptLines {
+                    Button(MiniPlayerTranscriptText.showAllLinesTitle) {
+                        model.showAllMiniPlayerTranscriptLines()
+                    }
+                    .controlSize(.small)
+                    .accessibilityIdentifier("miniPlayerTranscriptShowAllLinesButton")
+                }
             } else {
                 ScrollViewReader { proxy in
                     ScrollView {
@@ -126,14 +142,25 @@ public struct MiniPlayerTranscriptView: View {
                     }
                 }
             }
-            if let status = model.miniPlayerTranscriptStatusText {
+            if model.miniPlayerTranscriptStatusText != nil || model.canUndoMiniPlayerTranscriptSave {
                 HStack(spacing: 6) {
+                    if let status = model.miniPlayerTranscriptStatusText {
                     Text(status)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(2)
                         .accessibilityIdentifier("miniPlayerTranscriptStatus")
+                    }
+                    if model.canUndoMiniPlayerTranscriptSave {
+                        Button(MiniPlayerTranscriptText.undoSaveTitle) {
+                            _ = model.undoMiniPlayerTranscriptSave()
+                        }
+                        .controlSize(.small)
+                        .help(model.miniPlayerTranscriptUndoSaveHelp ?? MiniPlayerTranscriptText.undoSaveTitle)
+                        .accessibilityIdentifier("miniPlayerTranscriptUndoSaveButton")
+                    }
                     Spacer(minLength: 0)
+                    if model.miniPlayerTranscriptStatusText != nil {
                     Button {
                         model.dismissMiniPlayerTranscriptStatus()
                     } label: {
@@ -142,6 +169,7 @@ public struct MiniPlayerTranscriptView: View {
                     .buttonStyle(.borderless)
                     .font(.caption)
                     .accessibilityIdentifier("miniPlayerTranscriptDismissStatusButton")
+                    }
                 }
             }
         }

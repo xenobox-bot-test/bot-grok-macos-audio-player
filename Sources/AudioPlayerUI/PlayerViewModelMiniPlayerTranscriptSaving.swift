@@ -66,14 +66,15 @@ extension PlayerViewModel {
             miniPlayerTranscriptStatusText = MiniPlayerTranscriptText.alreadyBookmarkedStatus(timeText: timeText)
             return false
         }
-        guard addBookmark(
+        guard let bookmark = addBookmark(
             forTrackID: track.id,
             at: TranscriptCueBookmark.normalizedTime(cue.startTime),
             title: MiniPlayerTranscriptSaving.bookmarkLabel(for: cue)
-        ) != nil else {
+        ) else {
             miniPlayerTranscriptStatusText = MiniPlayerTranscriptText.bookmarkFailed
             return false
         }
+        recordMiniPlayerTranscriptSave(kind: .bookmark, itemID: bookmark.id, trackID: track.id, timeText: timeText)
         miniPlayerTranscriptStatusText = MiniPlayerTranscriptText.bookmarkedStatus(timeText: timeText)
         return true
     }
@@ -87,15 +88,16 @@ extension PlayerViewModel {
             miniPlayerTranscriptStatusText = MiniPlayerTranscriptText.alreadyInJournalStatus(timeText: timeText)
             return false
         }
-        guard addListeningJournalEntry(
+        guard let entryID = addListeningJournalEntry(
             text: MiniPlayerTranscriptSaving.journalQuote(for: cue),
             day: currentDate(),
             trackID: track.id,
             position: TranscriptCueBookmark.normalizedTime(cue.startTime)
-        ) != nil else {
+        ) else {
             miniPlayerTranscriptStatusText = listeningJournalErrorText ?? MiniPlayerTranscriptText.blankLine
             return false
         }
+        recordMiniPlayerTranscriptSave(kind: .journal, itemID: entryID, trackID: track.id, timeText: timeText)
         miniPlayerTranscriptStatusText = MiniPlayerTranscriptText.savedToJournalStatus(timeText: timeText)
         return true
     }
@@ -118,5 +120,79 @@ extension PlayerViewModel {
             return false
         }
         return saveMiniPlayerTranscriptRowToJournal(line)
+    }
+
+    private func recordMiniPlayerTranscriptSave(kind: MiniPlayerTranscriptSaveKind, itemID: UUID, trackID: UUID, timeText: String) {
+        storedMiniPlayerTranscriptSave = MiniPlayerTranscriptSaveRecord(kind: kind, itemID: itemID, trackID: trackID, timeText: timeText)
+        miniPlayerTranscriptSaveSeenTrackID = trackID
+        hasSeenMiniPlayerTranscriptSaveTrack = true
+    }
+
+    func reconcileMiniPlayerTranscriptSave() {
+        let currentID = currentTrack?.id
+        if hasSeenMiniPlayerTranscriptSaveTrack, miniPlayerTranscriptSaveSeenTrackID != currentID {
+            storedMiniPlayerTranscriptSave = nil
+        }
+        miniPlayerTranscriptSaveSeenTrackID = currentID
+        hasSeenMiniPlayerTranscriptSaveTrack = true
+        guard let record = storedMiniPlayerTranscriptSave else { return }
+        if !record.isStillPresent(
+            trackID: currentID,
+            bookmarkIDs: currentTrackBookmarks.map(\.id),
+            journalEntryIDs: listeningJournal.map(\.id)
+        ) {
+            storedMiniPlayerTranscriptSave = nil
+        }
+    }
+
+    public var miniPlayerTranscriptUndoableSave: MiniPlayerTranscriptSaveRecord? {
+        guard let record = storedMiniPlayerTranscriptSave else { return nil }
+        if hasSeenMiniPlayerTranscriptSaveTrack, miniPlayerTranscriptSaveSeenTrackID != currentTrack?.id {
+            return nil
+        }
+        guard record.isStillPresent(
+            trackID: currentTrack?.id,
+            bookmarkIDs: currentTrackBookmarks.map(\.id),
+            journalEntryIDs: listeningJournal.map(\.id)
+        ) else { return nil }
+        return record
+    }
+
+    public var canUndoMiniPlayerTranscriptSave: Bool {
+        miniPlayerTranscriptUndoableSave != nil
+    }
+
+    public var miniPlayerTranscriptUndoSaveHelp: String? {
+        guard let record = miniPlayerTranscriptUndoableSave else { return nil }
+        return MiniPlayerTranscriptText.undoSaveHelp(kind: record.kind, timeText: record.timeText)
+    }
+
+    @discardableResult
+    public func undoMiniPlayerTranscriptSave() -> Bool {
+        defer { touch() }
+        guard let record = miniPlayerTranscriptUndoableSave else {
+            storedMiniPlayerTranscriptSave = nil
+            miniPlayerTranscriptStatusText = MiniPlayerTranscriptText.nothingToUndoSave
+            return false
+        }
+        storedMiniPlayerTranscriptSave = nil
+        let removed: Bool
+        switch record.kind {
+        case .bookmark:
+            removed = removeBookmark(id: record.itemID)
+        case .journal:
+            removed = deleteListeningJournalEntry(id: record.itemID)
+        }
+        guard removed else {
+            miniPlayerTranscriptStatusText = MiniPlayerTranscriptText.savedItemAlreadyRemoved
+            return false
+        }
+        switch record.kind {
+        case .bookmark:
+            miniPlayerTranscriptStatusText = MiniPlayerTranscriptText.undoneBookmarkStatus(timeText: record.timeText)
+        case .journal:
+            miniPlayerTranscriptStatusText = MiniPlayerTranscriptText.undoneJournalStatus(timeText: record.timeText)
+        }
+        return true
     }
 }

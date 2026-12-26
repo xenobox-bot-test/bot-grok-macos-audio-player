@@ -19,12 +19,44 @@ extension PlayerViewModel {
         return cues[index].id
     }
 
-    public var miniPlayerTranscriptRows: [MiniPlayerTranscriptRow] {
+    public var miniPlayerTranscriptSearchRows: [MiniPlayerTranscriptRow] {
         MiniPlayerTranscriptList.rows(
             cues: currentTrackTranscriptCues,
             search: miniPlayerTranscriptSearchText,
             currentCueID: miniPlayerFollowedTranscriptCueID
         )
+    }
+
+    public var miniPlayerTranscriptRows: [MiniPlayerTranscriptRow] {
+        MiniPlayerTranscriptList.filtered(
+            rows: miniPlayerTranscriptSearchRows,
+            filter: miniPlayerTranscriptSavedFilter,
+            bookmarkedCueIDs: miniPlayerTranscriptBookmarkedCueIDs,
+            journalCueIDs: miniPlayerTranscriptJournalSavedCueIDs
+        )
+    }
+
+    public func miniPlayerTranscriptFilterCount(_ filter: MiniPlayerTranscriptSavedFilter) -> Int {
+        MiniPlayerTranscriptList.filterCount(
+            rows: miniPlayerTranscriptSearchRows,
+            filter: filter,
+            bookmarkedCueIDs: miniPlayerTranscriptBookmarkedCueIDs,
+            journalCueIDs: miniPlayerTranscriptJournalSavedCueIDs
+        )
+    }
+
+    public func miniPlayerTranscriptFilterTitle(_ filter: MiniPlayerTranscriptSavedFilter) -> String {
+        MiniPlayerTranscriptText.filterTitle(filter, count: miniPlayerTranscriptFilterCount(filter))
+    }
+
+    public var canShowAllMiniPlayerTranscriptLines: Bool {
+        miniPlayerTranscriptSavedFilter != .all || !miniPlayerTranscriptSearchText.isEmpty
+    }
+
+    public func showAllMiniPlayerTranscriptLines() {
+        miniPlayerTranscriptSavedFilter = .all
+        miniPlayerTranscriptSearchText = ""
+        touch()
     }
 
     public var miniPlayerTranscriptHasLines: Bool {
@@ -55,7 +87,9 @@ extension PlayerViewModel {
             status: currentTrackTranscript.status,
             hasTrack: currentTrack != nil,
             totalCount: currentTrackTranscriptCues.count,
-            search: miniPlayerTranscriptSearchText
+            search: miniPlayerTranscriptSearchText,
+            filter: miniPlayerTranscriptSavedFilter,
+            searchMatchCount: miniPlayerTranscriptSearchRows.count
         )
     }
 
