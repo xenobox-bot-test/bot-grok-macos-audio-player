@@ -202,6 +202,13 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var speedPresetErrorText: String?
     @Published public internal(set) var speedPresetRecoveryWarningText: String?
     @Published public internal(set) var speedPresetAppliedCount = 0
+    public let launchPlaybackStore: (any LaunchPlaybackStore)?
+    @Published public internal(set) var launchPlaybackSettings = LaunchPlaybackSettings.standard
+    @Published public var isLaunchPlaybackPresented = false
+    @Published public internal(set) var launchPlaybackStatusText: String?
+    @Published public internal(set) var launchPlaybackErrorText: String?
+    @Published public internal(set) var launchPlaybackAppliedText: String?
+    @Published public internal(set) var launchPlaybackRecoveryWarningText: String?
     @Published public internal(set) var speedBoostStatus: String?
     var speedBoostSession: SpeedBoostSession?
     public let nowPlayingPreferencesStore: (any NowPlayingPreferencesStore)?
@@ -626,7 +633,8 @@ public final class PlayerViewModel: ObservableObject {
         launchVolumeStore: (any LaunchVolumeStore)? = nil,
         followCurrentTrackStore: (any FollowCurrentTrackStore)? = nil,
         continuousPlayStore: (any ContinuousPlayStore)? = nil,
-        speedPresetStore: (any SpeedPresetStore)? = nil
+        speedPresetStore: (any SpeedPresetStore)? = nil,
+        launchPlaybackStore: (any LaunchPlaybackStore)? = nil
     ) {
         self.libraryStore = libraryStore
         self.preferencesStore = preferencesStore
@@ -667,6 +675,7 @@ public final class PlayerViewModel: ObservableObject {
         self.followCurrentTrackStore = followCurrentTrackStore
         self.continuousPlayStore = continuousPlayStore
         self.speedPresetStore = speedPresetStore
+        self.launchPlaybackStore = launchPlaybackStore
         if let speedBoostPreferencesStore {
             self.speedBoostPreferences = speedBoostPreferencesStore.loadSpeedBoostPreferences()
         }
@@ -764,6 +773,11 @@ public final class PlayerViewModel: ObservableObject {
             let loaded = speedPresetStore.loadSpeedPresetLibraryWithRecovery()
             self.speedPresetLibrary = loaded.library
             self.speedPresetRecoveryWarningText = loaded.recoveryWarning
+        }
+        if let launchPlaybackStore {
+            let loaded = launchPlaybackStore.loadLaunchPlaybackSettingsWithRecovery()
+            self.launchPlaybackSettings = loaded.settings
+            self.launchPlaybackRecoveryWarningText = loaded.recoveryWarning
         }
         if let outputDisconnectPausePreferencesStore {
             self.outputDisconnectPausePreferences = outputDisconnectPausePreferencesStore.loadOutputDisconnectPausePreferences()
@@ -956,6 +970,7 @@ public final class PlayerViewModel: ObservableObject {
         syncDockBadge()
         observedFinishNotificationCount = controller.finishedPlaybackCount
         applyLaunchVolumeAtStartup()
+        applyLaunchPlaybackAtStartup()
     }
 
     public var lastCustomSleepMinutesText: String {

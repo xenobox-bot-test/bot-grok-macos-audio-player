@@ -217,6 +217,9 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isSpeedPresetsPresented) {
             SpeedPresetsView(model: model) { model.closeSpeedPresets() }
         }
+        .sheet(isPresented: $model.isLaunchPlaybackPresented) {
+            LaunchPlaybackView(model: model) { model.closeLaunchPlayback() }
+        }
         .sheet(isPresented: $model.isSpeedTrainerPresented) {
             SpeedTrainerView(model: model) { model.closeSpeedTrainer() }
         }
@@ -371,6 +374,9 @@ public struct AudioPlayerRootView: View {
                 Button { model.presentSpeedPresets() } label: { Label(model.speedPresetButtonTitle, systemImage: "speedometer") }
                     .help("Speed Presets")
                     .accessibilityIdentifier("speedPresetsButton")
+                Button { model.presentLaunchPlayback() } label: { Label(model.launchPlaybackButtonTitle, systemImage: "arrow.counterclockwise.circle") }
+                    .help("Launch Playback")
+                    .accessibilityIdentifier("launchPlaybackButton")
                 Button { model.presentQueueSnapshots() } label: { Label(model.queueSnapshotsButtonTitle, systemImage: "tray.2") }
                     .help("Queue Snapshots")
                     .accessibilityIdentifier("queueSnapshotsButton")
