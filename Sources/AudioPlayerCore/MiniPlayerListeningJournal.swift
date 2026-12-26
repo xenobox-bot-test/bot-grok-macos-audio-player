@@ -121,6 +121,18 @@ public enum MiniPlayerListeningJournalText {
         "Deleted the journal entry \u{201C}\(shortened(text))\u{201D}"
     }
 
+    public static let exportTitle = "Export\u{2026}"
+    public static let nothingVisibleToExport = "No visible journal entries to export"
+
+    public static func exportedStatus(count: Int, format: MiniPlayerListeningJournalExportFormat, fileName: String) -> String {
+        let noun = count == 1 ? "1 visible journal entry" : "\(count) visible journal entries"
+        return "Exported \(noun) as \(format.displayName) to \(fileName)"
+    }
+
+    public static func exportFailedStatus(fileName: String) -> String {
+        "Could not export the visible journal entries to \(fileName)"
+    }
+
     public static func shortened(_ text: String, limit: Int = 40) -> String {
         let single = text.split(whereSeparator: \.isNewline).joined(separator: " ")
         guard single.count > limit else { return single }
@@ -253,5 +265,124 @@ public enum MiniPlayerListeningJournalMarkdown {
             blocks.append((["## \(heading)"] + lines).joined(separator: "\n"))
         }
         return blocks.joined(separator: "\n\n")
+    }
+}
+
+public enum MiniPlayerListeningJournalExportFormat: String, CaseIterable, Equatable, Sendable, Identifiable {
+    case markdown
+    case plainText
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .markdown: return "Markdown\u{2026}"
+        case .plainText: return "Plain Text\u{2026}"
+        }
+    }
+
+    public var displayName: String {
+        switch self {
+        case .markdown: return "Markdown"
+        case .plainText: return "plain text"
+        }
+    }
+
+    public var fileExtension: String {
+        switch self {
+        case .markdown: return "md"
+        case .plainText: return "txt"
+        }
+    }
+}
+
+public enum MiniPlayerListeningJournalExport {
+    public static let fileNamePrefix = "listening-journal"
+    public static let allEpisodesSlug = "all-episodes"
+    public static let currentEpisodeSlug = "current-episode"
+    public static let maximumSlugLength = 40
+
+    public static func slug(_ name: String) -> String {
+        var result = ""
+        var pendingSeparator = false
+        for character in name.lowercased() {
+            if character.isLetter || character.isNumber {
+                if pendingSeparator, !result.isEmpty {
+                    result.append("-")
+                }
+                pendingSeparator = false
+                result.append(character)
+            } else {
+                pendingSeparator = true
+            }
+        }
+        guard result.count > maximumSlugLength else { return result }
+        var trimmed = String(result.prefix(maximumSlugLength))
+        while trimmed.hasSuffix("-") {
+            trimmed.removeLast()
+        }
+        return trimmed
+    }
+
+    public static func suggestedFileName(
+        scope: MiniPlayerListeningJournalScope,
+        episodeTitle: String?,
+        dayKey: String,
+        format: MiniPlayerListeningJournalExportFormat
+    ) -> String {
+        let scopeSlug: String
+        switch scope {
+        case .allEpisodes:
+            scopeSlug = allEpisodesSlug
+        case .currentEpisode:
+            let episodeSlug = episodeTitle.map(slug) ?? ""
+            scopeSlug = episodeSlug.isEmpty ? currentEpisodeSlug : episodeSlug
+        }
+        let day = slug(dayKey)
+        let parts = [fileNamePrefix, scopeSlug, day].filter { !$0.isEmpty }
+        return parts.joined(separator: "-") + "." + format.fileExtension
+    }
+
+    public static func plainText(_ entries: [ListeningJournalEntry], title: (UUID) -> String?) -> String {
+        let sorted = ListeningJournalLog.normalized(entries)
+        guard !sorted.isEmpty else { return "" }
+        var headings: [String] = []
+        var grouped: [String: [ListeningJournalEntry]] = [:]
+        for entry in sorted {
+            let heading = MiniPlayerListeningJournalMarkdown.episodeHeading(for: entry, title: title)
+            if grouped[heading] == nil {
+                headings.append(heading)
+                grouped[heading] = []
+            }
+            grouped[heading]?.append(entry)
+        }
+        var blocks = [MiniPlayerListeningJournalText.title]
+        for heading in headings {
+            let lines = (grouped[heading] ?? []).map { entry -> String in
+                let markdownLine = MiniPlayerListeningJournalMarkdown.line(for: entry)
+                return String(markdownLine.dropFirst(2))
+            }
+            blocks.append(([heading] + lines).joined(separator: "\n"))
+        }
+        return blocks.joined(separator: "\n\n")
+    }
+
+    public static func text(
+        _ entries: [ListeningJournalEntry],
+        format: MiniPlayerListeningJournalExportFormat,
+        title: (UUID) -> String?
+    ) -> String {
+        switch format {
+        case .markdown: return MiniPlayerListeningJournalMarkdown.text(entries, title: title)
+        case .plainText: return plainText(entries, title: title)
+        }
+    }
+
+    public static func fileContents(_ text: String) -> String {
+        text.hasSuffix("\n") ? text : text + "\n"
+    }
+
+    public static func write(_ text: String, to url: URL) throws {
+        try fileContents(text).write(to: url, atomically: true, encoding: .utf8)
     }
 }

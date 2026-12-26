@@ -1,4 +1,6 @@
 import SwiftUI
+import AppKit
+import UniformTypeIdentifiers
 import AudioPlayerCore
 
 public struct MiniPlayerListeningJournalView: View {
@@ -58,6 +60,19 @@ public struct MiniPlayerListeningJournalView: View {
                 .controlSize(.small)
                 .disabled(!model.canCopyVisibleMiniPlayerListeningJournalNotes)
                 .accessibilityIdentifier("miniPlayerJournalCopyVisibleButton")
+                Menu(MiniPlayerListeningJournalText.exportTitle) {
+                    ForEach(MiniPlayerListeningJournalExportFormat.allCases) { format in
+                        Button(format.title) {
+                            MiniPlayerListeningJournalExportPanel.present(format: format, model: model)
+                        }
+                        .accessibilityIdentifier("miniPlayerJournalExport\(format.rawValue)Item")
+                    }
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .controlSize(.small)
+                .disabled(!model.canExportVisibleMiniPlayerListeningJournalNotes)
+                .accessibilityIdentifier("miniPlayerJournalExportMenu")
             }
             Divider()
             if let empty = model.miniPlayerListeningJournalEmptyText {
@@ -178,5 +193,20 @@ struct MiniPlayerListeningJournalRowView: View {
                 .controlSize(.small)
             }
         }
+    }
+}
+
+@MainActor
+enum MiniPlayerListeningJournalExportPanel {
+    static func present(format: MiniPlayerListeningJournalExportFormat, model: PlayerViewModel) {
+        guard model.canExportVisibleMiniPlayerListeningJournalNotes else { return }
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = model.suggestedMiniPlayerListeningJournalExportFileName(format: format)
+        panel.canCreateDirectories = true
+        if let type = UTType(filenameExtension: format.fileExtension) {
+            panel.allowedContentTypes = [type]
+        }
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        _ = model.exportVisibleMiniPlayerListeningJournalNotes(format: format, to: url)
     }
 }
