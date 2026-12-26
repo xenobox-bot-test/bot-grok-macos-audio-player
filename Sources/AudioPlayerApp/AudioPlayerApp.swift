@@ -33,6 +33,7 @@ struct AudioPlayerApp: App {
         let playerAppearanceURL = directory.appendingPathComponent("player-appearance.json")
         let drivingModeURL = directory.appendingPathComponent("driving-mode.json")
         let miniPlayerURL = directory.appendingPathComponent("mini-player.json")
+        let ambientSoundURL = directory.appendingPathComponent("ambient-sound.json")
         let audioOutputDeviceLister = CoreAudioOutputDeviceLister()
         let viewModel = PlayerViewModel(
             controller: PlaybackController(
@@ -62,7 +63,9 @@ struct AudioPlayerApp: App {
             wakeUpAlarmStore: FileWakeUpAlarmStore(fileURL: wakeUpAlarmURL),
             playerAppearanceStore: FilePlayerAppearanceStore(fileURL: playerAppearanceURL),
             drivingModeStore: FileDrivingModeStore(fileURL: drivingModeURL),
-            miniPlayerStore: FileMiniPlayerStore(fileURL: miniPlayerURL)
+            miniPlayerStore: FileMiniPlayerStore(fileURL: miniPlayerURL),
+            ambientSoundStore: FileAmbientSoundStore(fileURL: ambientSoundURL),
+            ambientSoundDriver: AVFoundationAmbientSoundDriver()
         )
         _model = StateObject(wrappedValue: viewModel)
     }
@@ -83,6 +86,7 @@ struct AudioPlayerApp: App {
             PlaybackShortcutCommands(model: model)
             MenuBarPlayerCommands(model: model)
             MiniPlayerCommands(model: model)
+            AmbientSoundCommands(model: model)
         }
 
         MenuBarExtra(isInserted: Binding(
