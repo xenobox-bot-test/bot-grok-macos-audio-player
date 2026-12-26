@@ -197,6 +197,12 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var seriesAutoSuggestions: [SeriesAutoSuggestion] = []
     @Published public internal(set) var seriesTrackerErrorText: String?
     @Published public internal(set) var seriesTrackerStatusText: String?
+    @Published public var isEpisodeDigestPresented = false
+    @Published public internal(set) var episodeDigestPreferences = EpisodeDigestPreferences.standard
+    @Published public internal(set) var episodeDigestCustomTrackIDs: Set<UUID> = []
+    @Published public internal(set) var episodeDigestOutput = EpisodeDigestOutput.empty
+    @Published public internal(set) var episodeDigestErrorText: String?
+    @Published public internal(set) var episodeDigestStatusText: String?
     var showAutoplayLastEventText: String?
     var showAutoplayLastStartedTrackID: UUID?
     var observedShowAutoplayFinishedCount = 0
@@ -396,6 +402,7 @@ public final class PlayerViewModel: ObservableObject {
             self.showCadencePreferences = libraryStore.loadShowCadencePreferences()
             self.sponsorSkipPreferences = libraryStore.loadSponsorSkipPreferences()
             self.seriesTrackerPreferences = libraryStore.loadSeriesTrackerPreferences()
+            self.episodeDigestPreferences = libraryStore.loadEpisodeDigestPreferences()
         }
         if let storedPins = libraryStore?.loadPinnedTrackIDs() {
             self.pinnedTrackIDs = PinnedTrackIDs.deduplicated(storedPins)

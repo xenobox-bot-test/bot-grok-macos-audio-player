@@ -84,6 +84,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
     public var showCadencePreferences: ShowCadencePreferences
     public var sponsorSkipPreferences: SponsorSkipPreferences
     public var seriesTrackerPreferences: SeriesTrackerPreferences
+    public var episodeDigestPreferences: EpisodeDigestPreferences
 
     public init(
         tracks: [AudioTrack],
@@ -136,7 +137,8 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         sessionMixPreferences: SessionMixPreferences = .standard,
         showCadencePreferences: ShowCadencePreferences = .standard,
         sponsorSkipPreferences: SponsorSkipPreferences = .standard,
-        seriesTrackerPreferences: SeriesTrackerPreferences = .standard
+        seriesTrackerPreferences: SeriesTrackerPreferences = .standard,
+        episodeDigestPreferences: EpisodeDigestPreferences = .standard
     ) {
         self.version = version
         self.tracks = tracks.map(StoredTrack.init)
@@ -189,6 +191,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         self.showCadencePreferences = showCadencePreferences
         self.sponsorSkipPreferences = sponsorSkipPreferences
         self.seriesTrackerPreferences = seriesTrackerPreferences
+        self.episodeDigestPreferences = episodeDigestPreferences
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -243,6 +246,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         case showCadencePreferences
         case sponsorSkipPreferences
         case seriesTrackerPreferences
+        case episodeDigestPreferences
     }
 
     public init(from decoder: Decoder) throws {
@@ -298,6 +302,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
             showCadencePreferences = .standard
             sponsorSkipPreferences = .standard
             seriesTrackerPreferences = .standard
+            episodeDigestPreferences = .standard
             return
         }
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -352,6 +357,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         showCadencePreferences = ((try? container.decodeIfPresent(ShowCadencePreferences.self, forKey: .showCadencePreferences)) ?? nil) ?? .standard
         sponsorSkipPreferences = ((try? container.decodeIfPresent(SponsorSkipPreferences.self, forKey: .sponsorSkipPreferences)) ?? nil) ?? .standard
         seriesTrackerPreferences = ((try? container.decodeIfPresent(SeriesTrackerPreferences.self, forKey: .seriesTrackerPreferences)) ?? nil) ?? .standard
+        episodeDigestPreferences = ((try? container.decodeIfPresent(EpisodeDigestPreferences.self, forKey: .episodeDigestPreferences)) ?? nil) ?? .standard
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -407,6 +413,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         try container.encode(showCadencePreferences, forKey: .showCadencePreferences)
         try container.encode(sponsorSkipPreferences, forKey: .sponsorSkipPreferences)
         try container.encode(seriesTrackerPreferences, forKey: .seriesTrackerPreferences)
+        try container.encode(episodeDigestPreferences, forKey: .episodeDigestPreferences)
     }
 
     static func decodeTrackTags(from decoder: Decoder) -> [TrackTagAssignment] {
@@ -577,6 +584,8 @@ public protocol LibraryStore: AnyObject {
     func saveSponsorSkipPreferences(_ value: SponsorSkipPreferences)
     func loadSeriesTrackerPreferences() -> SeriesTrackerPreferences
     func saveSeriesTrackerPreferences(_ value: SeriesTrackerPreferences)
+    func loadEpisodeDigestPreferences() -> EpisodeDigestPreferences
+    func saveEpisodeDigestPreferences(_ value: EpisodeDigestPreferences)
     var corruptionBackupURL: URL? { get }
 }
 
@@ -700,6 +709,7 @@ public final class InMemoryLibraryStore: LibraryStore {
     private var showCadencePreferences: ShowCadencePreferences
     private var sponsorSkipPreferences: SponsorSkipPreferences
     private var seriesTrackerPreferences: SeriesTrackerPreferences
+    private var episodeDigestPreferences: EpisodeDigestPreferences
     public private(set) var saveCount = 0
 
     public init(
@@ -752,7 +762,8 @@ public final class InMemoryLibraryStore: LibraryStore {
         sessionMixPreferences: SessionMixPreferences = .standard,
         showCadencePreferences: ShowCadencePreferences = .standard,
         sponsorSkipPreferences: SponsorSkipPreferences = .standard,
-        seriesTrackerPreferences: SeriesTrackerPreferences = .standard
+        seriesTrackerPreferences: SeriesTrackerPreferences = .standard,
+        episodeDigestPreferences: EpisodeDigestPreferences = .standard
     ) {
         self.tracks = tracks
         self.sourceFolders = LibrarySourceFolders.deduplicated(sourceFolders)
@@ -804,6 +815,7 @@ public final class InMemoryLibraryStore: LibraryStore {
         self.showCadencePreferences = showCadencePreferences
         self.sponsorSkipPreferences = sponsorSkipPreferences
         self.seriesTrackerPreferences = seriesTrackerPreferences
+        self.episodeDigestPreferences = episodeDigestPreferences
     }
 
     public func loadLibrary() -> [AudioTrack] {
@@ -2026,6 +2038,8 @@ extension LibraryStore {
     public func saveSponsorSkipPreferences(_ value: SponsorSkipPreferences) {}
     public func loadSeriesTrackerPreferences() -> SeriesTrackerPreferences { .standard }
     public func saveSeriesTrackerPreferences(_ value: SeriesTrackerPreferences) {}
+    public func loadEpisodeDigestPreferences() -> EpisodeDigestPreferences { .standard }
+    public func saveEpisodeDigestPreferences(_ value: EpisodeDigestPreferences) {}
 }
 
 extension InMemoryLibraryStore {
@@ -2089,6 +2103,15 @@ extension InMemoryLibraryStore {
 
     public func saveSeriesTrackerPreferences(_ value: SeriesTrackerPreferences) {
         seriesTrackerPreferences = value
+        saveCount += 1
+    }
+
+    public func loadEpisodeDigestPreferences() -> EpisodeDigestPreferences {
+        episodeDigestPreferences
+    }
+
+    public func saveEpisodeDigestPreferences(_ value: EpisodeDigestPreferences) {
+        episodeDigestPreferences = value
         saveCount += 1
     }
 }
@@ -2168,6 +2191,17 @@ extension FileLibraryStore {
     public func saveSeriesTrackerPreferences(_ value: SeriesTrackerPreferences) {
         var snapshot = existingSnapshotForSaving()
         snapshot.seriesTrackerPreferences = value
+        writeSnapshot(snapshot)
+    }
+
+    public func loadEpisodeDigestPreferences() -> EpisodeDigestPreferences {
+        guard case .decoded(let snapshot) = readSnapshot() else { return .standard }
+        return snapshot.episodeDigestPreferences
+    }
+
+    public func saveEpisodeDigestPreferences(_ value: EpisodeDigestPreferences) {
+        var snapshot = existingSnapshotForSaving()
+        snapshot.episodeDigestPreferences = value
         writeSnapshot(snapshot)
     }
 }

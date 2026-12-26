@@ -119,6 +119,9 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isSeriesTrackerPresented) {
             SeriesTrackerView(model: model) { model.closeSeriesTracker() }
         }
+        .sheet(isPresented: $model.isEpisodeDigestPresented) {
+            EpisodeDigestView(model: model) { model.closeEpisodeDigest() }
+        }
         .toolbar {
             ToolbarItemGroup {
                 Button { onRequestImportFolder?() } label: { Label("Import Folder", systemImage: "folder.badge.plus") }
@@ -188,6 +191,9 @@ public struct AudioPlayerRootView: View {
                 Button { model.presentSeriesTracker() } label: { Label(model.seriesTrackerButtonTitle, systemImage: "books.vertical") }
                     .help("Episode Series & Arc Tracker")
                     .accessibilityIdentifier("seriesTrackerButton")
+                Button { model.presentEpisodeDigest() } label: { Label(model.episodeDigestButtonTitle, systemImage: "doc.richtext") }
+                    .help("Episode Show Notes & Digest Builder")
+                    .accessibilityIdentifier("episodeDigestButton")
                 Button { model.presentEpisodeNoteEditorForCurrentTrack() } label: { Label("Note", systemImage: "note.text") }
                     .disabled(!model.canOpenEpisodeNoteForCurrentTrack)
                     .help("Episode Note")
