@@ -83,6 +83,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
     public var sessionMixPreferences: SessionMixPreferences
     public var showCadencePreferences: ShowCadencePreferences
     public var sponsorSkipPreferences: SponsorSkipPreferences
+    public var seriesTrackerPreferences: SeriesTrackerPreferences
 
     public init(
         tracks: [AudioTrack],
@@ -134,7 +135,8 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         retentionPreferences: EpisodeRetentionPreferences = .standard,
         sessionMixPreferences: SessionMixPreferences = .standard,
         showCadencePreferences: ShowCadencePreferences = .standard,
-        sponsorSkipPreferences: SponsorSkipPreferences = .standard
+        sponsorSkipPreferences: SponsorSkipPreferences = .standard,
+        seriesTrackerPreferences: SeriesTrackerPreferences = .standard
     ) {
         self.version = version
         self.tracks = tracks.map(StoredTrack.init)
@@ -186,6 +188,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         self.sessionMixPreferences = sessionMixPreferences
         self.showCadencePreferences = showCadencePreferences
         self.sponsorSkipPreferences = sponsorSkipPreferences
+        self.seriesTrackerPreferences = seriesTrackerPreferences
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -239,6 +242,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         case sessionMixPreferences
         case showCadencePreferences
         case sponsorSkipPreferences
+        case seriesTrackerPreferences
     }
 
     public init(from decoder: Decoder) throws {
@@ -293,6 +297,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
             sessionMixPreferences = .standard
             showCadencePreferences = .standard
             sponsorSkipPreferences = .standard
+            seriesTrackerPreferences = .standard
             return
         }
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -346,6 +351,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         sessionMixPreferences = ((try? container.decodeIfPresent(SessionMixPreferences.self, forKey: .sessionMixPreferences)) ?? nil) ?? .standard
         showCadencePreferences = ((try? container.decodeIfPresent(ShowCadencePreferences.self, forKey: .showCadencePreferences)) ?? nil) ?? .standard
         sponsorSkipPreferences = ((try? container.decodeIfPresent(SponsorSkipPreferences.self, forKey: .sponsorSkipPreferences)) ?? nil) ?? .standard
+        seriesTrackerPreferences = ((try? container.decodeIfPresent(SeriesTrackerPreferences.self, forKey: .seriesTrackerPreferences)) ?? nil) ?? .standard
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -400,6 +406,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         try container.encode(sessionMixPreferences, forKey: .sessionMixPreferences)
         try container.encode(showCadencePreferences, forKey: .showCadencePreferences)
         try container.encode(sponsorSkipPreferences, forKey: .sponsorSkipPreferences)
+        try container.encode(seriesTrackerPreferences, forKey: .seriesTrackerPreferences)
     }
 
     static func decodeTrackTags(from decoder: Decoder) -> [TrackTagAssignment] {
@@ -568,6 +575,8 @@ public protocol LibraryStore: AnyObject {
     func saveShowCadencePreferences(_ value: ShowCadencePreferences)
     func loadSponsorSkipPreferences() -> SponsorSkipPreferences
     func saveSponsorSkipPreferences(_ value: SponsorSkipPreferences)
+    func loadSeriesTrackerPreferences() -> SeriesTrackerPreferences
+    func saveSeriesTrackerPreferences(_ value: SeriesTrackerPreferences)
     var corruptionBackupURL: URL? { get }
 }
 
@@ -690,6 +699,7 @@ public final class InMemoryLibraryStore: LibraryStore {
     private var sessionMixPreferences: SessionMixPreferences
     private var showCadencePreferences: ShowCadencePreferences
     private var sponsorSkipPreferences: SponsorSkipPreferences
+    private var seriesTrackerPreferences: SeriesTrackerPreferences
     public private(set) var saveCount = 0
 
     public init(
@@ -741,7 +751,8 @@ public final class InMemoryLibraryStore: LibraryStore {
         retentionPreferences: EpisodeRetentionPreferences = .standard,
         sessionMixPreferences: SessionMixPreferences = .standard,
         showCadencePreferences: ShowCadencePreferences = .standard,
-        sponsorSkipPreferences: SponsorSkipPreferences = .standard
+        sponsorSkipPreferences: SponsorSkipPreferences = .standard,
+        seriesTrackerPreferences: SeriesTrackerPreferences = .standard
     ) {
         self.tracks = tracks
         self.sourceFolders = LibrarySourceFolders.deduplicated(sourceFolders)
@@ -792,6 +803,7 @@ public final class InMemoryLibraryStore: LibraryStore {
         self.sessionMixPreferences = sessionMixPreferences
         self.showCadencePreferences = showCadencePreferences
         self.sponsorSkipPreferences = sponsorSkipPreferences
+        self.seriesTrackerPreferences = seriesTrackerPreferences
     }
 
     public func loadLibrary() -> [AudioTrack] {
@@ -2012,6 +2024,8 @@ extension LibraryStore {
     public func saveShowCadencePreferences(_ value: ShowCadencePreferences) {}
     public func loadSponsorSkipPreferences() -> SponsorSkipPreferences { .standard }
     public func saveSponsorSkipPreferences(_ value: SponsorSkipPreferences) {}
+    public func loadSeriesTrackerPreferences() -> SeriesTrackerPreferences { .standard }
+    public func saveSeriesTrackerPreferences(_ value: SeriesTrackerPreferences) {}
 }
 
 extension InMemoryLibraryStore {
@@ -2066,6 +2080,15 @@ extension InMemoryLibraryStore {
 
     public func saveSponsorSkipPreferences(_ value: SponsorSkipPreferences) {
         sponsorSkipPreferences = value
+        saveCount += 1
+    }
+
+    public func loadSeriesTrackerPreferences() -> SeriesTrackerPreferences {
+        seriesTrackerPreferences
+    }
+
+    public func saveSeriesTrackerPreferences(_ value: SeriesTrackerPreferences) {
+        seriesTrackerPreferences = value
         saveCount += 1
     }
 }
@@ -2134,6 +2157,17 @@ extension FileLibraryStore {
     public func saveSponsorSkipPreferences(_ value: SponsorSkipPreferences) {
         var snapshot = existingSnapshotForSaving()
         snapshot.sponsorSkipPreferences = value
+        writeSnapshot(snapshot)
+    }
+
+    public func loadSeriesTrackerPreferences() -> SeriesTrackerPreferences {
+        guard case .decoded(let snapshot) = readSnapshot() else { return .standard }
+        return snapshot.seriesTrackerPreferences
+    }
+
+    public func saveSeriesTrackerPreferences(_ value: SeriesTrackerPreferences) {
+        var snapshot = existingSnapshotForSaving()
+        snapshot.seriesTrackerPreferences = value
         writeSnapshot(snapshot)
     }
 }

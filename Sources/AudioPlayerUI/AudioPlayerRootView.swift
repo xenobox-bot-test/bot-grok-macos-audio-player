@@ -116,6 +116,9 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isSponsorSkipPresented) {
             SponsorSegmentView(model: model) { model.closeSponsorSkip() }
         }
+        .sheet(isPresented: $model.isSeriesTrackerPresented) {
+            SeriesTrackerView(model: model) { model.closeSeriesTracker() }
+        }
         .toolbar {
             ToolbarItemGroup {
                 Button { onRequestImportFolder?() } label: { Label("Import Folder", systemImage: "folder.badge.plus") }
@@ -182,6 +185,9 @@ public struct AudioPlayerRootView: View {
                 Button { model.presentSponsorSkip() } label: { Label(model.sponsorSkipButtonTitle, systemImage: "scissors") }
                     .help("Sponsor & Ad Auto-Skipper")
                     .accessibilityIdentifier("sponsorSkipButton")
+                Button { model.presentSeriesTracker() } label: { Label(model.seriesTrackerButtonTitle, systemImage: "books.vertical") }
+                    .help("Episode Series & Arc Tracker")
+                    .accessibilityIdentifier("seriesTrackerButton")
                 Button { model.presentEpisodeNoteEditorForCurrentTrack() } label: { Label("Note", systemImage: "note.text") }
                     .disabled(!model.canOpenEpisodeNoteForCurrentTrack)
                     .help("Episode Note")

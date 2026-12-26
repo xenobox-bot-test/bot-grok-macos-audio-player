@@ -191,6 +191,12 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var lastAutoSkippedSponsorSegment: SponsorSegment?
     @Published public internal(set) var sponsorSkipErrorText: String?
     @Published public internal(set) var sponsorSkipStatusText: String?
+    @Published public var isSeriesTrackerPresented = false
+    @Published public var seriesTrackerSearchText = ""
+    @Published public internal(set) var seriesTrackerPreferences = SeriesTrackerPreferences.standard
+    @Published public internal(set) var seriesAutoSuggestions: [SeriesAutoSuggestion] = []
+    @Published public internal(set) var seriesTrackerErrorText: String?
+    @Published public internal(set) var seriesTrackerStatusText: String?
     var showAutoplayLastEventText: String?
     var showAutoplayLastStartedTrackID: UUID?
     var observedShowAutoplayFinishedCount = 0
@@ -389,6 +395,7 @@ public final class PlayerViewModel: ObservableObject {
             self.sessionMixPreferences = libraryStore.loadSessionMixPreferences()
             self.showCadencePreferences = libraryStore.loadShowCadencePreferences()
             self.sponsorSkipPreferences = libraryStore.loadSponsorSkipPreferences()
+            self.seriesTrackerPreferences = libraryStore.loadSeriesTrackerPreferences()
         }
         if let storedPins = libraryStore?.loadPinnedTrackIDs() {
             self.pinnedTrackIDs = PinnedTrackIDs.deduplicated(storedPins)
