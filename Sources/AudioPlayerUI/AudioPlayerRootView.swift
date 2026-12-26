@@ -304,3 +304,1336 @@ public struct PlayerControlBar: View {
                         .help(model.returnToPreviousSeekPositionHelp)
                         .accessibilityIdentifier("returnToPreviousSeekPositionButton")
                         .contextMenu {
+                            Button("Clear Earlier Positions") { model.clearPreviousSeekPositions() }
+                        }
+                }
+            }
+            .font(.caption.monospacedDigit())
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                if let finish = model.currentTrackFinishTimeText(at: context.date) {
+                    HStack(spacing: 8) {
+                        Spacer()
+                        Text(finish)
+                            .accessibilityIdentifier("currentTrackFinishTimeText")
+                        if let queueFinish = model.queueFinishTimeText(at: context.date) {
+                            Text(queueFinish)
+                                .accessibilityIdentifier("queueFinishTimeText")
+                        }
+                    }
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .help(model.finishTimeDetailText(at: context.date) ?? finish)
+                }
+            }
+            if let status = model.goToTimeStatus {
+                HStack(spacing: 6) {
+                    Spacer()
+                    Text(status)
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("goToTimeStatus")
+                    Button { model.clearGoToTimeFeedback() } label: { Image(systemName: "xmark.circle.fill") }
+                        .buttonStyle(.borderless)
+                        .help("Dismiss")
+                        .accessibilityIdentifier("dismissGoToTimeStatusButton")
+                }
+            }
+            HStack(spacing: 16) {
+                VStack(alignment: .leading) {
+                    Text(model.currentTrackDisplayTitle)
+                        .font(.headline)
+                        .lineLimit(1)
+                    Text(model.currentTrackDisplayArtist)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                    TimelineView(.periodic(from: .now, by: 1)) { context in
+                        if let remaining = model.chapterRemainingText(at: context.date) {
+                            Text(remaining)
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .help(model.chapterRemainingDetailText(at: context.date) ?? remaining)
+                                .accessibilityIdentifier("chapterRemainingText")
+                        }
+                    }
+                }
+                .frame(minWidth: 160, alignment: .leading)
+                Spacer()
+                Button { model.toggleShuffle() } label: {
+                    Image(systemName: "shuffle")
+                        .foregroundStyle(model.isShuffleEnabled ? Color.accentColor : Color.secondary)
+                }
+                .help(model.shuffleButtonHelp)
+                .accessibilityIdentifier("shuffleButton")
+                Button { model.previous() } label: { Image(systemName: "backward.end.fill") }
+                Button { model.skipBackward() } label: {
+                    SkipIntervalButtonLabel(symbolName: model.backwardSkipSymbolName, seconds: model.backwardSkipSeconds, showsOverlayNumber: model.backwardSkipSeconds == 5)
+                }
+                    .help(model.backwardSkipHelp)
+                    .accessibilityIdentifier("skipBackwardButton")
+                    .contextMenu { SkipIntervalMenuContent(model: model, direction: .backward) }
+                Button { model.togglePlayPause() } label: {
+                    Image(systemName: model.isPlaying ? "pause.circle.fill" : "play.circle.fill")
+                        .font(.title)
+                }
+                Button { model.skipForward() } label: {
+                    SkipIntervalButtonLabel(symbolName: model.forwardSkipSymbolName, seconds: model.forwardSkipSeconds, showsOverlayNumber: model.forwardSkipSeconds == 5)
+                }
+                    .help(model.forwardSkipHelp)
+                    .accessibilityIdentifier("skipForwardButton")
+                    .contextMenu { SkipIntervalMenuContent(model: model, direction: .forward) }
+                Button { model.next() } label: { Image(systemName: "forward.end.fill") }
+                Menu {
+                    Button(model.segmentLoopStartButtonTitle) { model.markSegmentLoopStart() }
+                        .disabled(!model.canMarkSegmentLoop)
+                    Button(model.segmentLoopEndButtonTitle) { model.markSegmentLoopEnd() }
+                        .disabled(!model.canMarkSegmentLoopEnd)
+                    Divider()
+                    Button("Clear A-B Loop") { model.clearSegmentLoop() }
+                        .disabled(!model.hasSegmentLoopMarks)
+                } label: {
+                    Text(model.segmentLoopButtonTitle)
+                        .font(.caption.weight(model.isSegmentLoopActive ? .bold : .regular))
+                        .foregroundStyle(model.hasSegmentLoopMarks ? Color.accentColor : Color.secondary)
+                }
+                .frame(width: 58)
+                .help(model.segmentLoopHelp)
+                .accessibilityIdentifier("segmentLoopMenu")
+                Menu {
+                    AudioClipMenuContent(model: model, editorTarget: $audioClipEditorTarget)
+                } label: {
+                    Text(model.audioClipMenuTitle)
+                        .font(.caption.weight(model.activeAudioClipTitle != nil ? .bold : .regular))
+                        .foregroundStyle(model.hasAudioClipMarks || model.activeAudioClipTitle != nil ? Color.accentColor : Color.secondary)
+                        .lineLimit(1)
+                }
+                .frame(maxWidth: 120)
+                .help("Save and play clips of the current track")
+                .accessibilityIdentifier("audioClipMenu")
+                Button { model.toggleChapterRepeat() } label: {
+                    Image(systemName: model.isChapterRepeatActive ? "repeat.1.circle.fill" : "repeat.1.circle")
+                        .foregroundStyle(model.isChapterRepeatActive ? Color.accentColor : Color.primary)
+                }
+                .disabled(!model.canToggleChapterRepeat)
+                .help(model.chapterRepeatButtonHelp)
+                .accessibilityLabel(model.chapterRepeatButtonTitle)
+                .accessibilityIdentifier("chapterRepeatButton")
+                Button { model.cycleRepeatMode() } label: {
+                    Image(systemName: model.repeatButtonSymbolName)
+                        .foregroundStyle(model.isRepeatActive ? Color.accentColor : Color.secondary)
+                }
+                .help(model.repeatButtonHelp)
+                .accessibilityIdentifier("repeatButton")
+                .contextMenu {
+                    ForEach(RepeatMode.allCases, id: \.self) { mode in
+                        Button {
+                            model.setRepeatMode(mode)
+                        } label: {
+                            if mode == model.repeatMode {
+                                Label(mode.title, systemImage: "checkmark")
+                            } else {
+                                Text(mode.title)
+                            }
+                        }
+                    }
+                }
+                Spacer()
+                Picker("Speed", selection: Binding(get: { model.rate.value }, set: { model.setRate($0) })) {
+                    ForEach(PlayerControlBar.rateOptions, id: \.self) { value in
+                        Text(TimeFormatting.rateLabel(PlaybackRate(value))).tag(value)
+                    }
+                }
+                .frame(width: 90)
+                ShowSpeedMenu(model: model)
+                ShowTrimMenu(model: model)
+                VolumeControl(model: model)
+                StereoBalanceMenu(model: model)
+                Menu {
+                    Toggle("Crossfade between tracks", isOn: Binding(
+                        get: { model.isCrossfadeEnabled },
+                        set: { model.setCrossfade(enabled: $0) }
+                    ))
+                    .accessibilityIdentifier("crossfadeToggle")
+                    Divider()
+                    ForEach(model.crossfadeLengthOptions, id: \.self) { length in
+                        Button {
+                            model.setCrossfadeLength(length)
+                        } label: {
+                            if model.isCrossfadeLengthSelected(length) {
+                                Label(length.title, systemImage: "checkmark")
+                            } else {
+                                Text(length.title)
+                            }
+                        }
+                    }
+                } label: {
+                    Image(systemName: model.isCrossfadeEnabled ? "wave.3.right.circle.fill" : "wave.3.right.circle")
+                        .foregroundStyle(model.isCrossfadeEnabled ? Color.accentColor : Color.secondary)
+                }
+                .frame(width: 36)
+                .help(model.crossfadeMenuHelp)
+                .accessibilityLabel(model.crossfadeMenuTitle)
+                .accessibilityIdentifier("crossfadeMenu")
+                if let status = model.crossfadeStatusText {
+                    Text(status)
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("crossfadeStatus")
+                }
+                Menu {
+                    SkipIntervalMenuContent(model: model, direction: .backward)
+                    Divider()
+                    SkipIntervalMenuContent(model: model, direction: .forward)
+                    Divider()
+                    Menu("Set both") {
+                        ForEach(model.skipIntervalPresets, id: \.self) { seconds in
+                            Button(model.skipIntervalLabel(seconds)) { model.setBothSkipSeconds(seconds) }
+                        }
+                    }
+                    Button("Reset to 15s") { model.resetSkipIntervals() }
+                        .disabled(model.usesDefaultSkipIntervals)
+                    Divider()
+                    if model.currentShowName != nil {
+                        Button(model.rememberSkipIntervalsForCurrentShowTitle) {
+                            model.rememberCurrentSkipIntervalsForCurrentShow()
+                        }
+                        .disabled(!model.canRememberSkipIntervalsForCurrentShow)
+                        Button(model.clearSkipIntervalsForCurrentShowTitle) {
+                            model.clearSkipIntervalsForCurrentShow()
+                        }
+                        .disabled(!model.currentShowHasRememberedSkipIntervals)
+                    } else {
+                        Text("Play a track with an album or artist to remember its skip intervals")
+                    }
+                    if let status = model.showSkipIntervalStatusText {
+                        Text(status)
+                    }
+                    Divider()
+                    Text(model.defaultSkipIntervalsLabel)
+                    if !model.showSkipIntervals.isEmpty {
+                        Menu("Shows with their own skip intervals") {
+                            ForEach(model.showSkipIntervals) { entry in
+                                Button(model.showSkipIntervalSummary(for: entry)) {
+                                    model.clearSkipIntervals(forShowKey: entry.showKey)
+                                }
+                            }
+                            Divider()
+                            Button("Forget all show skip intervals") {
+                                model.clearAllShowSkipIntervals()
+                            }
+                        }
+                    }
+                } label: {
+                    if let badge = model.showSkipIntervalBadgeText {
+                        Label(badge, systemImage: "arrow.left.and.right.circle")
+                    } else {
+                        Image(systemName: "arrow.left.and.right.circle")
+                    }
+                }
+                .frame(width: 44)
+                .help("Skip intervals")
+                .accessibilityIdentifier("skipIntervalMenu")
+                Menu {
+                    ForEach(model.resumeRewindPresets, id: \.self) { seconds in
+                        Button {
+                            model.setResumeRewind(seconds: seconds)
+                        } label: {
+                            if seconds == model.resumeRewindSeconds {
+                                Label(model.resumeRewindLabel(seconds), systemImage: "checkmark")
+                            } else {
+                                Text(model.resumeRewindLabel(seconds))
+                            }
+                        }
+                    }
+                } label: {
+                    Image(systemName: "gobackward.circle")
+                        .foregroundStyle(model.isResumeRewindEnabled ? Color.accentColor : Color.secondary)
+                }
+                .frame(width: 44)
+                .help(model.resumeRewindHelp)
+                .accessibilityIdentifier("resumeRewindMenu")
+                Button { isShowingGoToTime = true } label: { Image(systemName: "clock.arrow.2.circlepath") }
+                    .disabled(!model.canGoToTime)
+                    .help(model.goToTimeButtonHelp)
+                    .accessibilityIdentifier("goToTimeButton")
+                Button { model.addBookmarkAtCurrentTime() } label: { Image(systemName: "bookmark") }
+                    .disabled(model.currentTrack == nil)
+                Button { model.toggleCurrentTrackFavorite() } label: {
+                    Image(systemName: model.isCurrentTrackFavorite ? "star.fill" : "star")
+                        .foregroundStyle(model.isCurrentTrackFavorite ? Color.yellow : Color.primary)
+                }
+                .disabled(model.currentTrack == nil)
+                .help(model.currentTrackFavoriteHelp)
+                .accessibilityIdentifier("currentTrackFavoriteButton")
+                Toggle(isOn: Binding(get: { model.isSilenceSkippingEnabled }, set: { model.setSilenceSkipping(enabled: $0) })) {
+                    Image(systemName: "waveform.badge.minus")
+                }
+                .toggleStyle(.button)
+                .help("Skip silence")
+                Menu {
+                    ForEach(model.silenceThresholdMenuOptions, id: \.self) { value in
+                        Button {
+                            model.setSilenceThreshold(dBFS: value)
+                        } label: {
+                            if value == model.silenceThresholdDBFS {
+                                Label(SilenceThresholdOption.label(for: value), systemImage: "checkmark")
+                            } else {
+                                Text(SilenceThresholdOption.label(for: value))
+                            }
+                        }
+                    }
+                } label: {
+                    Text(model.silenceThresholdLabel)
+                        .font(.caption.monospacedDigit())
+                }
+                .frame(width: 64)
+                .disabled(!model.isSilenceSkippingEnabled)
+                .help("Silence threshold")
+                .accessibilityIdentifier("silenceThresholdMenu")
+                ShowSilenceSkippingMenu(model: model)
+                Menu {
+                    Button {
+                        model.setAutomaticallySkipsFailedTracks(true)
+                    } label: {
+                        if model.automaticallySkipsFailedTracks {
+                            Label("Skip failed tracks", systemImage: "checkmark")
+                        } else {
+                            Text("Skip failed tracks")
+                        }
+                    }
+                    Button {
+                        model.setAutomaticallySkipsFailedTracks(false)
+                    } label: {
+                        if !model.automaticallySkipsFailedTracks {
+                            Label("Stop on failed track", systemImage: "checkmark")
+                        } else {
+                            Text("Stop on failed track")
+                        }
+                    }
+                    Divider()
+                    ForEach(model.consecutiveFailureLimitMenuOptions, id: \.self) { limit in
+                        Button {
+                            model.setConsecutiveFailureLimit(limit)
+                        } label: {
+                            if limit == model.consecutiveFailureLimit {
+                                Label("Stop after \(limit) failures", systemImage: "checkmark")
+                            } else {
+                                Text("Stop after \(limit) failures")
+                            }
+                        }
+                    }
+                } label: {
+                    Text(model.errorRecoveryPolicyMenuTitle)
+                        .font(.caption)
+                }
+                .help("Failed track recovery")
+                .accessibilityIdentifier("errorRecoveryPolicyMenu")
+                Button(model.errorHistoryButtonTitle) { isShowingErrorHistory = true }
+                    .disabled(!model.hasErrorHistory)
+                    .help("Playback error history")
+                    .accessibilityIdentifier("errorHistoryButton")
+                Menu {
+                    Button("15 minutes") { model.startSleepTimer(minutes: 15) }
+                    Button("30 minutes") { model.startSleepTimer(minutes: 30) }
+                    Button("Custom minutes...") {
+                        if customSleepMinutesText.isEmpty {
+                            customSleepMinutesText = model.lastCustomSleepMinutesText
+                        }
+                        isShowingCustomSleepTimer = true
+                    }
+                    Button(model.lastCustomSleepTimerMenuTitle) {
+                        model.startLastCustomSleepTimer()
+                    }
+                    .disabled(!model.canStartLastCustomSleepTimer)
+                    Button("Stop at time...") {
+                        if clockSleepTimeText.isEmpty {
+                            clockSleepTimeText = model.lastSleepClockTimeText
+                        }
+                        model.clearSleepClockTimeInputError()
+                        isShowingClockSleepTimer = true
+                    }
+                    .accessibilityIdentifier("clockSleepTimerButton")
+                    Button("End of track") { model.startSleepTimerAtEndOfTrack() }
+                    Button("End of chapter") { model.startSleepTimerAtEndOfChapter() }
+                        .disabled(!model.canStartSleepTimerAtEndOfChapter)
+                        .accessibilityIdentifier("endOfChapterSleepButton")
+                    Button("End of queue") { model.startSleepTimerAtEndOfQueue() }
+                        .accessibilityIdentifier("endOfQueueSleepButton")
+                    Divider()
+                    ForEach(SleepTimerInput.extensionMinutes, id: \.self) { minutes in
+                        Button("Add \(Int(minutes)) minutes") { model.extendSleepTimer(byMinutes: minutes) }
+                            .disabled(!model.canExtendSleepTimer)
+                    }
+                    Button("Cancel timer") { model.cancelSleepTimer() }
+                        .disabled(!model.sleepTimer.isActive)
+                    Divider()
+                    Toggle("Fade out before stopping", isOn: Binding(
+                        get: { model.isSleepFadeOutEnabled },
+                        set: { model.setSleepFadeOut(enabled: $0) }
+                    ))
+                    .accessibilityIdentifier("sleepFadeOutToggle")
+                } label: {
+                    Image(systemName: model.sleepTimer.isActive ? "moon.fill" : "moon")
+                }
+                .frame(width: 60)
+                if let remaining = model.sleepTimerRemainingText {
+                    Text(remaining)
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+                if model.isSleepFadingOut {
+                    Text("Fading out \(model.sleepFadeOutPercentText)")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("sleepFadeOutStatus")
+                }
+                if let autoplay = model.showAutoplayPlayerBarText {
+                    Text(autoplay)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .accessibilityIdentifier("showAutoplayPlayerBarStatus")
+                }
+                Menu {
+                    Button(model.currentShowAutoplayToggleTitle) { model.toggleCurrentShowAutoplay() }
+                        .disabled(!model.canToggleCurrentShowAutoplay)
+                    Button("Show Autoplay Settings...") { model.presentShowAutoplay() }
+                } label: {
+                    Image(systemName: "play.circle")
+                }
+                .frame(width: 44)
+                .help("Show Autoplay")
+                .accessibilityIdentifier("showAutoplayPlayerBarMenu")
+            }
+            .buttonStyle(.borderless)
+            .popover(isPresented: $isShowingErrorHistory) {
+                PlaybackErrorHistoryList(model: model)
+            }
+            .popover(isPresented: $isShowingGoToTime) {
+                GoToTimeForm(
+                    model: model,
+                    timeText: $goToTimeText,
+                    onJumped: { isShowingGoToTime = false }
+                )
+            }
+            .popover(isPresented: $isShowingClockSleepTimer) {
+                ClockSleepTimerForm(
+                    model: model,
+                    timeText: $clockSleepTimeText,
+                    onStarted: { isShowingClockSleepTimer = false }
+                )
+            }
+            .popover(isPresented: $isShowingCustomSleepTimer) {
+                CustomSleepTimerForm(
+                    model: model,
+                    minutesText: $customSleepMinutesText,
+                    onStarted: { isShowingCustomSleepTimer = false }
+                )
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(.bar)
+        .sheet(item: $audioClipEditorTarget) { target in
+            AudioClipEditorView(model: model, target: target) { audioClipEditorTarget = nil }
+        }
+        .onReceive(Timer.publish(every: 0.25, on: .main, in: .common).autoconnect()) { _ in
+            model.refreshPlaybackProgress(elapsed: 0.25)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
+            model.flushListeningStatistics()
+        }
+    }
+
+    static let rateOptions: [Float] = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0]
+}
+
+public struct SegmentLoopRangeIndicator: View {
+    @ObservedObject private var model: PlayerViewModel
+
+    public init(model: PlayerViewModel) {
+        self.model = model
+    }
+
+    public var body: some View {
+        if model.hasSegmentLoopMarks {
+            HStack(spacing: 8) {
+                GeometryReader { geometry in
+                    ZStack(alignment: .leading) {
+                        Capsule()
+                            .fill(Color.secondary.opacity(0.18))
+                        if let start = model.segmentLoopStartProgress {
+                            let end = model.segmentLoopEndProgress ?? start
+                            Capsule()
+                                .fill(Color.accentColor.opacity(model.isSegmentLoopActive ? 0.7 : 0.4))
+                                .frame(width: max(3, geometry.size.width * (end - start)))
+                                .offset(x: geometry.size.width * start)
+                        }
+                    }
+                }
+                .frame(height: 4)
+                if let status = model.segmentLoopStatusText {
+                    Text(status)
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("segmentLoopStatus")
+                }
+                Button { model.clearSegmentLoop() } label: { Image(systemName: "xmark.circle.fill") }
+                    .buttonStyle(.borderless)
+                    .help("Clear A-B loop")
+                    .accessibilityIdentifier("clearSegmentLoopButton")
+            }
+            .padding(.horizontal, 4)
+        }
+        if model.isChapterRepeatActive {
+            HStack(spacing: 8) {
+                GeometryReader { geometry in
+                    ZStack(alignment: .leading) {
+                        Capsule()
+                            .fill(Color.secondary.opacity(0.18))
+                        if let start = model.chapterRepeatStartProgress, let end = model.chapterRepeatEndProgress {
+                            Capsule()
+                                .fill(Color.accentColor.opacity(0.7))
+                                .frame(width: max(3, geometry.size.width * (end - start)))
+                                .offset(x: geometry.size.width * start)
+                        }
+                    }
+                }
+                .frame(height: 4)
+                if let status = model.chapterRepeatStatusText {
+                    Text(status)
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .accessibilityIdentifier("chapterRepeatStatus")
+                }
+                Button { model.stopChapterRepeat() } label: { Image(systemName: "xmark.circle.fill") }
+                    .buttonStyle(.borderless)
+                    .help("Stop repeating this chapter")
+                    .accessibilityIdentifier("stopChapterRepeatButton")
+            }
+            .padding(.horizontal, 4)
+        }
+    }
+}
+
+public struct VolumeControl: View {
+    @ObservedObject private var model: PlayerViewModel
+
+    public init(model: PlayerViewModel) {
+        self.model = model
+    }
+
+    public var body: some View {
+        HStack(spacing: 4) {
+            Button { model.toggleMute() } label: {
+                Image(systemName: model.volumeSymbolName)
+            }
+            .help(model.muteButtonHelp)
+            .accessibilityIdentifier("muteButton")
+            .contextMenu {
+                Button("Volume Up") { model.increaseVolume() }
+                    .disabled(model.volume >= 1 && !model.isMuted)
+                Button("Volume Down") { model.decreaseVolume() }
+                    .disabled(model.volume <= 0 && !model.isMuted)
+                Divider()
+                Button(model.muteButtonHelp) { model.toggleMute() }
+            }
+            Slider(
+                value: Binding(
+                    get: { Double(model.displayedVolume) },
+                    set: { model.setVolumeFromSlider(Float($0)) }
+                ),
+                in: 0...1
+            )
+            .frame(width: 80)
+            .help("Volume")
+            .accessibilityIdentifier("volumeSlider")
+            Text(model.volumePercentLabel)
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.secondary)
+                .frame(width: 36, alignment: .trailing)
+            ShowVolumeMenu(model: model)
+        }
+    }
+}
+
+public struct CustomSleepTimerForm: View {
+    @ObservedObject private var model: PlayerViewModel
+    @Binding private var minutesText: String
+    private let onStarted: () -> Void
+
+    public init(model: PlayerViewModel, minutesText: Binding<String>, onStarted: @escaping () -> Void) {
+        self.model = model
+        self._minutesText = minutesText
+        self.onStarted = onStarted
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Sleep timer")
+                .font(.headline)
+            HStack {
+                TextField("Minutes", text: $minutesText)
+                    .frame(width: 90)
+                    .onSubmit(start)
+                    .accessibilityIdentifier("customSleepMinutesField")
+                Text("minutes")
+                    .foregroundStyle(.secondary)
+            }
+            if let error = model.sleepTimerInputError {
+                Text(error)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
+            HStack {
+                Spacer()
+                Button("Start", action: start)
+                    .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(12)
+        .frame(width: 220)
+    }
+
+    private func start() {
+        if model.startCustomSleepTimer(minutesText: minutesText) {
+            minutesText = ""
+            onStarted()
+        }
+    }
+}
+
+public struct ClockSleepTimerForm: View {
+    @ObservedObject private var model: PlayerViewModel
+    @Binding private var timeText: String
+    private let onStarted: () -> Void
+
+    public init(model: PlayerViewModel, timeText: Binding<String>, onStarted: @escaping () -> Void) {
+        self.model = model
+        self._timeText = timeText
+        self.onStarted = onStarted
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Stop at time")
+                .font(.headline)
+            TextField("23:30 or 11:30 PM", text: $timeText)
+                .frame(width: 150)
+                .onSubmit(start)
+                .accessibilityIdentifier("clockSleepTimeField")
+            Text("A time that already passed today stops playback tomorrow")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            if let error = model.sleepClockTimeInputError {
+                Text(error)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .accessibilityIdentifier("clockSleepTimeError")
+            }
+            HStack {
+                Spacer()
+                Button("Start", action: start)
+                    .keyboardShortcut(.defaultAction)
+                    .accessibilityIdentifier("clockSleepTimeStartButton")
+            }
+        }
+        .padding(12)
+        .frame(width: 280)
+    }
+
+    private func start() {
+        if model.startSleepTimerAtClockTime(text: timeText) {
+            timeText = ""
+            onStarted()
+        }
+    }
+}
+
+public struct PlaybackErrorBanner: View {
+    @ObservedObject private var model: PlayerViewModel
+    private let message: String
+
+    public init(model: PlayerViewModel, message: String) {
+        self.model = model
+        self.message = message
+    }
+
+    public var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.orange)
+            Text(message)
+                .font(.callout)
+                .lineLimit(2)
+            Spacer()
+            Button("Retry") { model.retryCurrentTrack() }
+                .disabled(!model.canRetryCurrentTrack)
+            Button("Skip") { model.skipFailedTrack() }
+                .disabled(!model.canSkipFailedTrack)
+            Button("Show Failed") { model.showFailedTracksFromBanner() }
+                .disabled(!model.canShowFailedTracksFromBanner)
+            Button("Clear Failure") { model.clearBannerFailedMark() }
+                .disabled(!model.canClearBannerFailedMark)
+            Button("Clear All Failures") { model.clearAllFailedMarksFromBanner() }
+                .disabled(!model.canClearAllFailedMarksFromBanner)
+            Button("Retry All Failed") { model.retryAllFailedTracksFromBanner() }
+                .disabled(!model.canRetryAllFailedTracksFromBanner)
+            Button("Remove All Failed", role: .destructive) { model.removeAllFailedTracksFromBanner() }
+                .disabled(!model.canRemoveAllFailedTracksFromBanner)
+            Button("Remove", role: .destructive) { model.removeBannerFailedTrack() }
+                .disabled(!model.canRemoveBannerFailedTrack)
+            Button { model.dismissErrorBanner() } label: { Image(systemName: "xmark") }
+                .buttonStyle(.borderless)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+    }
+}
+
+public struct LibraryRecoveryWarningBanner: View {
+    @ObservedObject private var model: PlayerViewModel
+    private let warning: String
+
+    public init(model: PlayerViewModel, warning: String) {
+        self.model = model
+        self.warning = warning
+    }
+
+    public var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.yellow)
+            Text(warning)
+                .font(.callout)
+                .lineLimit(2)
+            Spacer()
+            Button { model.dismissLibraryRecoveryWarning() } label: { Image(systemName: "xmark") }
+                .buttonStyle(.borderless)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(.bar)
+    }
+}
+
+public struct ResumeRecoveryWarningBanner: View {
+    @ObservedObject private var model: PlayerViewModel
+    private let warning: String
+
+    public init(model: PlayerViewModel, warning: String) {
+        self.model = model
+        self.warning = warning
+    }
+
+    public var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.yellow)
+            Text(warning)
+                .font(.callout)
+                .lineLimit(2)
+            Spacer()
+            Button { model.dismissResumeRecoveryWarning() } label: { Image(systemName: "xmark") }
+                .buttonStyle(.borderless)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(.bar)
+    }
+}
+
+public struct PreferencesRecoveryWarningBanner: View {
+    @ObservedObject private var model: PlayerViewModel
+    private let warning: String
+
+    public init(model: PlayerViewModel, warning: String) {
+        self.model = model
+        self.warning = warning
+    }
+
+    public var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.yellow)
+            Text(warning)
+                .font(.callout)
+                .lineLimit(2)
+            Spacer()
+            Button { model.dismissPreferencesRecoveryWarning() } label: { Image(systemName: "xmark") }
+                .buttonStyle(.borderless)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(.bar)
+    }
+}
+
+public struct PlaybackErrorHistoryList: View {
+    @ObservedObject private var model: PlayerViewModel
+
+    public init(model: PlayerViewModel) {
+        self.model = model
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Playback errors")
+                .font(.headline)
+            Text(model.errorHistoryVisibleCountText)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            if let failure = model.errorHistorySaveFailureText {
+                Text(failure)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .accessibilityIdentifier("errorHistorySaveFailureText")
+            }
+            if let status = model.errorHistoryCopyStatusText {
+                Text(status)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("errorHistoryCopyStatusText")
+            }
+            if let status = model.errorHistorySaveStatusText {
+                Text(status)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("errorHistorySaveStatusText")
+            }
+            Picker("Failure", selection: $model.errorHistoryFilter) {
+                ForEach(FailedTrackFilter.allCases) { filter in
+                    Text(model.errorHistoryFilterTitle(filter)).tag(filter)
+                }
+            }
+            .pickerStyle(.menu)
+            .frame(maxWidth: 180)
+            TextField("Search title, reason, or result", text: $model.errorHistorySearchText)
+                .textFieldStyle(.roundedBorder)
+                .frame(maxWidth: 220)
+            Picker("Result", selection: $model.errorHistoryResultFilter) {
+                ForEach(ErrorHistoryResultFilter.allCases) { filter in
+                    Text(model.errorHistoryResultFilterTitle(filter)).tag(filter)
+                }
+            }
+            .pickerStyle(.menu)
+            .frame(maxWidth: 180)
+            if model.errorHistory.isEmpty {
+                Text("No playback errors")
+                    .foregroundStyle(.secondary)
+            } else if model.visibleErrorHistory.isEmpty {
+                Text("No matches")
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(model.visibleErrorHistory) { record in
+                    HStack(spacing: 8) {
+                        Text(model.errorHistoryLine(for: record))
+                            .font(.callout)
+                            .lineLimit(2)
+                        Spacer()
+                        if model.isFailedTrack(record.trackID) {
+                            Button("Retry") { model.retryFailedTrack(id: record.trackID) }
+                            Button("Clear Failure") { model.clearFailedMark(id: record.trackID) }
+                            Button("Remove", role: .destructive) { model.removeFailedTrack(id: record.trackID) }
+                        }
+                    }
+                }
+            }
+            VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Button(model.errorHistoryOrderButtonTitle) { model.toggleErrorHistoryOrder() }
+                    .disabled(!model.canToggleErrorHistoryOrder)
+                    .accessibilityIdentifier("errorHistoryOrderButton")
+                Button("Copy Visible CSV") { model.copyVisibleErrorHistoryCSV() }
+                    .disabled(!model.canCopyVisibleErrorHistoryCSV)
+                    .accessibilityIdentifier("copyVisibleErrorHistoryCSVButton")
+                Button("Copy Visible") { model.copyVisibleErrorHistory() }
+                    .disabled(!model.canCopyVisibleErrorHistory)
+                    .accessibilityIdentifier("copyVisibleErrorHistoryButton")
+                Button("Copy All") { model.copyAllErrorHistory() }
+                    .disabled(!model.canCopyAllErrorHistory)
+                    .accessibilityIdentifier("copyAllErrorHistoryButton")
+                Button("Copy All CSV") { model.copyAllErrorHistoryCSV() }
+                    .disabled(!model.canCopyAllErrorHistoryCSV)
+                    .accessibilityIdentifier("copyAllErrorHistoryCSVButton")
+            }
+            HStack {
+                Button("Save Visible") { saveVisibleErrorHistory() }
+                    .disabled(!model.canSaveVisibleErrorHistory)
+                    .accessibilityIdentifier("saveVisibleErrorHistoryButton")
+                Button("Save Visible CSV") { saveVisibleErrorHistoryCSV() }
+                    .disabled(!model.canSaveVisibleErrorHistoryCSV)
+                    .accessibilityIdentifier("saveVisibleErrorHistoryCSVButton")
+                Button("Save All") { saveAllErrorHistory() }
+                    .disabled(!model.canSaveAllErrorHistory)
+                    .accessibilityIdentifier("saveAllErrorHistoryButton")
+                Button("Save All CSV") { saveAllErrorHistoryCSV() }
+                    .disabled(!model.canSaveAllErrorHistoryCSV)
+                    .accessibilityIdentifier("saveAllErrorHistoryCSVButton")
+            }
+            HStack {
+                Button("Clear") { model.clearErrorHistory() }
+                    .disabled(!model.hasErrorHistory)
+                Button("Clear All Failures") { model.clearAllFailedMarks() }
+                    .disabled(!model.canClearAllFailedMarks)
+                Button("Show Failed") { model.showFailedTracksFromErrorHistory() }
+                    .disabled(!model.canShowFailedTracksFromErrorHistory)
+                Button("Retry All Failed") { model.retryAllFailedTracks() }
+                    .disabled(model.failedTrackCount == 0)
+                Button("Remove All Failed", role: .destructive) { model.removeAllFailedTracks() }
+                    .disabled(model.failedTrackCount == 0)
+            }
+            HStack {
+                Button("Show All Failures") { model.resetErrorHistoryFilter() }
+                    .disabled(!model.canResetErrorHistoryFilter)
+                Button("Show All Results") { model.resetErrorHistoryResultFilter() }
+                    .disabled(!model.canResetErrorHistoryResultFilter)
+                Button("Clear Search") { model.clearErrorHistorySearch() }
+                    .disabled(!model.canClearErrorHistorySearch)
+                Button("Show All History") { model.resetErrorHistoryView() }
+                    .disabled(!model.canResetErrorHistoryView)
+            }
+            HStack {
+                Button("Retry Filtered") { model.retryFilteredErrorHistoryTracks() }
+                    .disabled(!model.canRetryFilteredErrorHistoryTracks)
+                Button("Remove Filtered", role: .destructive) { model.removeFilteredErrorHistoryTracks() }
+                    .disabled(!model.canRemoveFilteredErrorHistoryTracks)
+                Button("Clear Filtered") { model.clearFilteredErrorHistoryMarks() }
+                    .disabled(!model.canClearFilteredErrorHistoryMarks)
+            }
+            }
+        }
+        .padding(12)
+        .frame(minWidth: 320, alignment: .leading)
+        .accessibilityIdentifier("errorHistoryList")
+    }
+
+    private func saveVisibleErrorHistoryCSV() {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.commaSeparatedText]
+        panel.nameFieldStringValue = "playback-errors-visible.csv"
+        panel.canCreateDirectories = true
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        model.saveVisibleErrorHistoryCSV(to: url)
+    }
+
+    private func saveVisibleErrorHistory() {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.plainText]
+        panel.nameFieldStringValue = "playback-errors-visible.txt"
+        panel.canCreateDirectories = true
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        model.saveVisibleErrorHistory(to: url)
+    }
+
+    private func saveAllErrorHistoryCSV() {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.commaSeparatedText]
+        panel.nameFieldStringValue = "playback-errors.csv"
+        panel.canCreateDirectories = true
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        model.saveAllErrorHistoryCSV(to: url)
+    }
+
+    private func saveAllErrorHistory() {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.plainText]
+        panel.nameFieldStringValue = "playback-errors.txt"
+        panel.canCreateDirectories = true
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        model.saveAllErrorHistory(to: url)
+    }
+}
+
+public enum SkipIntervalDirection {
+    case backward
+    case forward
+}
+
+public struct SkipIntervalMenuContent: View {
+    @ObservedObject private var model: PlayerViewModel
+    private let direction: SkipIntervalDirection
+
+    public init(model: PlayerViewModel, direction: SkipIntervalDirection) {
+        self.model = model
+        self.direction = direction
+    }
+
+    private var selectedSeconds: Int {
+        direction == .backward ? model.backwardSkipSeconds : model.forwardSkipSeconds
+    }
+
+    public var body: some View {
+        Section(direction == .backward ? "Skip back" : "Skip forward") {
+            ForEach(model.skipIntervalPresets, id: \.self) { seconds in
+                Button {
+                    if direction == .backward {
+                        model.setBackwardSkipSeconds(seconds)
+                    } else {
+                        model.setForwardSkipSeconds(seconds)
+                    }
+                } label: {
+                    if seconds == selectedSeconds {
+                        Label(model.skipIntervalLabel(seconds), systemImage: "checkmark")
+                    } else {
+                        Text(model.skipIntervalLabel(seconds))
+                    }
+                }
+            }
+        }
+    }
+}
+
+public struct SkipIntervalButtonLabel: View {
+    private let symbolName: String
+    private let seconds: Int
+    private let showsOverlayNumber: Bool
+
+    public init(symbolName: String, seconds: Int, showsOverlayNumber: Bool) {
+        self.symbolName = symbolName
+        self.seconds = seconds
+        self.showsOverlayNumber = showsOverlayNumber
+    }
+
+    public var body: some View {
+        ZStack {
+            Image(systemName: symbolName)
+            if showsOverlayNumber {
+                Text("\(seconds)")
+                    .font(.system(size: 7, weight: .bold))
+                    .offset(y: 1)
+            }
+        }
+    }
+}
+
+public struct ShowSpeedMenu: View {
+    @ObservedObject var model: PlayerViewModel
+
+    public init(model: PlayerViewModel) {
+        self.model = model
+    }
+
+    public var body: some View {
+        Menu {
+            if model.currentShowName != nil {
+                Button(model.rememberSpeedForCurrentShowTitle) {
+                    model.rememberCurrentSpeedForCurrentShow()
+                }
+                .disabled(!model.canRememberSpeedForCurrentShow)
+                Button(model.clearSpeedForCurrentShowTitle) {
+                    model.clearSpeedForCurrentShow()
+                }
+                .disabled(!model.currentShowHasRememberedSpeed)
+            } else {
+                Text("Play a track with an album or artist to remember its speed")
+            }
+            Divider()
+            Button(model.saveSpeedForCurrentEpisodeTitle) {
+                model.saveCurrentSpeedForCurrentEpisode()
+            }
+            .disabled(!model.canSaveCurrentSpeedForCurrentEpisode)
+            Button(model.clearSpeedForCurrentEpisodeTitle) {
+                model.clearSpeedForCurrentEpisode()
+            }
+            .disabled(!model.currentTrackHasEpisodeSpeedOverride)
+            if let episodeStatus = model.episodeSpeedStatusText {
+                Text(episodeStatus)
+            }
+            if let status = model.showSpeedStatusText {
+                Divider()
+                Text(status)
+            }
+            Divider()
+            Text(model.defaultPlaybackRateLabel)
+            if !model.showPlaybackSpeeds.isEmpty {
+                Divider()
+                Menu("Remembered shows") {
+                    ForEach(model.showPlaybackSpeeds) { entry in
+                        Button("Forget \(entry.showName) (\(TimeFormatting.rateLabel(PlaybackRate(entry.rate))))") {
+                            model.clearSpeed(forShowKey: entry.showKey)
+                        }
+                    }
+                    Divider()
+                    Button("Forget all show speeds") {
+                        model.clearAllShowSpeeds()
+                    }
+                }
+            }
+        } label: {
+            if let badge = model.episodeSpeedOverrideBadgeText ?? model.showSpeedBadgeText {
+                Label(badge, systemImage: "speedometer")
+            } else {
+                Image(systemName: "speedometer")
+            }
+        }
+        .menuIndicator(model.showSpeedBadgeText == nil ? .hidden : .visible)
+        .fixedSize()
+        .help("Remember playback speed for this show")
+        .accessibilityIdentifier("showSpeedMenu")
+    }
+}
+
+public struct ShowSilenceSkippingMenu: View {
+    @ObservedObject var model: PlayerViewModel
+
+    public init(model: PlayerViewModel) {
+        self.model = model
+    }
+
+    public var body: some View {
+        Menu {
+            if model.currentShowName != nil {
+                Button(model.rememberSilenceSkippingForCurrentShowTitle) {
+                    model.rememberCurrentSilenceSkippingForCurrentShow()
+                }
+                .disabled(!model.canRememberSilenceSkippingForCurrentShow)
+                Button(model.clearSilenceSkippingForCurrentShowTitle) {
+                    model.clearSilenceSkippingForCurrentShow()
+                }
+                .disabled(!model.currentShowHasRememberedSilenceSkipping)
+            } else {
+                Text("Play a track with an album or artist to remember its skip silence")
+            }
+            if let status = model.showSilenceSkippingStatusText {
+                Divider()
+                Text(status)
+            }
+            Divider()
+            Text(model.defaultSilenceSkippingLabel)
+            if !model.showSilenceSettings.isEmpty {
+                Divider()
+                Menu("Remembered shows") {
+                    ForEach(model.showSilenceSettings) { entry in
+                        Button(model.showSilenceSkippingSummary(for: entry)) {
+                            model.clearSilenceSkipping(forShowKey: entry.showKey)
+                        }
+                    }
+                    Divider()
+                    Button("Forget all show skip silence settings") {
+                        model.clearAllShowSilenceSettings()
+                    }
+                }
+            }
+        } label: {
+            if let badge = model.showSilenceSkippingBadgeText {
+                Label(badge, systemImage: "waveform.badge.minus")
+            } else {
+                Image(systemName: "waveform.circle")
+            }
+        }
+        .menuIndicator(model.showSilenceSkippingBadgeText == nil ? .hidden : .visible)
+        .fixedSize()
+        .help("Remember skip silence for this show")
+        .accessibilityIdentifier("showSilenceSkippingMenu")
+    }
+}
+
+public struct ShowTrimMenu: View {
+    @ObservedObject var model: PlayerViewModel
+
+    public init(model: PlayerViewModel) {
+        self.model = model
+    }
+
+    public var body: some View {
+        Menu {
+            if model.canEditTrimForCurrentShow {
+                Menu("Intro skip") {
+                    ForEach(model.showTrimPresets, id: \.self) { seconds in
+                        Button {
+                            model.setIntroSkipForCurrentShow(seconds)
+                        } label: {
+                            if model.currentShowIntroSeconds == seconds {
+                                Label(model.showTrimPresetTitle(seconds), systemImage: "checkmark")
+                            } else {
+                                Text(model.showTrimPresetTitle(seconds))
+                            }
+                        }
+                    }
+                    Divider()
+                    Button(model.setIntroFromCurrentTimeTitle) {
+                        model.setIntroSkipForCurrentShowFromCurrentTime()
+                    }
+                    .disabled(!model.canUseCurrentTimeForIntro)
+                    Button("No intro skip") {
+                        model.clearIntroSkipForCurrentShow()
+                    }
+                    .disabled(model.currentShowIntroSeconds <= 0)
+                }
+                Menu("Outro skip") {
+                    ForEach(model.showTrimPresets, id: \.self) { seconds in
+                        Button {
+                            model.setOutroSkipForCurrentShow(seconds)
+                        } label: {
+                            if model.currentShowOutroSeconds == seconds {
+                                Label(model.showTrimPresetTitle(seconds), systemImage: "checkmark")
+                            } else {
+                                Text(model.showTrimPresetTitle(seconds))
+                            }
+                        }
+                    }
+                    Divider()
+                    Button(model.setOutroFromCurrentTimeTitle) {
+                        model.setOutroSkipForCurrentShowFromCurrentTime()
+                    }
+                    .disabled(!model.canUseCurrentTimeForOutro)
+                    Button("No outro skip") {
+                        model.clearOutroSkipForCurrentShow()
+                    }
+                    .disabled(model.currentShowOutroSeconds <= 0)
+                }
+                Divider()
+                Button(model.clearTrimForCurrentShowTitle) {
+                    model.clearTrimForCurrentShow()
+                }
+                .disabled(!model.currentShowHasTrim)
+            } else {
+                Text("Play a track with an album or artist to skip its intro and outro")
+            }
+            if let status = model.showTrimStatusText {
+                Divider()
+                Text(status)
+            }
+            if !model.showTrims.isEmpty {
+                Divider()
+                Menu("Shows with intro or outro skip") {
+                    ForEach(model.showTrims) { entry in
+                        Button("Clear \(entry.showName) (\(model.showTrimSummary(for: entry)))") {
+                            model.clearTrim(forShowKey: entry.showKey)
+                        }
+                    }
+                    Divider()
+                    Button("Clear intro and outro skip for all shows") {
+                        model.clearAllShowTrims()
+                    }
+                }
+            }
+        } label: {
+            if let badge = model.showTrimBadgeText {
+                Label(badge, systemImage: "scissors")
+            } else {
+                Image(systemName: "scissors")
+            }
+        }
+        .menuIndicator(model.showTrimBadgeText == nil ? .hidden : .visible)
+        .fixedSize()
+        .help("Skip intro and outro for this show")
+        .accessibilityIdentifier("showTrimMenu")
+    }
+}
+
+public struct GoToTimeForm: View {
+    @ObservedObject private var model: PlayerViewModel
+    @Binding private var timeText: String
+    private let onJumped: () -> Void
+
+    public init(model: PlayerViewModel, timeText: Binding<String>, onJumped: @escaping () -> Void) {
+        self.model = model
+        self._timeText = timeText
+        self.onJumped = onJumped
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Go to Time")
+                .font(.headline)
+            TextField("12:34 or 1:02:03", text: $timeText)
+                .frame(width: 140)
+                .onSubmit(jump)
+                .onChange(of: timeText) { _ in model.clearGoToTimeFeedback() }
+                .accessibilityIdentifier("goToTimeField")
+            Text(model.goToTimeRangeText)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("goToTimeRange")
+            if let error = model.goToTimeError ?? model.goToTimeValidationMessage(for: timeText) {
+                Text(error)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .accessibilityIdentifier("goToTimeError")
+            } else if let preview = model.goToTimePreview(for: timeText) {
+                Text(preview)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("goToTimePreview")
+            }
+            HStack {
+                Spacer()
+                Button("Go", action: jump)
+                    .keyboardShortcut(.defaultAction)
+                    .accessibilityIdentifier("goToTimeSubmitButton")
+            }
+        }
+        .padding(12)
+        .frame(width: 240)
+    }
+
+    private func jump() {
+        if model.goToTime(timeText) {
+            timeText = ""
+            onJumped()
+        }
+    }
+}
+
+public struct StereoBalanceMenu: View {
+    @ObservedObject private var model: PlayerViewModel
+
+    public init(model: PlayerViewModel) {
+        self.model = model
+    }
+
+    public var body: some View {
+        HStack(spacing: 4) {
+            Menu {
+                ForEach(model.stereoBalancePresets, id: \.self) { preset in
+                    Button {
+                        model.applyStereoBalancePreset(preset)
+                    } label: {
+                        if model.isStereoBalancePresetSelected(preset) {
+                            Label(preset.title, systemImage: "checkmark")
+                        } else {
+                            Text(preset.title)
+                        }
+                    }
+                }
+                Divider()
+                Button("Move Left") { model.moveStereoBalanceLeft() }
+                    .disabled(!model.canMoveStereoBalanceLeft)
+                Button("Move Right") { model.moveStereoBalanceRight() }
+                    .disabled(!model.canMoveStereoBalanceRight)
+                Button("Center Balance") { model.centerStereoBalance() }
+                    .disabled(model.isStereoBalanceCentered)
+            } label: {
+                Image(systemName: model.stereoBalanceSymbolName)
+                    .foregroundStyle(model.isStereoBalanceCentered ? Color.secondary : Color.accentColor)
+            }
+            .frame(width: 36)
+            .help(model.stereoBalanceMenuHelp)
+            .accessibilityLabel(model.stereoBalanceMenuTitle)
+            .accessibilityIdentifier("stereoBalanceMenu")
+            Slider(
+                value: Binding(
+                    get: { Double(model.stereoBalance) },
+                    set: { model.setStereoBalanceFromSlider($0) }
+                ),
+                in: Double(StereoBalance.minimum)...Double(StereoBalance.maximum)
+            )
+            .frame(width: 72)
+            .help(model.stereoBalanceMenuHelp)
+            .accessibilityLabel("Stereo balance")
+            .accessibilityValue(model.stereoBalanceLabel)
+            .accessibilityIdentifier("stereoBalanceSlider")
+            if let status = model.stereoBalanceStatusText {
+                Text(status)
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("stereoBalanceStatus")
+            }
+        }
+    }
+}
