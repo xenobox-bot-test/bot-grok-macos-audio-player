@@ -214,4 +214,70 @@ final class PlayerViewModelPauseFadeOutTests: XCTestCase {
         XCTAssertEqual(second.pauseFadeOutSettings, PauseFadeOutSettings(isEnabled: true, duration: .halfSecond))
         XCTAssertNil(second.pauseFadeOutRecoveryWarningText)
     }
+
+    private func makeFadingModel(secondPress: PauseFadeOutSecondPress = .pauseNow) -> PlayerViewModel {
+        let model = makeModel()
+        model.setPauseFadeOutEnabled(true)
+        model.setPauseFadeOutDuration(.fiveSeconds)
+        model.setPauseFadeOutSecondPress(secondPress)
+        model.togglePlayPause()
+        model.togglePlayPause()
+        model.refreshPlaybackProgress(elapsed: 1)
+        return model
+    }
+
+    func testRemotePlayDuringPauseFadeOutKeepsPlayingAtFullVolume() {
+        let model = makeFadingModel()
+        XCTAssertTrue(model.isPauseFadingOut)
+        XCTAssertLessThan(model.pauseFadeOutGainPercent, 100)
+        XCTAssertTrue(model.handleRemotePlaybackCommand(.play))
+        XCTAssertFalse(model.isPauseFadingOut)
+        XCTAssertTrue(model.isPlaying)
+        XCTAssertEqual(model.pauseFadeOutGainPercent, 100)
+        model.refreshPlaybackProgress(elapsed: 5)
+        XCTAssertTrue(model.isPlaying)
+        XCTAssertEqual(model.pauseFadeOutGainPercent, 100)
+    }
+
+    func testRemotePauseDuringPauseFadeOutPausesRightAwayWhenSecondPressKeepsPlaying() {
+        let model = makeFadingModel(secondPress: .keepPlaying)
+        XCTAssertTrue(model.isPauseFadingOut)
+        XCTAssertTrue(model.handleRemotePlaybackCommand(.pause))
+        XCTAssertFalse(model.isPauseFadingOut)
+        XCTAssertFalse(model.isPlaying)
+        XCTAssertEqual(model.pauseFadeOutGainPercent, 100)
+    }
+
+    func testRemotePauseDuringPauseFadeOutPausesRightAwayByDefault() {
+        let model = makeFadingModel()
+        XCTAssertTrue(model.handleRemotePlaybackCommand(.pause))
+        XCTAssertFalse(model.isPauseFadingOut)
+        XCTAssertFalse(model.isPlaying)
+        XCTAssertEqual(model.pauseFadeOutGainPercent, 100)
+    }
+
+    func testRemoteToggleDuringPauseFadeOutStillFollowsSecondPressChoice() {
+        let model = makeFadingModel(secondPress: .keepPlaying)
+        XCTAssertTrue(model.handleRemotePlaybackCommand(.togglePlayPause))
+        XCTAssertFalse(model.isPauseFadingOut)
+        XCTAssertTrue(model.isPlaying)
+        XCTAssertEqual(model.pauseFadeOutGainPercent, 100)
+    }
+
+    func testRemotePlayAndPauseOutsidePauseFadeOutKeepTheirUsualBehavior() {
+        let model = makeModel()
+        model.setPauseFadeOutEnabled(true)
+        XCTAssertTrue(model.handleRemotePlaybackCommand(.play))
+        XCTAssertTrue(model.isPlaying)
+        XCTAssertTrue(model.handleRemotePlaybackCommand(.play))
+        XCTAssertTrue(model.isPlaying)
+        XCTAssertTrue(model.handleRemotePlaybackCommand(.pause))
+        XCTAssertTrue(model.isPauseFadingOut)
+        model.refreshPlaybackProgress(elapsed: 2)
+        XCTAssertFalse(model.isPlaying)
+        XCTAssertTrue(model.handleRemotePlaybackCommand(.pause))
+        XCTAssertFalse(model.isPlaying)
+        XCTAssertTrue(model.handleRemotePlaybackCommand(.play))
+        XCTAssertTrue(model.isPlaying)
+    }
 }
