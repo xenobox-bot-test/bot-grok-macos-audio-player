@@ -53,6 +53,9 @@ public struct AudioPlayerRootView: View {
         .safeAreaInset(edge: .bottom) {
             PlayerControlBar(model: model)
         }
+        .sheet(isPresented: $model.isArtworkDetailPresented) {
+            TrackArtworkDetailView(model: model)
+        }
         .sheet(isPresented: $isShowingListeningStatistics) {
             ListeningStatisticsView(model: model) { isShowingListeningStatistics = false }
         }
@@ -418,6 +421,7 @@ public struct PlayerControlBar: View {
                 }
             }
             HStack(spacing: 16) {
+                PlayerBarArtworkView(model: model)
                 VStack(alignment: .leading) {
                     Text(model.currentTrackDisplayTitle)
                         .font(.headline)
