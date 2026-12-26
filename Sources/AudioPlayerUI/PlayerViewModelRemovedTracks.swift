@@ -239,6 +239,11 @@ extension PlayerViewModel {
         removedTracksRecoveryWarningText = nil
     }
 
+    func restoreRemovedTracksLogAfterMiniPlayerUndo(_ log: RemovedTracksLog) {
+        removedTracksLog = log
+        persistRemovedTracks()
+    }
+
     private func persistRemovedTracks() {
         removedTracksStore?.saveRemovedTracks(removedTracksLog)
     }
