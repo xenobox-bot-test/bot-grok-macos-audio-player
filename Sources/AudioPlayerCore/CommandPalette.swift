@@ -236,12 +236,17 @@ public struct CommandPaletteAuditionWindow: Equatable, Sendable, Hashable {
         leadInSeconds: Double,
         tailSeconds: Double
     ) {
+        let safeAnchor = (anchorSeconds.isFinite && anchorSeconds >= 0) ? anchorSeconds : 0
+        let safeStart = (startSeconds.isFinite && startSeconds >= 0) ? startSeconds : 0
+        let safeEnd = (endSeconds.isFinite && endSeconds >= 0) ? endSeconds : 0
+        let safeLeadIn = (leadInSeconds.isFinite && leadInSeconds >= 0) ? leadInSeconds : 0
+        let safeTail = (tailSeconds.isFinite && tailSeconds >= 0) ? tailSeconds : 0
         self.trackID = trackID
-        self.anchorSeconds = anchorSeconds
-        self.startSeconds = startSeconds
-        self.endSeconds = endSeconds
-        self.leadInSeconds = leadInSeconds
-        self.tailSeconds = tailSeconds
+        self.anchorSeconds = safeAnchor
+        self.startSeconds = safeStart
+        self.endSeconds = max(safeStart, safeEnd)
+        self.leadInSeconds = safeLeadIn
+        self.tailSeconds = safeTail
     }
 
     public var durationSeconds: Double {

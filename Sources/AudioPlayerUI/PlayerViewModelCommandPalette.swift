@@ -160,6 +160,16 @@ extension PlayerViewModel {
             return false
         }
         if currentTrack?.id != returnPoint.trackID {
+            let trackExists = library.contains(where: { $0.id == returnPoint.trackID })
+                || controller.queue.contains(where: { $0.id == returnPoint.trackID })
+            guard trackExists else {
+                commandPaletteAuditionReturnPoint = nil
+                activeCommandPaletteAuditionWindow = nil
+                commandPaletteStatusText = nil
+                commandPaletteErrorText = "Prior playback track is no longer available."
+                touch()
+                return false
+            }
             guard playFromLibrary(trackID: returnPoint.trackID), currentTrack?.id == returnPoint.trackID else {
                 commandPaletteStatusText = nil
                 commandPaletteErrorText = "Could not restore prior playback track."
@@ -315,6 +325,10 @@ extension PlayerViewModel {
         }
 
         if didRun {
+            if entry.trackID != nil {
+                commandPaletteAuditionReturnPoint = nil
+                activeCommandPaletteAuditionWindow = nil
+            }
             commandPalettePreferences = CommandPaletteEngine.recordExecution(
                 entryID: entry.id,
                 query: commandPaletteQuery,
@@ -524,6 +538,7 @@ extension PlayerViewModel {
 
     func dropCommandPaletteEntriesForTracksNoLongerPresent() {
         let validTrackIDs = Set(library.map(\.id))
+        let availableTrackIDs = validTrackIDs.union(controller.queue.map(\.id))
         let pruned = CommandPaletteEngine.pruningOrphanedTrackEntries(
             in: commandPalettePreferences,
             validTrackIDs: validTrackIDs
@@ -531,6 +546,14 @@ extension PlayerViewModel {
         if pruned != commandPalettePreferences {
             commandPalettePreferences = pruned
             persistCommandPalettePreferences()
+        }
+        if let returnPoint = commandPaletteAuditionReturnPoint,
+           !availableTrackIDs.contains(returnPoint.trackID) {
+            commandPaletteAuditionReturnPoint = nil
+        }
+        if let activeWindow = activeCommandPaletteAuditionWindow,
+           !availableTrackIDs.contains(activeWindow.trackID) {
+            activeCommandPaletteAuditionWindow = nil
         }
         reconcileCommandPaletteSelection()
     }

@@ -484,4 +484,82 @@ final class PlayerViewModelCommandPaletteTests: XCTestCase {
         XCTAssertEqual(model.currentTrack?.id, trackC.id)
         XCTAssertEqual(model.currentTime, 185, accuracy: 0.5)
     }
+
+    func testAuditionStateClearsOnJumpAndRemovedTrack() {
+        let trackA = AudioTrack(
+            url: URL(fileURLWithPath: "/tmp/audition-cleanup-a.mp3"),
+            title: "Origin Episode",
+            artist: "Host",
+            album: "Daily Pod",
+            duration: 300,
+            kind: .podcast
+        )
+        let trackB = AudioTrack(
+            url: URL(fileURLWithPath: "/tmp/audition-cleanup-b.mp3"),
+            title: "Preview Episode",
+            artist: "Host",
+            album: "Daily Pod",
+            duration: 300,
+            kind: .podcast
+        )
+        let trackC = AudioTrack(
+            url: URL(fileURLWithPath: "/tmp/audition-cleanup-c.mp3"),
+            title: "Target Episode",
+            artist: "Host",
+            album: "Daily Pod",
+            duration: 300,
+            kind: .podcast
+        )
+        let bookmarkB = Bookmark(trackID: trackB.id, title: "Key Quote", time: 120)
+        let chapterC = Chapter(trackID: trackC.id, title: "Deep Dive", startTime: 90)
+
+        let controller = PlaybackController(playlist: Playlist(tracks: [trackA]), engine: StubAudioEngine())
+        controller.analyzesSilenceOnLoad = false
+        let model = PlayerViewModel(
+            library: [trackA, trackB, trackC],
+            controller: controller,
+            chapters: [chapterC],
+            bookmarks: [bookmarkB],
+            libraryStore: InMemoryLibraryStore(tracks: [trackA, trackB, trackC])
+        )
+
+        XCTAssertTrue(model.playFromLibrary(trackID: trackA.id))
+        XCTAssertTrue(model.seek(to: 50))
+
+        model.presentCommandPalette()
+        model.setCommandPaletteCategory(.moments)
+        let bookmarkEntryID = CommandPaletteEngine.bookmarkEntryID(trackID: trackB.id, bookmarkID: bookmarkB.id)
+        let chapterEntryID = CommandPaletteEngine.chapterEntryID(trackID: trackC.id, chapterID: chapterC.id)
+
+        model.selectCommandPaletteEntry(id: bookmarkEntryID)
+        XCTAssertTrue(model.auditionSelectedCommandPaletteEntry())
+        XCTAssertEqual(model.commandPaletteAuditionReturnPoint?.trackID, trackA.id)
+        XCTAssertEqual(model.activeCommandPaletteAuditionWindow?.trackID, trackB.id)
+
+        model.selectCommandPaletteEntry(id: chapterEntryID)
+        XCTAssertTrue(model.executeSelectedCommandPaletteEntry())
+        XCTAssertEqual(model.currentTrack?.id, trackC.id)
+        XCTAssertNil(model.commandPaletteAuditionReturnPoint)
+        XCTAssertNil(model.activeCommandPaletteAuditionWindow)
+
+        model.presentCommandPalette()
+        model.setCommandPaletteCategory(.moments)
+        model.selectCommandPaletteEntry(id: bookmarkEntryID)
+        XCTAssertTrue(model.auditionSelectedCommandPaletteEntry())
+        XCTAssertEqual(model.commandPaletteAuditionReturnPoint?.trackID, trackC.id)
+
+        XCTAssertTrue(model.removeFromLibrary(trackID: trackC.id))
+        XCTAssertTrue(model.removeFromQueue(trackID: trackC.id))
+        XCTAssertNil(model.commandPaletteAuditionReturnPoint)
+
+        model.commandPaletteAuditionReturnPoint = CommandPaletteAuditionReturnPoint(
+            trackID: UUID(),
+            positionSeconds: 40,
+            wasPlaying: true
+        )
+        XCTAssertFalse(model.restoreCommandPaletteAuditionReturnPoint())
+        XCTAssertNil(model.commandPaletteAuditionReturnPoint)
+        XCTAssertNil(model.activeCommandPaletteAuditionWindow)
+        XCTAssertEqual(model.commandPaletteErrorText, "Prior playback track is no longer available.")
+    }
 }
