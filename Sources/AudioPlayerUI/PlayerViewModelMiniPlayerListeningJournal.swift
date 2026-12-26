@@ -291,4 +291,55 @@ extension PlayerViewModel {
         touch()
         return true
     }
+
+    public var canExportVisibleMiniPlayerListeningJournalNotes: Bool {
+        !miniPlayerListeningJournalVisibleEntries.isEmpty
+    }
+
+    public var miniPlayerListeningJournalExportEpisodeTitle: String? {
+        guard let track = currentTrack else { return nil }
+        return displayTitle(for: track)
+    }
+
+    public func suggestedMiniPlayerListeningJournalExportFileName(
+        format: MiniPlayerListeningJournalExportFormat
+    ) -> String {
+        MiniPlayerListeningJournalExport.suggestedFileName(
+            scope: miniPlayerListeningJournalScope,
+            episodeTitle: miniPlayerListeningJournalExportEpisodeTitle,
+            dayKey: ListeningStatisticsLog.dayKey(for: currentDate()),
+            format: format
+        )
+    }
+
+    @discardableResult
+    public func exportVisibleMiniPlayerListeningJournalNotes(
+        format: MiniPlayerListeningJournalExportFormat,
+        to url: URL,
+        write: (String, URL) throws -> Void = MiniPlayerListeningJournalExport.write
+    ) -> Bool {
+        let entries = miniPlayerListeningJournalVisibleEntries
+        guard !entries.isEmpty else {
+            miniPlayerListeningJournalStatusText = MiniPlayerListeningJournalText.nothingVisibleToExport
+            touch()
+            return false
+        }
+        let text = MiniPlayerListeningJournalExport.text(entries, format: format) { [self] trackID in
+            journalTrackTitle(trackID)
+        }
+        do {
+            try write(text, url)
+        } catch {
+            miniPlayerListeningJournalStatusText = MiniPlayerListeningJournalText.exportFailedStatus(fileName: url.lastPathComponent)
+            touch()
+            return false
+        }
+        miniPlayerListeningJournalStatusText = MiniPlayerListeningJournalText.exportedStatus(
+            count: entries.count,
+            format: format,
+            fileName: url.lastPathComponent
+        )
+        touch()
+        return true
+    }
 }

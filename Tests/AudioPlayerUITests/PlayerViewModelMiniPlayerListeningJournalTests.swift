@@ -350,4 +350,118 @@ final class PlayerViewModelMiniPlayerListeningJournalTests: XCTestCase {
         XCTAssertFalse(model.deleteMiniPlayerListeningJournalEntry(id: UUID()))
         XCTAssertFalse(model.canUndoMiniPlayerListeningJournalDelete)
     }
+
+    private struct ExportWriteFailure: Error {}
+
+    private func temporaryExportDirectory() throws -> URL {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("mini-journal-export-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        return directory
+    }
+
+    func testExportingVisibleNotesWritesFilteredMarkdownToTheChosenFile() throws {
+        let directory = try temporaryExportDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        XCTAssertFalse(model.canExportVisibleMiniPlayerListeningJournalNotes)
+        let emptyURL = directory.appendingPathComponent("empty.md")
+        XCTAssertFalse(model.exportVisibleMiniPlayerListeningJournalNotes(format: .markdown, to: emptyURL))
+        XCTAssertEqual(model.miniPlayerListeningJournalStatusText, MiniPlayerListeningJournalText.nothingVisibleToExport)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: emptyURL.path))
+
+        XCTAssertTrue(model.playFromLibrary(trackID: track.id))
+        XCTAssertTrue(model.seek(to: 95))
+        model.miniPlayerListeningJournalDraft = "Key argument"
+        XCTAssertTrue(model.addMiniPlayerListeningJournalEntry())
+        XCTAssertNotNil(model.addListeningJournalEntry(text: "Other moment", day: model.currentDate(), trackID: other.id, position: 40))
+        let today = ListeningStatisticsLog.dayKey(for: model.currentDate())
+
+        XCTAssertTrue(model.canExportVisibleMiniPlayerListeningJournalNotes)
+        let currentURL = directory.appendingPathComponent("current.md")
+        XCTAssertTrue(model.exportVisibleMiniPlayerListeningJournalNotes(format: .markdown, to: currentURL))
+        XCTAssertEqual(
+            try String(contentsOf: currentURL, encoding: .utf8),
+            "# Listening Journal\n\n## Episode 1\n- \(today) at 1:35: Key argument\n"
+        )
+        XCTAssertEqual(model.miniPlayerListeningJournalStatusText, "Exported 1 visible journal entry as Markdown to current.md")
+
+        model.miniPlayerListeningJournalScope = .allEpisodes
+        let allURL = directory.appendingPathComponent("all.md")
+        XCTAssertTrue(model.exportVisibleMiniPlayerListeningJournalNotes(format: .markdown, to: allURL))
+        let all = try String(contentsOf: allURL, encoding: .utf8)
+        XCTAssertTrue(all.contains("## Episode 1\n- \(today) at 1:35: Key argument"))
+        XCTAssertTrue(all.contains("## Episode 2\n- \(today) at 0:40: Other moment"))
+        XCTAssertEqual(model.miniPlayerListeningJournalStatusText, "Exported 2 visible journal entries as Markdown to all.md")
+
+        model.miniPlayerListeningJournalSearchText = "Other moment"
+        let searchURL = directory.appendingPathComponent("search.md")
+        XCTAssertTrue(model.exportVisibleMiniPlayerListeningJournalNotes(format: .markdown, to: searchURL))
+        let searched = try String(contentsOf: searchURL, encoding: .utf8)
+        XCTAssertTrue(searched.contains("Other moment"))
+        XCTAssertFalse(searched.contains("Key argument"))
+        XCTAssertEqual(model.miniPlayerListeningJournalStatusText, "Exported 1 visible journal entry as Markdown to search.md")
+
+        model.miniPlayerListeningJournalSearchText = "zzz"
+        XCTAssertFalse(model.canExportVisibleMiniPlayerListeningJournalNotes)
+        let noneURL = directory.appendingPathComponent("none.md")
+        XCTAssertFalse(model.exportVisibleMiniPlayerListeningJournalNotes(format: .markdown, to: noneURL))
+        XCTAssertEqual(model.miniPlayerListeningJournalStatusText, MiniPlayerListeningJournalText.nothingVisibleToExport)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: noneURL.path))
+    }
+
+    func testExportingVisibleNotesAsPlainTextWritesNotesWithoutMarkdownMarkers() throws {
+        let directory = try temporaryExportDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        XCTAssertTrue(model.playFromLibrary(trackID: track.id))
+        XCTAssertTrue(model.seek(to: 95))
+        model.miniPlayerListeningJournalDraft = "Key argument"
+        XCTAssertTrue(model.addMiniPlayerListeningJournalEntry())
+        let today = ListeningStatisticsLog.dayKey(for: model.currentDate())
+
+        let url = directory.appendingPathComponent("notes.txt")
+        XCTAssertTrue(model.exportVisibleMiniPlayerListeningJournalNotes(format: .plainText, to: url))
+        XCTAssertEqual(
+            try String(contentsOf: url, encoding: .utf8),
+            "Listening Journal\n\nEpisode 1\n\(today) at 1:35: Key argument\n"
+        )
+        XCTAssertEqual(model.miniPlayerListeningJournalStatusText, "Exported 1 visible journal entry as plain text to notes.txt")
+    }
+
+    func testSuggestedExportFileNameFollowsTheScopeEpisodeAndToday() {
+        let today = ListeningStatisticsLog.dayKey(for: model.currentDate())
+        XCTAssertEqual(
+            model.suggestedMiniPlayerListeningJournalExportFileName(format: .markdown),
+            "listening-journal-current-episode-\(today).md"
+        )
+        XCTAssertTrue(model.playFromLibrary(trackID: track.id))
+        XCTAssertEqual(
+            model.suggestedMiniPlayerListeningJournalExportFileName(format: .markdown),
+            "listening-journal-episode-1-\(today).md"
+        )
+        model.miniPlayerListeningJournalScope = .allEpisodes
+        XCTAssertEqual(
+            model.suggestedMiniPlayerListeningJournalExportFileName(format: .plainText),
+            "listening-journal-all-episodes-\(today).txt"
+        )
+    }
+
+    func testAFailedExportReportsTheFileNameAndKeepsTheJournal() throws {
+        let directory = try temporaryExportDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        XCTAssertTrue(model.playFromLibrary(trackID: track.id))
+        model.miniPlayerListeningJournalDraft = "Key argument"
+        XCTAssertTrue(model.addMiniPlayerListeningJournalEntry())
+        let before = model.listeningJournal
+
+        let url = directory.appendingPathComponent("blocked.md")
+        XCTAssertFalse(model.exportVisibleMiniPlayerListeningJournalNotes(format: .markdown, to: url) { _, _ in
+            throw ExportWriteFailure()
+        })
+        XCTAssertEqual(model.miniPlayerListeningJournalStatusText, "Could not export the visible journal entries to blocked.md")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+
+        let missingFolder = directory.appendingPathComponent("missing").appendingPathComponent("notes.md")
+        XCTAssertFalse(model.exportVisibleMiniPlayerListeningJournalNotes(format: .markdown, to: missingFolder))
+        XCTAssertEqual(model.miniPlayerListeningJournalStatusText, "Could not export the visible journal entries to notes.md")
+        XCTAssertEqual(model.listeningJournal, before)
+    }
 }
