@@ -36,10 +36,10 @@ final class MiniPlayerListeningJournalTests: XCTestCase {
     func testCurrentEpisodeScopeKeepsOnlyEntriesOfTheCurrentEpisode() {
         let entries = [entry("Mine", track: episode), entry("Other", track: other), entry("Day only", track: nil)]
         let current = MiniPlayerListeningJournalList.filtered(entries, scope: .currentEpisode, currentTrackID: episode, search: "", title: title)
-        XCTAssertEqual(current.map(.text), ["Mine"])
+        XCTAssertEqual(current.map(\.text), ["Mine"])
         XCTAssertTrue(MiniPlayerListeningJournalList.filtered(entries, scope: .currentEpisode, currentTrackID: nil, search: "", title: title).isEmpty)
         let all = MiniPlayerListeningJournalList.filtered(entries, scope: .allEpisodes, currentTrackID: episode, search: "", title: title)
-        XCTAssertEqual(Set(all.map(.text)), ["Mine", "Other", "Day only"])
+        XCTAssertEqual(Set(all.map(\.text)), ["Mine", "Other", "Day only"])
         XCTAssertEqual(MiniPlayerListeningJournalList.currentEpisodeCount(entries, currentTrackID: episode), 1)
         XCTAssertEqual(MiniPlayerListeningJournalList.currentEpisodeCount(entries, currentTrackID: nil), 0)
     }
@@ -50,7 +50,7 @@ final class MiniPlayerListeningJournalTests: XCTestCase {
             entry("Sponsor talk", track: other, position: 30, day: "2026-12-21")
         ]
         func search(_ query: String) -> [String] {
-            MiniPlayerListeningJournalList.filtered(entries, scope: .allEpisodes, currentTrackID: episode, search: query, title: title).map(.text)
+            MiniPlayerListeningJournalList.filtered(entries, scope: .allEpisodes, currentTrackID: episode, search: query, title: title).map(\.text)
         }
         XCTAssertEqual(search("guest"), ["Great guest"])
         XCTAssertEqual(search("episode 2"), ["Sponsor talk"])
@@ -91,6 +91,6 @@ final class MiniPlayerListeningJournalTests: XCTestCase {
         XCTAssertEqual(MiniPlayerListeningJournalText.badgeText(currentEpisodeCount: 0), "Journal")
         XCTAssertEqual(MiniPlayerListeningJournalText.badgeText(currentEpisodeCount: 2), "Journal (2)")
         XCTAssertEqual(MiniPlayerListeningJournalText.addTitle(timeText: "1:05"), "Add at 1:05")
-        XCTAssertEqual(MiniPlayerListeningJournalScope.allCases.map(.title), ["Current Episode", "All Episodes"])
+        XCTAssertEqual(MiniPlayerListeningJournalScope.allCases.map(\.title), ["Current Episode", "All Episodes"])
     }
 }
