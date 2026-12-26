@@ -209,6 +209,14 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var launchPlaybackErrorText: String?
     @Published public internal(set) var launchPlaybackAppliedText: String?
     @Published public internal(set) var launchPlaybackRecoveryWarningText: String?
+    public let removedTracksStore: (any RemovedTracksStore)?
+    @Published public internal(set) var removedTracksLog = RemovedTracksLog.standard
+    @Published public var isRemovedTracksPresented = false
+    @Published public var removedTracksSearchText = ""
+    @Published public var removedTracksSourceFilter: RemovedTrackSource?
+    @Published public internal(set) var removedTracksStatusText: String?
+    @Published public internal(set) var removedTracksErrorText: String?
+    @Published public internal(set) var removedTracksRecoveryWarningText: String?
     @Published public internal(set) var speedBoostStatus: String?
     var speedBoostSession: SpeedBoostSession?
     public let nowPlayingPreferencesStore: (any NowPlayingPreferencesStore)?
@@ -634,7 +642,8 @@ public final class PlayerViewModel: ObservableObject {
         followCurrentTrackStore: (any FollowCurrentTrackStore)? = nil,
         continuousPlayStore: (any ContinuousPlayStore)? = nil,
         speedPresetStore: (any SpeedPresetStore)? = nil,
-        launchPlaybackStore: (any LaunchPlaybackStore)? = nil
+        launchPlaybackStore: (any LaunchPlaybackStore)? = nil,
+        removedTracksStore: (any RemovedTracksStore)? = nil
     ) {
         self.libraryStore = libraryStore
         self.preferencesStore = preferencesStore
@@ -676,6 +685,7 @@ public final class PlayerViewModel: ObservableObject {
         self.continuousPlayStore = continuousPlayStore
         self.speedPresetStore = speedPresetStore
         self.launchPlaybackStore = launchPlaybackStore
+        self.removedTracksStore = removedTracksStore
         if let speedBoostPreferencesStore {
             self.speedBoostPreferences = speedBoostPreferencesStore.loadSpeedBoostPreferences()
         }
@@ -778,6 +788,11 @@ public final class PlayerViewModel: ObservableObject {
             let loaded = launchPlaybackStore.loadLaunchPlaybackSettingsWithRecovery()
             self.launchPlaybackSettings = loaded.settings
             self.launchPlaybackRecoveryWarningText = loaded.recoveryWarning
+        }
+        if let removedTracksStore {
+            let loaded = removedTracksStore.loadRemovedTracksWithRecovery()
+            self.removedTracksLog = loaded.log
+            self.removedTracksRecoveryWarningText = loaded.recoveryWarning
         }
         if let outputDisconnectPausePreferencesStore {
             self.outputDisconnectPausePreferences = outputDisconnectPausePreferencesStore.loadOutputDisconnectPausePreferences()
@@ -1285,7 +1300,9 @@ public final class PlayerViewModel: ObservableObject {
     @discardableResult
     public func removeFromLibrary(trackID: UUID) -> Bool {
         guard let index = library.firstIndex(where: { $0.id == trackID }) else { return false }
+        let removedTrackSnapshot = library[index]
         library.remove(at: index)
+        recordRemovedTrack(removedTrackSnapshot, source: .library, index: index)
         persistLibrary()
         dropFavoritesForTracksNoLongerPresent()
         dropPinnedTracksNoLongerPresent()
@@ -1427,7 +1444,12 @@ public final class PlayerViewModel: ObservableObject {
 
     @discardableResult
     public func removeFromQueue(trackID: UUID) -> Bool {
+        let removedTrackSnapshot = controller.queue.first(where: { $0.id == trackID })
+        let removedTrackIndex = controller.queue.firstIndex(where: { $0.id == trackID })
         let removed = controller.removeFromQueue(id: trackID)
+        if removed, let removedTrackSnapshot {
+            recordRemovedTrack(removedTrackSnapshot, source: .queue, index: removedTrackIndex ?? 0)
+        }
         if removed {
             dropFavoritesForTracksNoLongerPresent()
             dropPinnedTracksNoLongerPresent()
