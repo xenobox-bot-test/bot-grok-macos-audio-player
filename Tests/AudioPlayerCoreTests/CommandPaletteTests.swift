@@ -87,6 +87,7 @@ final class CommandPaletteTests: XCTestCase {
         XCTAssertTrue(cleared.recentQueries.isEmpty)
     }
 
+    @MainActor
     func testJSONExportImportAndFileLibraryStorePersistence() throws {
         var prefs = CommandPalettePreferences.standard
         prefs = try CommandPaletteEngine.togglePin(entryID: "action.openEpisodeResearch", in: prefs).get()
