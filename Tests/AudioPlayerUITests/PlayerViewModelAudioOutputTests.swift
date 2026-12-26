@@ -144,6 +144,33 @@ final class PlayerViewModelAudioOutputTests: XCTestCase {
         XCTAssertEqual(model.audioOutputStatusText, "Playing through AirPods Pro")
     }
 
+    func testUSBDeviceReconnectedOnAnotherPortIsAdoptedAndSaved() {
+        let dock = AudioOutputDevice(id: 7, uid: "AppleUSBAudioEngine:CalDigit, Inc.:CalDigit Thunderbolt 3 Audio:20200000:1", name: "CalDigit Audio", transport: .usb, outputChannelCount: 2)
+        let movedDock = AudioOutputDevice(id: 8, uid: "AppleUSBAudioEngine:CalDigit, Inc.:CalDigit Thunderbolt 3 Audio:22200000:1", name: "CalDigit Audio", transport: .usb, outputChannelCount: 2)
+        lister.devices = [speakers, headphones, dock]
+        let model = makeModel()
+        XCTAssertTrue(model.selectAudioOutputDevice(uid: dock.uid))
+        lister.simulateDeviceChange(devices: [speakers, headphones], defaultUID: "builtin-speakers")
+        XCTAssertTrue(model.isAudioOutputFallingBack)
+
+        lister.simulateDeviceChange(devices: [speakers, headphones, movedDock], defaultUID: "builtin-speakers")
+        XCTAssertFalse(model.isAudioOutputFallingBack)
+        XCTAssertEqual(engine.outputDeviceUID, movedDock.uid)
+        XCTAssertTrue(model.isOutputDeviceSelected(movedDock))
+        XCTAssertEqual(store.loadAudioOutputPreferences().selectedDeviceUID, movedDock.uid)
+    }
+
+    func testSavedUSBDeviceOnAnotherPortIsAdoptedWhenThePlayerOpensAgain() {
+        let movedDock = AudioOutputDevice(id: 8, uid: "AppleUSBAudioEngine:CalDigit, Inc.:CalDigit Thunderbolt 3 Audio:22200000:1", name: "CalDigit Audio", transport: .usb, outputChannelCount: 2)
+        store.saveAudioOutputPreferences(AudioOutputPreferences(selection: .device(uid: "AppleUSBAudioEngine:CalDigit, Inc.:CalDigit Thunderbolt 3 Audio:20200000:1", name: "CalDigit Audio")))
+        lister.devices = [speakers, movedDock]
+        let model = makeModel()
+        XCTAssertFalse(model.isAudioOutputFallingBack)
+        XCTAssertEqual(engine.outputDeviceUID, movedDock.uid)
+        XCTAssertTrue(model.isOutputDeviceSelected(movedDock))
+        XCTAssertEqual(store.loadAudioOutputPreferences().selectedDeviceUID, movedDock.uid)
+    }
+
     func testReturningToSystemDefaultClearsThePinnedDevice() {
         let model = makeModel()
         model.selectAudioOutputDevice(uid: "usb-headphones")

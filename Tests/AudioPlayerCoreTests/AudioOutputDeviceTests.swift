@@ -58,6 +58,50 @@ final class AudioOutputDeviceTests: XCTestCase {
         )
     }
 
+    func testUSBDeviceReconnectedOnAnotherPortIsFoundByItsStableIdentity() {
+        let moved = AudioOutputDevice(id: 7, uid: "AppleUSBAudioEngine:CalDigit, Inc.:CalDigit Thunderbolt 3 Audio:22200000:1", name: "CalDigit Audio", transport: .usb, outputChannelCount: 2)
+        let resolution = AudioOutputRouter.resolve(
+            selection: .device(uid: "AppleUSBAudioEngine:CalDigit, Inc.:CalDigit Thunderbolt 3 Audio:20200000:1", name: "CalDigit Audio"),
+            devices: [speakers, moved]
+        )
+        XCTAssertFalse(resolution.isFallingBack)
+        XCTAssertEqual(resolution.activeDevice, moved)
+        XCTAssertEqual(resolution.engineDeviceUID, moved.uid)
+    }
+
+    func testUSBPortMatchIsRejectedWhenTwoIdenticalDevicesAreConnected() {
+        let first = AudioOutputDevice(id: 7, uid: "AppleUSBAudioEngine:Acme:USB DAC:21200000:1", name: "USB DAC", transport: .usb, outputChannelCount: 2)
+        let second = AudioOutputDevice(id: 8, uid: "AppleUSBAudioEngine:Acme:USB DAC:22200000:1", name: "USB DAC", transport: .usb, outputChannelCount: 2)
+        let resolution = AudioOutputRouter.resolve(
+            selection: .device(uid: "AppleUSBAudioEngine:Acme:USB DAC:20200000:1", name: "USB DAC"),
+            devices: [speakers, first, second]
+        )
+        XCTAssertTrue(resolution.isFallingBack)
+        XCTAssertNil(resolution.engineDeviceUID)
+    }
+
+    func testUSBPortMatchKeepsProductAndStreamApart() {
+        let otherProduct = AudioOutputDevice(id: 7, uid: "AppleUSBAudioEngine:Acme:USB DAC Mini:22200000:1", name: "USB DAC Mini", transport: .usb, outputChannelCount: 2)
+        let otherStream = AudioOutputDevice(id: 8, uid: "AppleUSBAudioEngine:Acme:USB DAC:22200000:2", name: "USB DAC", transport: .usb, outputChannelCount: 2)
+        let resolution = AudioOutputRouter.resolve(
+            selection: .device(uid: "AppleUSBAudioEngine:Acme:USB DAC:20200000:1", name: "USB DAC"),
+            devices: [speakers, otherProduct, otherStream]
+        )
+        XCTAssertTrue(resolution.isFallingBack)
+        XCTAssertNil(AudioOutputRouter.usbIdentityIgnoringLocation("BuiltInSpeakerDevice"))
+        XCTAssertNil(AudioOutputRouter.usbIdentityIgnoringLocation("AppleUSBAudioEngine:Acme:USB DAC:1"))
+    }
+
+    func testExactUSBMatchWinsOverTheSameDeviceOnAnotherPort() {
+        let original = AudioOutputDevice(id: 7, uid: "AppleUSBAudioEngine:Acme:USB DAC:20200000:1", name: "USB DAC", transport: .usb, outputChannelCount: 2)
+        let otherPort = AudioOutputDevice(id: 8, uid: "AppleUSBAudioEngine:Acme:USB DAC:22200000:1", name: "USB DAC", transport: .usb, outputChannelCount: 2)
+        let resolution = AudioOutputRouter.resolve(
+            selection: .device(uid: original.uid, name: "USB DAC"),
+            devices: [speakers, otherPort, original]
+        )
+        XCTAssertEqual(resolution.engineDeviceUID, original.uid)
+    }
+
     func testDefaultDeviceCanBeFoundByUIDWhenNoDeviceIsMarked() {
         let unmarked = AudioOutputDevice(id: 1, uid: "builtin-speakers", name: "MacBook Pro Speakers", transport: .builtIn, outputChannelCount: 2)
         XCTAssertEqual(AudioOutputRouter.systemDefaultDevice(in: [headphones, unmarked], defaultUID: "builtin-speakers"), unmarked)

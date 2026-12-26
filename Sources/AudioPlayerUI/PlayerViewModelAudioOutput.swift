@@ -116,7 +116,17 @@ extension PlayerViewModel {
     }
 
     private func applyResolvedAudioOutput() {
+        adoptReconnectedUSBDeviceIfNeeded()
         let resolution = audioOutputResolution
         controller.setOutputDeviceUID(resolution.engineDeviceUID)
+    }
+
+    private func adoptReconnectedUSBDeviceIfNeeded() {
+        guard case .device(let uid, _) = audioOutputSelection else { return }
+        let resolution = audioOutputResolution
+        guard !resolution.isFallingBack, let device = resolution.activeDevice, device.uid != uid else { return }
+        let adopted = AudioOutputSelection.device(uid: device.uid, name: device.name)
+        audioOutputSelection = adopted
+        audioOutputPreferencesStore?.saveAudioOutputPreferences(AudioOutputPreferences(selection: adopted))
     }
 }
