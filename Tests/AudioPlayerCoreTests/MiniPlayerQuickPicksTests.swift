@@ -92,4 +92,36 @@ final class MiniPlayerQuickPicksTests: XCTestCase {
             "unplayed|ab|\(id.uuidString)|\(id.uuidString)"
         )
     }
+
+    func testQueueMatchesReplacementOnlyWhenQueueIsThePickAndStartsAtItsFirstEpisode() {
+        let a = UUID()
+        let b = UUID()
+        XCTAssertFalse(MiniPlayerQuickPicks.queueMatchesReplacement(queueIDs: [], currentID: nil, pickIDs: []))
+        XCTAssertTrue(MiniPlayerQuickPicks.queueMatchesReplacement(queueIDs: [a, b], currentID: a, pickIDs: [a, b]))
+        XCTAssertFalse(MiniPlayerQuickPicks.queueMatchesReplacement(queueIDs: [a, b], currentID: b, pickIDs: [a, b]))
+        XCTAssertFalse(MiniPlayerQuickPicks.queueMatchesReplacement(queueIDs: [b, a], currentID: a, pickIDs: [a, b]))
+        XCTAssertFalse(MiniPlayerQuickPicks.queueMatchesReplacement(queueIDs: [a], currentID: a, pickIDs: [a, b]))
+    }
+
+    func testReplaceQueueStatusTextsDescribeReplacementAndUndo() {
+        XCTAssertEqual(MiniPlayerQuickPicksText.replaceQueueTitle, "Replace Queue")
+        XCTAssertEqual(MiniPlayerQuickPicksText.undoReplaceQueueTitle, "Undo Replace")
+        XCTAssertEqual(
+            MiniPlayerQuickPicksText.replacedQueue("Favorites", start: "Daily Show — Deep Dive", queued: 1, resumedAt: nil),
+            "Replaced the queue with Favorites. Playing Daily Show — Deep Dive, 1 episode from Favorites after it"
+        )
+        XCTAssertEqual(
+            MiniPlayerQuickPicksText.replacedQueue("Favorites", start: "A", queued: 0, resumedAt: nil),
+            "Replaced the queue with Favorites. Playing A"
+        )
+        XCTAssertEqual(
+            MiniPlayerQuickPicksText.replacedQueue("Favorites", start: "A", queued: 2, resumedAt: 90),
+            "Replaced the queue with Favorites. Resumed A at 1:30, 2 episodes from Favorites after it"
+        )
+        XCTAssertEqual(MiniPlayerQuickPicksText.queueAlreadyPick("Listen Later"), "The queue is already Listen Later")
+        XCTAssertEqual(
+            MiniPlayerQuickPicksText.restoredQueueBeforeReplace("Unplayed"),
+            "Restored the queue from before replacing it with Unplayed"
+        )
+    }
 }
