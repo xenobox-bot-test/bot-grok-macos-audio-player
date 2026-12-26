@@ -203,6 +203,10 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var episodeDigestOutput = EpisodeDigestOutput.empty
     @Published public internal(set) var episodeDigestErrorText: String?
     @Published public internal(set) var episodeDigestStatusText: String?
+    @Published public var isAudioEQPresented = false
+    @Published public internal(set) var audioEQPreferences = AudioEQPreferences.standard
+    @Published public internal(set) var audioEQErrorText: String?
+    @Published public internal(set) var audioEQStatusText: String?
     var showAutoplayLastEventText: String?
     var showAutoplayLastStartedTrackID: UUID?
     var observedShowAutoplayFinishedCount = 0
@@ -403,6 +407,7 @@ public final class PlayerViewModel: ObservableObject {
             self.sponsorSkipPreferences = libraryStore.loadSponsorSkipPreferences()
             self.seriesTrackerPreferences = libraryStore.loadSeriesTrackerPreferences()
             self.episodeDigestPreferences = libraryStore.loadEpisodeDigestPreferences()
+            self.audioEQPreferences = libraryStore.loadAudioEQPreferences()
         }
         if let storedPins = libraryStore?.loadPinnedTrackIDs() {
             self.pinnedTrackIDs = PinnedTrackIDs.deduplicated(storedPins)

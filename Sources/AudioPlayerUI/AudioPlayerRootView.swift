@@ -122,6 +122,9 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isEpisodeDigestPresented) {
             EpisodeDigestView(model: model) { model.closeEpisodeDigest() }
         }
+        .sheet(isPresented: $model.isAudioEQPresented) {
+            AudioEQView(model: model) { model.closeAudioEQ() }
+        }
         .toolbar {
             ToolbarItemGroup {
                 Button { onRequestImportFolder?() } label: { Label("Import Folder", systemImage: "folder.badge.plus") }
@@ -194,6 +197,9 @@ public struct AudioPlayerRootView: View {
                 Button { model.presentEpisodeDigest() } label: { Label(model.episodeDigestButtonTitle, systemImage: "doc.richtext") }
                     .help("Episode Show Notes & Digest Builder")
                     .accessibilityIdentifier("episodeDigestButton")
+                Button { model.presentAudioEQ() } label: { Label(model.audioEQButtonTitle, systemImage: "slider.vertical.3") }
+                    .help("Voice & Audio Equalizer")
+                    .accessibilityIdentifier("audioEQButton")
                 Button { model.presentEpisodeNoteEditorForCurrentTrack() } label: { Label("Note", systemImage: "note.text") }
                     .disabled(!model.canOpenEpisodeNoteForCurrentTrack)
                     .help("Episode Note")
