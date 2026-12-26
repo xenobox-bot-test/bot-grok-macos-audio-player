@@ -242,7 +242,7 @@ public struct AudioOutputPreferences: Codable, Equatable, Sendable {
     }
 
     public var selection: AudioOutputSelection {
-        guard let selectedDeviceUID else { return .systemDefault }
+        guard let selectedDeviceUID, !selectedDeviceUID.isEmpty else { return .systemDefault }
         return .device(uid: selectedDeviceUID, name: selectedDeviceName ?? "")
     }
 }
