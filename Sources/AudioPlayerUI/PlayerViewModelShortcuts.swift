@@ -95,14 +95,8 @@ extension PlayerViewModel {
 
     @discardableResult
     public func changeSpeedByShortcut(faster: Bool) -> Bool {
-        let steps = Self.shortcutSpeedSteps
         let current = rate.value
-        let target: Float?
-        if faster {
-            target = steps.first { $0 > current + 0.001 }
-        } else {
-            target = steps.last { $0 < current - 0.001 }
-        }
+        let target = speedPresetLibrary.nextShortcutRate(from: current, faster: faster, fallback: Self.shortcutSpeedSteps)
         guard let target else { return false }
         setRate(target)
         return abs(rate.value - target) < 0.001

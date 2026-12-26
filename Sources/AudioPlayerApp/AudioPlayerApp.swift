@@ -41,6 +41,7 @@ struct AudioPlayerApp: App {
         let launchVolumeURL = directory.appendingPathComponent("launch-volume.json")
         let followCurrentTrackURL = directory.appendingPathComponent("follow-current-track.json")
         let continuousPlayURL = directory.appendingPathComponent("continuous-play.json")
+        let speedPresetsURL = directory.appendingPathComponent("speed-presets.json")
         let audioOutputDeviceLister = CoreAudioOutputDeviceLister()
         let viewModel = PlayerViewModel(
             controller: PlaybackController(
@@ -81,7 +82,8 @@ struct AudioPlayerApp: App {
             volumeStepStore: FileVolumeStepStore(fileURL: volumeStepURL),
             launchVolumeStore: FileLaunchVolumeStore(fileURL: launchVolumeURL),
             followCurrentTrackStore: FileFollowCurrentTrackStore(fileURL: followCurrentTrackURL),
-            continuousPlayStore: FileContinuousPlayStore(fileURL: continuousPlayURL)
+            continuousPlayStore: FileContinuousPlayStore(fileURL: continuousPlayURL),
+            speedPresetStore: FileSpeedPresetStore(fileURL: speedPresetsURL)
         )
         _model = StateObject(wrappedValue: viewModel)
     }

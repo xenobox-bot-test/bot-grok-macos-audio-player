@@ -214,6 +214,9 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isContinuousPlayPresented) {
             ContinuousPlayView(model: model) { model.closeContinuousPlay() }
         }
+        .sheet(isPresented: $model.isSpeedPresetsPresented) {
+            SpeedPresetsView(model: model) { model.closeSpeedPresets() }
+        }
         .sheet(isPresented: $model.isSpeedTrainerPresented) {
             SpeedTrainerView(model: model) { model.closeSpeedTrainer() }
         }
@@ -365,6 +368,9 @@ public struct AudioPlayerRootView: View {
                 Button { model.presentContinuousPlay() } label: { Label(model.continuousPlayButtonTitle, systemImage: "infinity") }
                     .help("Continuous Play")
                     .accessibilityIdentifier("continuousPlayButton")
+                Button { model.presentSpeedPresets() } label: { Label(model.speedPresetButtonTitle, systemImage: "speedometer") }
+                    .help("Speed Presets")
+                    .accessibilityIdentifier("speedPresetsButton")
                 Button { model.presentQueueSnapshots() } label: { Label(model.queueSnapshotsButtonTitle, systemImage: "tray.2") }
                     .help("Queue Snapshots")
                     .accessibilityIdentifier("queueSnapshotsButton")
@@ -666,8 +672,8 @@ public struct PlayerControlBar: View {
                 }
                 Spacer()
                 Picker("Speed", selection: Binding(get: { model.rate.value }, set: { model.setRate($0) })) {
-                    ForEach(PlayerControlBar.rateOptions, id: \.self) { value in
-                        Text(TimeFormatting.rateLabel(PlaybackRate(value))).tag(value)
+                    ForEach(model.speedMenuRates, id: \.self) { value in
+                        Text(model.speedMenuLabel(for: value)).tag(value)
                     }
                 }
                 .frame(width: 90)

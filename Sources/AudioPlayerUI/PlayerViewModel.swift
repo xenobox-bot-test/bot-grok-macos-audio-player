@@ -195,6 +195,13 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var continuousPlayContinuedCount = 0
     var observedContinuousPlayFinishedCount = 0
     var observedContinuousPlaySleepStopCount = 0
+    public let speedPresetStore: (any SpeedPresetStore)?
+    @Published public internal(set) var speedPresetLibrary = SpeedPresetLibrary.standard
+    @Published public var isSpeedPresetsPresented = false
+    @Published public internal(set) var speedPresetStatusText: String?
+    @Published public internal(set) var speedPresetErrorText: String?
+    @Published public internal(set) var speedPresetRecoveryWarningText: String?
+    @Published public internal(set) var speedPresetAppliedCount = 0
     @Published public internal(set) var speedBoostStatus: String?
     var speedBoostSession: SpeedBoostSession?
     public let nowPlayingPreferencesStore: (any NowPlayingPreferencesStore)?
@@ -618,7 +625,8 @@ public final class PlayerViewModel: ObservableObject {
         volumeStepStore: (any VolumeStepStore)? = nil,
         launchVolumeStore: (any LaunchVolumeStore)? = nil,
         followCurrentTrackStore: (any FollowCurrentTrackStore)? = nil,
-        continuousPlayStore: (any ContinuousPlayStore)? = nil
+        continuousPlayStore: (any ContinuousPlayStore)? = nil,
+        speedPresetStore: (any SpeedPresetStore)? = nil
     ) {
         self.libraryStore = libraryStore
         self.preferencesStore = preferencesStore
@@ -658,6 +666,7 @@ public final class PlayerViewModel: ObservableObject {
         self.launchVolumeStore = launchVolumeStore
         self.followCurrentTrackStore = followCurrentTrackStore
         self.continuousPlayStore = continuousPlayStore
+        self.speedPresetStore = speedPresetStore
         if let speedBoostPreferencesStore {
             self.speedBoostPreferences = speedBoostPreferencesStore.loadSpeedBoostPreferences()
         }
@@ -750,6 +759,11 @@ public final class PlayerViewModel: ObservableObject {
             let loaded = continuousPlayStore.loadContinuousPlaySettingsWithRecovery()
             self.continuousPlaySettings = loaded.settings
             self.continuousPlayRecoveryWarningText = loaded.recoveryWarning
+        }
+        if let speedPresetStore {
+            let loaded = speedPresetStore.loadSpeedPresetLibraryWithRecovery()
+            self.speedPresetLibrary = loaded.library
+            self.speedPresetRecoveryWarningText = loaded.recoveryWarning
         }
         if let outputDisconnectPausePreferencesStore {
             self.outputDisconnectPausePreferences = outputDisconnectPausePreferencesStore.loadOutputDisconnectPausePreferences()
