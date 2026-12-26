@@ -382,7 +382,7 @@ public enum AudioEQEngine {
     }
 
     public static func validateBands(_ bands: [AudioEQBandGain]) -> Result<[AudioEQBandGain], AudioEQError> {
-        let uniqueFrequencies = Set(bands.map(.frequency))
+        let uniqueFrequencies = Set(bands.map(\.frequency))
         guard uniqueFrequencies.count == AudioEQBandFrequency.allCases.count,
               bands.count == AudioEQBandFrequency.allCases.count else {
             return .failure(.invalidBandCount(bands.count))
