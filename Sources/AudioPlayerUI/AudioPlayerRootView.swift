@@ -32,6 +32,9 @@ public struct AudioPlayerRootView: View {
                 if model.isTranscriptPanelPresented {
                     TranscriptView(model: model)
                 }
+                if model.isLyricsPanelPresented {
+                    LyricsView(model: model)
+                }
             }
         }
         .safeAreaInset(edge: .top) {
@@ -265,6 +268,9 @@ public struct AudioPlayerRootView: View {
                 Button { model.toggleTranscriptPanel() } label: { Label("Transcript", systemImage: "text.quote") }
                     .help(model.isTranscriptPanelPresented ? "Hide Transcript" : "Show Transcript")
                     .accessibilityIdentifier("transcriptToggleButton")
+                Button { model.toggleLyricsPanel() } label: { Label("Lyrics", systemImage: "music.mic") }
+                    .help(model.lyricsToggleHelp)
+                    .accessibilityIdentifier("lyricsToggleButton")
                 Button { model.isShortcutListPresented = true } label: { Label("Shortcuts", systemImage: "keyboard") }
                     .help("Keyboard Shortcuts")
                     .accessibilityIdentifier("keyboardShortcutsButton")
