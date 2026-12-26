@@ -121,6 +121,14 @@ public struct PlaybackQueueView: View {
                 .disabled(model.userPlaylists.isEmpty)
                 .fixedSize()
                 .accessibilityIdentifier("loadPlaylistIntoQueueMenu")
+                Button(model.removePlayedFromQueueButtonTitle) { model.removePlayedTracksFromQueue() }
+                    .disabled(!model.canRemovePlayedTracksFromQueue)
+                    .help(model.removePlayedFromQueueHelp)
+                    .accessibilityIdentifier("removePlayedFromQueueButton")
+                if model.canUndoRemovePlayedTracksFromQueue {
+                    Button(model.undoRemovePlayedFromQueueButtonTitle) { model.undoRemovePlayedTracksFromQueue() }
+                        .accessibilityIdentifier("undoRemovePlayedFromQueueButton")
+                }
                 Button(model.clearUpNextButtonTitle) { model.clearUpNext() }
                     .disabled(!model.canClearUpNext)
                     .accessibilityIdentifier("clearUpNextButton")
@@ -131,7 +139,7 @@ public struct PlaybackQueueView: View {
         }
         .navigationTitle("Playback Queue")
         .safeAreaInset(edge: .bottom) {
-            if let status = model.queuePlaylistStatusText {
+            if let status = model.queuePlayedRemovalStatusText ?? model.queuePlaylistStatusText {
                 HStack {
                     Text(status)
                         .font(.caption)
@@ -139,7 +147,11 @@ public struct PlaybackQueueView: View {
                         .accessibilityIdentifier("queuePlaylistStatusText")
                     Spacer()
                     Button {
-                        model.clearQueuePlaylistStatus()
+                        if model.queuePlayedRemovalStatusText != nil {
+                            model.queuePlayedRemovalStatusText = nil
+                        } else {
+                            model.clearQueuePlaylistStatus()
+                        }
                     } label: {
                         Image(systemName: "xmark")
                     }

@@ -637,6 +637,10 @@ public final class PlayerViewModel: ObservableObject {
     var queueAfterPlaylistLoad: PlaybackController.QueueArrangement?
     @Published public internal(set) var queuePlaylistStatusText: String?
     var queueAfterClearingUpNext: PlaybackController.QueueArrangement?
+    var queueBeforePlayedRemoval: PlaybackController.QueueArrangement?
+    var queueAfterPlayedRemoval: PlaybackController.QueueArrangement?
+    var removedPlayedQueueCount = 0
+    @Published public internal(set) var queuePlayedRemovalStatusText: String?
     var upNextOrderBeforeLastMove: PlaybackController.QueueArrangement?
     var upNextOrderAfterLastMove: PlaybackController.QueueArrangement?
     public var statisticsCalendar: Calendar = .current
