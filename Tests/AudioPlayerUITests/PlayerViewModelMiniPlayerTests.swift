@@ -144,6 +144,9 @@ final class PlayerViewModelMiniPlayerTests: XCTestCase {
         let tracks = makeTracks()
         let model = makeModel(library: tracks)
         XCTAssertTrue(model.playFromLibrary(trackID: tracks[0].id))
+        for track in tracks.dropFirst() {
+            XCTAssertTrue(model.playNext(track))
+        }
         XCTAssertEqual(model.miniPlayerTitleText, "Episode 0")
         XCTAssertEqual(model.miniPlayerSubtitleText, "Daily Show")
         XCTAssertTrue(model.isPlaying)
