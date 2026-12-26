@@ -5,6 +5,9 @@ public enum MiniPlayerTranscriptSaving {
 
     public static func cleanedLine(_ text: String) -> String {
         MiniPlayerTranscriptList.singleLine(text)
+            .components(separatedBy: .whitespaces)
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
     }
 
     public static func hasSavableText(_ cue: TranscriptCue) -> Bool {
