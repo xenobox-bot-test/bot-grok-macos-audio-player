@@ -237,6 +237,7 @@ struct MiniPlayerTranscriptRowView: View {
 struct MiniPlayerTranscriptSavedRowView: View {
     @ObservedObject var model: PlayerViewModel
     let row: MiniPlayerTranscriptRow
+    @State private var showsFlashcardEditor = false
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
@@ -283,6 +284,20 @@ struct MiniPlayerTranscriptSavedRowView: View {
                 _ = model.saveMiniPlayerTranscriptRowToJournal(row)
             }
             .disabled(!model.canSaveMiniPlayerTranscriptRow(row))
+            Button("Make Flashcard") {
+                showsFlashcardEditor = model.beginMiniPlayerFlashcard(from: row)
+            }
+            .disabled(!model.canSaveMiniPlayerTranscriptRow(row) || model.miniPlayerFlashcardLoadFailed)
+        }
+        .popover(isPresented: Binding(
+            get: { showsFlashcardEditor && model.miniPlayerFlashcardDraft != nil },
+            set: { presented in
+                if !presented {
+                    showsFlashcardEditor = false
+                }
+            }
+        )) {
+            MiniPlayerFlashcardsView(model: model)
         }
     }
 }

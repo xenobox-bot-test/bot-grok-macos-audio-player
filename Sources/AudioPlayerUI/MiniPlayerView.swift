@@ -23,6 +23,7 @@ public struct MiniPlayerView: View {
     @State private var showsQuickPicks = false
     @State private var showsJournal = false
     @State private var showsTranscript = false
+    @State private var showsFlashcards = false
 
     public init(model: PlayerViewModel) {
         self.model = model
@@ -607,6 +608,18 @@ public struct MiniPlayerView: View {
             .accessibilityIdentifier("miniPlayerTranscriptButton")
             .popover(isPresented: $showsTranscript, arrowEdge: .bottom) {
                 MiniPlayerTranscriptView(model: model)
+            }
+            Button {
+                showsFlashcards.toggle()
+            } label: {
+                Image(systemName: "rectangle.on.rectangle.angled")
+                    .foregroundStyle(model.miniPlayerDueFlashcards.isEmpty ? Color.secondary : Color.accentColor)
+            }
+            .buttonStyle(.plain)
+            .help(model.miniPlayerFlashcardButtonHelp)
+            .accessibilityIdentifier("miniPlayerFlashcardsButton")
+            .popover(isPresented: $showsFlashcards, arrowEdge: .bottom) {
+                MiniPlayerFlashcardsView(model: model)
             }
             Button {
                 showsSleepChoices.toggle()

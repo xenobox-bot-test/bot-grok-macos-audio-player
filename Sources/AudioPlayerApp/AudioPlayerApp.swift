@@ -105,6 +105,9 @@ struct AudioPlayerApp: App {
         viewModel.attachMiniPlayerTranscriptExportStore(
             MiniPlayerJSONFileStore(fileURL: directory.appendingPathComponent("mini-player-transcript-export.json"))
         )
+        viewModel.attachMiniPlayerFlashcardStore(
+            MiniPlayerJSONFileStore(fileURL: directory.appendingPathComponent("mini-player-flashcards.json"))
+        )
         _model = StateObject(wrappedValue: viewModel)
     }
 
