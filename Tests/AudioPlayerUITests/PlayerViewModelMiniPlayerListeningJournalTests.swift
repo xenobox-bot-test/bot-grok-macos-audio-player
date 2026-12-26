@@ -428,14 +428,19 @@ final class PlayerViewModelMiniPlayerListeningJournalTests: XCTestCase {
 
     func testSuggestedExportFileNameFollowsTheScopeEpisodeAndToday() {
         let today = ListeningStatisticsLog.dayKey(for: model.currentDate())
-        XCTAssertEqual(
-            model.suggestedMiniPlayerListeningJournalExportFileName(format: .markdown),
-            "listening-journal-current-episode-\(today).md"
-        )
-        XCTAssertTrue(model.playFromLibrary(trackID: track.id))
+        XCTAssertEqual(model.currentTrack?.id, track.id)
         XCTAssertEqual(
             model.suggestedMiniPlayerListeningJournalExportFileName(format: .markdown),
             "listening-journal-episode-1-\(today).md"
+        )
+        XCTAssertTrue(model.playFromLibrary(trackID: other.id))
+        XCTAssertEqual(
+            model.suggestedMiniPlayerListeningJournalExportFileName(format: .markdown),
+            "listening-journal-episode-1-\(today).md"
+        )
+        XCTAssertEqual(
+            model.suggestedMiniPlayerListeningJournalExportFileName(format: .markdown),
+            "listening-journal-episode-2-\(today).md"
         )
         model.miniPlayerListeningJournalScope = .allEpisodes
         XCTAssertEqual(
