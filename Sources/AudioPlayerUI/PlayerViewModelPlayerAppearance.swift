@@ -86,9 +86,16 @@ extension PlayerViewModel {
         }
     }
 
+    public var playerAppearanceDisplayedLibraryTracks: [AudioTrack] {
+        guard isLibraryGroupingActive else { return visibleTracks }
+        return visibleShowGroups.flatMap { group in
+            isShowGroupCollapsed(group.id) ? [] : group.tracks
+        }
+    }
+
     public func playerAppearanceRowBackground(for track: AudioTrack) -> Color {
         guard playerAppearanceSettings.usesAlternatingRowBackgrounds,
-              let index = visibleTracks.firstIndex(where: { $0.id == track.id }),
+              let index = playerAppearanceDisplayedLibraryTracks.firstIndex(where: { $0.id == track.id }),
               index % 2 == 1 else {
             return .clear
         }

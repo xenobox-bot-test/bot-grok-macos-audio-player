@@ -117,6 +117,35 @@ final class PlayerViewModelPlayerAppearanceTests: XCTestCase {
         XCTAssertEqual(model.playerAppearanceRowBackground(for: visible[2]), .clear)
     }
 
+    func testAlternatingRowsFollowDisplayedOrderWhenLibraryIsGroupedByShow() {
+        let alphaOne = AudioTrack(url: URL(fileURLWithPath: "/lib/alpha-1.mp3"), title: "Alpha One", album: "Alpha", duration: 60, kind: .podcast)
+        let betaOne = AudioTrack(url: URL(fileURLWithPath: "/lib/beta-1.mp3"), title: "Beta One", album: "Beta", duration: 60, kind: .podcast)
+        let alphaTwo = AudioTrack(url: URL(fileURLWithPath: "/lib/alpha-2.mp3"), title: "Alpha Two", album: "Alpha", duration: 60, kind: .podcast)
+        let model = makeModel(library: [alphaOne, betaOne, alphaTwo])
+        XCTAssertTrue(model.setLibraryGroupingByShow(true))
+        XCTAssertTrue(model.isLibraryGroupingActive)
+        XCTAssertEqual(model.visibleTracks.map(\.id), [alphaOne.id, betaOne.id, alphaTwo.id])
+        XCTAssertEqual(model.playerAppearanceDisplayedLibraryTracks.map(\.id), [alphaOne.id, alphaTwo.id, betaOne.id])
+        model.setPlayerAppearanceAlternatingRows(true)
+        XCTAssertEqual(model.playerAppearanceRowBackground(for: alphaOne), .clear)
+        XCTAssertEqual(model.playerAppearanceRowBackground(for: alphaTwo), Color.primary.opacity(0.05))
+        XCTAssertEqual(model.playerAppearanceRowBackground(for: betaOne), .clear)
+    }
+
+    func testAlternatingRowsSkipTracksInsideCollapsedShowGroups() {
+        let first = AudioTrack(url: URL(fileURLWithPath: "/lib/alpha-1.mp3"), title: "Alpha One", album: "Alpha", duration: 60, kind: .podcast)
+        let second = AudioTrack(url: URL(fileURLWithPath: "/lib/alpha-2.mp3"), title: "Alpha Two", album: "Alpha", duration: 60, kind: .podcast)
+        let third = AudioTrack(url: URL(fileURLWithPath: "/lib/beta-1.mp3"), title: "Beta One", album: "Beta", duration: 60, kind: .podcast)
+        let model = makeModel(library: [first, second, third])
+        XCTAssertTrue(model.setLibraryGroupingByShow(true))
+        let alphaGroup = model.visibleShowGroups[0]
+        XCTAssertEqual(alphaGroup.tracks.map(\.id), [first.id, second.id])
+        model.toggleShowGroupCollapsed(alphaGroup.id)
+        XCTAssertEqual(model.playerAppearanceDisplayedLibraryTracks.map(\.id), [third.id])
+        model.setPlayerAppearanceAlternatingRows(true)
+        XCTAssertEqual(model.playerAppearanceRowBackground(for: third), .clear)
+    }
+
     func testResetRestoresDefaultsAndClearsCustomMarker() {
         let store = InMemoryPlayerAppearanceStore()
         let model = makeModel(store: store)
