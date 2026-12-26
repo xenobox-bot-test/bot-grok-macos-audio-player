@@ -358,4 +358,85 @@ extension PlayerViewModel {
             : MiniPlayerSavedEpisodesText.nothingToQueue)
         return added
     }
+
+    public var showsMiniPlayerSavedReorderControls: Bool {
+        MiniPlayerSavedEpisodes.showsListenLaterReorder(filter: miniPlayerSavedFilter, query: miniPlayerSavedQuery)
+    }
+
+    public func miniPlayerSavedListenLaterPositionText(_ row: MiniPlayerSavedRow) -> String? {
+        guard showsMiniPlayerSavedReorderControls else { return nil }
+        return MiniPlayerSavedEpisodes.listenLaterPosition(of: row.trackID, in: listenLaterTracks.map(\.id)).map(String.init)
+    }
+
+    public func canMoveMiniPlayerSavedListenLaterRow(_ row: MiniPlayerSavedRow, _ move: ListenLaterMove) -> Bool {
+        showsMiniPlayerSavedReorderControls && canMoveInListenLater(trackID: row.trackID, move)
+    }
+
+    public func miniPlayerSavedMoveHelp(_ row: MiniPlayerSavedRow, _ move: ListenLaterMove) -> String {
+        MiniPlayerSavedEpisodes.moveHelp(move, name: miniPlayerSavedTitle(row))
+    }
+
+    public func miniPlayerSavedRowFavoriteHelp(_ row: MiniPlayerSavedRow) -> String {
+        MiniPlayerSavedEpisodes.favoriteHelp(for: row, name: miniPlayerSavedTitle(row))
+    }
+
+    public func miniPlayerSavedRowListenLaterHelp(_ row: MiniPlayerSavedRow) -> String {
+        MiniPlayerSavedEpisodes.listenLaterHelp(for: row, name: miniPlayerSavedTitle(row))
+    }
+
+    @discardableResult
+    public func toggleMiniPlayerSavedRowFavorite(_ trackID: UUID) -> Bool {
+        defer { touch() }
+        guard let row = miniPlayerSavedRow(for: trackID) else { return false }
+        let name = miniPlayerSavedTitle(row)
+        guard setFavorite(!row.isFavorite, trackID: trackID) else { return false }
+        recordMiniPlayerSavedStatus(row.isFavorite
+            ? MiniPlayerSavedEpisodesText.removedFavorite(name)
+            : MiniPlayerSavedEpisodesText.addedFavorite(name))
+        return true
+    }
+
+    @discardableResult
+    public func toggleMiniPlayerSavedRowListenLater(_ trackID: UUID) -> Bool {
+        defer { touch() }
+        guard let row = miniPlayerSavedRow(for: trackID) else { return false }
+        let name = miniPlayerSavedTitle(row)
+        guard toggleListenLater(trackID) else {
+            if let error = listenLaterErrorText {
+                recordMiniPlayerSavedStatus(error)
+            }
+            return false
+        }
+        recordMiniPlayerSavedStatus(row.isListenLater
+            ? MiniPlayerSavedEpisodesText.removedListenLater(name)
+            : MiniPlayerSavedEpisodesText.addedListenLater(name))
+        return true
+    }
+
+    @discardableResult
+    public func moveMiniPlayerSavedListenLaterRow(_ trackID: UUID, _ move: ListenLaterMove) -> Bool {
+        defer { touch() }
+        guard let row = miniPlayerSavedRow(for: trackID) else { return false }
+        let name = miniPlayerSavedTitle(row)
+        guard row.isListenLater else {
+            recordMiniPlayerSavedStatus(MiniPlayerSavedEpisodesText.notInListenLater(name))
+            return false
+        }
+        guard miniPlayerSavedFilter == .listenLater else {
+            recordMiniPlayerSavedStatus(MiniPlayerSavedEpisodesText.reorderOnlyInListenLater)
+            return false
+        }
+        guard showsMiniPlayerSavedReorderControls else {
+            recordMiniPlayerSavedStatus(MiniPlayerSavedEpisodesText.reorderWhileSearching)
+            return false
+        }
+        guard moveInListenLater(trackID: trackID, move) else {
+            recordMiniPlayerSavedStatus(MiniPlayerSavedEpisodesText.cannotMove(name, move))
+            return false
+        }
+        let ids = listenLaterTracks.map(\.id)
+        let position = MiniPlayerSavedEpisodes.listenLaterPosition(of: trackID, in: ids) ?? 1
+        recordMiniPlayerSavedStatus(MiniPlayerSavedEpisodesText.moved(name, move, to: position, of: ids.count))
+        return true
+    }
 }

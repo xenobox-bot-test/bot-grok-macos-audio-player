@@ -181,4 +181,102 @@ final class PlayerViewModelMiniPlayerSavedEpisodesTests: XCTestCase {
         XCTAssertEqual(model.queue.map(\.id), [first.id, second.id, third.id])
         XCTAssertEqual(model.miniPlayerSavedStatusText, "Added 1 Listen Later episode to Up Next")
     }
+
+    private func fillListenLaterInOrder() {
+        XCTAssertTrue(model.addToListenLater(first.id))
+        XCTAssertTrue(model.addToListenLater(second.id))
+        XCTAssertTrue(model.addToListenLater(third.id))
+    }
+
+    func testMovingListenLaterRowsUpDownAndToTopReordersTheSavedList() {
+        fillListenLaterInOrder()
+        XCTAssertEqual(model.miniPlayerSavedRows.map(\.trackID), [first.id, second.id, third.id])
+        XCTAssertEqual(model.miniPlayerSavedRows.compactMap { model.miniPlayerSavedListenLaterPositionText($0) }, ["1", "2", "3"])
+        XCTAssertTrue(model.moveMiniPlayerSavedListenLaterRow(third.id, .up))
+        XCTAssertEqual(model.listenLaterTracks.map(\.id), [first.id, third.id, second.id])
+        XCTAssertEqual(model.miniPlayerSavedRows.map(\.trackID), [first.id, third.id, second.id])
+        XCTAssertEqual(model.miniPlayerSavedStatusText, "Moved Daily Show — Deep Dive to 2 of 3 in Listen Later")
+        XCTAssertTrue(model.moveMiniPlayerSavedListenLaterRow(second.id, .top))
+        XCTAssertEqual(model.miniPlayerSavedRows.map(\.trackID), [second.id, first.id, third.id])
+        XCTAssertEqual(model.miniPlayerSavedStatusText, "Moved Sleep Cast — Night Walk to the top of Listen Later")
+        XCTAssertTrue(model.moveMiniPlayerSavedListenLaterRow(second.id, .down))
+        XCTAssertEqual(model.miniPlayerSavedRows.map(\.trackID), [first.id, second.id, third.id])
+        XCTAssertEqual(model.miniPlayerSavedStatusText, "Moved Sleep Cast — Night Walk to 2 of 3 in Listen Later")
+        XCTAssertTrue(model.moveMiniPlayerSavedListenLaterRow(first.id, .bottom))
+        XCTAssertEqual(model.miniPlayerSavedRows.map(\.trackID), [second.id, third.id, first.id])
+        XCTAssertEqual(model.miniPlayerSavedStatusText, "Moved Daily Show — Morning Brief to the bottom of Listen Later")
+    }
+
+    func testMovingPastTheEndsOfListenLaterIsRefusedWithAStatus() {
+        fillListenLaterInOrder()
+        let rows = model.miniPlayerSavedRows
+        XCTAssertFalse(model.canMoveMiniPlayerSavedListenLaterRow(rows[0], .up))
+        XCTAssertFalse(model.canMoveMiniPlayerSavedListenLaterRow(rows[0], .top))
+        XCTAssertTrue(model.canMoveMiniPlayerSavedListenLaterRow(rows[0], .down))
+        XCTAssertFalse(model.canMoveMiniPlayerSavedListenLaterRow(rows[2], .down))
+        XCTAssertFalse(model.moveMiniPlayerSavedListenLaterRow(first.id, .up))
+        XCTAssertEqual(model.miniPlayerSavedStatusText, "Daily Show — Morning Brief is already at the top of Listen Later")
+        XCTAssertFalse(model.moveMiniPlayerSavedListenLaterRow(third.id, .down))
+        XCTAssertEqual(model.miniPlayerSavedStatusText, "Daily Show — Deep Dive is already at the bottom of Listen Later")
+        XCTAssertEqual(model.listenLaterTracks.map(\.id), [first.id, second.id, third.id])
+        XCTAssertFalse(model.moveMiniPlayerSavedListenLaterRow(UUID(), .up))
+    }
+
+    func testReorderIsUnavailableWhileSearchingOrOutsideTheListenLaterFilter() {
+        fillListenLaterInOrder()
+        XCTAssertTrue(model.showsMiniPlayerSavedReorderControls)
+        model.miniPlayerSavedQuery = "night"
+        XCTAssertFalse(model.showsMiniPlayerSavedReorderControls)
+        XCTAssertNil(model.miniPlayerSavedListenLaterPositionText(model.miniPlayerSavedRows[1]))
+        XCTAssertFalse(model.canMoveMiniPlayerSavedListenLaterRow(model.miniPlayerSavedRows[1], .up))
+        XCTAssertFalse(model.moveMiniPlayerSavedListenLaterRow(second.id, .up))
+        XCTAssertEqual(model.miniPlayerSavedStatusText, "Clear the search to change the Listen Later order")
+        model.miniPlayerSavedQuery = ""
+        XCTAssertTrue(model.selectMiniPlayerSavedFilter(.allSaved))
+        XCTAssertFalse(model.showsMiniPlayerSavedReorderControls)
+        XCTAssertFalse(model.moveMiniPlayerSavedListenLaterRow(second.id, .up))
+        XCTAssertEqual(model.miniPlayerSavedStatusText, "Switch to Listen Later to change the order")
+        XCTAssertEqual(model.listenLaterTracks.map(\.id), [first.id, second.id, third.id])
+    }
+
+    func testRowFavoriteToggleAddsAndRemovesFavoritesWithoutLeavingTheList() {
+        fillListenLaterInOrder()
+        XCTAssertEqual(model.miniPlayerSavedRowFavoriteHelp(model.miniPlayerSavedRows[1]), "Add Sleep Cast — Night Walk to Favorites")
+        XCTAssertTrue(model.toggleMiniPlayerSavedRowFavorite(second.id))
+        XCTAssertTrue(model.isFavorite(second.id))
+        XCTAssertEqual(model.miniPlayerSavedStatusText, "Added Sleep Cast — Night Walk to Favorites")
+        XCTAssertEqual(model.miniPlayerSavedRowFavoriteHelp(model.miniPlayerSavedRows[1]), "Remove Sleep Cast — Night Walk from Favorites")
+        XCTAssertEqual(model.miniPlayerSavedRows.map(\.isFavorite), [false, true, false])
+        XCTAssertTrue(model.toggleMiniPlayerSavedRowFavorite(second.id))
+        XCTAssertFalse(model.isFavorite(second.id))
+        XCTAssertEqual(model.miniPlayerSavedStatusText, "Removed Sleep Cast — Night Walk from Favorites")
+        XCTAssertFalse(model.toggleMiniPlayerSavedRowFavorite(UUID()))
+    }
+
+    func testRowListenLaterToggleFromFavoritesAddsAndRemovesListenLater() {
+        XCTAssertTrue(model.setFavorite(true, trackID: second.id))
+        XCTAssertTrue(model.setFavorite(true, trackID: third.id))
+        XCTAssertTrue(model.selectMiniPlayerSavedFilter(.favorites))
+        XCTAssertEqual(model.miniPlayerSavedRowListenLaterHelp(model.miniPlayerSavedRows[0]), "Add Sleep Cast — Night Walk to Listen Later")
+        XCTAssertTrue(model.toggleMiniPlayerSavedRowListenLater(second.id))
+        XCTAssertTrue(model.isInListenLater(second.id))
+        XCTAssertEqual(model.miniPlayerSavedStatusText, "Added Sleep Cast — Night Walk to Listen Later")
+        XCTAssertEqual(model.miniPlayerSavedRows.map(\.trackID), [second.id, third.id])
+        XCTAssertEqual(model.miniPlayerSavedRowListenLaterHelp(model.miniPlayerSavedRows[0]), "Remove Sleep Cast — Night Walk from Listen Later")
+        XCTAssertTrue(model.toggleMiniPlayerSavedRowListenLater(second.id))
+        XCTAssertFalse(model.isInListenLater(second.id))
+        XCTAssertEqual(model.miniPlayerSavedStatusText, "Removed Sleep Cast — Night Walk from Listen Later")
+        XCTAssertFalse(model.toggleMiniPlayerSavedRowListenLater(UUID()))
+    }
+
+    func testRemovingListenLaterFromARowOnTheListenLaterFilterDropsThatRow() {
+        fillListenLaterInOrder()
+        XCTAssertTrue(model.toggleMiniPlayerSavedRowListenLater(second.id))
+        XCTAssertEqual(model.miniPlayerSavedRows.map(\.trackID), [first.id, third.id])
+        XCTAssertEqual(model.miniPlayerSavedStatusText, "Removed Sleep Cast — Night Walk from Listen Later")
+        XCTAssertTrue(model.setFavorite(true, trackID: third.id))
+        XCTAssertTrue(model.toggleMiniPlayerSavedRowFavorite(third.id))
+        XCTAssertEqual(model.miniPlayerSavedRows.map(\.trackID), [first.id, third.id])
+        XCTAssertEqual(model.miniPlayerSavedStatusText, "Removed Daily Show — Deep Dive from Favorites")
+    }
 }

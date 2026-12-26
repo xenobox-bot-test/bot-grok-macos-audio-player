@@ -160,6 +160,31 @@ public enum MiniPlayerSavedEpisodes {
         return "Play"
     }
 
+    public static func showsListenLaterReorder(filter: MiniPlayerSavedFilter, query: String) -> Bool {
+        filter == .listenLater && query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    public static func listenLaterPosition(of trackID: UUID, in listenLaterIDs: [UUID]) -> Int? {
+        listenLaterIDs.firstIndex(of: trackID).map { $0 + 1 }
+    }
+
+    public static func favoriteHelp(for row: MiniPlayerSavedRow, name: String) -> String {
+        row.isFavorite ? "Remove \(name) from Favorites" : "Add \(name) to Favorites"
+    }
+
+    public static func listenLaterHelp(for row: MiniPlayerSavedRow, name: String) -> String {
+        row.isListenLater ? "Remove \(name) from Listen Later" : "Add \(name) to Listen Later"
+    }
+
+    public static func moveHelp(_ move: ListenLaterMove, name: String) -> String {
+        switch move {
+        case .top: return "Move \(name) to the top of Listen Later"
+        case .up: return "Move \(name) up in Listen Later"
+        case .down: return "Move \(name) down in Listen Later"
+        case .bottom: return "Move \(name) to the bottom of Listen Later"
+        }
+    }
+
     public static func signature(
         currentTrackID: UUID?,
         filter: MiniPlayerSavedFilter,
@@ -245,6 +270,44 @@ public enum MiniPlayerSavedEpisodesText {
 
     public static func queuedAll(_ count: Int) -> String {
         count == 1 ? "Added 1 Listen Later episode to Up Next" : "Added \(count) Listen Later episodes to Up Next"
+    }
+
+    public static let reorderOnlyInListenLater = "Switch to Listen Later to change the order"
+    public static let reorderWhileSearching = "Clear the search to change the Listen Later order"
+
+    public static func addedFavorite(_ name: String) -> String {
+        "Added \(name) to Favorites"
+    }
+
+    public static func removedFavorite(_ name: String) -> String {
+        "Removed \(name) from Favorites"
+    }
+
+    public static func addedListenLater(_ name: String) -> String {
+        "Added \(name) to Listen Later"
+    }
+
+    public static func removedListenLater(_ name: String) -> String {
+        "Removed \(name) from Listen Later"
+    }
+
+    public static func notInListenLater(_ name: String) -> String {
+        "\(name) is not in Listen Later"
+    }
+
+    public static func moved(_ name: String, _ move: ListenLaterMove, to position: Int, of count: Int) -> String {
+        switch move {
+        case .top: return "Moved \(name) to the top of Listen Later"
+        case .bottom: return "Moved \(name) to the bottom of Listen Later"
+        case .up, .down: return "Moved \(name) to \(position) of \(count) in Listen Later"
+        }
+    }
+
+    public static func cannotMove(_ name: String, _ move: ListenLaterMove) -> String {
+        switch move {
+        case .top, .up: return "\(name) is already at the top of Listen Later"
+        case .down, .bottom: return "\(name) is already at the bottom of Listen Later"
+        }
     }
 
     public static func buttonHelp(listenLaterCount: Int, favoriteCount: Int, currentIsFavorite: Bool) -> String {

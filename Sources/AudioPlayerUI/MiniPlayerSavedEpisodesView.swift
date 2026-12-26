@@ -105,15 +105,24 @@ public struct MiniPlayerSavedEpisodesView: View {
             }
         }
         .padding(12)
-        .frame(width: 500)
+        .frame(width: 600)
         .accessibilityIdentifier("miniPlayerSavedPopover")
     }
 
     private func savedRow(_ row: MiniPlayerSavedRow) -> some View {
         HStack(alignment: .center, spacing: 8) {
-            Image(systemName: row.isCurrent ? "speaker.wave.2.fill" : (row.isFavorite ? "heart.fill" : "bookmark.fill"))
-                .foregroundStyle(row.isCurrent ? Color.accentColor : Color.secondary)
-                .frame(width: 16)
+            if let position = model.miniPlayerSavedListenLaterPositionText(row) {
+                Text(position)
+                    .font(.caption)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .frame(width: 18, alignment: .trailing)
+                    .accessibilityIdentifier("miniPlayerSavedPosition")
+            } else {
+                Image(systemName: row.isCurrent ? "speaker.wave.2.fill" : (row.isFavorite ? "heart.fill" : "bookmark.fill"))
+                    .foregroundStyle(row.isCurrent ? Color.accentColor : Color.secondary)
+                    .frame(width: 16)
+            }
             VStack(alignment: .leading, spacing: 2) {
                 Text(model.miniPlayerSavedTitle(row))
                     .font(.callout)
@@ -125,6 +134,29 @@ public struct MiniPlayerSavedEpisodesView: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 4)
+            if model.showsMiniPlayerSavedReorderControls {
+                moveButton(row, .top, systemImage: "arrow.up.to.line", identifier: "miniPlayerSavedMoveTopButton")
+                moveButton(row, .up, systemImage: "chevron.up", identifier: "miniPlayerSavedMoveUpButton")
+                moveButton(row, .down, systemImage: "chevron.down", identifier: "miniPlayerSavedMoveDownButton")
+            }
+            Button {
+                _ = model.toggleMiniPlayerSavedRowFavorite(row.trackID)
+            } label: {
+                Image(systemName: row.isFavorite ? "heart.fill" : "heart")
+                    .foregroundStyle(row.isFavorite ? Color.pink : Color.secondary)
+            }
+            .buttonStyle(.borderless)
+            .help(model.miniPlayerSavedRowFavoriteHelp(row))
+            .accessibilityIdentifier("miniPlayerSavedRowFavoriteButton")
+            Button {
+                _ = model.toggleMiniPlayerSavedRowListenLater(row.trackID)
+            } label: {
+                Image(systemName: row.isListenLater ? "bookmark.fill" : "bookmark")
+                    .foregroundStyle(row.isListenLater ? Color.accentColor : Color.secondary)
+            }
+            .buttonStyle(.borderless)
+            .help(model.miniPlayerSavedRowListenLaterHelp(row))
+            .accessibilityIdentifier("miniPlayerSavedRowListenLaterButton")
             Button(model.miniPlayerSavedPlayTitle(row)) {
                 _ = model.playMiniPlayerSavedTrack(row.trackID)
             }
@@ -147,5 +179,17 @@ public struct MiniPlayerSavedEpisodesView: View {
             .accessibilityIdentifier("miniPlayerSavedRemoveButton")
         }
         .accessibilityIdentifier("miniPlayerSavedRow")
+    }
+
+    private func moveButton(_ row: MiniPlayerSavedRow, _ move: ListenLaterMove, systemImage: String, identifier: String) -> some View {
+        Button {
+            _ = model.moveMiniPlayerSavedListenLaterRow(row.trackID, move)
+        } label: {
+            Image(systemName: systemImage)
+        }
+        .buttonStyle(.borderless)
+        .disabled(!model.canMoveMiniPlayerSavedListenLaterRow(row, move))
+        .help(model.miniPlayerSavedMoveHelp(row, move))
+        .accessibilityIdentifier(identifier)
     }
 }

@@ -92,4 +92,39 @@ final class MiniPlayerSavedEpisodesTests: XCTestCase {
         XCTAssertEqual(MiniPlayerSavedEpisodesText.queuedAll(1), "Added 1 Listen Later episode to Up Next")
         XCTAssertEqual(MiniPlayerSavedEpisodesText.queuedAll(3), "Added 3 Listen Later episodes to Up Next")
     }
+
+    func testListenLaterReorderControlsShowOnlyOnUnfilteredListenLater() {
+        XCTAssertTrue(MiniPlayerSavedEpisodes.showsListenLaterReorder(filter: .listenLater, query: ""))
+        XCTAssertTrue(MiniPlayerSavedEpisodes.showsListenLaterReorder(filter: .listenLater, query: "   "))
+        XCTAssertFalse(MiniPlayerSavedEpisodes.showsListenLaterReorder(filter: .listenLater, query: "daily"))
+        XCTAssertFalse(MiniPlayerSavedEpisodes.showsListenLaterReorder(filter: .favorites, query: ""))
+        XCTAssertFalse(MiniPlayerSavedEpisodes.showsListenLaterReorder(filter: .allSaved, query: ""))
+    }
+
+    func testListenLaterPositionCountsFromOneAndSkipsUnlistedTracks() {
+        XCTAssertEqual(MiniPlayerSavedEpisodes.listenLaterPosition(of: a, in: [b, a, c]), 2)
+        XCTAssertEqual(MiniPlayerSavedEpisodes.listenLaterPosition(of: b, in: [b, a, c]), 1)
+        XCTAssertNil(MiniPlayerSavedEpisodes.listenLaterPosition(of: c, in: [b, a]))
+    }
+
+    func testRowToggleAndMoveHelpDescribeTheRowState() {
+        XCTAssertEqual(MiniPlayerSavedEpisodes.favoriteHelp(for: row(favorite: false), name: "A"), "Add A to Favorites")
+        XCTAssertEqual(MiniPlayerSavedEpisodes.favoriteHelp(for: row(favorite: true), name: "A"), "Remove A from Favorites")
+        XCTAssertEqual(MiniPlayerSavedEpisodes.listenLaterHelp(for: row(later: false), name: "A"), "Add A to Listen Later")
+        XCTAssertEqual(MiniPlayerSavedEpisodes.listenLaterHelp(for: row(later: true), name: "A"), "Remove A from Listen Later")
+        XCTAssertEqual(MiniPlayerSavedEpisodes.moveHelp(.top, name: "A"), "Move A to the top of Listen Later")
+        XCTAssertEqual(MiniPlayerSavedEpisodes.moveHelp(.down, name: "A"), "Move A down in Listen Later")
+    }
+
+    func testMoveStatusReportsTheNewListenLaterPosition() {
+        XCTAssertEqual(MiniPlayerSavedEpisodesText.moved("A", .top, to: 1, of: 3), "Moved A to the top of Listen Later")
+        XCTAssertEqual(MiniPlayerSavedEpisodesText.moved("A", .bottom, to: 3, of: 3), "Moved A to the bottom of Listen Later")
+        XCTAssertEqual(MiniPlayerSavedEpisodesText.moved("A", .up, to: 2, of: 3), "Moved A to 2 of 3 in Listen Later")
+        XCTAssertEqual(MiniPlayerSavedEpisodesText.moved("A", .down, to: 3, of: 3), "Moved A to 3 of 3 in Listen Later")
+        XCTAssertEqual(MiniPlayerSavedEpisodesText.cannotMove("A", .up), "A is already at the top of Listen Later")
+        XCTAssertEqual(MiniPlayerSavedEpisodesText.cannotMove("A", .bottom), "A is already at the bottom of Listen Later")
+        XCTAssertEqual(MiniPlayerSavedEpisodesText.addedFavorite("A"), "Added A to Favorites")
+        XCTAssertEqual(MiniPlayerSavedEpisodesText.removedListenLater("A"), "Removed A from Listen Later")
+        XCTAssertEqual(MiniPlayerSavedEpisodesText.notInListenLater("A"), "A is not in Listen Later")
+    }
 }
