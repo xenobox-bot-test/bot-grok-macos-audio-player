@@ -17,7 +17,7 @@ extension PlayerViewModel {
                 showKey: showKey,
                 showName: showName,
                 duration: track.duration,
-                playbackRate: playbackRateWhenPlayed(track).value,
+                playbackRate: Double(playbackRateWhenPlayed(track).value),
                 status: listeningStatus(for: track.id),
                 priorityTier: priorityByShow[showKey] ?? .normal,
                 isHidden: isTrackHidden(track.id),

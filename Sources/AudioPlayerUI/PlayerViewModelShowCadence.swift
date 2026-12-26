@@ -16,7 +16,7 @@ extension PlayerViewModel {
                 showKey: ShowIdentity.key(for: track) ?? "__ungrouped__",
                 showName: ShowIdentity.name(for: track) ?? "Single Episodes",
                 duration: track.duration,
-                playbackRate: playbackRateWhenPlayed(track).value,
+                playbackRate: Double(playbackRateWhenPlayed(track).value),
                 status: listeningStatus(for: track.id),
                 releaseDate: releaseDate,
                 lastPlayedAt: lastPlayedByTrack[track.id],
