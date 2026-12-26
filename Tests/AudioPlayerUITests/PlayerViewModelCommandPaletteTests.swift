@@ -384,27 +384,27 @@ final class PlayerViewModelCommandPaletteTests: XCTestCase {
 
     func testCommandPaletteAuditionReturnPointPreservationAndPlayNext() {
         let trackA = AudioTrack(
+            url: URL(fileURLWithPath: "/tmp/ep-alpha.mp3"),
             title: "Episode Alpha",
             artist: "Tech Pod",
             album: "Tech Pod",
             duration: 600,
-            url: URL(fileURLWithPath: "/tmp/ep-alpha.mp3"),
             kind: .podcast
         )
         let trackB = AudioTrack(
+            url: URL(fileURLWithPath: "/tmp/ep-beta.mp3"),
             title: "Episode Beta",
             artist: "Tech Pod",
             album: "Tech Pod",
             duration: 500,
-            url: URL(fileURLWithPath: "/tmp/ep-beta.mp3"),
             kind: .podcast
         )
         let trackC = AudioTrack(
+            url: URL(fileURLWithPath: "/tmp/ep-gamma.mp3"),
             title: "Episode Gamma",
             artist: "Tech Pod",
             album: "Tech Pod",
             duration: 450,
-            url: URL(fileURLWithPath: "/tmp/ep-gamma.mp3"),
             kind: .podcast
         )
         let bookmarkB = Bookmark(

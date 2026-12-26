@@ -462,11 +462,11 @@ final class CommandPaletteTests: XCTestCase {
 
     func testAuditionWindowClampingAndResolvableTrackID() {
         let track = AudioTrack(
+            url: URL(fileURLWithPath: "/tmp/systems-perf.mp3"),
             title: "Systems Performance",
             artist: "Kernel Cast",
             album: "Season 2",
             duration: 300,
-            url: URL(fileURLWithPath: "/tmp/systems-perf.mp3"),
             kind: .podcast
         )
         let earlyBookmark = Bookmark(trackID: track.id, title: "Cold Start", time: 5)
