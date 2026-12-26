@@ -58,6 +58,7 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var showsTitleInMenuBar = false
     @Published public internal(set) var showsMenuBarUpNext = true
     @Published public internal(set) var menuBarBookmarkStatus: String?
+    public internal(set) var mainPlayerProgressDriverCount = 0
     public private(set) var librarySourceFolders: [URL] = []
     public private(set) var lastRefreshResult: LibraryRefreshResult?
     @Published public private(set) var isLibraryRecoveryWarningDismissed = false
