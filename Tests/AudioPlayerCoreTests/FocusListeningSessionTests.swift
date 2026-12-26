@@ -10,7 +10,7 @@ final class FocusListeningSessionTests: XCTestCase {
         let idle = FocusListeningState(phase: .idle, currentRound: 3, phaseElapsedSeconds: 50, totalFocusedSeconds: 90)
         XCTAssertEqual(idle.currentRound, 0)
         XCTAssertEqual(idle.totalFocusedSeconds, 0)
-        let active = FocusListeningState(focusMinutes: 10, phase: .focusing, currentRound: 12, phaseElapsedSeconds: 5000)
+        let active = FocusListeningState(focusMinutes: 10, rounds: 8, phase: .focusing, currentRound: 12, phaseElapsedSeconds: 5000)
         XCTAssertEqual(active.currentRound, 8)
         XCTAssertEqual(active.phaseElapsedSeconds, 600)
         XCTAssertEqual(FocusListeningEngine.validate(focusMinutes: 4, breakMinutes: 5, rounds: 2), .invalidFocusMinutes)
