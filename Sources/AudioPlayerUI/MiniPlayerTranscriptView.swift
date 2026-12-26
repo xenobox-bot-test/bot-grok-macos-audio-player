@@ -83,6 +83,20 @@ public struct MiniPlayerTranscriptView: View {
                 Spacer(minLength: 0)
             }
             .controlSize(.small)
+            HStack(spacing: 6) {
+                Button(MiniPlayerTranscriptText.bookmarkCurrentLineTitle) {
+                    _ = model.bookmarkCurrentMiniPlayerTranscriptLine()
+                }
+                .disabled(!model.canSaveCurrentMiniPlayerTranscriptLine)
+                .accessibilityIdentifier("miniPlayerTranscriptBookmarkCurrentButton")
+                Button(MiniPlayerTranscriptText.saveCurrentLineToJournalTitle) {
+                    _ = model.saveCurrentMiniPlayerTranscriptLineToJournal()
+                }
+                .disabled(!model.canSaveCurrentMiniPlayerTranscriptLine)
+                .accessibilityIdentifier("miniPlayerTranscriptSaveCurrentToJournalButton")
+                Spacer(minLength: 0)
+            }
+            .controlSize(.small)
             Divider()
             if let empty = model.miniPlayerTranscriptEmptyText {
                 Text(empty)
@@ -94,7 +108,7 @@ public struct MiniPlayerTranscriptView: View {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 4) {
                             ForEach(model.miniPlayerTranscriptRows) { row in
-                                MiniPlayerTranscriptRowView(model: model, row: row)
+                                MiniPlayerTranscriptSavedRowView(model: model, row: row)
                                     .id(row.cueID)
                             }
                         }
@@ -165,5 +179,58 @@ struct MiniPlayerTranscriptRowView: View {
         .disabled(!model.canJumpToMiniPlayerTranscriptRow(row))
         .help(row.jumpHelp)
         .accessibilityIdentifier("miniPlayerTranscriptLine_\(row.cueID)")
+    }
+}
+
+struct MiniPlayerTranscriptSavedRowView: View {
+    @ObservedObject var model: PlayerViewModel
+    let row: MiniPlayerTranscriptRow
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            MiniPlayerTranscriptRowView(model: model, row: row)
+            if model.isMiniPlayerTranscriptRowBookmarked(row) {
+                Image(systemName: "bookmark.fill")
+                    .font(.caption)
+                    .foregroundStyle(Color.accentColor)
+                    .help(MiniPlayerTranscriptText.bookmarkedBadgeHelp)
+                    .accessibilityIdentifier("miniPlayerTranscriptBookmarkedBadge_\(row.cueID)")
+            }
+            if model.isMiniPlayerTranscriptRowSavedToJournal(row) {
+                Image(systemName: "text.book.closed.fill")
+                    .font(.caption)
+                    .foregroundStyle(Color.accentColor)
+                    .help(MiniPlayerTranscriptText.journalBadgeHelp)
+                    .accessibilityIdentifier("miniPlayerTranscriptJournalBadge_\(row.cueID)")
+            }
+            Button {
+                _ = model.bookmarkMiniPlayerTranscriptRow(row)
+            } label: {
+                Image(systemName: model.isMiniPlayerTranscriptRowBookmarked(row) ? "bookmark.fill" : "bookmark")
+            }
+            .buttonStyle(.borderless)
+            .disabled(!model.canSaveMiniPlayerTranscriptRow(row))
+            .help(model.miniPlayerTranscriptRowBookmarkTitle(row))
+            .accessibilityIdentifier("miniPlayerTranscriptBookmarkLine_\(row.cueID)")
+            Button {
+                _ = model.saveMiniPlayerTranscriptRowToJournal(row)
+            } label: {
+                Image(systemName: model.isMiniPlayerTranscriptRowSavedToJournal(row) ? "text.book.closed.fill" : "text.book.closed")
+            }
+            .buttonStyle(.borderless)
+            .disabled(!model.canSaveMiniPlayerTranscriptRow(row))
+            .help(model.miniPlayerTranscriptRowJournalTitle(row))
+            .accessibilityIdentifier("miniPlayerTranscriptSaveLineToJournal_\(row.cueID)")
+        }
+        .contextMenu {
+            Button(MiniPlayerTranscriptText.bookmarkLineTitle) {
+                _ = model.bookmarkMiniPlayerTranscriptRow(row)
+            }
+            .disabled(!model.canSaveMiniPlayerTranscriptRow(row))
+            Button(MiniPlayerTranscriptText.saveLineToJournalTitle) {
+                _ = model.saveMiniPlayerTranscriptRowToJournal(row)
+            }
+            .disabled(!model.canSaveMiniPlayerTranscriptRow(row))
+        }
     }
 }
