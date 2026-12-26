@@ -399,6 +399,8 @@ public struct LibraryTrackListView: View {
                 .fixedSize()
                 .help("Shows only tracks with the chosen star rating")
                 .accessibilityIdentifier("libraryRatingFilterMenu")
+                TrackColorLabelFilterMenu(model: model)
+                TrackColorLabelStatusView(model: model)
                 if let error = model.trackRatingErrorText {
                     Text(error)
                         .font(.caption)
@@ -687,6 +689,12 @@ public struct LibraryTrackListView: View {
         )) {
             TrackTagEditorView(model: model)
         }
+        .sheet(isPresented: Binding(
+            get: { model.isTrackColorLabelNamesEditorPresented },
+            set: { if !$0 { model.dismissTrackColorLabelNamesEditor() } }
+        )) {
+            TrackColorLabelNamesEditorView(model: model)
+        }
         .followsCurrentTrack(model: model, proxy: proxy, list: .library)
         }
     }
@@ -713,7 +721,7 @@ public struct LibraryTrackListView: View {
 
     @ViewBuilder
     private func libraryTrackRowContent(_ track: AudioTrack) -> some View {
-        TrackRowView(track: track, isCurrent: track.id == model.currentTrack?.id, isFailed: model.isFailedTrack(track.id), failureReason: model.failedTrackReason(for: track.id), isFavorite: model.isFavorite(track.id), isPinned: model.isPinned(track.id), listeningDetail: model.listeningDetailText(for: track.id), listeningStatusText: model.listeningStatusBadgeText(for: track.id), listeningStatusSystemImage: model.listeningStatusBadgeSystemImage(for: track.id), hasNote: model.hasEpisodeNote(for: track.id), noteHelp: model.episodeNoteBadgeHelp(for: track.id), ratingBadgeText: model.trackRatingBadgeText(for: track.id), ratingHelp: model.trackRatingHelp(for: track.id), tagBadgeText: model.trackTagBadgeText(for: track.id), tagHelp: model.trackTagHelp(for: track.id), upNextPositionText: model.listenLaterPositionText(for: track.id), displayTitle: model.displayTitle(for: track), displayArtist: model.displayArtist(for: track), renamedBadgeText: model.customTrackNameBadgeText(for: track.id), renamedHelp: model.customTrackNameHelp(for: track.id), model: model)
+        TrackRowView(track: track, isCurrent: track.id == model.currentTrack?.id, isFailed: model.isFailedTrack(track.id), failureReason: model.failedTrackReason(for: track.id), isFavorite: model.isFavorite(track.id), isPinned: model.isPinned(track.id), listeningDetail: model.listeningDetailText(for: track.id), listeningStatusText: model.listeningStatusBadgeText(for: track.id), listeningStatusSystemImage: model.listeningStatusBadgeSystemImage(for: track.id), hasNote: model.hasEpisodeNote(for: track.id), noteHelp: model.episodeNoteBadgeHelp(for: track.id), ratingBadgeText: model.trackRatingBadgeText(for: track.id), ratingHelp: model.trackRatingHelp(for: track.id), tagBadgeText: model.trackTagBadgeText(for: track.id), tagHelp: model.trackTagHelp(for: track.id), upNextPositionText: model.listenLaterPositionText(for: track.id), displayTitle: model.displayTitle(for: track), displayArtist: model.displayArtist(for: track), renamedBadgeText: model.customTrackNameBadgeText(for: track.id), renamedHelp: model.customTrackNameHelp(for: track.id), colorLabelColor: model.trackColorLabelDisplayColor(for: track.id), colorLabelHelp: model.trackColorLabelHelp(for: track.id), model: model)
             .contentShape(Rectangle())
             .onTapGesture(count: 2) {
                 model.playFromLibrary(trackID: track.id)
@@ -738,6 +746,7 @@ public struct LibraryTrackListView: View {
                     Button("Clear Rating") { model.clearTrackRating(for: track.id) }
                         .disabled(!model.canClearTrackRating(for: track.id))
                 }
+                TrackColorLabelMenu(model: model, trackID: track.id)
                 TrackTagsMenu(model: model, trackID: track.id)
                 HiddenTrackMenuButtons(model: model, trackID: track.id)
                 ListenLaterMenuButtons(model: model, trackID: track.id)
@@ -837,6 +846,8 @@ struct TrackRowView: View {
     var displayArtist: String? = nil
     var renamedBadgeText: String? = nil
     var renamedHelp: String? = nil
+    var colorLabelColor: Color? = nil
+    var colorLabelHelp: String? = nil
     var model: PlayerViewModel? = nil
 
     var body: some View {
@@ -918,6 +929,13 @@ struct TrackRowView: View {
                     .help(ratingHelp ?? ratingBadgeText)
                     .accessibilityLabel(ratingHelp ?? ratingBadgeText)
                     .accessibilityIdentifier("trackRatingBadge")
+            }
+            if let colorLabelColor {
+                Image(systemName: "circle.fill")
+                    .foregroundStyle(colorLabelColor)
+                    .help(colorLabelHelp ?? "Color label")
+                    .accessibilityLabel(colorLabelHelp ?? "Color label")
+                    .accessibilityIdentifier("trackColorLabelBadge")
             }
             if isFavorite {
                 Image(systemName: "star.fill")
