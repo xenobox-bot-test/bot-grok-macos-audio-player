@@ -48,14 +48,14 @@ final class PlayerViewModelPlaybackFadeInTests: XCTestCase {
 
     private func makeModel(
         store: InMemoryPlaybackFadeInStore = InMemoryPlaybackFadeInStore(),
-        engine: FadeInStubEngine = FadeInStubEngine(),
+        engine: FadeInStubEngine? = nil,
         withTrack: Bool = true
     ) -> PlayerViewModel {
         let track = makeTrack()
         let playlist = withTrack ? Playlist(tracks: [track], currentTrackID: track.id) : Playlist()
         return PlayerViewModel(
             library: withTrack ? [track] : [],
-            controller: PlaybackController(playlist: playlist, engine: engine),
+            controller: PlaybackController(playlist: playlist, engine: engine ?? FadeInStubEngine()),
             playbackFadeInStore: store
         )
     }

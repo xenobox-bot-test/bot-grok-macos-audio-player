@@ -11,12 +11,12 @@ final class PlayerViewModelLaunchPlaybackTests: XCTestCase {
     private func makeModel(
         store: InMemoryLaunchPlaybackStore = InMemoryLaunchPlaybackStore(),
         libraryStore: InMemoryLibraryStore,
-        resumeStore: InMemoryResumePositionStore = InMemoryResumePositionStore(),
-        engine: StubAudioEngine = StubAudioEngine(),
+        resumeStore: InMemoryResumePositionStore? = nil,
+        engine: StubAudioEngine? = nil,
         queue: [AudioTrack] = [],
         current: UUID? = nil
     ) -> PlayerViewModel {
-        let controller = PlaybackController(playlist: Playlist(tracks: queue, currentTrackID: current), engine: engine, resumeStore: resumeStore)
+        let controller = PlaybackController(playlist: Playlist(tracks: queue, currentTrackID: current), engine: engine ?? StubAudioEngine(), resumeStore: resumeStore ?? InMemoryResumePositionStore())
         controller.analyzesSilenceOnLoad = false
         return PlayerViewModel(
             library: [one, two, song],

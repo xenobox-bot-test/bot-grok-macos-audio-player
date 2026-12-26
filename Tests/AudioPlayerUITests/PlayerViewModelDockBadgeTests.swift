@@ -48,14 +48,14 @@ final class PlayerViewModelDockBadgeTests: XCTestCase {
 
     private func makeModel(
         store: InMemoryDockBadgeStore = InMemoryDockBadgeStore(),
-        display: SpyDockBadgeDisplay = SpyDockBadgeDisplay(),
+        display: SpyDockBadgeDisplay? = nil,
         library: [AudioTrack]? = nil
     ) -> PlayerViewModel {
         PlayerViewModel(
             library: library ?? [unplayed, second, song],
             controller: PlaybackController(engine: DockBadgeStubEngine()),
             dockBadgeStore: store,
-            dockBadgeDisplay: display
+            dockBadgeDisplay: display ?? SpyDockBadgeDisplay()
         )
     }
 

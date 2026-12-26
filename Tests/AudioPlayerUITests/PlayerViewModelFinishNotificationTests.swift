@@ -58,7 +58,15 @@ final class PlayerViewModelFinishNotificationTests: XCTestCase {
 
     private func makeModel(
         store: InMemoryFinishNotificationStore = InMemoryFinishNotificationStore(),
-        delivery: SpyFinishNotificationDelivery? = SpyFinishNotificationDelivery(),
+        tracks: [AudioTrack]? = nil,
+        appIsActive: Bool = false
+    ) -> PlayerViewModel {
+        makeModel(store: store, delivery: SpyFinishNotificationDelivery(), tracks: tracks, appIsActive: appIsActive)
+    }
+
+    private func makeModel(
+        store: InMemoryFinishNotificationStore = InMemoryFinishNotificationStore(),
+        delivery: SpyFinishNotificationDelivery?,
         tracks: [AudioTrack]? = nil,
         appIsActive: Bool = false
     ) -> PlayerViewModel {

@@ -11,11 +11,11 @@ final class PlayerViewModelContinuousPlayTests: XCTestCase {
 
     private func makeModel(
         store: InMemoryContinuousPlayStore = InMemoryContinuousPlayStore(),
-        engine: StubAudioEngine = StubAudioEngine(),
+        engine: StubAudioEngine? = nil,
         queue: [AudioTrack]? = nil
     ) -> PlayerViewModel {
         let list = [one, two, three, song]
-        let controller = PlaybackController(playlist: Playlist(tracks: queue ?? list), engine: engine)
+        let controller = PlaybackController(playlist: Playlist(tracks: queue ?? list), engine: engine ?? StubAudioEngine())
         controller.analyzesSilenceOnLoad = false
         return PlayerViewModel(library: list, controller: controller, continuousPlayStore: store)
     }
