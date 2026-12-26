@@ -64,6 +64,10 @@ extension PlayerViewModel {
         let before = controller.queueArrangement()
         let removed = controller.clearUpcomingTracks()
         guard !removed.isEmpty else { return 0 }
+        for track in removed {
+            let index = before.tracks.firstIndex(where: { $0.id == track.id }) ?? 0
+            recordRemovedTrack(track, source: .queue, index: index)
+        }
         clearedUpNextSnapshot = before
         queueAfterClearingUpNext = controller.queueArrangement()
         touch()

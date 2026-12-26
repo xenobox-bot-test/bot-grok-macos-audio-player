@@ -10,6 +10,7 @@ public struct PlaybackQueueView: View {
     }
 
     public var body: some View {
+        ScrollViewReader { proxy in
         List {
             ForEach(model.queue) { track in
                 TrackRowView(track: track, isCurrent: track.id == model.currentTrack?.id, isFailed: model.isFailedTrack(track.id), failureReason: model.failedTrackReason(for: track.id), isFavorite: model.isFavorite(track.id), listeningStatusText: model.listeningStatusBadgeText(for: track.id), listeningStatusSystemImage: model.listeningStatusBadgeSystemImage(for: track.id), ratingBadgeText: model.trackRatingBadgeText(for: track.id), ratingHelp: model.trackRatingHelp(for: track.id), tagBadgeText: model.trackTagBadgeText(for: track.id), tagHelp: model.trackTagHelp(for: track.id), upNextPositionText: model.upNextPositionText(for: track.id), displayTitle: model.displayTitle(for: track), displayArtist: model.displayArtist(for: track), renamedBadgeText: model.customTrackNameBadgeText(for: track.id), renamedHelp: model.customTrackNameHelp(for: track.id), model: model)
@@ -150,6 +151,8 @@ public struct PlaybackQueueView: View {
         }
         .sheet(item: $nameEditor) { target in
             UserPlaylistNameForm(model: model, target: target) { nameEditor = nil }
+        }
+        .followsCurrentTrack(model: model, proxy: proxy, list: .queue)
         }
     }
 }

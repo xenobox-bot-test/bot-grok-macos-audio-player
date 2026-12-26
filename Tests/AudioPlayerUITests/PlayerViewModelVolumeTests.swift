@@ -80,7 +80,7 @@ final class PlayerViewModelVolumeTests: XCTestCase {
         XCTAssertEqual(model.volume, 0.5, accuracy: 0.0001)
         model.toggleMute()
         XCTAssertTrue(model.decreaseVolume())
-        XCTAssertFalse(model.isMuted)
+        XCTAssertTrue(model.isMuted)
         XCTAssertEqual(model.volume, 0.45, accuracy: 0.0001)
         XCTAssertEqual(preferences.loadPreferences().volume, 0.45, accuracy: 0.0001)
     }

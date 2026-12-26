@@ -193,6 +193,42 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isAmbientSoundPresented) {
             AmbientSoundView(model: model) { model.closeAmbientSound() }
         }
+        .sheet(isPresented: $model.isPlaybackFadeInPresented) {
+            PlaybackFadeInView(model: model) { model.closePlaybackFadeIn() }
+        }
+        .sheet(isPresented: $model.isDockBadgePresented) {
+            DockBadgeView(model: model) { model.closeDockBadge() }
+        }
+        .sheet(isPresented: $model.isFinishNotificationsPresented) {
+            FinishNotificationsView(model: model) { model.closeFinishNotifications() }
+        }
+        .sheet(isPresented: $model.isVolumeStepPresented) {
+            VolumeStepView(model: model) { model.closeVolumeStep() }
+        }
+        .sheet(isPresented: $model.isLaunchVolumePresented) {
+            LaunchVolumeView(model: model) { model.closeLaunchVolume() }
+        }
+        .sheet(isPresented: $model.isFollowCurrentTrackPresented) {
+            FollowCurrentTrackView(model: model) { model.closeFollowCurrentTrack() }
+        }
+        .sheet(isPresented: $model.isContinuousPlayPresented) {
+            ContinuousPlayView(model: model) { model.closeContinuousPlay() }
+        }
+        .sheet(isPresented: $model.isSpeedPresetsPresented) {
+            SpeedPresetsView(model: model) { model.closeSpeedPresets() }
+        }
+        .sheet(isPresented: $model.isLaunchPlaybackPresented) {
+            LaunchPlaybackView(model: model) { model.closeLaunchPlayback() }
+        }
+        .sheet(isPresented: $model.isRemovedTracksPresented) {
+            RemovedTracksView(model: model) { model.closeRemovedTracks() }
+        }
+        .sheet(isPresented: $model.isTrackGapPresented) {
+            TrackGapView(model: model) { model.closeTrackGap() }
+        }
+        .sheet(isPresented: $model.isKeepAwakePresented) {
+            KeepAwakeView(model: model) { model.closeKeepAwake() }
+        }
         .sheet(isPresented: $model.isSpeedTrainerPresented) {
             SpeedTrainerView(model: model) { model.closeSpeedTrainer() }
         }
@@ -323,6 +359,42 @@ public struct AudioPlayerRootView: View {
                 Button { model.presentAmbientSound() } label: { Label(model.ambientSoundButtonTitle, systemImage: model.ambientSoundButtonSymbolName) }
                     .help("Ambient Soundscapes")
                     .accessibilityIdentifier("ambientSoundButton")
+                Button { model.presentPlaybackFadeIn() } label: { Label(model.playbackFadeInButtonTitle, systemImage: "speaker.wave.1") }
+                    .help("Playback Fade-In")
+                    .accessibilityIdentifier("playbackFadeInButton")
+                Button { model.presentDockBadge() } label: { Label(model.dockBadgeButtonTitle, systemImage: "app.badge") }
+                    .help("Dock Badge")
+                    .accessibilityIdentifier("dockBadgeButton")
+                Button { model.presentFinishNotifications() } label: { Label(model.finishNotificationButtonTitle, systemImage: "bell") }
+                    .help("Finish Notifications")
+                    .accessibilityIdentifier("finishNotificationButton")
+                Button { model.presentVolumeStep() } label: { Label(model.volumeStepButtonTitle, systemImage: "speaker.plus") }
+                    .help("Volume Step")
+                    .accessibilityIdentifier("volumeStepButton")
+                Button { model.presentLaunchVolume() } label: { Label("Launch Volume", systemImage: "speaker.wave.1") }
+                    .help(model.launchVolumeButtonTitle)
+                    .accessibilityIdentifier("launchVolumeButton")
+                Button { model.presentFollowCurrentTrack() } label: { Label(model.followCurrentTrackButtonTitle, systemImage: "scope") }
+                    .help("Follow Current Track")
+                    .accessibilityIdentifier("followCurrentTrackButton")
+                Button { model.presentContinuousPlay() } label: { Label(model.continuousPlayButtonTitle, systemImage: "infinity") }
+                    .help("Continuous Play")
+                    .accessibilityIdentifier("continuousPlayButton")
+                Button { model.presentSpeedPresets() } label: { Label(model.speedPresetButtonTitle, systemImage: "speedometer") }
+                    .help("Speed Presets")
+                    .accessibilityIdentifier("speedPresetsButton")
+                Button { model.presentLaunchPlayback() } label: { Label(model.launchPlaybackButtonTitle, systemImage: "arrow.counterclockwise.circle") }
+                    .help("Launch Playback")
+                    .accessibilityIdentifier("launchPlaybackButton")
+                Button { model.presentRemovedTracks() } label: { Label(model.removedTracksButtonTitle, systemImage: "arrow.uturn.backward.circle") }
+                    .help("Removed Tracks")
+                    .accessibilityIdentifier("removedTracksButton")
+                Button { model.presentTrackGap() } label: { Label(model.trackGapButtonTitle, systemImage: "pause.rectangle") }
+                    .help("Track Gap")
+                    .accessibilityIdentifier("trackGapButton")
+                Button { model.presentKeepAwake() } label: { Label(model.keepAwakeButtonTitle, systemImage: "sun.max") }
+                    .help("Keep Awake")
+                    .accessibilityIdentifier("keepAwakeButton")
                 Button { model.presentQueueSnapshots() } label: { Label(model.queueSnapshotsButtonTitle, systemImage: "tray.2") }
                     .help("Queue Snapshots")
                     .accessibilityIdentifier("queueSnapshotsButton")
@@ -624,8 +696,8 @@ public struct PlayerControlBar: View {
                 }
                 Spacer()
                 Picker("Speed", selection: Binding(get: { model.rate.value }, set: { model.setRate($0) })) {
-                    ForEach(PlayerControlBar.rateOptions, id: \.self) { value in
-                        Text(TimeFormatting.rateLabel(PlaybackRate(value))).tag(value)
+                    ForEach(model.speedMenuRates, id: \.self) { value in
+                        Text(model.speedMenuLabel(for: value)).tag(value)
                     }
                 }
                 .frame(width: 90)

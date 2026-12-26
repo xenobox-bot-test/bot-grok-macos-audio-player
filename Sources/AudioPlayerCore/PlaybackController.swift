@@ -45,6 +45,9 @@ public final class PlaybackController {
     public private(set) var crossfade = TrackCrossfade()
     public private(set) var crossfadeGain: Float = 1
     private var crossfadeFadeInPending = false
+    public private(set) var playbackFadeIn = PlaybackFadeInRamp()
+    public private(set) var playbackFadeInGain: Float = 1
+    private var playbackPausedAfterStart = false
     public var analyzesSilenceOnLoad = true
     public var silenceSettings = SilenceDetectionSettings()
     public var errorRecoveryPolicy = ErrorRecoveryPolicy.automatic
@@ -420,14 +423,18 @@ public final class PlaybackController {
         skipOutroIfNeeded()
         crossfade.advanceFadeIn(by: elapsed, isPlaying: stateMachine.isPlaying)
         updateCrossfadeGain()
+        playbackFadeIn.advance(by: elapsed, isPlaying: stateMachine.isPlaying)
+        updatePlaybackFadeInGain()
         return advanceSleepTimer(by: elapsed)
     }
 
     private func pauseForSleepTimer() {
         if stateMachine.canHandle(.pause), stateMachine.isPlaying {
+            playbackPausedAfterStart = true
             engine.pause()
             _ = try? stateMachine.handle(.pause)
         }
+        cancelPlaybackFadeIn()
         saveCurrentPosition()
     }
 
@@ -718,12 +725,33 @@ public final class PlaybackController {
         return true
     }
 
+    public func setPlaybackFadeInSettings(_ settings: PlaybackFadeInSettings) {
+        playbackFadeIn.updateSettings(settings)
+        updatePlaybackFadeInGain()
+    }
+
+    public var isPlaybackFadingIn: Bool { playbackFadeIn.isActive }
+
+    private func updatePlaybackFadeInGain() {
+        let gain = playbackFadeIn.gain
+        guard gain != playbackFadeInGain else { return }
+        playbackFadeInGain = gain
+        applyVolume()
+    }
+
+    private func cancelPlaybackFadeIn() {
+        playbackFadeIn.cancel()
+        updatePlaybackFadeInGain()
+    }
+
     @discardableResult
     public func play() -> Bool {
         if stateMachine.state == .idle {
             guard loadCurrentTrack() else { return false }
         }
         guard stateMachine.canHandle(.play) else { return false }
+        let isResume = playbackPausedAfterStart && stateMachine.state == .paused
+        playbackPausedAfterStart = false
         applyResumeRewindIfNeeded()
         let started = engine.play()
         _ = try? stateMachine.handle(.play)
@@ -732,6 +760,12 @@ public final class PlaybackController {
             crossfade.beginFadeIn(trackSeconds: crossfadeTrackSeconds)
         }
         updateCrossfadeGain()
+        if started {
+            playbackFadeIn.begin(isResume: isResume)
+        } else {
+            playbackFadeIn.cancel()
+        }
+        updatePlaybackFadeInGain()
         skipIntroIfArmed()
         return started
     }
@@ -739,8 +773,12 @@ public final class PlaybackController {
     @discardableResult
     public func pause() -> Bool {
         guard stateMachine.canHandle(.pause) else { return false }
+        if stateMachine.isPlaying {
+            playbackPausedAfterStart = true
+        }
         engine.pause()
         _ = try? stateMachine.handle(.pause)
+        cancelPlaybackFadeIn()
         saveCurrentPosition()
         return true
     }
@@ -755,10 +793,12 @@ public final class PlaybackController {
         guard stateMachine.canHandle(.stop) else { return false }
         saveCurrentPosition()
         engine.stop()
+        playbackPausedAfterStart = false
         _ = try? stateMachine.handle(.stop)
         playbackStopCount += 1
         crossfade.cancelFadeIn()
         updateCrossfadeGain()
+        cancelPlaybackFadeIn()
         return true
     }
 
@@ -824,7 +864,7 @@ public final class PlaybackController {
     }
 
     private func applyVolume() {
-        engine.setOutputVolume(effectiveVolume * sleepFadeGain * crossfadeGain)
+        engine.setOutputVolume(effectiveVolume * sleepFadeGain * crossfadeGain * playbackFadeInGain)
     }
 
     public func setOutputDeviceUID(_ uid: String?) {
@@ -894,6 +934,7 @@ public final class PlaybackController {
         _ = try? stateMachine.handle(.finished)
         playbackStopCount += 1
         engine.stop()
+        cancelPlaybackFadeIn()
         let sleepTimerStoppedPlayback = sleepTimer.trackDidFinish()
         if sleepTimerStoppedPlayback {
             sleepTimer.acknowledgeExpiration()
@@ -1062,6 +1103,7 @@ public final class PlaybackController {
             return false
         }
         loadedTrackID = track.id
+        playbackPausedAfterStart = false
         crossfadeFadeInPending = true
         crossfade.cancelFadeIn()
         introSkipArmed = true

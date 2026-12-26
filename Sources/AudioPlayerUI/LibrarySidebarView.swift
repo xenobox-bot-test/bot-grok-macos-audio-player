@@ -316,6 +316,7 @@ public struct LibraryTrackListView: View {
     }
 
     private var libraryContent: some View {
+        ScrollViewReader { proxy in
         List {
             if model.isLibraryGroupingActive {
                 ForEach(model.visibleShowGroups) { group in
@@ -685,6 +686,8 @@ public struct LibraryTrackListView: View {
             set: { if !$0 { model.dismissTrackTagEditor() } }
         )) {
             TrackTagEditorView(model: model)
+        }
+        .followsCurrentTrack(model: model, proxy: proxy, list: .library)
         }
     }
 

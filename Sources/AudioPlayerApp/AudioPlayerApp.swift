@@ -34,6 +34,18 @@ struct AudioPlayerApp: App {
         let drivingModeURL = directory.appendingPathComponent("driving-mode.json")
         let miniPlayerURL = directory.appendingPathComponent("mini-player.json")
         let ambientSoundURL = directory.appendingPathComponent("ambient-sound.json")
+        let playbackFadeInURL = directory.appendingPathComponent("playback-fade-in.json")
+        let dockBadgeURL = directory.appendingPathComponent("dock-badge.json")
+        let finishNotificationURL = directory.appendingPathComponent("finish-notifications.json")
+        let volumeStepURL = directory.appendingPathComponent("volume-step.json")
+        let launchVolumeURL = directory.appendingPathComponent("launch-volume.json")
+        let followCurrentTrackURL = directory.appendingPathComponent("follow-current-track.json")
+        let continuousPlayURL = directory.appendingPathComponent("continuous-play.json")
+        let speedPresetsURL = directory.appendingPathComponent("speed-presets.json")
+        let launchPlaybackURL = directory.appendingPathComponent("launch-playback.json")
+        let removedTracksURL = directory.appendingPathComponent("removed-tracks.json")
+        let trackGapURL = directory.appendingPathComponent("track-gap.json")
+        let keepAwakeURL = directory.appendingPathComponent("keep-awake.json")
         let audioOutputDeviceLister = CoreAudioOutputDeviceLister()
         let viewModel = PlayerViewModel(
             controller: PlaybackController(
@@ -65,7 +77,22 @@ struct AudioPlayerApp: App {
             drivingModeStore: FileDrivingModeStore(fileURL: drivingModeURL),
             miniPlayerStore: FileMiniPlayerStore(fileURL: miniPlayerURL),
             ambientSoundStore: FileAmbientSoundStore(fileURL: ambientSoundURL),
-            ambientSoundDriver: AVFoundationAmbientSoundDriver()
+            ambientSoundDriver: AVFoundationAmbientSoundDriver(),
+            playbackFadeInStore: FilePlaybackFadeInStore(fileURL: playbackFadeInURL),
+            dockBadgeStore: FileDockBadgeStore(fileURL: dockBadgeURL),
+            dockBadgeDisplay: SystemDockBadgeDisplay(),
+            finishNotificationStore: FileFinishNotificationStore(fileURL: finishNotificationURL),
+            finishNotificationDelivery: Bundle.main.bundleIdentifier == nil ? UnavailableFinishNotificationDelivery() : SystemFinishNotificationDelivery(),
+            volumeStepStore: FileVolumeStepStore(fileURL: volumeStepURL),
+            launchVolumeStore: FileLaunchVolumeStore(fileURL: launchVolumeURL),
+            followCurrentTrackStore: FileFollowCurrentTrackStore(fileURL: followCurrentTrackURL),
+            continuousPlayStore: FileContinuousPlayStore(fileURL: continuousPlayURL),
+            speedPresetStore: FileSpeedPresetStore(fileURL: speedPresetsURL),
+            launchPlaybackStore: FileLaunchPlaybackStore(fileURL: launchPlaybackURL),
+            removedTracksStore: FileRemovedTracksStore(fileURL: removedTracksURL),
+            trackGapStore: FileTrackGapStore(fileURL: trackGapURL),
+            keepAwakeStore: FileKeepAwakeStore(fileURL: keepAwakeURL),
+            keepAwakeActivityManager: SystemKeepAwakeActivityManager()
         )
         _model = StateObject(wrappedValue: viewModel)
     }

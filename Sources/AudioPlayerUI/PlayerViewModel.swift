@@ -142,6 +142,103 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var ambientSoundStatusText: String?
     @Published public internal(set) var ambientSoundErrorText: String?
     @Published public internal(set) var ambientSoundRecoveryWarningText: String?
+    public let playbackFadeInStore: (any PlaybackFadeInStore)?
+    @Published public internal(set) var playbackFadeInSettings = PlaybackFadeInSettings.standard
+    @Published public var isPlaybackFadeInPresented = false
+    @Published public internal(set) var playbackFadeInStatusText: String?
+    @Published public internal(set) var playbackFadeInRecoveryWarningText: String?
+    public let dockBadgeStore: (any DockBadgeStore)?
+    public let dockBadgeDisplay: (any DockBadgeDisplaying)?
+    @Published public internal(set) var dockBadgeSettings = DockBadgeSettings.standard
+    @Published public var isDockBadgePresented = false
+    @Published public internal(set) var dockBadgeStatusText: String?
+    @Published public internal(set) var dockBadgeRecoveryWarningText: String?
+    var lastAppliedDockBadgeLabel: String?
+    var hasAppliedDockBadge = false
+    public let finishNotificationStore: (any FinishNotificationStore)?
+    public let finishNotificationDelivery: (any FinishNotificationDelivering)?
+    public var finishNotificationAppIsActive: () -> Bool = { NSApplication.shared.isActive }
+    @Published public internal(set) var finishNotificationState = FinishNotificationState.empty
+    @Published public var isFinishNotificationsPresented = false
+    @Published public internal(set) var finishNotificationStatusText: String?
+    @Published public internal(set) var finishNotificationErrorText: String?
+    @Published public internal(set) var finishNotificationRecoveryWarningText: String?
+    var observedFinishNotificationCount = 0
+    public let volumeStepStore: (any VolumeStepStore)?
+    @Published public internal(set) var volumeStepSettings = VolumeStepSettings.standard
+    @Published public var isVolumeStepPresented = false
+    @Published public internal(set) var volumeStepStatusText: String?
+    @Published public internal(set) var volumeStepErrorText: String?
+    @Published public internal(set) var volumeStepRecoveryWarningText: String?
+    public let launchVolumeStore: (any LaunchVolumeStore)?
+    @Published public internal(set) var launchVolumeSettings = LaunchVolumeSettings.standard
+    @Published public var isLaunchVolumePresented = false
+    @Published public internal(set) var launchVolumeStatusText: String?
+    @Published public internal(set) var launchVolumeErrorText: String?
+    @Published public internal(set) var launchVolumeAppliedText: String?
+    @Published public internal(set) var launchVolumeRecoveryWarningText: String?
+    public let followCurrentTrackStore: (any FollowCurrentTrackStore)?
+    @Published public internal(set) var followCurrentTrackSettings = FollowCurrentTrackSettings.standard
+    @Published public var isFollowCurrentTrackPresented = false
+    @Published public internal(set) var followCurrentTrackStatusText: String?
+    @Published public internal(set) var followCurrentTrackErrorText: String?
+    @Published public internal(set) var followCurrentTrackRecoveryWarningText: String?
+    @Published public internal(set) var followCurrentTrackManualRequestCount = 0
+    public let continuousPlayStore: (any ContinuousPlayStore)?
+    @Published public internal(set) var continuousPlaySettings = ContinuousPlaySettings.standard
+    @Published public var isContinuousPlayPresented = false
+    @Published public internal(set) var continuousPlayStatusText: String?
+    @Published public internal(set) var continuousPlayErrorText: String?
+    @Published public internal(set) var continuousPlayLastEventText: String?
+    @Published public internal(set) var continuousPlayRecoveryWarningText: String?
+    @Published public internal(set) var continuousPlayStopAfterCurrentArmed = false
+    @Published public internal(set) var continuousPlayContinuedCount = 0
+    var observedContinuousPlayFinishedCount = 0
+    var observedContinuousPlaySleepStopCount = 0
+    public let speedPresetStore: (any SpeedPresetStore)?
+    @Published public internal(set) var speedPresetLibrary = SpeedPresetLibrary.standard
+    @Published public var isSpeedPresetsPresented = false
+    @Published public internal(set) var speedPresetStatusText: String?
+    @Published public internal(set) var speedPresetErrorText: String?
+    @Published public internal(set) var speedPresetRecoveryWarningText: String?
+    @Published public internal(set) var speedPresetAppliedCount = 0
+    public let launchPlaybackStore: (any LaunchPlaybackStore)?
+    @Published public internal(set) var launchPlaybackSettings = LaunchPlaybackSettings.standard
+    @Published public var isLaunchPlaybackPresented = false
+    @Published public internal(set) var launchPlaybackStatusText: String?
+    @Published public internal(set) var launchPlaybackErrorText: String?
+    @Published public internal(set) var launchPlaybackAppliedText: String?
+    @Published public internal(set) var launchPlaybackRecoveryWarningText: String?
+    public let removedTracksStore: (any RemovedTracksStore)?
+    @Published public internal(set) var removedTracksLog = RemovedTracksLog.standard
+    @Published public var isRemovedTracksPresented = false
+    @Published public var removedTracksSearchText = ""
+    @Published public var removedTracksSourceFilter: RemovedTrackSource?
+    @Published public internal(set) var removedTracksStatusText: String?
+    @Published public internal(set) var removedTracksErrorText: String?
+    @Published public internal(set) var removedTracksRecoveryWarningText: String?
+    public let trackGapStore: (any TrackGapStore)?
+    @Published public internal(set) var trackGapSettings = TrackGapSettings.standard
+    @Published public var isTrackGapPresented = false
+    @Published public internal(set) var trackGapStatusText: String?
+    @Published public internal(set) var trackGapErrorText: String?
+    @Published public internal(set) var trackGapRecoveryWarningText: String?
+    @Published public internal(set) var trackGapRemainingSeconds: Double?
+    @Published public internal(set) var trackGapHeldCount = 0
+    var trackGapHeldTrackID: UUID?
+    var observedTrackGapFinishedCount = 0
+    var observedTrackGapSleepStopCount = 0
+    public let keepAwakeStore: (any KeepAwakeStore)?
+    public let keepAwakeActivityManager: (any KeepAwakeActivityManaging)?
+    @Published public internal(set) var keepAwakeSettings = KeepAwakeSettings.standard
+    @Published public var isKeepAwakePresented = false
+    @Published public internal(set) var keepAwakeStatusText: String?
+    @Published public internal(set) var keepAwakeErrorText: String?
+    @Published public internal(set) var keepAwakeRecoveryWarningText: String?
+    @Published public internal(set) var keepAwakeGraceRemainingSeconds: Double?
+    var keepAwakeActivityToken: Any?
+    var keepAwakeHeldTarget: KeepAwakeTarget?
+    var keepAwakeReleasedUntilIdle = false
     @Published public internal(set) var speedBoostStatus: String?
     var speedBoostSession: SpeedBoostSession?
     public let nowPlayingPreferencesStore: (any NowPlayingPreferencesStore)?
@@ -556,7 +653,22 @@ public final class PlayerViewModel: ObservableObject {
         drivingModeStore: (any DrivingModeStore)? = nil,
         miniPlayerStore: (any MiniPlayerStore)? = nil,
         ambientSoundStore: (any AmbientSoundStore)? = nil,
-        ambientSoundDriver: (any AmbientSoundAudioDriver)? = nil
+        ambientSoundDriver: (any AmbientSoundAudioDriver)? = nil,
+        playbackFadeInStore: (any PlaybackFadeInStore)? = nil,
+        dockBadgeStore: (any DockBadgeStore)? = nil,
+        dockBadgeDisplay: (any DockBadgeDisplaying)? = nil,
+        finishNotificationStore: (any FinishNotificationStore)? = nil,
+        finishNotificationDelivery: (any FinishNotificationDelivering)? = nil,
+        volumeStepStore: (any VolumeStepStore)? = nil,
+        launchVolumeStore: (any LaunchVolumeStore)? = nil,
+        followCurrentTrackStore: (any FollowCurrentTrackStore)? = nil,
+        continuousPlayStore: (any ContinuousPlayStore)? = nil,
+        speedPresetStore: (any SpeedPresetStore)? = nil,
+        launchPlaybackStore: (any LaunchPlaybackStore)? = nil,
+        removedTracksStore: (any RemovedTracksStore)? = nil,
+        trackGapStore: (any TrackGapStore)? = nil,
+        keepAwakeStore: (any KeepAwakeStore)? = nil,
+        keepAwakeActivityManager: (any KeepAwakeActivityManaging)? = nil
     ) {
         self.libraryStore = libraryStore
         self.preferencesStore = preferencesStore
@@ -587,6 +699,21 @@ public final class PlayerViewModel: ObservableObject {
         self.miniPlayerStore = miniPlayerStore
         self.ambientSoundStore = ambientSoundStore
         self.ambientSoundDriver = ambientSoundDriver
+        self.playbackFadeInStore = playbackFadeInStore
+        self.dockBadgeStore = dockBadgeStore
+        self.dockBadgeDisplay = dockBadgeDisplay
+        self.finishNotificationStore = finishNotificationStore
+        self.finishNotificationDelivery = finishNotificationDelivery
+        self.volumeStepStore = volumeStepStore
+        self.launchVolumeStore = launchVolumeStore
+        self.followCurrentTrackStore = followCurrentTrackStore
+        self.continuousPlayStore = continuousPlayStore
+        self.speedPresetStore = speedPresetStore
+        self.launchPlaybackStore = launchPlaybackStore
+        self.removedTracksStore = removedTracksStore
+        self.trackGapStore = trackGapStore
+        self.keepAwakeStore = keepAwakeStore
+        self.keepAwakeActivityManager = keepAwakeActivityManager
         if let speedBoostPreferencesStore {
             self.speedBoostPreferences = speedBoostPreferencesStore.loadSpeedBoostPreferences()
         }
@@ -644,6 +771,67 @@ public final class PlayerViewModel: ObservableObject {
             let loaded = ambientSoundStore.loadAmbientSoundSettingsWithRecovery()
             self.ambientSoundSettings = loaded.settings
             self.ambientSoundRecoveryWarningText = loaded.recoveryWarning
+        }
+        if let playbackFadeInStore {
+            let loaded = playbackFadeInStore.loadPlaybackFadeInSettingsWithRecovery()
+            self.playbackFadeInSettings = loaded.settings
+            self.playbackFadeInRecoveryWarningText = loaded.recoveryWarning
+        }
+        if let dockBadgeStore {
+            let loaded = dockBadgeStore.loadDockBadgeSettingsWithRecovery()
+            self.dockBadgeSettings = loaded.settings
+            self.dockBadgeRecoveryWarningText = loaded.recoveryWarning
+        }
+        if let finishNotificationStore {
+            let loaded = finishNotificationStore.loadFinishNotificationStateWithRecovery()
+            self.finishNotificationState = loaded.state
+            self.finishNotificationRecoveryWarningText = loaded.recoveryWarning
+        }
+        if let volumeStepStore {
+            let loaded = volumeStepStore.loadVolumeStepSettingsWithRecovery()
+            self.volumeStepSettings = loaded.settings
+            self.volumeStepRecoveryWarningText = loaded.recoveryWarning
+        }
+        if let launchVolumeStore {
+            let loaded = launchVolumeStore.loadLaunchVolumeSettingsWithRecovery()
+            self.launchVolumeSettings = loaded.settings
+            self.launchVolumeRecoveryWarningText = loaded.recoveryWarning
+        }
+        if let followCurrentTrackStore {
+            let loaded = followCurrentTrackStore.loadFollowCurrentTrackSettingsWithRecovery()
+            self.followCurrentTrackSettings = loaded.settings
+            self.followCurrentTrackRecoveryWarningText = loaded.recoveryWarning
+        }
+        if let continuousPlayStore {
+            let loaded = continuousPlayStore.loadContinuousPlaySettingsWithRecovery()
+            self.continuousPlaySettings = loaded.settings
+            self.continuousPlayRecoveryWarningText = loaded.recoveryWarning
+        }
+        if let speedPresetStore {
+            let loaded = speedPresetStore.loadSpeedPresetLibraryWithRecovery()
+            self.speedPresetLibrary = loaded.library
+            self.speedPresetRecoveryWarningText = loaded.recoveryWarning
+        }
+        if let launchPlaybackStore {
+            let loaded = launchPlaybackStore.loadLaunchPlaybackSettingsWithRecovery()
+            self.launchPlaybackSettings = loaded.settings
+            self.launchPlaybackRecoveryWarningText = loaded.recoveryWarning
+        }
+        if let removedTracksStore {
+            let loaded = removedTracksStore.loadRemovedTracksWithRecovery()
+            self.removedTracksLog = loaded.log
+            self.removedTracksRecoveryWarningText = loaded.recoveryWarning
+        }
+        if let trackGapStore {
+            let loaded = trackGapStore.loadTrackGapSettingsWithRecovery()
+            self.trackGapSettings = loaded.settings
+            self.trackGapRecoveryWarningText = loaded.recoveryWarning
+        }
+        observedTrackGapFinishedCount = controller.finishedPlaybackCount
+        if let keepAwakeStore {
+            let loaded = keepAwakeStore.loadKeepAwakeSettingsWithRecovery()
+            self.keepAwakeSettings = loaded.settings
+            self.keepAwakeRecoveryWarningText = loaded.recoveryWarning
         }
         if let outputDisconnectPausePreferencesStore {
             self.outputDisconnectPausePreferences = outputDisconnectPausePreferencesStore.loadOutputDisconnectPausePreferences()
@@ -832,6 +1020,12 @@ public final class PlayerViewModel: ObservableObject {
         startObservingAudioOutputDevices()
         startNowPlaying()
         refreshDrivingModeScreenAwake()
+        syncDockBadge()
+        observedFinishNotificationCount = controller.finishedPlaybackCount
+        controller.setPlaybackFadeInSettings(playbackFadeInSettings)
+        applyLaunchVolumeAtStartup()
+        applyLaunchPlaybackAtStartup()
+        refreshKeepAwake(elapsed: 0)
     }
 
     public var lastCustomSleepMinutesText: String {
@@ -1146,7 +1340,9 @@ public final class PlayerViewModel: ObservableObject {
     @discardableResult
     public func removeFromLibrary(trackID: UUID) -> Bool {
         guard let index = library.firstIndex(where: { $0.id == trackID }) else { return false }
+        let removedTrackSnapshot = library[index]
         library.remove(at: index)
+        recordRemovedTrack(removedTrackSnapshot, source: .library, index: index)
         persistLibrary()
         dropFavoritesForTracksNoLongerPresent()
         dropPinnedTracksNoLongerPresent()
@@ -1174,6 +1370,10 @@ public final class PlayerViewModel: ObservableObject {
 
     func appendTracksToLibrary(_ tracks: [AudioTrack]) {
         library.append(contentsOf: tracks)
+    }
+
+    func insertLibraryTrack(_ track: AudioTrack, at index: Int) {
+        library.insert(track, at: min(max(0, index), library.count))
     }
 
     public func persistLibrary() {
@@ -1288,7 +1488,12 @@ public final class PlayerViewModel: ObservableObject {
 
     @discardableResult
     public func removeFromQueue(trackID: UUID) -> Bool {
+        let removedTrackSnapshot = controller.queue.first(where: { $0.id == trackID })
+        let removedTrackIndex = controller.queue.firstIndex(where: { $0.id == trackID })
         let removed = controller.removeFromQueue(id: trackID)
+        if removed, let removedTrackSnapshot {
+            recordRemovedTrack(removedTrackSnapshot, source: .queue, index: removedTrackIndex ?? 0)
+        }
         if removed {
             dropFavoritesForTracksNoLongerPresent()
             dropPinnedTracksNoLongerPresent()
@@ -1803,7 +2008,7 @@ public final class PlayerViewModel: ObservableObject {
     }
 
     public func setVolumeFromSlider(_ value: Float) {
-        let clamped = PlaybackVolume.clamped(value)
+        let clamped = VolumeStepCalculator.sliderValue(value, settings: volumeStepSettings)
         if controller.isMuted {
             guard clamped > 0 else { return }
             controller.setMuted(false)
@@ -1817,12 +2022,12 @@ public final class PlayerViewModel: ObservableObject {
 
     @discardableResult
     public func increaseVolume() -> Bool {
-        adjustVolume(by: PlaybackVolume.step)
+        applyVolumeStep(.up)
     }
 
     @discardableResult
     public func decreaseVolume() -> Bool {
-        adjustVolume(by: -PlaybackVolume.step)
+        applyVolumeStep(.down)
     }
 
     @discardableResult
@@ -2272,6 +2477,8 @@ public final class PlayerViewModel: ObservableObject {
 
     @discardableResult
     public func refreshPlaybackProgress(elapsed: TimeInterval) -> Bool {
+        advanceTrackGapHold(elapsed: elapsed)
+        refreshKeepAwake(elapsed: elapsed)
         let wasPlaying = controller.isPlaying
         loadEmbeddedChaptersForCurrentTrackIfNeeded()
         let loopedBack = controller.enforceSegmentLoop()
@@ -2291,7 +2498,9 @@ public final class PlayerViewModel: ObservableObject {
             touch()
         } else {
             recordFinishedTracksIfNeeded()
+            continuePlaybackAfterFinishIfNeeded()
             continueShowAutoplayIfNeeded()
+            holdNextTrackForGapIfNeeded()
             recordStatisticsCompletionsIfNeeded()
             if unsavedListeningSeconds > 0 {
                 persistListeningStatistics()
@@ -3876,12 +4085,20 @@ public final class PlayerViewModel: ObservableObject {
     }
 
     private func recordFinishedTracksIfNeeded() {
+        deliverFinishNotificationForNewFinishIfNeeded()
         guard controller.finishedPlaybackCount != observedFinishedPlaybackCount else { return }
         observedFinishedPlaybackCount = controller.finishedPlaybackCount
         guard let finished = controller.lastFinishedTrackID else { return }
         guard listeningStatus(for: finished) != .played else { return }
         setListeningStatus(.played, for: finished)
         revision += 1
+    }
+
+    private func deliverFinishNotificationForNewFinishIfNeeded() {
+        guard controller.finishedPlaybackCount != observedFinishNotificationCount else { return }
+        observedFinishNotificationCount = controller.finishedPlaybackCount
+        guard let finished = controller.lastFinishedTrackID else { return }
+        deliverFinishNotificationIfNeeded(for: finished)
     }
 
     private func dropListeningStatusesForTracksNoLongerPresent() {
@@ -4264,7 +4481,10 @@ public final class PlayerViewModel: ObservableObject {
         applyShowTrimForCurrentTrack()
         recordListeningStartIfNeeded()
         recordFinishedTracksIfNeeded()
+        continuePlaybackAfterFinishIfNeeded()
         continueShowAutoplayIfNeeded()
+        holdNextTrackForGapIfNeeded()
+        refreshKeepAwake(elapsed: 0)
         recordStatisticsCompletionsIfNeeded()
         if !controller.isPlaying, unsavedListeningSeconds > 0 {
             persistListeningStatistics()
@@ -4274,6 +4494,7 @@ public final class PlayerViewModel: ObservableObject {
         pruneLibraryBulkSelection()
         syncNowPlaying()
         syncAmbientSoundPlaybackState()
+        syncDockBadge()
         reconcileSpeedBoostWhileHeld()
         revision += 1
     }
