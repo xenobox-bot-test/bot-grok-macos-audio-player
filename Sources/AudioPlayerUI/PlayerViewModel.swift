@@ -186,6 +186,11 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var showCadenceReport = ShowCadenceReport.empty
     @Published public internal(set) var showCadenceErrorText: String?
     @Published public internal(set) var showCadenceStatusText: String?
+    @Published public var isSponsorSkipPresented = false
+    @Published public internal(set) var sponsorSkipPreferences = SponsorSkipPreferences.standard
+    @Published public internal(set) var lastAutoSkippedSponsorSegment: SponsorSegment?
+    @Published public internal(set) var sponsorSkipErrorText: String?
+    @Published public internal(set) var sponsorSkipStatusText: String?
     var showAutoplayLastEventText: String?
     var showAutoplayLastStartedTrackID: UUID?
     var observedShowAutoplayFinishedCount = 0
@@ -383,6 +388,7 @@ public final class PlayerViewModel: ObservableObject {
             self.retentionPreferences = libraryStore.loadRetentionPreferences()
             self.sessionMixPreferences = libraryStore.loadSessionMixPreferences()
             self.showCadencePreferences = libraryStore.loadShowCadencePreferences()
+            self.sponsorSkipPreferences = libraryStore.loadSponsorSkipPreferences()
         }
         if let storedPins = libraryStore?.loadPinnedTrackIDs() {
             self.pinnedTrackIDs = PinnedTrackIDs.deduplicated(storedPins)

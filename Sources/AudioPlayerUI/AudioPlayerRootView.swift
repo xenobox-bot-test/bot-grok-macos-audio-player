@@ -113,6 +113,9 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isShowCadencePresented) {
             ShowCadenceView(model: model) { model.closeShowCadence() }
         }
+        .sheet(isPresented: $model.isSponsorSkipPresented) {
+            SponsorSegmentView(model: model) { model.closeSponsorSkip() }
+        }
         .toolbar {
             ToolbarItemGroup {
                 Button { onRequestImportFolder?() } label: { Label("Import Folder", systemImage: "folder.badge.plus") }
@@ -176,6 +179,9 @@ public struct AudioPlayerRootView: View {
                 Button { model.presentShowCadence() } label: { Label(model.showCadenceButtonTitle, systemImage: "waveform.path.ecg") }
                     .help("Show Cadence & Backlog Forecast")
                     .accessibilityIdentifier("showCadenceButton")
+                Button { model.presentSponsorSkip() } label: { Label(model.sponsorSkipButtonTitle, systemImage: "scissors") }
+                    .help("Sponsor & Ad Auto-Skipper")
+                    .accessibilityIdentifier("sponsorSkipButton")
                 Button { model.presentEpisodeNoteEditorForCurrentTrack() } label: { Label("Note", systemImage: "note.text") }
                     .disabled(!model.canOpenEpisodeNoteForCurrentTrack)
                     .help("Episode Note")
