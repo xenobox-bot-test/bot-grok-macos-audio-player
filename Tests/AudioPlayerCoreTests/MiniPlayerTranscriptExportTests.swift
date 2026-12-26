@@ -95,8 +95,13 @@ final class MiniPlayerTranscriptExportTests: XCTestCase {
 
     func testTimingOffsetMovesAndDropsLinesBeforeTheStart() throws {
         let earlier = try make(.webVTT, offset: 2)
-        XCTAssertEqual(earlier.lineCount, 2)
-        XCTAssertTrue(earlier.content.contains("00:00:00.000 --> 00:00:02.000"))
+        XCTAssertEqual(earlier.lineCount, 3)
+        XCTAssertTrue(earlier.content.contains("00:00:00.000 --> 00:00:02.000\nWelcome back"))
+        XCTAssertTrue(earlier.content.contains("00:01:03.250 --> 00:01:07.500\nSleep &amp; rest"))
+        let dropped = try make(.webVTT, offset: 4)
+        XCTAssertEqual(dropped.lineCount, 2)
+        XCTAssertFalse(dropped.content.contains("Welcome back"))
+        XCTAssertTrue(dropped.content.contains("00:01:01.250 --> 00:01:05.500\nSleep &amp; rest"))
         let later = try make(.webVTT, selected: [cues[0]], offset: -1)
         XCTAssertTrue(later.content.contains("00:00:02.000 --> 00:00:05.000"))
         XCTAssertThrowsError(try make(.webVTT, selected: [cues[0]], offset: 5)) {
