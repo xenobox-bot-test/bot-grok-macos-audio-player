@@ -25,7 +25,7 @@ extension PlayerViewModel {
             let progress = MiniPlayerListeningHistory.progress(
                 status: listeningStatus(for: track.id),
                 savedPosition: controller.resumeStore?.position(for: track.id),
-                currentPosition: isCurrent ? controller.currentTime : nil,
+                currentPosition: miniPlayerHistoryCurrentPosition(isCurrent: isCurrent),
                 duration: duration
             )
             return MiniPlayerHistoryRow(
@@ -39,6 +39,14 @@ extension PlayerViewModel {
                 isCurrent: isCurrent
             )
         }
+    }
+
+    private func miniPlayerHistoryCurrentPosition(isCurrent: Bool) -> TimeInterval? {
+        guard isCurrent else { return nil }
+        guard state == .stopped, controller.currentTime <= 0, let trackID = currentTrack?.id else {
+            return controller.currentTime
+        }
+        return controller.resumeStore?.position(for: trackID) ?? controller.currentTime
     }
 
     private func isMiniPlayerHistoryTrackLoaded(_ trackID: UUID) -> Bool {
@@ -113,7 +121,7 @@ extension PlayerViewModel {
     }
 
     public func miniPlayerHistoryResumeTitle(_ row: MiniPlayerHistoryRow) -> String {
-        MiniPlayerListeningHistory.resumeActionTitle(row)
+        MiniPlayerListeningHistory.resumeActionTitle(row, isPlaying: isPlaying)
     }
 
     public func canStartOverMiniPlayerHistoryRow(_ row: MiniPlayerHistoryRow) -> Bool {
@@ -164,13 +172,27 @@ extension PlayerViewModel {
         guard let row = miniPlayerHistoryRow(for: trackID) else { return false }
         let name = miniPlayerHistoryTitle(row)
         if row.isCurrent {
-            if !isPlaying {
-                _ = togglePlayPause()
+            if isPlaying {
+                recordMiniPlayerHistoryStatus(MiniPlayerListeningHistoryText.alreadyPlaying(name))
+                return true
             }
-            recordMiniPlayerHistoryStatus(
-                isPlaying ? MiniPlayerListeningHistoryText.alreadyPlaying(name) : MiniPlayerListeningHistoryText.couldNotPlay(name)
-            )
-            return isPlaying
+            let stoppedPosition: TimeInterval? = state == .stopped && controller.currentTime <= 0 ? row.resumePosition : nil
+            _ = togglePlayPause()
+            guard isPlaying else {
+                recordMiniPlayerHistoryStatus(MiniPlayerListeningHistoryText.couldNotPlay(name))
+                return false
+            }
+            if let position = stoppedPosition, abs(controller.currentTime - position) > 0.5 {
+                _ = seek(to: position)
+            }
+            if let position = stoppedPosition {
+                recordMiniPlayerHistoryStatus(MiniPlayerListeningHistoryText.resumed(name, at: controller.currentTime > 0 ? controller.currentTime : position))
+            } else if controller.currentTime > 0 {
+                recordMiniPlayerHistoryStatus(MiniPlayerListeningHistoryText.resumed(name, at: controller.currentTime))
+            } else {
+                recordMiniPlayerHistoryStatus(MiniPlayerListeningHistoryText.started(name))
+            }
+            return true
         }
         guard playFromLibrary(trackID: trackID) else {
             recordMiniPlayerHistoryStatus(MiniPlayerListeningHistoryText.couldNotPlay(name))

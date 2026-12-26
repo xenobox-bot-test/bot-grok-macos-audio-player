@@ -109,4 +109,11 @@ final class MiniPlayerListeningHistoryTests: XCTestCase {
         XCTAssertNotEqual(base, MiniPlayerListeningHistory.signature(currentTrackID: nil, filter: .all, query: "", rows: []))
         XCTAssertNotEqual(base, MiniPlayerListeningHistory.signature(currentTrackID: nil, filter: .unfinished, query: "", rows: [first]))
     }
+
+    func testCurrentEpisodeThatIsNotPlayingOffersResumeInsteadOfPlaying() {
+        XCTAssertEqual(MiniPlayerListeningHistory.resumeActionTitle(row(isCurrent: true), isPlaying: false), "Resume 12:04")
+        XCTAssertEqual(MiniPlayerListeningHistory.resumeActionTitle(row(progress: .completed, isCurrent: true), isPlaying: false), "Play Again")
+        XCTAssertEqual(MiniPlayerListeningHistory.resumeActionTitle(row(progress: .notStarted, isCurrent: true), isPlaying: false), "Play")
+        XCTAssertEqual(MiniPlayerListeningHistory.resumeActionTitle(row(isCurrent: true), isPlaying: true), "Playing")
+    }
 }

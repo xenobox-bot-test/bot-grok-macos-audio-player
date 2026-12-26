@@ -159,8 +159,8 @@ public enum MiniPlayerListeningHistory {
         return "\(recent), \(unfinished) unfinished"
     }
 
-    public static func resumeActionTitle(_ row: MiniPlayerHistoryRow) -> String {
-        if row.isCurrent { return "Playing" }
+    public static func resumeActionTitle(_ row: MiniPlayerHistoryRow, isPlaying: Bool = true) -> String {
+        if row.isCurrent, isPlaying { return "Playing" }
         if let position = row.resumePosition { return "Resume \(MiniPlayerTimeText.clock(position))" }
         if row.progress == .completed { return "Play Again" }
         return "Play"
