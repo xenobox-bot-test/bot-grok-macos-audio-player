@@ -18,6 +18,7 @@ public struct MiniPlayerView: View {
     @State private var showsHistory = false
     @State private var showsGoals = false
     @State private var showsReview = false
+    @State private var showsSaved = false
 
     public init(model: PlayerViewModel) {
         self.model = model
@@ -518,6 +519,24 @@ public struct MiniPlayerView: View {
             .accessibilityIdentifier("miniPlayerReviewButton")
             .popover(isPresented: $showsReview, arrowEdge: .bottom) {
                 MiniPlayerEpisodeReviewView(model: model)
+            }
+            Button {
+                showsSaved.toggle()
+            } label: {
+                HStack(spacing: 3) {
+                    Image(systemName: model.miniPlayerSavedCurrentIsFavorite ? "heart.fill" : "heart")
+                    Text(model.miniPlayerSavedBadgeText)
+                        .font(.caption)
+                        .lineLimit(1)
+                        .fontWeight(model.miniPlayerSavedIsHighlighted ? .semibold : .regular)
+                }
+                .foregroundStyle(model.miniPlayerSavedIsHighlighted ? Color.accentColor : Color.secondary)
+            }
+            .buttonStyle(.plain)
+            .help(model.miniPlayerSavedButtonHelp)
+            .accessibilityIdentifier("miniPlayerSavedButton")
+            .popover(isPresented: $showsSaved, arrowEdge: .bottom) {
+                MiniPlayerSavedEpisodesView(model: model)
             }
             Button {
                 showsSleepChoices.toggle()
