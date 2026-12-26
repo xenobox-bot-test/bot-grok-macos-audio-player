@@ -19,6 +19,24 @@ public struct CommandPaletteView: View {
                 Text("\(model.visibleCommandPaletteMatches.count) matches")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                Button {
+                    model.moveCommandPaletteSelection(delta: -1)
+                } label: {
+                    Image(systemName: "arrow.up")
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .keyboardShortcut(.upArrow, modifiers: [])
+                .help("Previous Match")
+                Button {
+                    model.moveCommandPaletteSelection(delta: 1)
+                } label: {
+                    Image(systemName: "arrow.down")
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .keyboardShortcut(.downArrow, modifiers: [])
+                .help("Next Match")
                 Button("Done") { onDismiss() }
                     .keyboardShortcut(.cancelAction)
             }
@@ -29,12 +47,16 @@ public struct CommandPaletteView: View {
                 TextField("Type a command, tool, episode, bookmark, chapter, or note...", text: $model.commandPaletteQuery)
                     .textFieldStyle(.roundedBorder)
                     .onSubmit {
-                        model.executeTopCommandPaletteMatch()
+                        model.executeSelectedCommandPaletteEntry()
+                    }
+                    .onChange(of: model.commandPaletteQuery) { _ in
+                        model.reconcileCommandPaletteSelection()
                     }
                     .accessibilityIdentifier("commandPaletteSearchField")
                 if !model.commandPaletteQuery.isEmpty {
                     Button("Clear") {
                         model.commandPaletteQuery = ""
+                        model.reconcileCommandPaletteSelection()
                     }
                 }
             }
@@ -106,66 +128,87 @@ public struct CommandPaletteView: View {
                     .foregroundStyle(.secondary)
             }
 
-            List(model.visibleCommandPaletteMatches) { match in
-                HStack(spacing: 10) {
-                    Image(systemName: match.entry.symbolName)
-                        .frame(width: 20)
-                        .foregroundStyle(Color.accentColor)
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack(spacing: 6) {
-                            Text(match.entry.title)
-                                .font(.body.weight(.medium))
-                            Text(match.entry.category.displayName)
+            HStack(alignment: .top, spacing: 12) {
+                List(model.visibleCommandPaletteMatches) { match in
+                    let isSelected = model.selectedCommandPaletteMatch?.id == match.id
+                    HStack(spacing: 10) {
+                        Image(systemName: match.entry.symbolName)
+                            .frame(width: 20)
+                            .foregroundStyle(Color.accentColor)
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(spacing: 6) {
+                                Text(match.entry.title)
+                                    .font(.body.weight(isSelected ? .semibold : .medium))
+                                Text(match.entry.category.displayName)
+                                    .font(.caption2)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(Color.secondary.opacity(0.14))
+                                    .clipShape(Capsule())
+                            }
+                            Text(match.entry.subtitle)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                        Spacer()
+                        if match.executionCount > 0 {
+                            Text("\(match.executionCount)x")
                                 .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                        if let timestampText = match.entry.formattedTimestamp {
+                            Text(timestampText)
+                                .font(.caption2.monospacedDigit())
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)
-                                .background(Color.secondary.opacity(0.14))
+                                .background(Color.accentColor.opacity(0.15))
+                                .foregroundStyle(Color.accentColor)
                                 .clipShape(Capsule())
                         }
-                        Text(match.entry.subtitle)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                        if let hint = match.entry.shortcutHint {
+                            Text(hint)
+                                .font(.caption2.monospaced())
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(Color.secondary.opacity(0.12))
+                                .clipShape(RoundedRectangle(cornerRadius: 4))
+                        }
+                        Button {
+                            model.togglePinCommandPaletteEntry(entryID: match.entry.id)
+                        } label: {
+                            Image(systemName: match.isPinned ? "star.fill" : "star")
+                                .foregroundStyle(match.isPinned ? .yellow : .secondary)
+                        }
+                        .buttonStyle(.plain)
+                        .help(match.isPinned ? "Unpin Command" : "Pin Command")
+                        Button(match.entry.timestampSeconds != nil ? "Jump" : "Run") {
+                            model.selectCommandPaletteEntry(id: match.id)
+                            model.executeCommandPaletteEntry(match.entry)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.small)
                     }
-                    Spacer()
-                    if match.executionCount > 0 {
-                        Text("\(match.executionCount)x")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 4)
+                    .background(
+                        RoundedRectangle(cornerRadius: 6)
+                            .fill(isSelected ? Color.accentColor.opacity(0.14) : Color.clear)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 6)
+                            .stroke(isSelected ? Color.accentColor.opacity(0.45) : Color.clear, lineWidth: 1)
+                    )
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        model.selectCommandPaletteEntry(id: match.id)
                     }
-                    if let timestampText = match.entry.formattedTimestamp {
-                        Text(timestampText)
-                            .font(.caption2.monospacedDigit())
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(Color.accentColor.opacity(0.15))
-                            .foregroundStyle(Color.accentColor)
-                            .clipShape(Capsule())
-                    }
-                    if let hint = match.entry.shortcutHint {
-                        Text(hint)
-                            .font(.caption2.monospaced())
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(Color.secondary.opacity(0.12))
-                            .clipShape(RoundedRectangle(cornerRadius: 4))
-                    }
-                    Button {
-                        model.togglePinCommandPaletteEntry(entryID: match.entry.id)
-                    } label: {
-                        Image(systemName: match.isPinned ? "star.fill" : "star")
-                            .foregroundStyle(match.isPinned ? .yellow : .secondary)
-                    }
-                    .buttonStyle(.plain)
-                    .help(match.isPinned ? "Unpin Command" : "Pin Command")
-                    Button(match.entry.timestampSeconds != nil ? "Jump" : "Run") {
-                        model.executeCommandPaletteEntry(match.entry)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.small)
                 }
-                .padding(.vertical, 2)
+                .listStyle(.inset)
+
+                previewInspectorPanel
+                    .frame(width: 248)
             }
-            .listStyle(.inset)
 
             HStack {
                 let stats = model.commandPaletteStats
@@ -178,10 +221,164 @@ public struct CommandPaletteView: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
+                Text("↑↓ Navigate • Return Run")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
             }
         }
         .padding(16)
-        .frame(minWidth: 640, minHeight: 520)
+        .frame(minWidth: 780, minHeight: 540)
+        .onAppear {
+            model.reconcileCommandPaletteSelection()
+        }
+    }
+
+    @ViewBuilder
+    private var previewInspectorPanel: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let context = model.selectedCommandPalettePreviewContext {
+                HStack(spacing: 8) {
+                    Image(systemName: context.symbolName)
+                        .foregroundStyle(Color.accentColor)
+                    Text(context.kind.displayName)
+                        .font(.caption.weight(.semibold))
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background(Color.accentColor.opacity(0.14))
+                        .foregroundStyle(Color.accentColor)
+                        .clipShape(Capsule())
+                    Spacer()
+                    if context.isPinned {
+                        Image(systemName: "star.fill")
+                            .font(.caption)
+                            .foregroundStyle(.yellow)
+                    }
+                }
+
+                Text(context.title)
+                    .font(.headline)
+                    .lineLimit(2)
+
+                if let episodeTitle = context.episodeTitle {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(episodeTitle)
+                            .font(.subheadline.weight(.medium))
+                            .lineLimit(2)
+                        if let showOrArtist = context.episodeShowOrArtist {
+                            Text(showOrArtist)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                    }
+                } else {
+                    Text(context.subtitle)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                if let timestampText = context.formattedTimestamp {
+                    VStack(alignment: .leading, spacing: 4) {
+                        if let progress = context.progressRatio {
+                            ProgressView(value: progress)
+                                .tint(Color.accentColor)
+                        }
+                        HStack {
+                            Text(timestampText)
+                                .font(.caption.monospacedDigit().weight(.semibold))
+                                .foregroundStyle(Color.accentColor)
+                            Spacer()
+                            if let remaining = context.formattedRemainingTime {
+                                Text("-\(remaining)")
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                            } else if let duration = context.formattedDuration {
+                                Text(duration)
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                } else if let duration = context.formattedDuration {
+                    Text("Duration: \(duration)")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+
+                if let chapterTitle = context.surroundingChapterTitle {
+                    Label(chapterTitle, systemImage: "list.bullet.indent")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
+
+                if let detail = context.detailText, !detail.isEmpty {
+                    Divider()
+                    ScrollView {
+                        Text(detail)
+                            .font(.caption)
+                            .foregroundStyle(.primary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .frame(maxHeight: 120)
+                }
+
+                if !context.tags.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 4) {
+                            ForEach(context.tags, id: \.self) { tag in
+                                Text("#\(tag)")
+                                    .font(.caption2)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(Color.secondary.opacity(0.14))
+                                    .clipShape(Capsule())
+                            }
+                        }
+                    }
+                }
+
+                Spacer()
+
+                HStack {
+                    Text(context.categoryName)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    if context.executionCount > 0 {
+                        Text("Used \(context.executionCount)x")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                    if let hint = context.shortcutHint {
+                        Text(hint)
+                            .font(.caption2.monospaced())
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 2)
+                            .background(Color.secondary.opacity(0.12))
+                            .clipShape(RoundedRectangle(cornerRadius: 4))
+                    }
+                }
+
+                Button(context.primaryActionLabel) {
+                    model.executeSelectedCommandPaletteEntry()
+                }
+                .buttonStyle(.borderedProminent)
+                .keyboardShortcut(.return, modifiers: [])
+                .frame(maxWidth: .infinity)
+            } else {
+                Spacer()
+                Text("No matching command")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                Spacer()
+            }
+        }
+        .padding(12)
+        .frame(maxHeight: .infinity, alignment: .topLeading)
+        .background(Color.secondary.opacity(0.06))
+        .clipShape(RoundedRectangle(cornerRadius: 8))
     }
 
     private func categoryButton(title: String, category: CommandPaletteCategory?) -> some View {

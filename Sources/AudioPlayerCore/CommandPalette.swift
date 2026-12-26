@@ -201,6 +201,137 @@ public struct CommandPaletteScoredMatch: Identifiable, Equatable, Sendable {
     }
 }
 
+
+public enum CommandPalettePreviewKind: String, Codable, Equatable, Hashable, Sendable {
+    case tool
+    case episode
+    case bookmark
+    case chapter
+    case researchNote
+
+    public var displayName: String {
+        switch self {
+        case .tool: return "Command"
+        case .episode: return "Episode"
+        case .bookmark: return "Bookmark"
+        case .chapter: return "Chapter"
+        case .researchNote: return "Research Note"
+        }
+    }
+}
+
+public struct CommandPalettePreviewContext: Equatable, Sendable {
+    public let entryID: String
+    public let kind: CommandPalettePreviewKind
+    public let title: String
+    public let subtitle: String
+    public let symbolName: String
+    public let categoryName: String
+    public let episodeTitle: String?
+    public let episodeShowOrArtist: String?
+    public let episodeDurationSeconds: TimeInterval?
+    public let formattedDuration: String?
+    public let timestampSeconds: TimeInterval?
+    public let formattedTimestamp: String?
+    public let formattedRemainingTime: String?
+    public let progressRatio: Double?
+    public let surroundingChapterTitle: String?
+    public let detailText: String?
+    public let tags: [String]
+    public let shortcutHint: String?
+    public let isPinned: Bool
+    public let executionCount: Int
+    public let primaryActionLabel: String
+
+    public init(
+        entryID: String,
+        kind: CommandPalettePreviewKind,
+        title: String,
+        subtitle: String,
+        symbolName: String,
+        categoryName: String,
+        episodeTitle: String? = nil,
+        episodeShowOrArtist: String? = nil,
+        episodeDurationSeconds: TimeInterval? = nil,
+        formattedDuration: String? = nil,
+        timestampSeconds: TimeInterval? = nil,
+        formattedTimestamp: String? = nil,
+        formattedRemainingTime: String? = nil,
+        progressRatio: Double? = nil,
+        surroundingChapterTitle: String? = nil,
+        detailText: String? = nil,
+        tags: [String] = [],
+        shortcutHint: String? = nil,
+        isPinned: Bool = false,
+        executionCount: Int = 0,
+        primaryActionLabel: String
+    ) {
+        self.entryID = entryID
+        self.kind = kind
+        self.title = title
+        self.subtitle = subtitle
+        self.symbolName = symbolName
+        self.categoryName = categoryName
+        self.episodeTitle = episodeTitle
+        self.episodeShowOrArtist = episodeShowOrArtist
+        self.episodeDurationSeconds = episodeDurationSeconds
+        self.formattedDuration = formattedDuration
+        self.timestampSeconds = timestampSeconds
+        self.formattedTimestamp = formattedTimestamp
+        self.formattedRemainingTime = formattedRemainingTime
+        if let progressRatio, progressRatio.isFinite {
+            self.progressRatio = min(1, max(0, progressRatio))
+        } else {
+            self.progressRatio = nil
+        }
+        self.surroundingChapterTitle = surroundingChapterTitle
+        self.detailText = detailText
+        self.tags = tags
+        self.shortcutHint = shortcutHint
+        self.isPinned = isPinned
+        self.executionCount = max(0, executionCount)
+        self.primaryActionLabel = primaryActionLabel
+    }
+}
+
+public enum CommandPaletteSelectionNavigator {
+    public static func reconciledSelectionID(
+        currentID: String?,
+        in matches: [CommandPaletteScoredMatch]
+    ) -> String? {
+        guard !matches.isEmpty else { return nil }
+        if let currentID, matches.contains(where: { $0.id == currentID }) {
+            return currentID
+        }
+        return matches.first?.id
+    }
+
+    public static func movedSelectionID(
+        currentID: String?,
+        delta: Int,
+        in matches: [CommandPaletteScoredMatch]
+    ) -> String? {
+        guard !matches.isEmpty else { return nil }
+        guard delta != 0 else {
+            return reconciledSelectionID(currentID: currentID, in: matches)
+        }
+        guard let currentID, let currentIndex = matches.firstIndex(where: { $0.id == currentID }) else {
+            return delta > 0 ? matches.first?.id : matches.last?.id
+        }
+        let count = matches.count
+        let wrappedIndex = ((currentIndex + delta) % count + count) % count
+        return matches[wrappedIndex].id
+    }
+
+    public static func firstSelectionID(in matches: [CommandPaletteScoredMatch]) -> String? {
+        matches.first?.id
+    }
+
+    public static func lastSelectionID(in matches: [CommandPaletteScoredMatch]) -> String? {
+        matches.last?.id
+    }
+}
+
 public struct CommandPaletteStats: Equatable, Sendable {
     public let totalCommands: Int
     public let pinnedCount: Int
@@ -1033,6 +1164,189 @@ public enum CommandPaletteEngine {
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
         return try? encoder.encode(preferences)
+    }
+
+
+    public static func previewContext(
+        for entry: CommandPaletteEntry,
+        tracks: [AudioTrack],
+        bookmarks: [Bookmark] = [],
+        chapters: [Chapter] = [],
+        researchNotes: [ResearchNoteItem] = [],
+        preferences: CommandPalettePreferences = .standard
+    ) -> CommandPalettePreviewContext {
+        let kind: CommandPalettePreviewKind
+        if entry.id.hasPrefix(bookmarkEntryPrefix) {
+            kind = .bookmark
+        } else if entry.id.hasPrefix(chapterEntryPrefix) {
+            kind = .chapter
+        } else if entry.id.hasPrefix(researchNoteEntryPrefix) {
+            kind = .researchNote
+        } else if entry.id.hasPrefix(trackEntryPrefix) {
+            kind = .episode
+        } else if entry.trackID != nil && entry.timestampSeconds != nil {
+            kind = .bookmark
+        } else if entry.trackID != nil {
+            kind = .episode
+        } else {
+            kind = .tool
+        }
+
+        let matchedTrack = entry.trackID.flatMap { targetID in
+            tracks.first(where: { $0.id == targetID })
+        }
+        let matchedBookmark = bookmarks.first {
+            bookmarkEntryID(trackID: $0.trackID, bookmarkID: $0.id) == entry.id
+        }
+        let matchedChapter = chapters.first {
+            chapterEntryID(trackID: $0.trackID, chapterID: $0.id) == entry.id
+        }
+        let matchedResearchNote = researchNotes.first {
+            researchNoteEntryID(trackID: $0.trackID, noteID: $0.id) == entry.id
+        }
+
+        let episodeTitle: String?
+        if let matchedTrack {
+            episodeTitle = matchedTrack.title
+        } else if let matchedResearchNote, !matchedResearchNote.trackTitle.isEmpty {
+            episodeTitle = matchedResearchNote.trackTitle
+        } else {
+            episodeTitle = nil
+        }
+
+        let episodeShowOrArtist: String?
+        if let matchedTrack {
+            let show = ShowIdentity.name(for: matchedTrack) ?? matchedTrack.displayArtist
+            episodeShowOrArtist = show.isEmpty ? nil : show
+        } else if let matchedResearchNote, !matchedResearchNote.showName.isEmpty {
+            episodeShowOrArtist = matchedResearchNote.showName
+        } else {
+            episodeShowOrArtist = nil
+        }
+
+        let durationSeconds: TimeInterval?
+        if let matchedTrack, matchedTrack.duration.isFinite, matchedTrack.duration > 0 {
+            durationSeconds = matchedTrack.duration
+        } else {
+            durationSeconds = nil
+        }
+        let formattedDuration = durationSeconds.map { formatTimestamp($0) }
+
+        let clampedTimestamp: TimeInterval?
+        if let rawTimestamp = entry.timestampSeconds, rawTimestamp.isFinite {
+            if let durationSeconds {
+                clampedTimestamp = min(max(0, rawTimestamp), durationSeconds)
+            } else {
+                clampedTimestamp = max(0, rawTimestamp)
+            }
+        } else {
+            clampedTimestamp = nil
+        }
+
+        let formattedTimestamp = clampedTimestamp.map { formatTimestamp($0) }
+        let formattedRemainingTime: String?
+        let progressRatio: Double?
+        if let clampedTimestamp, let durationSeconds, durationSeconds > 0 {
+            formattedRemainingTime = formatTimestamp(max(0, durationSeconds - clampedTimestamp))
+            progressRatio = min(1, max(0, clampedTimestamp / durationSeconds))
+        } else {
+            formattedRemainingTime = nil
+            progressRatio = nil
+        }
+
+        let trackChapters: [Chapter]
+        if let trackID = entry.trackID {
+            trackChapters = chapters
+                .filter { $0.trackID == trackID }
+                .sorted { lhs, rhs in
+                    if lhs.startTime != rhs.startTime {
+                        return lhs.startTime < rhs.startTime
+                    }
+                    return lhs.id.uuidString < rhs.id.uuidString
+                }
+        } else {
+            trackChapters = []
+        }
+
+        let surroundingChapterTitle: String?
+        if kind != .chapter, let clampedTimestamp, !trackChapters.isEmpty {
+            surroundingChapterTitle = trackChapters.last(where: { $0.startTime <= clampedTimestamp })?.title
+        } else {
+            surroundingChapterTitle = nil
+        }
+
+        let detailText: String?
+        let tags: [String]
+        switch kind {
+        case .bookmark:
+            detailText = matchedBookmark?.note
+            tags = []
+        case .researchNote:
+            if let matchedResearchNote {
+                detailText = matchedResearchNote.detail.isEmpty ? nil : matchedResearchNote.detail
+                tags = matchedResearchNote.tags
+            } else {
+                detailText = nil
+                tags = []
+            }
+        case .chapter:
+            if let currentTime = matchedChapter?.startTime ?? clampedTimestamp,
+               let nextChapter = trackChapters.first(where: { $0.startTime > currentTime }) {
+                detailText = "Next chapter: \(nextChapter.title) at \(formatTimestamp(nextChapter.startTime))"
+            } else {
+                detailText = nil
+            }
+            tags = []
+        case .episode:
+            if let album = matchedTrack?.album, !album.isEmpty {
+                detailText = album
+            } else if let artist = matchedTrack?.artist, !artist.isEmpty {
+                detailText = artist
+            } else {
+                detailText = nil
+            }
+            tags = []
+        case .tool:
+            detailText = entry.subtitle.isEmpty ? nil : entry.subtitle
+            tags = []
+        }
+
+        let isPinned = preferences.pinnedEntryIDs.contains(entry.id)
+        let usageMap = aggregatedUsageMap(from: preferences.usageHistory)
+        let executionCount = usageMap[entry.id]?.executionCount ?? 0
+
+        let primaryActionLabel: String
+        if let formattedTimestamp {
+            primaryActionLabel = "Jump to \(formattedTimestamp)"
+        } else if kind == .episode {
+            primaryActionLabel = "Play Episode"
+        } else {
+            primaryActionLabel = "Run Command"
+        }
+
+        return CommandPalettePreviewContext(
+            entryID: entry.id,
+            kind: kind,
+            title: entry.title,
+            subtitle: entry.subtitle,
+            symbolName: entry.symbolName,
+            categoryName: entry.category.displayName,
+            episodeTitle: episodeTitle,
+            episodeShowOrArtist: episodeShowOrArtist,
+            episodeDurationSeconds: durationSeconds,
+            formattedDuration: formattedDuration,
+            timestampSeconds: clampedTimestamp,
+            formattedTimestamp: formattedTimestamp,
+            formattedRemainingTime: formattedRemainingTime,
+            progressRatio: progressRatio,
+            surroundingChapterTitle: surroundingChapterTitle,
+            detailText: detailText,
+            tags: tags,
+            shortcutHint: entry.shortcutHint,
+            isPinned: isPinned,
+            executionCount: executionCount,
+            primaryActionLabel: primaryActionLabel
+        )
     }
 
     public static func importJSON(_ data: Data) -> Result<CommandPalettePreferences, CommandPaletteError> {

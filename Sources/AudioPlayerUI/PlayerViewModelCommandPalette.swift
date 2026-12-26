@@ -51,6 +51,62 @@ extension PlayerViewModel {
         )
     }
 
+    public var selectedCommandPaletteMatch: CommandPaletteScoredMatch? {
+        let matches = visibleCommandPaletteMatches
+        guard let resolvedID = CommandPaletteSelectionNavigator.reconciledSelectionID(
+            currentID: selectedCommandPaletteEntryID,
+            in: matches
+        ) else {
+            return nil
+        }
+        return matches.first(where: { $0.id == resolvedID })
+    }
+
+    public var selectedCommandPalettePreviewContext: CommandPalettePreviewContext? {
+        guard let match = selectedCommandPaletteMatch else { return nil }
+        let tracks = library + controller.queue
+        return CommandPaletteEngine.previewContext(
+            for: match.entry,
+            tracks: tracks,
+            bookmarks: bookmarkStore.bookmarks,
+            chapters: allKnownChapters,
+            researchNotes: episodeResearchPreferences.items,
+            preferences: commandPalettePreferences
+        )
+    }
+
+    public func reconcileCommandPaletteSelection() {
+        selectedCommandPaletteEntryID = CommandPaletteSelectionNavigator.reconciledSelectionID(
+            currentID: selectedCommandPaletteEntryID,
+            in: visibleCommandPaletteMatches
+        )
+    }
+
+    public func selectCommandPaletteEntry(id: String) {
+        guard visibleCommandPaletteMatches.contains(where: { $0.id == id }) else { return }
+        selectedCommandPaletteEntryID = id
+        touch()
+    }
+
+    public func moveCommandPaletteSelection(delta: Int) {
+        selectedCommandPaletteEntryID = CommandPaletteSelectionNavigator.movedSelectionID(
+            currentID: selectedCommandPaletteEntryID,
+            delta: delta,
+            in: visibleCommandPaletteMatches
+        )
+        touch()
+    }
+
+    @discardableResult
+    public func executeSelectedCommandPaletteEntry(now: Date = Date()) -> Bool {
+        guard let match = selectedCommandPaletteMatch else {
+            commandPaletteErrorText = CommandPaletteError.entryNotFound.localizedDescription
+            touch()
+            return false
+        }
+        return executeCommandPaletteEntry(match.entry, now: now)
+    }
+
     public var commandPaletteStats: CommandPaletteStats {
         CommandPaletteEngine.stats(
             for: commandPalettePreferences,
@@ -62,6 +118,7 @@ extension PlayerViewModel {
         commandPaletteErrorText = nil
         commandPaletteStatusText = nil
         isCommandPalettePresented = true
+        reconcileCommandPaletteSelection()
         touch()
     }
 
@@ -159,29 +216,34 @@ extension PlayerViewModel {
     public func setCommandPaletteCategory(_ category: CommandPaletteCategory?) {
         commandPalettePreferences.selectedCategory = category
         persistCommandPalettePreferences()
+        reconcileCommandPaletteSelection()
         touch()
     }
 
     public func setCommandPaletteShowPinnedOnly(_ value: Bool) {
         commandPalettePreferences.showPinnedOnly = value
         persistCommandPalettePreferences()
+        reconcileCommandPaletteSelection()
         touch()
     }
 
     public func setCommandPaletteIncludeLibraryTracks(_ value: Bool) {
         commandPalettePreferences.includeLibraryTracks = value
         persistCommandPalettePreferences()
+        reconcileCommandPaletteSelection()
         touch()
     }
 
     public func setCommandPaletteIncludeMoments(_ value: Bool) {
         commandPalettePreferences.includeMoments = value
         persistCommandPalettePreferences()
+        reconcileCommandPaletteSelection()
         touch()
     }
 
     public func applyRecentCommandPaletteQuery(_ query: String) {
         commandPaletteQuery = query
+        reconcileCommandPaletteSelection()
         touch()
     }
 
@@ -220,6 +282,7 @@ extension PlayerViewModel {
                 validTrackIDs: validTrackIDs
             )
             persistCommandPalettePreferences()
+            reconcileCommandPaletteSelection()
             commandPaletteErrorText = nil
             commandPaletteStatusText = "Imported command palette preferences."
             touch()
@@ -319,9 +382,11 @@ extension PlayerViewModel {
             in: commandPalettePreferences,
             validTrackIDs: validTrackIDs
         )
-        guard pruned != commandPalettePreferences else { return }
-        commandPalettePreferences = pruned
-        persistCommandPalettePreferences()
+        if pruned != commandPalettePreferences {
+            commandPalettePreferences = pruned
+            persistCommandPalettePreferences()
+        }
+        reconcileCommandPaletteSelection()
     }
 
     private func persistCommandPalettePreferences() {

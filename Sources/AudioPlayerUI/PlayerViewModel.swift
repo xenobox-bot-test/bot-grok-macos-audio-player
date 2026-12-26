@@ -236,6 +236,7 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var episodeResearchStatusText: String?
     @Published public var isCommandPalettePresented = false
     @Published public var commandPaletteQuery = ""
+    @Published public var selectedCommandPaletteEntryID: String?
     @Published public internal(set) var commandPalettePreferences = CommandPalettePreferences.standard
     @Published public internal(set) var commandPaletteErrorText: String?
     @Published public internal(set) var commandPaletteStatusText: String?

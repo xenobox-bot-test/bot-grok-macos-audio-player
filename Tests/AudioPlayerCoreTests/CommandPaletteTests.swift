@@ -317,4 +317,146 @@ final class CommandPaletteTests: XCTestCase {
         XCTAssertEqual(pruned.pinnedEntryIDs, ["action.openAudioEQ", keptBookmarkEntry])
         XCTAssertEqual(pruned.usageHistory.map(\.entryID), [keptBookmarkEntry])
     }
+
+    func testSelectionNavigatorMovesWithWrapAroundAndReconcilesFilteredMatches() {
+        let entryA = CommandPaletteEntry(
+            id: "a",
+            title: "Alpha",
+            subtitle: "First",
+            category: .workspace,
+            symbolName: "star"
+        )
+        let entryB = CommandPaletteEntry(
+            id: "b",
+            title: "Beta",
+            subtitle: "Second",
+            category: .workspace,
+            symbolName: "star"
+        )
+        let entryC = CommandPaletteEntry(
+            id: "c",
+            title: "Gamma",
+            subtitle: "Third",
+            category: .workspace,
+            symbolName: "star"
+        )
+        let matches = [entryA, entryB, entryC].map {
+            CommandPaletteScoredMatch(entry: $0, score: 10, isPinned: false, executionCount: 0, lastExecutedAt: nil)
+        }
+
+        XCTAssertNil(CommandPaletteSelectionNavigator.reconciledSelectionID(currentID: "a", in: []))
+        XCTAssertNil(CommandPaletteSelectionNavigator.movedSelectionID(currentID: "a", delta: 1, in: []))
+
+        XCTAssertEqual(CommandPaletteSelectionNavigator.reconciledSelectionID(currentID: nil, in: matches), "a")
+        XCTAssertEqual(CommandPaletteSelectionNavigator.reconciledSelectionID(currentID: "b", in: matches), "b")
+        XCTAssertEqual(CommandPaletteSelectionNavigator.reconciledSelectionID(currentID: "stale", in: matches), "a")
+
+        XCTAssertEqual(CommandPaletteSelectionNavigator.movedSelectionID(currentID: nil, delta: 1, in: matches), "a")
+        XCTAssertEqual(CommandPaletteSelectionNavigator.movedSelectionID(currentID: nil, delta: -1, in: matches), "c")
+        XCTAssertEqual(CommandPaletteSelectionNavigator.movedSelectionID(currentID: "a", delta: 1, in: matches), "b")
+        XCTAssertEqual(CommandPaletteSelectionNavigator.movedSelectionID(currentID: "c", delta: 1, in: matches), "a")
+        XCTAssertEqual(CommandPaletteSelectionNavigator.movedSelectionID(currentID: "a", delta: -1, in: matches), "c")
+        XCTAssertEqual(CommandPaletteSelectionNavigator.movedSelectionID(currentID: "b", delta: 0, in: matches), "b")
+        XCTAssertEqual(CommandPaletteSelectionNavigator.firstSelectionID(in: matches), "a")
+        XCTAssertEqual(CommandPaletteSelectionNavigator.lastSelectionID(in: matches), "c")
+    }
+
+    func testPreviewContextBuildsRichMetadataForMomentsEpisodesAndTools() {
+        let track = AudioTrack(
+            url: URL(fileURLWithPath: "/tmp/distributed-systems.mp3"),
+            title: "Consensus Deep Dive",
+            artist: "Systems Host",
+            album: "Distributed Weekly",
+            duration: 600,
+            kind: .podcast
+        )
+        let introChapter = Chapter(trackID: track.id, title: "Intro", startTime: 0)
+        let raftChapter = Chapter(trackID: track.id, title: "Raft Election", startTime: 120)
+        let closingChapter = Chapter(trackID: track.id, title: "Benchmarks", startTime: 420)
+        let bookmark = Bookmark(
+            trackID: track.id,
+            title: "Heartbeat Timeout",
+            time: 180,
+            note: "Compare randomized timers"
+        )
+        let researchNote = ResearchNoteItem(
+            trackID: track.id,
+            trackTitle: track.title,
+            showName: "Distributed Weekly",
+            timestampSeconds: 900,
+            kind: .claim,
+            status: .unverified,
+            priority: .high,
+            headline: "Sub-millisecond commit claim",
+            detail: "Verify paper table 2",
+            tags: ["consensus", "latency"]
+        )
+
+        let bookmarkEntry = CommandPaletteEngine.bookmarkEntries(from: [bookmark], tracks: [track])[0]
+        let chapterEntry = CommandPaletteEngine.chapterEntries(from: [raftChapter], tracks: [track])[0]
+        let noteEntry = CommandPaletteEngine.researchNoteEntries(from: [researchNote], tracks: [track])[0]
+        let episodeEntry = CommandPaletteEngine.trackEntries(from: [track])[0]
+        let toolEntry = CommandPaletteEngine.builtInEntries[0]
+
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let prefs = CommandPalettePreferences(
+            pinnedEntryIDs: [bookmarkEntry.id],
+            usageHistory: [CommandPaletteUsageRecord(entryID: bookmarkEntry.id, executionCount: 4, lastExecutedAt: now)]
+        )
+
+        let bookmarkPreview = CommandPaletteEngine.previewContext(
+            for: bookmarkEntry,
+            tracks: [track],
+            bookmarks: [bookmark],
+            chapters: [introChapter, raftChapter, closingChapter],
+            researchNotes: [researchNote],
+            preferences: prefs
+        )
+        XCTAssertEqual(bookmarkPreview.kind, .bookmark)
+        XCTAssertEqual(bookmarkPreview.episodeTitle, "Consensus Deep Dive")
+        XCTAssertEqual(bookmarkPreview.episodeShowOrArtist, "Distributed Weekly")
+        XCTAssertEqual(bookmarkPreview.formattedTimestamp, "03:00")
+        XCTAssertEqual(bookmarkPreview.formattedRemainingTime, "07:00")
+        XCTAssertEqual(bookmarkPreview.progressRatio ?? -1, 0.3, accuracy: 0.001)
+        XCTAssertEqual(bookmarkPreview.surroundingChapterTitle, "Raft Election")
+        XCTAssertEqual(bookmarkPreview.detailText, "Compare randomized timers")
+        XCTAssertTrue(bookmarkPreview.isPinned)
+        XCTAssertEqual(bookmarkPreview.executionCount, 4)
+        XCTAssertEqual(bookmarkPreview.primaryActionLabel, "Jump to 03:00")
+
+        let chapterPreview = CommandPaletteEngine.previewContext(
+            for: chapterEntry,
+            tracks: [track],
+            chapters: [introChapter, raftChapter, closingChapter]
+        )
+        XCTAssertEqual(chapterPreview.kind, .chapter)
+        XCTAssertNil(chapterPreview.surroundingChapterTitle)
+        XCTAssertEqual(chapterPreview.detailText, "Next chapter: Benchmarks at 07:00")
+        XCTAssertEqual(chapterPreview.primaryActionLabel, "Jump to 02:00")
+
+        let notePreview = CommandPaletteEngine.previewContext(
+            for: noteEntry,
+            tracks: [track],
+            chapters: [introChapter, raftChapter, closingChapter],
+            researchNotes: [researchNote]
+        )
+        XCTAssertEqual(notePreview.kind, .researchNote)
+        XCTAssertEqual(notePreview.formattedTimestamp, "10:00")
+        XCTAssertEqual(notePreview.formattedRemainingTime, "00:00")
+        XCTAssertEqual(notePreview.progressRatio ?? -1, 1.0, accuracy: 0.001)
+        XCTAssertEqual(notePreview.surroundingChapterTitle, "Benchmarks")
+        XCTAssertEqual(notePreview.detailText, "Verify paper table 2")
+        XCTAssertEqual(notePreview.tags, ["consensus", "latency"])
+
+        let episodePreview = CommandPaletteEngine.previewContext(for: episodeEntry, tracks: [track])
+        XCTAssertEqual(episodePreview.kind, .episode)
+        XCTAssertEqual(episodePreview.formattedDuration, "10:00")
+        XCTAssertNil(episodePreview.progressRatio)
+        XCTAssertEqual(episodePreview.primaryActionLabel, "Play Episode")
+
+        let toolPreview = CommandPaletteEngine.previewContext(for: toolEntry, tracks: [track])
+        XCTAssertEqual(toolPreview.kind, .tool)
+        XCTAssertNil(toolPreview.episodeTitle)
+        XCTAssertEqual(toolPreview.primaryActionLabel, "Run Command")
+    }
 }
