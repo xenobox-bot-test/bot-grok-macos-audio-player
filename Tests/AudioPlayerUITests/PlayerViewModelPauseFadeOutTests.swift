@@ -33,10 +33,8 @@ private final class PauseFadeStubEngine: AudioEngine {
 
 @MainActor
 final class PlayerViewModelPauseFadeOutTests: XCTestCase {
-    private func makeModel(
-        store: InMemoryPauseFadeOutStore? = nil,
-        engine: PauseFadeStubEngine = PauseFadeStubEngine()
-    ) -> PlayerViewModel {
+    private func makeModel(store: InMemoryPauseFadeOutStore? = nil) -> PlayerViewModel {
+        let engine = PauseFadeStubEngine()
         let track = AudioTrack(
             url: URL(fileURLWithPath: "/lib/pause-fade-episode.mp3"),
             title: "Evening Podcast",
