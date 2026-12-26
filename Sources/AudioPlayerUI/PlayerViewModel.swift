@@ -213,6 +213,12 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var guestDirectorySuggestions: [GuestAutoSuggestion] = []
     @Published public internal(set) var guestDirectoryErrorText: String?
     @Published public internal(set) var guestDirectoryStatusText: String?
+    @Published public var isMediaRecoveryPresented = false
+    @Published public internal(set) var mediaRecoveryPreferences = MediaRecoveryPreferences.standard
+    @Published public internal(set) var mediaRecoveryFindings: [MediaScanFinding] = []
+    @Published public internal(set) var mediaRecoveryCandidates: [RelinkCandidate] = []
+    @Published public internal(set) var mediaRecoveryErrorText: String?
+    @Published public internal(set) var mediaRecoveryStatusText: String?
     var showAutoplayLastEventText: String?
     var showAutoplayLastStartedTrackID: UUID?
     var observedShowAutoplayFinishedCount = 0
@@ -415,6 +421,7 @@ public final class PlayerViewModel: ObservableObject {
             self.episodeDigestPreferences = libraryStore.loadEpisodeDigestPreferences()
             self.audioEQPreferences = libraryStore.loadAudioEQPreferences()
             self.guestDirectoryPreferences = libraryStore.loadGuestDirectoryPreferences()
+            self.mediaRecoveryPreferences = libraryStore.loadMediaRecoveryPreferences()
         }
         if let storedPins = libraryStore?.loadPinnedTrackIDs() {
             self.pinnedTrackIDs = PinnedTrackIDs.deduplicated(storedPins)

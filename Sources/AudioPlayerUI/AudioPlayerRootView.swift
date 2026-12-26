@@ -128,6 +128,9 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isGuestDirectoryPresented) {
             GuestDirectoryView(model: model) { model.closeGuestDirectory() }
         }
+        .sheet(isPresented: $model.isMediaRecoveryPresented) {
+            MediaRecoveryVaultView(model: model) { model.closeMediaRecovery() }
+        }
         .toolbar {
             ToolbarItemGroup {
                 Button { onRequestImportFolder?() } label: { Label("Import Folder", systemImage: "folder.badge.plus") }
@@ -206,6 +209,9 @@ public struct AudioPlayerRootView: View {
                 Button { model.presentGuestDirectory() } label: { Label(model.guestDirectoryButtonTitle, systemImage: "person.2.wave.2") }
                     .help("Podcast Guest & Host Directory")
                     .accessibilityIdentifier("guestDirectoryButton")
+                Button { model.presentMediaRecovery() } label: { Label(model.mediaRecoveryButtonTitle, systemImage: "wrench.and.screwdriver") }
+                    .help("Corrupt Media Quarantine & Recovery Vault")
+                    .accessibilityIdentifier("mediaRecoveryButton")
                 Button { model.presentEpisodeNoteEditorForCurrentTrack() } label: { Label("Note", systemImage: "note.text") }
                     .disabled(!model.canOpenEpisodeNoteForCurrentTrack)
                     .help("Episode Note")
