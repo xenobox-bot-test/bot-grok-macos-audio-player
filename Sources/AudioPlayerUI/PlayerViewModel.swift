@@ -150,6 +150,9 @@ public final class PlayerViewModel: ObservableObject {
     @Published var storedMiniPlayerShowNotesStatus: (trackID: UUID?, noteText: String, text: String)?
     @Published var storedMiniPlayerSkipTrimStatus: (trackID: UUID?, signature: String, text: String)?
     @Published var storedMiniPlayerAudioOutputBalanceStatus: (signature: String, text: String)?
+    @Published public internal(set) var miniPlayerClipWindow: MiniPlayerClipWindow = .last30Seconds
+    @Published public internal(set) var miniPlayerClipShareStyle: MiniPlayerClipShareStyle = .plain
+    @Published var storedMiniPlayerClipShareStatus: (signature: String, text: String)?
     var miniPlayerBookmarkEditSeenTrackID: UUID?
     var hasSeenMiniPlayerBookmarkEditTrack = false
     @Published var storedMiniPlayerUpNextEditStatusText: String?
