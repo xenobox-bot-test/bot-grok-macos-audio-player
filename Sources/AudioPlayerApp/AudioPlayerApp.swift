@@ -16,6 +16,7 @@ struct AudioPlayerApp: App {
         let preferencesURL = directory.appendingPathComponent("preferences.json")
         let artworkPreferencesURL = directory.appendingPathComponent("artwork-preferences.json")
         let menuBarPlayerPreferencesURL = directory.appendingPathComponent("menu-bar-player-preferences.json")
+        let waveformPreferencesURL = directory.appendingPathComponent("waveform-preferences.json")
         let viewModel = PlayerViewModel(
             controller: PlaybackController(
                 engine: AVFoundationAudioEngine(),
@@ -24,7 +25,8 @@ struct AudioPlayerApp: App {
             libraryStore: FileLibraryStore(fileURL: storeURL),
             preferencesStore: FilePlaybackPreferencesStore(fileURL: preferencesURL),
             artworkPreferencesStore: FileTrackArtworkPreferencesStore(fileURL: artworkPreferencesURL),
-            menuBarPlayerPreferencesStore: FileMenuBarPlayerPreferencesStore(fileURL: menuBarPlayerPreferencesURL)
+            menuBarPlayerPreferencesStore: FileMenuBarPlayerPreferencesStore(fileURL: menuBarPlayerPreferencesURL),
+            waveformPreferencesStore: FileWaveformPreferencesStore(fileURL: waveformPreferencesURL)
         )
         _model = StateObject(wrappedValue: viewModel)
     }

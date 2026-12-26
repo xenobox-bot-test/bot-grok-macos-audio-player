@@ -54,6 +54,19 @@ public final class PlayerViewModel: ObservableObject {
     var artworkCache: [String: TrackArtwork?] = [:]
     var artworkLoadGeneration = 0
     public let menuBarPlayerPreferencesStore: (any MenuBarPlayerPreferencesStore)?
+    public let waveformPreferencesStore: (any WaveformPreferencesStore)?
+    public let waveformReader: any WaveformReading
+    @Published public internal(set) var showsWaveformOverview = true
+    @Published public internal(set) var showsWaveformMarkers = true
+    @Published public internal(set) var waveformZoom: WaveformZoom = .entireTrack
+    @Published public internal(set) var currentWaveform: WaveformOverview?
+    @Published public internal(set) var currentWaveformTrackID: UUID?
+    @Published public internal(set) var isWaveformLoading = false
+    @Published public internal(set) var waveformErrorText: String?
+    @Published public internal(set) var waveformSeekStatus: String?
+    @Published public internal(set) var waveformHoverFraction: Double?
+    var waveformCache: [String: WaveformOverview] = [:]
+    var waveformLoadGeneration = 0
     @Published public internal(set) var showsMenuBarPlayer = true
     @Published public internal(set) var showsTitleInMenuBar = false
     @Published public internal(set) var showsMenuBarUpNext = true
@@ -405,13 +418,23 @@ public final class PlayerViewModel: ObservableObject {
         preferencesStore: (any PlaybackPreferencesStore)? = nil,
         artworkPreferencesStore: (any TrackArtworkPreferencesStore)? = nil,
         artworkReader: any TrackArtworkReading = FileTrackArtworkReader(),
-        menuBarPlayerPreferencesStore: (any MenuBarPlayerPreferencesStore)? = nil
+        menuBarPlayerPreferencesStore: (any MenuBarPlayerPreferencesStore)? = nil,
+        waveformPreferencesStore: (any WaveformPreferencesStore)? = nil,
+        waveformReader: any WaveformReading = FileWaveformReader()
     ) {
         self.libraryStore = libraryStore
         self.preferencesStore = preferencesStore
         self.artworkPreferencesStore = artworkPreferencesStore
         self.artworkReader = artworkReader
         self.menuBarPlayerPreferencesStore = menuBarPlayerPreferencesStore
+        self.waveformPreferencesStore = waveformPreferencesStore
+        self.waveformReader = waveformReader
+        if let waveformPreferencesStore {
+            let waveformPreferences = waveformPreferencesStore.loadWaveformPreferences()
+            self.showsWaveformOverview = waveformPreferences.showsWaveform
+            self.showsWaveformMarkers = waveformPreferences.showsMarkers
+            self.waveformZoom = waveformPreferences.zoom
+        }
         if let menuBarPlayerPreferencesStore {
             let menuBarPreferences = menuBarPlayerPreferencesStore.loadMenuBarPlayerPreferences()
             self.showsMenuBarPlayer = menuBarPreferences.showsMenuBarPlayer

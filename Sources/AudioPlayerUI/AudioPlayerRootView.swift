@@ -310,6 +310,7 @@ public struct PlayerControlBar: View {
                 PlaybackErrorBanner(model: model, message: message)
             }
             SegmentLoopRangeIndicator(model: model)
+            WaveformOverviewPanel(model: model)
             LiveTranscriptCaption(model: model)
             if let dueText = model.dueReminderBannerText {
                 HStack {
