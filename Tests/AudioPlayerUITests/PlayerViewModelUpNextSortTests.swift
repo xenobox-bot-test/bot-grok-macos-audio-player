@@ -176,4 +176,60 @@ final class PlayerViewModelUpNextSortTests: XCTestCase {
         XCTAssertTrue(model.undoUpNextSort())
         XCTAssertEqual(model.queue.map(\.id), reversed)
     }
+
+    func testRemovingPlayedTracksAfterASortShowsTheRemovalResultInsteadOfTheSortResult() {
+        let model = makeModel()
+        XCTAssertTrue(model.markPlayed(trackID: long.id))
+        XCTAssertTrue(model.sortUpNext(by: .reverse))
+        XCTAssertEqual(model.upNextSortStatusText, "Reversed Up Next (4 tracks)")
+        XCTAssertEqual(model.removePlayedTracksFromQueue(), 1)
+        XCTAssertNil(model.upNextSortStatusText)
+        XCTAssertEqual(model.queuePlayedRemovalStatusText, "Removed 1 played track from the queue")
+    }
+
+    func testRemovingPlayedTracksWithNothingPlayedAfterASortShowsTheRemovalMessage() {
+        let model = makeModel()
+        XCTAssertTrue(model.sortUpNext(by: .shortestFirst))
+        XCTAssertEqual(model.removePlayedTracksFromQueue(), 0)
+        XCTAssertNil(model.upNextSortStatusText)
+        XCTAssertEqual(model.queuePlayedRemovalStatusText, "There are no played tracks to remove from the queue")
+    }
+
+    func testSavingTheQueueAfterASortShowsTheSaveResultInsteadOfTheSortResult() {
+        let model = makeModel()
+        XCTAssertTrue(model.sortUpNext(by: .reverse))
+        XCTAssertNotNil(model.saveQueueAsPlaylist(named: "Evening"))
+        XCTAssertNil(model.upNextSortStatusText)
+        XCTAssertEqual(model.queuePlaylistStatusText, "Saved the queue as Evening with 6 tracks")
+    }
+
+    func testSortingAfterRemovingPlayedTracksShowsTheSortResultInsteadOfTheRemovalResult() {
+        let model = makeModel()
+        XCTAssertTrue(model.markPlayed(trackID: long.id))
+        XCTAssertEqual(model.removePlayedTracksFromQueue(), 1)
+        XCTAssertTrue(model.sortUpNext(by: .reverse))
+        XCTAssertNil(model.queuePlayedRemovalStatusText)
+        XCTAssertEqual(model.upNextSortStatusText, "Reversed Up Next (3 tracks)")
+    }
+
+    func testSortingAfterSavingTheQueueShowsTheSortResultInsteadOfTheSaveResult() {
+        let model = makeModel()
+        XCTAssertNotNil(model.saveQueueAsPlaylist(named: "Evening"))
+        XCTAssertTrue(model.sortUpNext(by: .longestFirst))
+        XCTAssertNil(model.queuePlaylistStatusText)
+        XCTAssertEqual(model.upNextSortStatusText, "Sorted Up Next by longest first (4 tracks)")
+    }
+
+    func testUndoingASortAfterASaveAttemptKeepsTheSortUndoResultVisible() {
+        let model = makeModel()
+        XCTAssertTrue(model.sortUpNext(by: .reverse))
+        XCTAssertTrue(model.undoUpNextSort())
+        XCTAssertNil(model.saveQueueAsPlaylist(named: "   "))
+        XCTAssertNil(model.upNextSortStatusText)
+        XCTAssertEqual(model.queuePlaylistStatusText, "Enter a playlist name")
+        XCTAssertTrue(model.sortUpNext(by: .reverse))
+        XCTAssertTrue(model.undoUpNextSort())
+        XCTAssertNil(model.queuePlaylistStatusText)
+        XCTAssertEqual(model.upNextSortStatusText, "Restored the previous Up Next order")
+    }
 }

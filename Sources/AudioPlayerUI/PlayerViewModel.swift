@@ -635,15 +635,33 @@ public final class PlayerViewModel: ObservableObject {
     var clearedUpNextSnapshot: PlaybackController.QueueArrangement?
     var queueBeforePlaylistLoad: PlaybackController.QueueArrangement?
     var queueAfterPlaylistLoad: PlaybackController.QueueArrangement?
-    @Published public internal(set) var queuePlaylistStatusText: String?
+    @Published public internal(set) var queuePlaylistStatusText: String? {
+        didSet {
+            guard queuePlaylistStatusText != nil else { return }
+            queuePlayedRemovalStatusText = nil
+            upNextSortStatusText = nil
+        }
+    }
     var queueAfterClearingUpNext: PlaybackController.QueueArrangement?
     var queueBeforePlayedRemoval: PlaybackController.QueueArrangement?
     var queueAfterPlayedRemoval: PlaybackController.QueueArrangement?
     var removedPlayedQueueCount = 0
-    @Published public internal(set) var queuePlayedRemovalStatusText: String?
+    @Published public internal(set) var queuePlayedRemovalStatusText: String? {
+        didSet {
+            guard queuePlayedRemovalStatusText != nil else { return }
+            queuePlaylistStatusText = nil
+            upNextSortStatusText = nil
+        }
+    }
     var upNextOrderBeforeLastSort: PlaybackController.QueueArrangement?
     var upNextOrderAfterLastSort: PlaybackController.QueueArrangement?
-    @Published public internal(set) var upNextSortStatusText: String?
+    @Published public internal(set) var upNextSortStatusText: String? {
+        didSet {
+            guard upNextSortStatusText != nil else { return }
+            queuePlaylistStatusText = nil
+            queuePlayedRemovalStatusText = nil
+        }
+    }
     var upNextOrderBeforeLastMove: PlaybackController.QueueArrangement?
     var upNextOrderAfterLastMove: PlaybackController.QueueArrangement?
     public var statisticsCalendar: Calendar = .current
