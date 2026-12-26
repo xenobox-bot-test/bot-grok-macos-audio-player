@@ -143,6 +143,11 @@ public final class PlayerViewModel: ObservableObject {
     @Published var storedMiniPlayerEqualizerStatus: (preferences: AudioEQPreferences, trackID: UUID?, text: String)?
     @Published var storedMiniPlayerSegmentLoopStatus: (snapshot: MiniPlayerSegmentLoopSnapshot, text: String)?
     @Published var pausedMiniPlayerSegmentLoop: MiniPlayerPausedSegmentLoop?
+    @Published var miniPlayerShowNotesStoredDraft = ""
+    @Published var miniPlayerShowNotesDraftTrackID: UUID?
+    @Published public var miniPlayerShowNotesFilter = ""
+    @Published public var miniPlayerShowNotesCurrentSectionOnly = false
+    @Published var storedMiniPlayerShowNotesStatus: (trackID: UUID?, noteText: String, text: String)?
     var miniPlayerBookmarkEditSeenTrackID: UUID?
     var hasSeenMiniPlayerBookmarkEditTrack = false
     @Published var storedMiniPlayerUpNextEditStatusText: String?

@@ -11,6 +11,7 @@ public struct MiniPlayerView: View {
     @State private var showsPlaybackSettings = false
     @State private var showsEqualizer = false
     @State private var showsSegmentLoop = false
+    @State private var showsShowNotes = false
 
     public init(model: PlayerViewModel) {
         self.model = model
@@ -143,6 +144,27 @@ public struct MiniPlayerView: View {
                     .accessibilityIdentifier("miniPlayerDismissEqualizerStatusButton")
                 }
             }
+            if let showNotesStatus = model.miniPlayerShowNotesStatusText {
+                HStack(spacing: 6) {
+                    Image(systemName: "note.text")
+                        .foregroundStyle(.secondary)
+                    Text(showNotesStatus)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .accessibilityIdentifier("miniPlayerShowNotesStatus")
+                    Spacer(minLength: 0)
+                    Button {
+                        model.dismissMiniPlayerShowNotesStatus()
+                    } label: {
+                        Image(systemName: "xmark")
+                    }
+                    .buttonStyle(.borderless)
+                    .font(.caption)
+                    .help("Dismiss Show Notes Status")
+                    .accessibilityIdentifier("miniPlayerDismissShowNotesStatusButton")
+                }
+            }
             if let loopStatus = model.miniPlayerSegmentLoopStatusText {
                 HStack(spacing: 6) {
                     Image(systemName: "repeat")
@@ -238,6 +260,24 @@ public struct MiniPlayerView: View {
             .accessibilityIdentifier("miniPlayerSegmentLoopButton")
             .popover(isPresented: $showsSegmentLoop, arrowEdge: .bottom) {
                 MiniPlayerSegmentLoopView(model: model)
+            }
+            Button {
+                showsShowNotes.toggle()
+            } label: {
+                HStack(spacing: 3) {
+                    Image(systemName: "note.text")
+                    Text(model.miniPlayerShowNotesBadgeText)
+                        .font(.caption.monospacedDigit())
+                        .lineLimit(1)
+                        .fontWeight(model.miniPlayerShowNotesIsHighlighted ? .semibold : .regular)
+                }
+                .foregroundStyle(model.miniPlayerShowNotesIsHighlighted ? Color.accentColor : Color.secondary)
+            }
+            .buttonStyle(.plain)
+            .help(model.miniPlayerShowNotesButtonHelp)
+            .accessibilityIdentifier("miniPlayerShowNotesButton")
+            .popover(isPresented: $showsShowNotes, arrowEdge: .bottom) {
+                MiniPlayerShowNotesView(model: model)
             }
             Button {
                 showsSleepChoices.toggle()
