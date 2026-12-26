@@ -429,6 +429,18 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var miniPlayerFlashcardLoadFailed = false
     @Published public internal(set) var miniPlayerFlashcardErrorText: String?
     @Published public internal(set) var miniPlayerFlashcardStatusText: String?
+    var miniPlayerLibraryTranscriptStore: MiniPlayerJSONFileStore<MiniPlayerLibraryTranscriptPreferences>?
+    @Published public internal(set) var miniPlayerLibraryTranscriptPreferences = MiniPlayerLibraryTranscriptPreferences()
+    @Published public var miniPlayerLibraryTranscriptQuery = ""
+    @Published public internal(set) var miniPlayerLibraryTranscriptResult: MiniPlayerLibraryTranscriptResult?
+    @Published public internal(set) var miniPlayerLibraryTranscriptIsSearching = false
+    @Published public internal(set) var miniPlayerLibraryTranscriptError: String?
+    @Published public internal(set) var miniPlayerLibraryTranscriptWarning: String?
+    @Published public internal(set) var miniPlayerLibraryTranscriptStatus: String?
+    @Published var miniPlayerLibraryTranscriptReturnPoint: MiniPlayerLibraryTranscriptReturnPoint?
+    var miniPlayerLibraryTranscriptGeneration = 0
+    var miniPlayerLibraryTranscriptTask: Task<Void, Never>?
+    var miniPlayerLibraryTranscriptWorkerCancel: (() -> Void)?
     @Published public var isListeningCalendarPresented = false
     @Published public internal(set) var listeningCalendarPreferences = ListeningCalendarPreferences.standard
     @Published public internal(set) var listeningCalendarViewedMonth: ListeningCalendarMonth?

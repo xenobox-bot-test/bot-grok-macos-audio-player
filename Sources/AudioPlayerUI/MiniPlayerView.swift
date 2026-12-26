@@ -24,6 +24,7 @@ public struct MiniPlayerView: View {
     @State private var showsJournal = false
     @State private var showsTranscript = false
     @State private var showsFlashcards = false
+    @State private var showsLibraryTranscriptSearch = false
 
     public init(model: PlayerViewModel) {
         self.model = model
@@ -609,17 +610,29 @@ public struct MiniPlayerView: View {
             .popover(isPresented: $showsTranscript, arrowEdge: .bottom) {
                 MiniPlayerTranscriptView(model: model)
             }
-            Button {
-                showsFlashcards.toggle()
+            Menu {
+                Button("Flashcards") {
+                    showsFlashcards = true
+                }
+                .accessibilityIdentifier("miniPlayerFlashcardsButton")
+                Button("Search All Transcripts") {
+                    showsLibraryTranscriptSearch = true
+                }
+                .accessibilityIdentifier("miniPlayerLibraryTranscriptSearchOpenButton")
             } label: {
-                Image(systemName: "rectangle.on.rectangle.angled")
+                Image(systemName: "text.magnifyingglass")
                     .foregroundStyle(model.miniPlayerDueFlashcards.isEmpty ? Color.secondary : Color.accentColor)
             }
-            .buttonStyle(.plain)
-            .help(model.miniPlayerFlashcardButtonHelp)
-            .accessibilityIdentifier("miniPlayerFlashcardsButton")
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .help("Search all transcripts or review flashcards")
+            .accessibilityIdentifier("miniPlayerTranscriptToolsMenu")
             .popover(isPresented: $showsFlashcards, arrowEdge: .bottom) {
                 MiniPlayerFlashcardsView(model: model)
+            }
+            .popover(isPresented: $showsLibraryTranscriptSearch, arrowEdge: .bottom) {
+                MiniPlayerLibraryTranscriptSearchView(model: model)
             }
             Button {
                 showsSleepChoices.toggle()
