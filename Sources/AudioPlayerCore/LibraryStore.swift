@@ -78,6 +78,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
     public var showPriorities: ShowPrioritySettings
     public var fileHealthSettings: LibraryFileHealthSettings
     public var listeningRecapPreferences: ListeningRecapPreferences
+    public var storageUsagePreferences: LibraryStoragePreferences
 
     public init(
         tracks: [AudioTrack],
@@ -124,7 +125,8 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         showAutoplay: ShowAutoplaySettings = .empty,
         showPriorities: ShowPrioritySettings = .empty,
         fileHealthSettings: LibraryFileHealthSettings = .empty,
-        listeningRecapPreferences: ListeningRecapPreferences = .standard
+        listeningRecapPreferences: ListeningRecapPreferences = .standard,
+        storageUsagePreferences: LibraryStoragePreferences = .standard
     ) {
         self.version = version
         self.tracks = tracks.map(StoredTrack.init)
@@ -171,6 +173,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         self.showPriorities = showPriorities
         self.fileHealthSettings = fileHealthSettings
         self.listeningRecapPreferences = listeningRecapPreferences
+        self.storageUsagePreferences = storageUsagePreferences
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -219,6 +222,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         case showPriorities
         case fileHealthSettings
         case listeningRecapPreferences
+        case storageUsagePreferences
     }
 
     public init(from decoder: Decoder) throws {
@@ -268,6 +272,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
             showPriorities = .empty
             fileHealthSettings = .empty
             listeningRecapPreferences = .standard
+            storageUsagePreferences = .standard
             return
         }
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -316,6 +321,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         showPriorities = ((try? container.decodeIfPresent(ShowPrioritySettings.self, forKey: .showPriorities)) ?? nil) ?? .empty
         fileHealthSettings = ((try? container.decodeIfPresent(LibraryFileHealthSettings.self, forKey: .fileHealthSettings)) ?? nil) ?? .empty
         listeningRecapPreferences = ((try? container.decodeIfPresent(ListeningRecapPreferences.self, forKey: .listeningRecapPreferences)) ?? nil) ?? .standard
+        storageUsagePreferences = ((try? container.decodeIfPresent(LibraryStoragePreferences.self, forKey: .storageUsagePreferences)) ?? nil) ?? .standard
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -365,6 +371,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         try container.encode(showPriorities, forKey: .showPriorities)
         try container.encode(fileHealthSettings, forKey: .fileHealthSettings)
         try container.encode(listeningRecapPreferences, forKey: .listeningRecapPreferences)
+        try container.encode(storageUsagePreferences, forKey: .storageUsagePreferences)
     }
 
     static func decodeTrackTags(from decoder: Decoder) -> [TrackTagAssignment] {
@@ -523,6 +530,8 @@ public protocol LibraryStore: AnyObject {
     func saveFileHealthSettings(_ value: LibraryFileHealthSettings)
     func loadListeningRecapPreferences() -> ListeningRecapPreferences
     func saveListeningRecapPreferences(_ value: ListeningRecapPreferences)
+    func loadStorageUsagePreferences() -> LibraryStoragePreferences
+    func saveStorageUsagePreferences(_ value: LibraryStoragePreferences)
     var corruptionBackupURL: URL? { get }
 }
 
@@ -640,6 +649,7 @@ public final class InMemoryLibraryStore: LibraryStore {
     private var showPriorities: ShowPrioritySettings
     private var fileHealthSettings: LibraryFileHealthSettings
     private var listeningRecapPreferences: ListeningRecapPreferences
+    private var storageUsagePreferences: LibraryStoragePreferences
     public private(set) var saveCount = 0
 
     public init(
@@ -686,7 +696,8 @@ public final class InMemoryLibraryStore: LibraryStore {
         showAutoplay: ShowAutoplaySettings = .empty,
         showPriorities: ShowPrioritySettings = .empty,
         fileHealthSettings: LibraryFileHealthSettings = .empty,
-        listeningRecapPreferences: ListeningRecapPreferences = .standard
+        listeningRecapPreferences: ListeningRecapPreferences = .standard,
+        storageUsagePreferences: LibraryStoragePreferences = .standard
     ) {
         self.tracks = tracks
         self.sourceFolders = LibrarySourceFolders.deduplicated(sourceFolders)
@@ -732,6 +743,7 @@ public final class InMemoryLibraryStore: LibraryStore {
         self.showPriorities = showPriorities
         self.fileHealthSettings = fileHealthSettings
         self.listeningRecapPreferences = listeningRecapPreferences
+        self.storageUsagePreferences = storageUsagePreferences
     }
 
     public func loadLibrary() -> [AudioTrack] {
@@ -1942,6 +1954,8 @@ extension FileLibraryStore {
 extension LibraryStore {
     public func loadListeningRecapPreferences() -> ListeningRecapPreferences { .standard }
     public func saveListeningRecapPreferences(_ value: ListeningRecapPreferences) {}
+    public func loadStorageUsagePreferences() -> LibraryStoragePreferences { .standard }
+    public func saveStorageUsagePreferences(_ value: LibraryStoragePreferences) {}
 }
 
 extension InMemoryLibraryStore {
@@ -1951,6 +1965,15 @@ extension InMemoryLibraryStore {
 
     public func saveListeningRecapPreferences(_ value: ListeningRecapPreferences) {
         listeningRecapPreferences = value
+        saveCount += 1
+    }
+
+    public func loadStorageUsagePreferences() -> LibraryStoragePreferences {
+        storageUsagePreferences
+    }
+
+    public func saveStorageUsagePreferences(_ value: LibraryStoragePreferences) {
+        storageUsagePreferences = value
         saveCount += 1
     }
 }
@@ -1964,6 +1987,17 @@ extension FileLibraryStore {
     public func saveListeningRecapPreferences(_ value: ListeningRecapPreferences) {
         var snapshot = existingSnapshotForSaving()
         snapshot.listeningRecapPreferences = value
+        writeSnapshot(snapshot)
+    }
+
+    public func loadStorageUsagePreferences() -> LibraryStoragePreferences {
+        guard case .decoded(let snapshot) = readSnapshot() else { return .standard }
+        return snapshot.storageUsagePreferences
+    }
+
+    public func saveStorageUsagePreferences(_ value: LibraryStoragePreferences) {
+        var snapshot = existingSnapshotForSaving()
+        snapshot.storageUsagePreferences = value
         writeSnapshot(snapshot)
     }
 }

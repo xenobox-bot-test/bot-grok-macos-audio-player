@@ -101,6 +101,9 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isListeningRecapPresented) {
             ListeningRecapView(model: model) { model.closeListeningRecap() }
         }
+        .sheet(isPresented: $model.isStorageUsagePresented) {
+            StorageUsageView(model: model) { model.closeStorageUsage() }
+        }
         .toolbar {
             ToolbarItemGroup {
                 Button { onRequestImportFolder?() } label: { Label("Import Folder", systemImage: "folder.badge.plus") }
@@ -152,6 +155,9 @@ public struct AudioPlayerRootView: View {
                 Button { model.presentListeningRecap() } label: { Label("Recap", systemImage: "chart.bar.doc.horizontal") }
                     .help("Listening Recap")
                     .accessibilityIdentifier("listeningRecapButton")
+                Button { model.presentStorageUsage() } label: { Label(model.storageUsageButtonTitle, systemImage: "internaldrive") }
+                    .help("Library Storage")
+                    .accessibilityIdentifier("storageUsageButton")
                 Button { model.presentEpisodeNoteEditorForCurrentTrack() } label: { Label("Note", systemImage: "note.text") }
                     .disabled(!model.canOpenEpisodeNoteForCurrentTrack)
                     .help("Episode Note")
