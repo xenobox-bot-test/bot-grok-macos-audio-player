@@ -135,6 +135,13 @@ public final class PlayerViewModel: ObservableObject {
     @Published public var isMiniPlayerOptionsPresented = false
     @Published public internal(set) var miniPlayerStatusText: String?
     @Published public internal(set) var miniPlayerRecoveryWarningText: String?
+    public let ambientSoundStore: (any AmbientSoundStore)?
+    public let ambientSoundDriver: (any AmbientSoundAudioDriver)?
+    @Published public internal(set) var ambientSoundSettings = AmbientSoundSettings.standard
+    @Published public var isAmbientSoundPresented = false
+    @Published public internal(set) var ambientSoundStatusText: String?
+    @Published public internal(set) var ambientSoundErrorText: String?
+    @Published public internal(set) var ambientSoundRecoveryWarningText: String?
     @Published public internal(set) var speedBoostStatus: String?
     var speedBoostSession: SpeedBoostSession?
     public let nowPlayingPreferencesStore: (any NowPlayingPreferencesStore)?
@@ -547,7 +554,9 @@ public final class PlayerViewModel: ObservableObject {
         wakeUpAlarmStore: (any WakeUpAlarmStore)? = nil,
         playerAppearanceStore: (any PlayerAppearanceStore)? = nil,
         drivingModeStore: (any DrivingModeStore)? = nil,
-        miniPlayerStore: (any MiniPlayerStore)? = nil
+        miniPlayerStore: (any MiniPlayerStore)? = nil,
+        ambientSoundStore: (any AmbientSoundStore)? = nil,
+        ambientSoundDriver: (any AmbientSoundAudioDriver)? = nil
     ) {
         self.libraryStore = libraryStore
         self.preferencesStore = preferencesStore
@@ -576,6 +585,8 @@ public final class PlayerViewModel: ObservableObject {
         self.playerAppearanceStore = playerAppearanceStore
         self.drivingModeStore = drivingModeStore
         self.miniPlayerStore = miniPlayerStore
+        self.ambientSoundStore = ambientSoundStore
+        self.ambientSoundDriver = ambientSoundDriver
         if let speedBoostPreferencesStore {
             self.speedBoostPreferences = speedBoostPreferencesStore.loadSpeedBoostPreferences()
         }
@@ -628,6 +639,11 @@ public final class PlayerViewModel: ObservableObject {
             let loaded = miniPlayerStore.loadMiniPlayerSettingsWithRecovery()
             self.miniPlayerSettings = loaded.settings
             self.miniPlayerRecoveryWarningText = loaded.recoveryWarning
+        }
+        if let ambientSoundStore {
+            let loaded = ambientSoundStore.loadAmbientSoundSettingsWithRecovery()
+            self.ambientSoundSettings = loaded.settings
+            self.ambientSoundRecoveryWarningText = loaded.recoveryWarning
         }
         if let outputDisconnectPausePreferencesStore {
             self.outputDisconnectPausePreferences = outputDisconnectPausePreferencesStore.loadOutputDisconnectPausePreferences()
@@ -4257,6 +4273,7 @@ public final class PlayerViewModel: ObservableObject {
         dropPlayedThresholdHistoryForTracksNoLongerPresent()
         pruneLibraryBulkSelection()
         syncNowPlaying()
+        syncAmbientSoundPlaybackState()
         reconcileSpeedBoostWhileHeld()
         revision += 1
     }

@@ -190,6 +190,9 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isDrivingModeSettingsPresented) {
             DrivingModeSettingsView(model: model) { model.closeDrivingModeSettings() }
         }
+        .sheet(isPresented: $model.isAmbientSoundPresented) {
+            AmbientSoundView(model: model) { model.closeAmbientSound() }
+        }
         .sheet(isPresented: $model.isSpeedTrainerPresented) {
             SpeedTrainerView(model: model) { model.closeSpeedTrainer() }
         }
@@ -317,6 +320,9 @@ public struct AudioPlayerRootView: View {
                 Button { _ = model.toggleMiniPlayer() } label: { Label(model.miniPlayerButtonTitle, systemImage: "pip") }
                     .help(model.miniPlayerToggleTitle)
                     .accessibilityIdentifier("miniPlayerButton")
+                Button { model.presentAmbientSound() } label: { Label(model.ambientSoundButtonTitle, systemImage: model.ambientSoundButtonSymbolName) }
+                    .help("Ambient Soundscapes")
+                    .accessibilityIdentifier("ambientSoundButton")
                 Button { model.presentQueueSnapshots() } label: { Label(model.queueSnapshotsButtonTitle, systemImage: "tray.2") }
                     .help("Queue Snapshots")
                     .accessibilityIdentifier("queueSnapshotsButton")
