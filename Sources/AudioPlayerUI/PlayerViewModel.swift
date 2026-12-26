@@ -165,6 +165,9 @@ public final class PlayerViewModel: ObservableObject {
     @Published public var miniPlayerSavedQuery = ""
     @Published var storedMiniPlayerSavedStatus: (signature: String, text: String)?
     @Published var storedMiniPlayerShowPreferencesStatus: (signature: String, text: String)?
+    @Published public internal(set) var miniPlayerQuickPickSource: MiniPlayerQuickPickSource = .unplayed
+    @Published public var miniPlayerQuickPickQuery = ""
+    @Published var storedMiniPlayerQuickPickStatus: (signature: String, text: String)?
     var miniPlayerBookmarkEditSeenTrackID: UUID?
     var hasSeenMiniPlayerBookmarkEditTrack = false
     @Published var storedMiniPlayerUpNextEditStatusText: String?

@@ -1,0 +1,135 @@
+import XCTest
+import AudioPlayerCore
+@testable import AudioPlayerUI
+
+@MainActor
+final class PlayerViewModelMiniPlayerQuickPicksTests: XCTestCase {
+    private var engine: StubAudioEngine!
+    private var first: AudioTrack!
+    private var second: AudioTrack!
+    private var third: AudioTrack!
+    private var fourth: AudioTrack!
+    private var model: PlayerViewModel!
+
+    override func setUp() async throws {
+        engine = StubAudioEngine()
+        first = AudioTrack(url: URL(fileURLWithPath: "/lib/one.m4a"), title: "Morning Brief", artist: "Host", album: "Daily Show", duration: 600, kind: .podcast)
+        second = AudioTrack(url: URL(fileURLWithPath: "/lib/two.m4a"), title: "Night Walk", artist: "Host", album: "Sleep Cast", duration: 1200, kind: .podcast)
+        third = AudioTrack(url: URL(fileURLWithPath: "/lib/three.m4a"), title: "Deep Dive", artist: "Host", album: "Daily Show", duration: 1800, kind: .podcast)
+        fourth = AudioTrack(url: URL(fileURLWithPath: "/lib/four.m4a"), title: "Quick News", artist: "Host", album: "Daily Show", duration: 300, kind: .podcast)
+        let controller = PlaybackController(
+            playlist: Playlist(tracks: [first], currentTrackID: first.id),
+            engine: engine
+        )
+        model = PlayerViewModel(library: [first, second, third, fourth], controller: controller)
+    }
+
+    private var queueIDs: [UUID] {
+        model.controller.queue.map(\.id)
+    }
+
+    func testQuickPicksStartOnUnplayedWithEveryLibraryEpisode() {
+        XCTAssertEqual(model.miniPlayerQuickPickEffectiveSource, .unplayed)
+        XCTAssertEqual(model.miniPlayerQuickPickRows.map(\.trackID), [first.id, second.id, third.id, fourth.id])
+        XCTAssertEqual(model.miniPlayerQuickPickBadgeText, "4")
+        XCTAssertTrue(model.miniPlayerQuickPickIsHighlighted)
+        XCTAssertEqual(model.miniPlayerQuickPickSummaryText, "Unplayed: 4 episodes, 1:05:00 total")
+        XCTAssertEqual(model.miniPlayerQuickPickSources.map(\.buttonTitle), [
+            "Unplayed (4)", "In Progress (0)", "Short Unplayed (2)", "Favorites (0)", "Listen Later (0)"
+        ])
+        XCTAssertNil(model.miniPlayerQuickPickStatusText)
+    }
+
+    func testPlayedInProgressFavoriteAndHiddenEpisodesShapeThePicks() {
+        XCTAssertTrue(model.markPlayed(trackID: third.id))
+        XCTAssertTrue(model.playFromLibrary(trackID: second.id))
+        XCTAssertTrue(model.setFavorite(true, trackID: fourth.id))
+        XCTAssertTrue(model.hideTrack(first.id))
+        XCTAssertEqual(model.miniPlayerQuickPickRows.map(\.trackID), [fourth.id])
+        XCTAssertTrue(model.selectMiniPlayerQuickPickSource(.inProgress))
+        XCTAssertEqual(model.miniPlayerQuickPickRows.map(\.trackID), [second.id])
+        XCTAssertTrue(model.selectMiniPlayerQuickPickSource(.shortUnplayed))
+        XCTAssertEqual(model.miniPlayerQuickPickRows.map(\.trackID), [fourth.id])
+        XCTAssertTrue(model.selectMiniPlayerQuickPickSource(.favorites))
+        XCTAssertEqual(model.miniPlayerQuickPickRows.map(\.trackID), [fourth.id])
+        XCTAssertFalse(model.selectMiniPlayerQuickPickSource(.favorites))
+    }
+
+    func testSearchNarrowsTheVisibleRowsAndSummary() {
+        model.miniPlayerQuickPickQuery = "sleep"
+        XCTAssertEqual(model.miniPlayerQuickPickVisibleRows.map(\.trackID), [second.id])
+        XCTAssertEqual(model.miniPlayerQuickPickSummaryText, "Unplayed: 1 of 4 episodes, 20:00 total")
+        model.miniPlayerQuickPickQuery = "nothing here"
+        XCTAssertTrue(model.miniPlayerQuickPickVisibleRows.isEmpty)
+        XCTAssertEqual(model.miniPlayerQuickPickSummaryText, "No episodes in Unplayed match \"nothing here\"")
+        XCTAssertFalse(model.canPlayMiniPlayerQuickPick)
+    }
+
+    func testSmartPlaylistAppearsAsAPickAndFallsBackWhenDeleted() {
+        let id = model.createSmartPlaylist(
+            named: "Daily Show Only",
+            matchMode: .all,
+            rules: [SmartPlaylistRuleDraft(field: .show, text: "Daily Show")]
+        )
+        guard let id else { return XCTFail("smart playlist was not created") }
+        XCTAssertEqual(model.miniPlayerQuickPickSources.last?.buttonTitle, "Daily Show Only (3)")
+        XCTAssertTrue(model.selectMiniPlayerQuickPickSource(.smartPlaylist(id)))
+        XCTAssertEqual(model.miniPlayerQuickPickRows.map(\.trackID), [first.id, third.id, fourth.id])
+        XCTAssertTrue(model.deleteSmartPlaylist(id: id))
+        XCTAssertEqual(model.miniPlayerQuickPickEffectiveSource, .unplayed)
+    }
+
+    func testPlayingAPickStartsTheFirstEpisodeAndQueuesTheRestInOrder() {
+        XCTAssertTrue(model.playMiniPlayerQuickPick())
+        XCTAssertEqual(model.currentTrack?.id, first.id)
+        XCTAssertTrue(model.isPlaying)
+        XCTAssertEqual(model.controller.upcomingTrackIDs(), [second.id, third.id, fourth.id])
+        XCTAssertEqual(model.miniPlayerQuickPickStatusText, "Continuing Daily Show — Morning Brief, 3 episodes from Unplayed queued after it")
+    }
+
+    func testPlayingAPickThatDoesNotContainTheCurrentEpisodeStartsItsFirstEpisode() {
+        XCTAssertTrue(model.selectMiniPlayerQuickPickSource(.shortUnplayed))
+        XCTAssertTrue(model.markPlayed(trackID: first.id))
+        XCTAssertEqual(model.miniPlayerQuickPickRows.map(\.trackID), [fourth.id])
+        XCTAssertTrue(model.playFromLibrary(trackID: third.id))
+        XCTAssertTrue(model.playMiniPlayerQuickPick())
+        XCTAssertEqual(model.currentTrack?.id, fourth.id)
+        XCTAssertEqual(model.miniPlayerQuickPickStatusText, "Playing Short Unplayed from Daily Show — Quick News")
+    }
+
+    func testAddingAPickToUpNextAppendsMissingEpisodesAndSkipsOnesAlreadyUpcoming() {
+        XCTAssertEqual(model.addMiniPlayerQuickPickToUpNext(), 3)
+        XCTAssertEqual(queueIDs, [first.id, second.id, third.id, fourth.id])
+        XCTAssertEqual(model.miniPlayerQuickPickStatusText, "Added 3 episodes from Unplayed to the end of Up Next")
+        XCTAssertFalse(model.canAddMiniPlayerQuickPickToUpNext)
+        XCTAssertEqual(model.addMiniPlayerQuickPickToUpNext(), 0)
+        XCTAssertEqual(model.miniPlayerQuickPickStatusText, "Every episode in Unplayed is already in Up Next")
+    }
+
+    func testAddingAPickMovesAnEpisodeThatWasAlreadyPlayedBackToTheEnd() {
+        XCTAssertTrue(model.controller.enqueue(second))
+        XCTAssertTrue(model.playFromLibrary(trackID: first.id))
+        XCTAssertTrue(model.playFromLibrary(trackID: second.id))
+        XCTAssertEqual(model.listeningStatus(for: first.id), .inProgress)
+        XCTAssertFalse(model.controller.upcomingTrackIDs().contains(first.id))
+        XCTAssertTrue(model.selectMiniPlayerQuickPickSource(.inProgress))
+        XCTAssertEqual(model.addMiniPlayerQuickPickToUpNext(), 1)
+        XCTAssertEqual(model.controller.upcomingTrackIDs().last, first.id)
+        XCTAssertEqual(queueIDs, [second.id, first.id])
+    }
+
+    func testRowPlayAndPlayNextReportTheirResults() {
+        XCTAssertTrue(model.playNextMiniPlayerQuickPickTrack(third.id))
+        XCTAssertEqual(model.controller.upcomingTrackIDs().first, third.id)
+        XCTAssertEqual(model.miniPlayerQuickPickStatusText, "Daily Show — Deep Dive plays next")
+        XCTAssertFalse(model.playNextMiniPlayerQuickPickTrack(third.id))
+        XCTAssertEqual(model.miniPlayerQuickPickStatusText, "Daily Show — Deep Dive already plays next")
+        XCTAssertFalse(model.playNextMiniPlayerQuickPickTrack(first.id))
+        XCTAssertEqual(model.miniPlayerQuickPickStatusText, "Daily Show — Morning Brief is the current episode")
+        XCTAssertTrue(model.playMiniPlayerQuickPickTrack(second.id))
+        XCTAssertEqual(model.currentTrack?.id, second.id)
+        XCTAssertEqual(model.miniPlayerQuickPickStatusText, "Started Sleep Cast — Night Walk")
+        model.dismissMiniPlayerQuickPickStatus()
+        XCTAssertNil(model.miniPlayerQuickPickStatusText)
+    }
+}
