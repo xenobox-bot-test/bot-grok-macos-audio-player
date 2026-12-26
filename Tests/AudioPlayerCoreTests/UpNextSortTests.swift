@@ -50,7 +50,7 @@ final class UpNextSortTests: XCTestCase {
 
     func testEverySortKeepsTheSameTracks() {
         for order in UpNextSortOrder.allCases {
-            let result = UpNextSort.sortedIDs([a, b, c, d], by: order, duration: { _ in Double($0.hashValue % 7) }, isPlayed: { $0 == b })
+            let result = UpNextSort.sortedIDs([a, b, c, d], by: order, duration: { id in Double(id.uuidString.utf8.reduce(0) { $0 + Int($1) } % 7) }, isPlayed: { $0 == b })
             XCTAssertEqual(Set(result), Set([a, b, c, d]))
             XCTAssertEqual(result.count, 4)
         }
