@@ -21,6 +21,7 @@ public struct MiniPlayerView: View {
     @State private var showsSaved = false
     @State private var showsShowPreferences = false
     @State private var showsQuickPicks = false
+    @State private var showsJournal = false
 
     public init(model: PlayerViewModel) {
         self.model = model
@@ -575,6 +576,24 @@ public struct MiniPlayerView: View {
             .accessibilityIdentifier("miniPlayerQuickPicksButton")
             .popover(isPresented: $showsQuickPicks, arrowEdge: .bottom) {
                 MiniPlayerQuickPicksView(model: model)
+            }
+            Button {
+                showsJournal.toggle()
+            } label: {
+                HStack(spacing: 3) {
+                    Image(systemName: "book.closed")
+                    Text(model.miniPlayerListeningJournalBadgeText)
+                        .font(.caption)
+                        .lineLimit(1)
+                        .fontWeight(model.miniPlayerListeningJournalIsHighlighted ? .semibold : .regular)
+                }
+                .foregroundStyle(model.miniPlayerListeningJournalIsHighlighted ? Color.accentColor : Color.secondary)
+            }
+            .buttonStyle(.plain)
+            .help(model.miniPlayerListeningJournalButtonHelp)
+            .accessibilityIdentifier("miniPlayerJournalButton")
+            .popover(isPresented: $showsJournal, arrowEdge: .bottom) {
+                MiniPlayerListeningJournalView(model: model)
             }
             Button {
                 showsSleepChoices.toggle()

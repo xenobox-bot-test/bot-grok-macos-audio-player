@@ -7,6 +7,7 @@ public struct ListeningJournalEntry: Codable, Equatable, Hashable, Sendable, Ide
     public var trackID: UUID?
     public var createdAt: Date
     public var updatedAt: Date
+    public var position: TimeInterval?
 
     public init(
         id: UUID = UUID(),
@@ -14,7 +15,8 @@ public struct ListeningJournalEntry: Codable, Equatable, Hashable, Sendable, Ide
         text: String,
         trackID: UUID? = nil,
         createdAt: Date = Date(),
-        updatedAt: Date? = nil
+        updatedAt: Date? = nil,
+        position: TimeInterval? = nil
     ) {
         self.id = id
         self.dayKey = dayKey
@@ -22,6 +24,7 @@ public struct ListeningJournalEntry: Codable, Equatable, Hashable, Sendable, Ide
         self.trackID = trackID
         self.createdAt = createdAt
         self.updatedAt = updatedAt ?? createdAt
+        self.position = ListeningJournalLog.normalizedPosition(position)
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -31,6 +34,7 @@ public struct ListeningJournalEntry: Codable, Equatable, Hashable, Sendable, Ide
         case trackID
         case createdAt
         case updatedAt
+        case position
     }
 
     public init(from decoder: Decoder) throws {
@@ -41,6 +45,7 @@ public struct ListeningJournalEntry: Codable, Equatable, Hashable, Sendable, Ide
         trackID = (try? container.decodeIfPresent(UUID.self, forKey: .trackID)) ?? nil
         createdAt = ((try? container.decodeIfPresent(Date.self, forKey: .createdAt)) ?? nil) ?? Date(timeIntervalSince1970: 0)
         updatedAt = ((try? container.decodeIfPresent(Date.self, forKey: .updatedAt)) ?? nil) ?? createdAt
+        position = ListeningJournalLog.normalizedPosition((try? container.decodeIfPresent(TimeInterval.self, forKey: .position)) ?? nil)
     }
 }
 
@@ -65,6 +70,11 @@ public enum ListeningJournalError: Error, Equatable, Sendable {
 public enum ListeningJournalLog {
     public static let maximumTextLength = 2000
     public static let maximumCount = 1000
+
+    public static func normalizedPosition(_ position: TimeInterval?) -> TimeInterval? {
+        guard let position, position.isFinite, position >= 0 else { return nil }
+        return position
+    }
 
     public static func cleanedText(_ text: String) -> String {
         text.trimmingCharacters(in: .whitespacesAndNewlines)

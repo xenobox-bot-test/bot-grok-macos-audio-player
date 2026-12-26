@@ -74,7 +74,7 @@ extension PlayerViewModel {
     }
 
     @discardableResult
-    public func addListeningJournalEntry(text: String, day: Date, trackID: UUID?) -> UUID? {
+    public func addListeningJournalEntry(text: String, day: Date, trackID: UUID?, position: TimeInterval? = nil) -> UUID? {
         let dayKey = ListeningStatisticsLog.dayKey(for: day)
         if let error = ListeningJournalLog.validate(text: text, dayKey: dayKey) {
             listeningJournalErrorText = error.message
@@ -92,7 +92,7 @@ extension PlayerViewModel {
             return nil
         }
         let now = currentDate()
-        let entry = ListeningJournalEntry(dayKey: dayKey, text: text, trackID: trackID, createdAt: now)
+        let entry = ListeningJournalEntry(dayKey: dayKey, text: text, trackID: trackID, createdAt: now, position: position)
         listeningJournal = ListeningJournalLog.adding(entry, to: listeningJournal)
         persistListeningJournal()
         listeningJournalErrorText = nil
