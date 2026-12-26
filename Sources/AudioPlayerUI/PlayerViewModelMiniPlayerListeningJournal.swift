@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import AudioPlayerCore
 
@@ -148,6 +149,11 @@ extension PlayerViewModel {
 
     @discardableResult
     public func deleteMiniPlayerListeningJournalEntry(id: UUID) -> Bool {
+        guard let entry = listeningJournalEntry(id: id) else {
+            miniPlayerListeningJournalStatusText = MiniPlayerListeningJournalText.missingEntry
+            touch()
+            return false
+        }
         guard deleteListeningJournalEntry(id: id) else {
             miniPlayerListeningJournalStatusText = MiniPlayerListeningJournalText.missingEntry
             touch()
@@ -157,6 +163,7 @@ extension PlayerViewModel {
             miniPlayerListeningJournalEditingID = nil
             miniPlayerListeningJournalEditDraft = ""
         }
+        miniPlayerListeningJournalDeletion = MiniPlayerListeningJournalDeletion(entry: entry, journalAfterDelete: listeningJournal)
         miniPlayerListeningJournalStatusText = MiniPlayerListeningJournalText.deletedStatus
         touch()
         return true
@@ -207,5 +214,74 @@ extension PlayerViewModel {
         guard miniPlayerListeningJournalStatusText != nil else { return }
         miniPlayerListeningJournalStatusText = nil
         touch()
+    }
+
+    public var miniPlayerListeningJournalVisibleEntries: [ListeningJournalEntry] {
+        MiniPlayerListeningJournalList.filtered(
+            listeningJournal,
+            scope: miniPlayerListeningJournalScope,
+            currentTrackID: currentTrack?.id,
+            search: miniPlayerListeningJournalSearchText
+        ) { [self] trackID in
+            journalTrackTitle(trackID)
+        }
+    }
+
+    public var miniPlayerListeningJournalMarkdownText: String {
+        MiniPlayerListeningJournalMarkdown.text(miniPlayerListeningJournalVisibleEntries) { [self] trackID in
+            journalTrackTitle(trackID)
+        }
+    }
+
+    public var canCopyVisibleMiniPlayerListeningJournalNotes: Bool {
+        !miniPlayerListeningJournalVisibleEntries.isEmpty
+    }
+
+    @discardableResult
+    public func copyVisibleMiniPlayerListeningJournalNotes(to pasteboard: NSPasteboard = .general) -> Bool {
+        let entries = miniPlayerListeningJournalVisibleEntries
+        guard !entries.isEmpty else {
+            miniPlayerListeningJournalStatusText = MiniPlayerListeningJournalText.nothingVisibleToCopy
+            touch()
+            return false
+        }
+        let text = MiniPlayerListeningJournalMarkdown.text(entries) { [self] trackID in
+            journalTrackTitle(trackID)
+        }
+        pasteboard.clearContents()
+        guard pasteboard.setString(text, forType: .string) else {
+            miniPlayerListeningJournalStatusText = MiniPlayerListeningJournalText.copyFailed
+            touch()
+            return false
+        }
+        miniPlayerListeningJournalStatusText = MiniPlayerListeningJournalText.copiedStatus(count: entries.count)
+        touch()
+        return true
+    }
+
+    public var canUndoMiniPlayerListeningJournalDelete: Bool {
+        guard let deletion = miniPlayerListeningJournalDeletion else { return false }
+        return deletion.canRestore(into: listeningJournal)
+    }
+
+    public var miniPlayerListeningJournalUndoText: String? {
+        guard canUndoMiniPlayerListeningJournalDelete, let deletion = miniPlayerListeningJournalDeletion else { return nil }
+        return MiniPlayerListeningJournalText.deletedStatusWithUndo(text: deletion.entry.text)
+    }
+
+    @discardableResult
+    public func undoMiniPlayerListeningJournalDelete() -> Bool {
+        guard let deletion = miniPlayerListeningJournalDeletion, deletion.canRestore(into: listeningJournal) else {
+            miniPlayerListeningJournalDeletion = nil
+            miniPlayerListeningJournalStatusText = MiniPlayerListeningJournalText.nothingToUndo
+            touch()
+            return false
+        }
+        listeningJournal = ListeningJournalLog.adding(deletion.entry, to: listeningJournal)
+        libraryStore?.saveListeningJournal(listeningJournal)
+        miniPlayerListeningJournalDeletion = nil
+        miniPlayerListeningJournalStatusText = MiniPlayerListeningJournalText.restoredStatus
+        touch()
+        return true
     }
 }

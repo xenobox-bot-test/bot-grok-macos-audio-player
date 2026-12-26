@@ -405,6 +405,7 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var miniPlayerListeningJournalEditingID: UUID?
     @Published public var miniPlayerListeningJournalEditDraft = ""
     @Published public internal(set) var miniPlayerListeningJournalStatusText: String?
+    @Published public internal(set) var miniPlayerListeningJournalDeletion: MiniPlayerListeningJournalDeletion?
     @Published public var isListeningCalendarPresented = false
     @Published public internal(set) var listeningCalendarPreferences = ListeningCalendarPreferences.standard
     @Published public internal(set) var listeningCalendarViewedMonth: ListeningCalendarMonth?
