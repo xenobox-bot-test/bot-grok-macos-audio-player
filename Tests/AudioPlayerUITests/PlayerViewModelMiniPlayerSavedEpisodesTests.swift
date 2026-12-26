@@ -147,4 +147,38 @@ final class PlayerViewModelMiniPlayerSavedEpisodesTests: XCTestCase {
         model.dismissMiniPlayerSavedStatus()
         XCTAssertNil(model.miniPlayerSavedStatusText)
     }
+
+    func testQueueAllMovesAListenLaterEpisodeThatAlreadyPlayedPastTheCurrentEpisode() {
+        let controller = PlaybackController(
+            playlist: Playlist(tracks: [second, first], currentTrackID: first.id),
+            engine: engine
+        )
+        model = PlayerViewModel(library: [first, second, third], controller: controller)
+        XCTAssertEqual(model.queue.map(\.id), [second.id, first.id])
+        XCTAssertTrue(model.addToListenLater(second.id))
+        XCTAssertTrue(model.canQueueAllMiniPlayerSavedListenLater)
+        XCTAssertEqual(model.queueAllMiniPlayerSavedListenLater(), 1)
+        XCTAssertEqual(model.queue.map(\.id), [first.id, second.id])
+        XCTAssertEqual(model.currentTrack?.id, first.id)
+        XCTAssertEqual(model.miniPlayerSavedStatusText, "Added 1 Listen Later episode to Up Next")
+        XCTAssertFalse(model.canQueueAllMiniPlayerSavedListenLater)
+        XCTAssertEqual(model.queueAllMiniPlayerSavedListenLater(), 0)
+        XCTAssertEqual(model.miniPlayerSavedStatusText, "Every Listen Later episode is already in Up Next")
+    }
+
+    func testQueueAllLeavesUpcomingListenLaterEpisodesAndTheCurrentEpisodeInPlace() {
+        XCTAssertTrue(model.addToListenLater(first.id))
+        XCTAssertTrue(model.addToListenLater(second.id))
+        XCTAssertTrue(model.playNextMiniPlayerSavedTrack(second.id))
+        XCTAssertEqual(model.queue.map(\.id), [first.id, second.id])
+        XCTAssertFalse(model.canQueueAllMiniPlayerSavedListenLater)
+        XCTAssertEqual(model.queueAllMiniPlayerSavedListenLater(), 0)
+        XCTAssertEqual(model.queue.map(\.id), [first.id, second.id])
+        XCTAssertEqual(model.miniPlayerSavedStatusText, "Every Listen Later episode is already in Up Next")
+        XCTAssertTrue(model.addToListenLater(third.id))
+        XCTAssertTrue(model.canQueueAllMiniPlayerSavedListenLater)
+        XCTAssertEqual(model.queueAllMiniPlayerSavedListenLater(), 1)
+        XCTAssertEqual(model.queue.map(\.id), [first.id, second.id, third.id])
+        XCTAssertEqual(model.miniPlayerSavedStatusText, "Added 1 Listen Later episode to Up Next")
+    }
 }
