@@ -8,6 +8,7 @@ public struct MiniPlayerView: View {
     @State private var showsSleepChoices = false
     @State private var showsChapterPicker = false
     @State private var showsBookmarks = false
+    @State private var showsPlaybackSettings = false
 
     public init(model: PlayerViewModel) {
         self.model = model
@@ -98,6 +99,27 @@ public struct MiniPlayerView: View {
                     .accessibilityIdentifier("miniPlayerDismissBookmarkStatusButton")
                 }
             }
+            if let playbackStatus = model.miniPlayerPlaybackSettingsStatusText {
+                HStack(spacing: 6) {
+                    Image(systemName: "speedometer")
+                        .foregroundStyle(.secondary)
+                    Text(playbackStatus)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .accessibilityIdentifier("miniPlayerPlaybackSettingsStatus")
+                    Spacer(minLength: 0)
+                    Button {
+                        model.dismissMiniPlayerPlaybackSettingsStatus()
+                    } label: {
+                        Image(systemName: "xmark")
+                    }
+                    .buttonStyle(.borderless)
+                    .font(.caption)
+                    .help("Dismiss Playback Settings Status")
+                    .accessibilityIdentifier("miniPlayerDismissPlaybackSettingsStatusButton")
+                }
+            }
             if let warning = model.miniPlayerRecoveryWarningText {
                 HStack(spacing: 6) {
                     Image(systemName: "exclamationmark.triangle.fill")
@@ -123,10 +145,20 @@ public struct MiniPlayerView: View {
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
             Spacer()
-            Text(model.miniPlayerRateText)
-                .font(.caption.monospacedDigit())
-                .foregroundStyle(.secondary)
-                .accessibilityIdentifier("miniPlayerRate")
+            Button {
+                showsPlaybackSettings.toggle()
+            } label: {
+                Text(model.miniPlayerPlaybackSettingsBadgeText)
+                    .font(.caption.monospacedDigit())
+                    .fontWeight(model.miniPlayerPlaybackSettingsIsHighlighted ? .semibold : .regular)
+                    .foregroundStyle(model.miniPlayerPlaybackSettingsIsHighlighted ? Color.accentColor : Color.secondary)
+            }
+            .buttonStyle(.plain)
+            .help(model.miniPlayerPlaybackSettingsButtonHelp)
+            .accessibilityIdentifier("miniPlayerRate")
+            .popover(isPresented: $showsPlaybackSettings, arrowEdge: .bottom) {
+                MiniPlayerPlaybackSettingsView(model: model)
+            }
             Button {
                 showsSleepChoices.toggle()
             } label: {
