@@ -99,6 +99,7 @@ final class LibraryStorageUsageTests: XCTestCase {
         XCTAssertTrue(markdown.contains("12.0 MB"))
     }
 
+    @MainActor
     func testPreferencesClampingBackwardCompatibilityAndFileStorePersistence() throws {
         let clamped = LibraryStoragePreferences(largeEpisodeThresholdMB: 1)
         XCTAssertEqual(clamped.largeEpisodeThresholdMB, LibraryStorageAnalyzer.minimumLargeEpisodeThresholdMB)
