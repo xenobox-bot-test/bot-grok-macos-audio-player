@@ -39,6 +39,7 @@ struct AudioPlayerApp: App {
         let finishNotificationURL = directory.appendingPathComponent("finish-notifications.json")
         let volumeStepURL = directory.appendingPathComponent("volume-step.json")
         let launchVolumeURL = directory.appendingPathComponent("launch-volume.json")
+        let followCurrentTrackURL = directory.appendingPathComponent("follow-current-track.json")
         let audioOutputDeviceLister = CoreAudioOutputDeviceLister()
         let viewModel = PlayerViewModel(
             controller: PlaybackController(
@@ -77,7 +78,8 @@ struct AudioPlayerApp: App {
             finishNotificationStore: FileFinishNotificationStore(fileURL: finishNotificationURL),
             finishNotificationDelivery: Bundle.main.bundleIdentifier == nil ? UnavailableFinishNotificationDelivery() : SystemFinishNotificationDelivery(),
             volumeStepStore: FileVolumeStepStore(fileURL: volumeStepURL),
-            launchVolumeStore: FileLaunchVolumeStore(fileURL: launchVolumeURL)
+            launchVolumeStore: FileLaunchVolumeStore(fileURL: launchVolumeURL),
+            followCurrentTrackStore: FileFollowCurrentTrackStore(fileURL: followCurrentTrackURL)
         )
         _model = StateObject(wrappedValue: viewModel)
     }

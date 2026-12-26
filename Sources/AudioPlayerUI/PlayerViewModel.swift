@@ -177,6 +177,13 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var launchVolumeErrorText: String?
     @Published public internal(set) var launchVolumeAppliedText: String?
     @Published public internal(set) var launchVolumeRecoveryWarningText: String?
+    public let followCurrentTrackStore: (any FollowCurrentTrackStore)?
+    @Published public internal(set) var followCurrentTrackSettings = FollowCurrentTrackSettings.standard
+    @Published public var isFollowCurrentTrackPresented = false
+    @Published public internal(set) var followCurrentTrackStatusText: String?
+    @Published public internal(set) var followCurrentTrackErrorText: String?
+    @Published public internal(set) var followCurrentTrackRecoveryWarningText: String?
+    @Published public internal(set) var followCurrentTrackManualRequestCount = 0
     @Published public internal(set) var speedBoostStatus: String?
     var speedBoostSession: SpeedBoostSession?
     public let nowPlayingPreferencesStore: (any NowPlayingPreferencesStore)?
@@ -598,7 +605,8 @@ public final class PlayerViewModel: ObservableObject {
         finishNotificationStore: (any FinishNotificationStore)? = nil,
         finishNotificationDelivery: (any FinishNotificationDelivering)? = nil,
         volumeStepStore: (any VolumeStepStore)? = nil,
-        launchVolumeStore: (any LaunchVolumeStore)? = nil
+        launchVolumeStore: (any LaunchVolumeStore)? = nil,
+        followCurrentTrackStore: (any FollowCurrentTrackStore)? = nil
     ) {
         self.libraryStore = libraryStore
         self.preferencesStore = preferencesStore
@@ -636,6 +644,7 @@ public final class PlayerViewModel: ObservableObject {
         self.finishNotificationDelivery = finishNotificationDelivery
         self.volumeStepStore = volumeStepStore
         self.launchVolumeStore = launchVolumeStore
+        self.followCurrentTrackStore = followCurrentTrackStore
         if let speedBoostPreferencesStore {
             self.speedBoostPreferences = speedBoostPreferencesStore.loadSpeedBoostPreferences()
         }
@@ -718,6 +727,11 @@ public final class PlayerViewModel: ObservableObject {
             let loaded = launchVolumeStore.loadLaunchVolumeSettingsWithRecovery()
             self.launchVolumeSettings = loaded.settings
             self.launchVolumeRecoveryWarningText = loaded.recoveryWarning
+        }
+        if let followCurrentTrackStore {
+            let loaded = followCurrentTrackStore.loadFollowCurrentTrackSettingsWithRecovery()
+            self.followCurrentTrackSettings = loaded.settings
+            self.followCurrentTrackRecoveryWarningText = loaded.recoveryWarning
         }
         if let outputDisconnectPausePreferencesStore {
             self.outputDisconnectPausePreferences = outputDisconnectPausePreferencesStore.loadOutputDisconnectPausePreferences()

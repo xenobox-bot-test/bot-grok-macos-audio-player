@@ -208,6 +208,9 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isLaunchVolumePresented) {
             LaunchVolumeView(model: model) { model.closeLaunchVolume() }
         }
+        .sheet(isPresented: $model.isFollowCurrentTrackPresented) {
+            FollowCurrentTrackView(model: model) { model.closeFollowCurrentTrack() }
+        }
         .sheet(isPresented: $model.isSpeedTrainerPresented) {
             SpeedTrainerView(model: model) { model.closeSpeedTrainer() }
         }
@@ -353,6 +356,9 @@ public struct AudioPlayerRootView: View {
                 Button { model.presentLaunchVolume() } label: { Label("Launch Volume", systemImage: "speaker.wave.1") }
                     .help(model.launchVolumeButtonTitle)
                     .accessibilityIdentifier("launchVolumeButton")
+                Button { model.presentFollowCurrentTrack() } label: { Label(model.followCurrentTrackButtonTitle, systemImage: "scope") }
+                    .help("Follow Current Track")
+                    .accessibilityIdentifier("followCurrentTrackButton")
                 Button { model.presentQueueSnapshots() } label: { Label(model.queueSnapshotsButtonTitle, systemImage: "tray.2") }
                     .help("Queue Snapshots")
                     .accessibilityIdentifier("queueSnapshotsButton")
