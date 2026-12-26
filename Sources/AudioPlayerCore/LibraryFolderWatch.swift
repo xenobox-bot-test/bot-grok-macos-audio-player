@@ -192,6 +192,10 @@ public struct LibraryFolderWatchTracker: Equatable, Sendable {
         baseline = snapshot
         pending = nil
     }
+
+    public mutating func mergeBaseline(_ snapshot: LibraryFolderSnapshot) {
+        baseline = snapshot
+    }
 }
 
 public enum LibraryFolderWatchText {

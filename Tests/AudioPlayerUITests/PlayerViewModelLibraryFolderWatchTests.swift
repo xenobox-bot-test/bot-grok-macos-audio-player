@@ -202,4 +202,87 @@ final class PlayerViewModelLibraryFolderWatchTests: XCTestCase {
         XCTAssertEqual(host.frame.width, 280)
         XCTAssertEqual(model.sourceFolderWatchStatusText, "Watching source folders for new files")
     }
+
+    func testTrackRemovedAfterImportingAnotherFolderIsNotAddedBackByWatch() async throws {
+        let music = try folder("music")
+        try wav("music/one.wav")
+        let podcasts = try folder("podcasts")
+        try wav("podcasts/episode.wav")
+        let model = makeModel()
+        await model.importFolder(music)
+        await model.checkSourceFoldersForChanges()
+        await model.importFolder(podcasts)
+        XCTAssertEqual(titles(model), ["episode.wav", "one.wav"])
+        let episode = try XCTUnwrap(model.library.first { $0.url.lastPathComponent == "episode.wav" })
+        XCTAssertTrue(model.removeFromLibrary(trackID: episode.id))
+        await model.checkSourceFoldersForChanges()
+        await model.checkSourceFoldersForChanges()
+        XCTAssertEqual(titles(model), ["one.wav"])
+    }
+
+    func testImportingAnotherFolderKeepsWatchBaselineOfEarlierFoldersInSavedPreferences() async throws {
+        let music = try folder("music")
+        try wav("music/one.wav")
+        let podcasts = try folder("podcasts")
+        try wav("podcasts/episode.wav")
+        let store = InMemoryLibraryFolderWatchPreferencesStore()
+        let model = makeModel(store: store)
+        await model.importFolder(music)
+        await model.checkSourceFoldersForChanges()
+        await model.importFolder(podcasts)
+        let baseline = try XCTUnwrap(store.loadLibraryFolderWatchPreferences().baseline)
+        XCTAssertEqual(baseline.files.map { URL(fileURLWithPath: $0.path).lastPathComponent }.sorted(), ["episode.wav", "one.wav"])
+        XCTAssertEqual(baseline.sourceFolderKeys.count, 2)
+        let next = await model.checkSourceFoldersForChanges()
+        XCTAssertEqual(next, .unchanged)
+    }
+
+    func testNewFileArrivingInImportedFolderAfterImportIsStillAddedByWatch() async throws {
+        let music = try folder("music")
+        try wav("music/one.wav")
+        let podcasts = try folder("podcasts")
+        try wav("podcasts/episode.wav")
+        let model = makeModel()
+        await model.importFolder(music)
+        await model.checkSourceFoldersForChanges()
+        await model.importFolder(podcasts)
+        try wav("podcasts/later.wav")
+        await model.checkSourceFoldersForChanges()
+        await model.checkSourceFoldersForChanges()
+        XCTAssertEqual(titles(model), ["episode.wav", "later.wav", "one.wav"])
+    }
+
+    func testImportingAnotherFolderDoesNotSwallowAPendingNewFileInAnEarlierFolder() async throws {
+        let music = try folder("music")
+        try wav("music/one.wav")
+        let podcasts = try folder("podcasts")
+        try wav("podcasts/episode.wav")
+        let model = makeModel()
+        await model.importFolder(music)
+        await model.checkSourceFoldersForChanges()
+        try wav("music/two.wav")
+        let waiting = await model.checkSourceFoldersForChanges()
+        XCTAssertEqual(waiting, .waitingForFilesToSettle)
+        await model.importFolder(podcasts)
+        await model.checkSourceFoldersForChanges()
+        await model.checkSourceFoldersForChanges()
+        XCTAssertEqual(titles(model), ["episode.wav", "one.wav", "two.wav"])
+    }
+
+    func testReimportingASourceFolderMovesWatchBaselinePastFilesItImported() async throws {
+        let music = try folder("music")
+        try wav("music/one.wav")
+        let model = makeModel()
+        await model.importFolder(music)
+        await model.checkSourceFoldersForChanges()
+        try wav("music/two.wav")
+        await model.importFolder(music)
+        XCTAssertEqual(titles(model), ["one.wav", "two.wav"])
+        let two = try XCTUnwrap(model.library.first { $0.url.lastPathComponent == "two.wav" })
+        XCTAssertTrue(model.removeFromLibrary(trackID: two.id))
+        await model.checkSourceFoldersForChanges()
+        await model.checkSourceFoldersForChanges()
+        XCTAssertEqual(titles(model), ["one.wav"])
+    }
+
 }
