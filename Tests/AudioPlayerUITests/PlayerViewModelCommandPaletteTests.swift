@@ -381,4 +381,107 @@ final class PlayerViewModelCommandPaletteTests: XCTestCase {
         XCTAssertFalse(model.executeSelectedCommandPaletteEntry())
         XCTAssertNotNil(model.commandPaletteErrorText)
     }
+
+    func testCommandPaletteAuditionReturnPointPreservationAndPlayNext() {
+        let trackA = AudioTrack(
+            title: "Episode Alpha",
+            artist: "Tech Pod",
+            album: "Tech Pod",
+            duration: 600,
+            fileURL: URL(fileURLWithPath: "/tmp/ep-alpha.mp3"),
+            kind: .podcast
+        )
+        let trackB = AudioTrack(
+            title: "Episode Beta",
+            artist: "Tech Pod",
+            album: "Tech Pod",
+            duration: 500,
+            fileURL: URL(fileURLWithPath: "/tmp/ep-beta.mp3"),
+            kind: .podcast
+        )
+        let trackC = AudioTrack(
+            title: "Episode Gamma",
+            artist: "Tech Pod",
+            album: "Tech Pod",
+            duration: 450,
+            fileURL: URL(fileURLWithPath: "/tmp/ep-gamma.mp3"),
+            kind: .podcast
+        )
+        let bookmarkB = Bookmark(
+            trackID: trackB.id,
+            title: "Cache Invalidation",
+            time: 120,
+            note: "Two-phase lease"
+        )
+        let chapterC = Chapter(
+            trackID: trackC.id,
+            title: "Benchmark Results",
+            startTime: 200
+        )
+
+        let controller = PlaybackController(playlist: Playlist(tracks: [trackA, trackC]), engine: StubAudioEngine())
+        controller.analyzesSilenceOnLoad = false
+        let model = PlayerViewModel(
+            library: [trackA, trackB, trackC],
+            controller: controller,
+            chapters: [chapterC],
+            bookmarks: [bookmarkB],
+            libraryStore: InMemoryLibraryStore(tracks: [trackA, trackB, trackC])
+        )
+
+        XCTAssertTrue(model.playFromLibrary(trackID: trackA.id))
+        XCTAssertTrue(model.seek(to: 75))
+        XCTAssertTrue(model.togglePlayPause())
+        XCTAssertFalse(model.isPlaying)
+        XCTAssertEqual(model.currentTrack?.id, trackA.id)
+
+        model.presentCommandPalette()
+        model.setCommandPaletteCategory(.moments)
+        let bookmarkEntryID = CommandPaletteEngine.bookmarkEntryID(trackID: trackB.id, bookmarkID: bookmarkB.id)
+        let chapterEntryID = CommandPaletteEngine.chapterEntryID(trackID: trackC.id, chapterID: chapterC.id)
+
+        model.selectCommandPaletteEntry(id: bookmarkEntryID)
+        XCTAssertEqual(model.selectedCommandPaletteAuditionWindow?.formattedRange, "01:45 - 02:15")
+        XCTAssertTrue(model.canQueueSelectedCommandPaletteEntryNext)
+
+        XCTAssertTrue(model.queueSelectedCommandPaletteEntryNext())
+        XCTAssertEqual(model.currentTrack?.id, trackA.id)
+        XCTAssertTrue(model.isNextUp(trackID: trackB.id))
+        XCTAssertFalse(model.canQueueSelectedCommandPaletteEntryNext)
+
+        XCTAssertTrue(model.auditionSelectedCommandPaletteEntry())
+        XCTAssertTrue(model.isCommandPalettePresented)
+        XCTAssertEqual(model.currentTrack?.id, trackB.id)
+        XCTAssertEqual(model.currentTime, 105, accuracy: 0.5)
+        XCTAssertTrue(model.isPlaying)
+        XCTAssertEqual(model.commandPaletteAuditionReturnPoint?.trackID, trackA.id)
+        XCTAssertEqual(model.commandPaletteAuditionReturnPoint?.positionSeconds ?? -1, 75, accuracy: 0.5)
+        XCTAssertEqual(model.commandPaletteAuditionReturnPoint?.wasPlaying, false)
+        XCTAssertEqual(model.activeCommandPaletteAuditionWindow?.formattedRange, "01:45 - 02:15")
+
+        model.selectCommandPaletteEntry(id: chapterEntryID)
+        XCTAssertTrue(model.auditionSelectedCommandPaletteEntry())
+        XCTAssertEqual(model.currentTrack?.id, trackC.id)
+        XCTAssertEqual(model.currentTime, 185, accuracy: 0.5)
+        XCTAssertTrue(model.isPlaying)
+        XCTAssertEqual(model.commandPaletteAuditionReturnPoint?.trackID, trackA.id)
+        XCTAssertEqual(model.commandPaletteAuditionReturnPoint?.positionSeconds ?? -1, 75, accuracy: 0.5)
+        XCTAssertEqual(model.commandPaletteAuditionReturnPoint?.wasPlaying, false)
+
+        XCTAssertTrue(model.restoreCommandPaletteAuditionReturnPoint())
+        XCTAssertEqual(model.currentTrack?.id, trackA.id)
+        XCTAssertEqual(model.currentTime, 75, accuracy: 0.5)
+        XCTAssertFalse(model.isPlaying)
+        XCTAssertNil(model.commandPaletteAuditionReturnPoint)
+        XCTAssertNil(model.activeCommandPaletteAuditionWindow)
+
+        model.selectCommandPaletteEntry(id: chapterEntryID)
+        XCTAssertTrue(model.auditionSelectedCommandPaletteEntry())
+        XCTAssertNotNil(model.commandPaletteAuditionReturnPoint)
+        model.keepListeningAtCommandPaletteAuditionPosition()
+        XCTAssertNil(model.commandPaletteAuditionReturnPoint)
+        XCTAssertNil(model.activeCommandPaletteAuditionWindow)
+        XCTAssertEqual(model.currentTrack?.id, trackC.id)
+        XCTAssertEqual(model.currentTime, 185, accuracy: 0.5)
+    }
 }

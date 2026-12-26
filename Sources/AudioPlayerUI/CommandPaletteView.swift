@@ -360,6 +360,62 @@ public struct CommandPaletteView: View {
                     }
                 }
 
+                if let returnPoint = model.commandPaletteAuditionReturnPoint {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 4) {
+                            Image(systemName: "waveform")
+                                .font(.caption)
+                                .foregroundStyle(Color.accentColor)
+                            if let activeWindow = model.activeCommandPaletteAuditionWindow {
+                                Text("Auditioning \(activeWindow.formattedRange)")
+                                    .font(.caption.monospacedDigit().weight(.medium))
+                            } else {
+                                Text("Audition Active")
+                                    .font(.caption.weight(.medium))
+                            }
+                        }
+                        HStack(spacing: 6) {
+                            Button("Return to \(returnPoint.formattedPosition)") {
+                                model.restoreCommandPaletteAuditionReturnPoint()
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+
+                            Button("Stay Here") {
+                                model.keepListeningAtCommandPaletteAuditionPosition()
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                        }
+                    }
+                    .padding(8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.accentColor.opacity(0.08))
+                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                }
+
+                if let auditionWindow = model.selectedCommandPaletteAuditionWindow {
+                    HStack(spacing: 6) {
+                        Button {
+                            model.auditionSelectedCommandPaletteEntry()
+                        } label: {
+                            Label("Audition 15s (\(auditionWindow.formattedRange))", systemImage: "waveform")
+                                .lineLimit(1)
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+
+                        Button {
+                            model.queueSelectedCommandPaletteEntryNext()
+                        } label: {
+                            Label("Play Next", systemImage: "text.insert")
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .disabled(!model.canQueueSelectedCommandPaletteEntryNext)
+                    }
+                }
+
                 Button(context.primaryActionLabel) {
                     model.executeSelectedCommandPaletteEntry()
                 }
