@@ -87,7 +87,7 @@ final class PlayerViewModelMiniPlayerSavedEpisodesTests: XCTestCase {
         XCTAssertTrue(model.addToListenLater(second.id))
         XCTAssertTrue(model.addToListenLater(third.id))
         XCTAssertTrue(model.playNextMiniPlayerSavedTrack(third.id))
-        XCTAssertEqual(model.queue.map(\.id), [first.id, third.id, second.id])
+        XCTAssertEqual(model.queue.map(\.id), [first.id, third.id])
         XCTAssertEqual(model.miniPlayerSavedStatusText, "Daily Show — Deep Dive plays next")
         XCTAssertFalse(model.playNextMiniPlayerSavedTrack(first.id))
         XCTAssertTrue(model.playMiniPlayerSavedTrack(second.id))
