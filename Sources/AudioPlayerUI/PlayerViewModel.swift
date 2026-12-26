@@ -412,6 +412,35 @@ public final class PlayerViewModel: ObservableObject {
     @Published var storedMiniPlayerTranscriptSave: MiniPlayerTranscriptSaveRecord?
     var miniPlayerTranscriptSaveSeenTrackID: UUID?
     var hasSeenMiniPlayerTranscriptSaveTrack = false
+    var miniPlayerTranscriptEpisodeSession = MiniPlayerTranscriptEpisodeSession()
+    var miniPlayerTranscriptEpisodeGeneration = 0
+    var miniPlayerTranscriptExportStore: MiniPlayerJSONFileStore<MiniPlayerTranscriptExportPreferences>?
+    @Published public internal(set) var miniPlayerTranscriptExportPreferences = MiniPlayerTranscriptExportPreferences()
+    @Published public internal(set) var miniPlayerTranscriptExportPreferencesWarning: String?
+    @Published public internal(set) var miniPlayerTranscriptExportErrorText: String?
+    @Published var miniPlayerTranscriptFailedExport: MiniPlayerTranscriptFailedExport?
+    var miniPlayerFlashcardStore: MiniPlayerJSONFileStore<MiniPlayerFlashcardDeck>?
+    @Published public internal(set) var miniPlayerFlashcardDeck = MiniPlayerFlashcardDeck()
+    @Published public var miniPlayerFlashcardDraft: MiniPlayerFlashcardDraft?
+    @Published public var miniPlayerFlashcardSearchText = ""
+    @Published public internal(set) var miniPlayerFlashcardRevealedID: UUID?
+    @Published var miniPlayerFlashcardSkippedID: UUID?
+    @Published var miniPlayerFlashcardUndoDeck: MiniPlayerFlashcardDeck?
+    @Published public internal(set) var miniPlayerFlashcardLoadFailed = false
+    @Published public internal(set) var miniPlayerFlashcardErrorText: String?
+    @Published public internal(set) var miniPlayerFlashcardStatusText: String?
+    var miniPlayerLibraryTranscriptStore: MiniPlayerJSONFileStore<MiniPlayerLibraryTranscriptPreferences>?
+    @Published public internal(set) var miniPlayerLibraryTranscriptPreferences = MiniPlayerLibraryTranscriptPreferences()
+    @Published public var miniPlayerLibraryTranscriptQuery = ""
+    @Published public internal(set) var miniPlayerLibraryTranscriptResult: MiniPlayerLibraryTranscriptResult?
+    @Published public internal(set) var miniPlayerLibraryTranscriptIsSearching = false
+    @Published public internal(set) var miniPlayerLibraryTranscriptError: String?
+    @Published public internal(set) var miniPlayerLibraryTranscriptWarning: String?
+    @Published public internal(set) var miniPlayerLibraryTranscriptStatus: String?
+    @Published var miniPlayerLibraryTranscriptReturnPoint: MiniPlayerLibraryTranscriptReturnPoint?
+    var miniPlayerLibraryTranscriptGeneration = 0
+    var miniPlayerLibraryTranscriptTask: Task<Void, Never>?
+    var miniPlayerLibraryTranscriptWorkerCancel: (() -> Void)?
     @Published public var isListeningCalendarPresented = false
     @Published public internal(set) var listeningCalendarPreferences = ListeningCalendarPreferences.standard
     @Published public internal(set) var listeningCalendarViewedMonth: ListeningCalendarMonth?
@@ -1174,6 +1203,7 @@ public final class PlayerViewModel: ObservableObject {
         applyLaunchVolumeAtStartup()
         applyLaunchPlaybackAtStartup()
         refreshKeepAwake(elapsed: 0)
+        reconcileMiniPlayerTranscriptEpisode()
     }
 
     public var lastCustomSleepMinutesText: String {
@@ -4628,6 +4658,7 @@ public final class PlayerViewModel: ObservableObject {
     }
 
     func touch() {
+        reconcileMiniPlayerTranscriptEpisode()
         reconcileMiniPlayerBookmarkEdit()
         reconcileMiniPlayerTranscriptSave()
         reconcileFollowedShowInbox()
@@ -4654,6 +4685,7 @@ public final class PlayerViewModel: ObservableObject {
         syncAmbientSoundPlaybackState()
         syncDockBadge()
         reconcileSpeedBoostWhileHeld()
+        reconcileMiniPlayerTranscriptEpisode()
         revision += 1
     }
 }

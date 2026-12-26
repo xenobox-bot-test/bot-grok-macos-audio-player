@@ -23,6 +23,8 @@ public struct MiniPlayerView: View {
     @State private var showsQuickPicks = false
     @State private var showsJournal = false
     @State private var showsTranscript = false
+    @State private var showsFlashcards = false
+    @State private var showsLibraryTranscriptSearch = false
 
     public init(model: PlayerViewModel) {
         self.model = model
@@ -607,6 +609,30 @@ public struct MiniPlayerView: View {
             .accessibilityIdentifier("miniPlayerTranscriptButton")
             .popover(isPresented: $showsTranscript, arrowEdge: .bottom) {
                 MiniPlayerTranscriptView(model: model)
+            }
+            Menu {
+                Button("Flashcards") {
+                    showsFlashcards = true
+                }
+                .accessibilityIdentifier("miniPlayerFlashcardsButton")
+                Button("Search All Transcripts") {
+                    showsLibraryTranscriptSearch = true
+                }
+                .accessibilityIdentifier("miniPlayerLibraryTranscriptSearchOpenButton")
+            } label: {
+                Image(systemName: "text.magnifyingglass")
+                    .foregroundStyle(model.miniPlayerDueFlashcards.isEmpty ? Color.secondary : Color.accentColor)
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .help("Search all transcripts or review flashcards")
+            .accessibilityIdentifier("miniPlayerTranscriptToolsMenu")
+            .popover(isPresented: $showsFlashcards, arrowEdge: .bottom) {
+                MiniPlayerFlashcardsView(model: model)
+            }
+            .popover(isPresented: $showsLibraryTranscriptSearch, arrowEdge: .bottom) {
+                MiniPlayerLibraryTranscriptSearchView(model: model)
             }
             Button {
                 showsSleepChoices.toggle()
