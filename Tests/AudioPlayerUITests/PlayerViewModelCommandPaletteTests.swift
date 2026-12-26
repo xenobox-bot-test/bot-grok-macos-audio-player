@@ -295,4 +295,90 @@ final class PlayerViewModelCommandPaletteTests: XCTestCase {
         XCTAssertNotNil(model.commandPaletteErrorText)
         XCTAssertNil(model.commandPaletteStatusText)
     }
+
+    func testKeyboardNavigationUpdatesPreviewContextAndExecutesSelectedMoment() {
+        let track = AudioTrack(
+            url: tempDir.appendingPathComponent("nav-episode.mp3"),
+            title: "Compiler Pipeline",
+            artist: "Toolchain Host",
+            album: "Build Pod",
+            duration: 400,
+            kind: .podcast
+        )
+        let chapter = Chapter(
+            trackID: track.id,
+            title: "IR Generation",
+            startTime: 100
+        )
+        let bookmark = Bookmark(
+            trackID: track.id,
+            title: "Inliner Heuristic",
+            time: 160,
+            note: "Threshold tuning discussion"
+        )
+        let researchNote = ResearchNoteItem(
+            trackID: track.id,
+            trackTitle: track.title,
+            showName: "Build Pod",
+            timestampSeconds: 260,
+            kind: .claim,
+            status: .unverified,
+            priority: .high,
+            headline: "Link time reduction claim",
+            detail: "Check LTO benchmark slide",
+            tags: ["lto", "swiftc"]
+        )
+
+        let controller = PlaybackController(playlist: Playlist(tracks: []), engine: StubAudioEngine())
+        controller.analyzesSilenceOnLoad = false
+        let model = PlayerViewModel(
+            library: [track],
+            controller: controller,
+            chapters: [chapter],
+            bookmarks: [bookmark],
+            libraryStore: InMemoryLibraryStore(tracks: [track])
+        )
+        model.episodeResearchPreferences.items = [researchNote]
+
+        model.presentCommandPalette()
+        model.setCommandPaletteCategory(.moments)
+        let matches = model.visibleCommandPaletteMatches
+        XCTAssertEqual(matches.count, 3)
+        XCTAssertEqual(model.selectedCommandPaletteMatch?.id, matches[0].id)
+
+        model.moveCommandPaletteSelection(delta: 1)
+        XCTAssertEqual(model.selectedCommandPaletteMatch?.id, matches[1].id)
+
+        model.moveCommandPaletteSelection(delta: 1)
+        XCTAssertEqual(model.selectedCommandPaletteMatch?.id, matches[2].id)
+
+        model.moveCommandPaletteSelection(delta: 1)
+        XCTAssertEqual(model.selectedCommandPaletteMatch?.id, matches[0].id)
+
+        model.moveCommandPaletteSelection(delta: -1)
+        XCTAssertEqual(model.selectedCommandPaletteMatch?.id, matches[2].id)
+
+        let bookmarkEntryID = CommandPaletteEngine.bookmarkEntryID(trackID: track.id, bookmarkID: bookmark.id)
+        model.selectCommandPaletteEntry(id: bookmarkEntryID)
+        let preview = model.selectedCommandPalettePreviewContext
+        XCTAssertEqual(preview?.kind, .bookmark)
+        XCTAssertEqual(preview?.surroundingChapterTitle, "IR Generation")
+        XCTAssertEqual(preview?.detailText, "Threshold tuning discussion")
+        XCTAssertEqual(preview?.formattedTimestamp, "02:40")
+        XCTAssertEqual(preview?.primaryActionLabel, "Jump to 02:40")
+
+        XCTAssertTrue(model.executeSelectedCommandPaletteEntry())
+        XCTAssertFalse(model.isCommandPalettePresented)
+        XCTAssertEqual(model.currentTrack?.id, track.id)
+        XCTAssertEqual(model.currentTime, 160, accuracy: 0.5)
+        XCTAssertTrue(model.isPlaying)
+
+        model.presentCommandPalette()
+        model.commandPaletteQuery = "nonexistent-xyz-query"
+        model.reconcileCommandPaletteSelection()
+        XCTAssertNil(model.selectedCommandPaletteMatch)
+        XCTAssertNil(model.selectedCommandPalettePreviewContext)
+        XCTAssertFalse(model.executeSelectedCommandPaletteEntry())
+        XCTAssertNotNil(model.commandPaletteErrorText)
+    }
 }
