@@ -14,13 +14,15 @@ struct AudioPlayerApp: App {
         let storeURL = directory.appendingPathComponent("library.json")
         let resumeURL = directory.appendingPathComponent("resume.json")
         let preferencesURL = directory.appendingPathComponent("preferences.json")
+        let artworkPreferencesURL = directory.appendingPathComponent("artwork-preferences.json")
         let viewModel = PlayerViewModel(
             controller: PlaybackController(
                 engine: AVFoundationAudioEngine(),
                 resumeStore: FileResumePositionStore(fileURL: resumeURL)
             ),
             libraryStore: FileLibraryStore(fileURL: storeURL),
-            preferencesStore: FilePlaybackPreferencesStore(fileURL: preferencesURL)
+            preferencesStore: FilePlaybackPreferencesStore(fileURL: preferencesURL),
+            artworkPreferencesStore: FileTrackArtworkPreferencesStore(fileURL: artworkPreferencesURL)
         )
         _model = StateObject(wrappedValue: viewModel)
     }

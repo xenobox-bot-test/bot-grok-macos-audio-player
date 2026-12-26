@@ -42,6 +42,17 @@ public final class PlayerViewModel: ObservableObject {
     public let controller: PlaybackController
     public let libraryStore: (any LibraryStore)?
     public let preferencesStore: (any PlaybackPreferencesStore)?
+    public let artworkPreferencesStore: (any TrackArtworkPreferencesStore)?
+    public let artworkReader: any TrackArtworkReading
+    @Published public internal(set) var showsTrackArtwork = true
+    @Published public internal(set) var currentTrackArtwork: TrackArtwork?
+    @Published public internal(set) var currentTrackArtworkTrackID: UUID?
+    @Published public internal(set) var isCurrentTrackArtworkLoading = false
+    @Published public var isArtworkDetailPresented = false
+    @Published public internal(set) var artworkExportStatus: String?
+    @Published public internal(set) var artworkCacheRevision = 0
+    var artworkCache: [String: TrackArtwork?] = [:]
+    var artworkLoadGeneration = 0
     public private(set) var librarySourceFolders: [URL] = []
     public private(set) var lastRefreshResult: LibraryRefreshResult?
     @Published public private(set) var isLibraryRecoveryWarningDismissed = false
@@ -385,10 +396,17 @@ public final class PlayerViewModel: ObservableObject {
         chapters: [Chapter] = [],
         bookmarks: [Bookmark] = [],
         libraryStore: (any LibraryStore)? = nil,
-        preferencesStore: (any PlaybackPreferencesStore)? = nil
+        preferencesStore: (any PlaybackPreferencesStore)? = nil,
+        artworkPreferencesStore: (any TrackArtworkPreferencesStore)? = nil,
+        artworkReader: any TrackArtworkReading = FileTrackArtworkReader()
     ) {
         self.libraryStore = libraryStore
         self.preferencesStore = preferencesStore
+        self.artworkPreferencesStore = artworkPreferencesStore
+        self.artworkReader = artworkReader
+        if let artworkPreferencesStore {
+            self.showsTrackArtwork = artworkPreferencesStore.loadArtworkPreferences().showsArtwork
+        }
         if library.isEmpty, let stored = libraryStore?.loadLibrary(), !stored.isEmpty {
             self.library = stored
         } else {
