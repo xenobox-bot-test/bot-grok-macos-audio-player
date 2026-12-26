@@ -123,6 +123,7 @@ struct TranscriptHeader: View {
                     .lineLimit(1)
                     .accessibilityIdentifier("transcriptSourceText")
             }
+            TranscriptTimingControls(model: model)
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass")
                     .foregroundStyle(.secondary)
@@ -192,6 +193,7 @@ struct TranscriptCueList: View {
                     }
                     TranscriptCueRow(
                         cue: cue,
+                        displayTime: model.transcriptDisplayTime(for: cue),
                         isActive: cue.id == model.activeTranscriptCue?.id,
                         isFocusedMatch: cue.id == model.focusedTranscriptMatchCueID,
                         isRevealedFromBookmark: cue.id == model.revealedTranscriptCueID,
@@ -205,6 +207,9 @@ struct TranscriptCueList: View {
                         Button("Copy Line as Markdown Quote") { model.copyTranscriptLine(cue, style: .markdown) }
                         Divider()
                         Button(model.transcriptCueBookmarkActionTitle(for: cue)) { model.toggleBookmark(forTranscriptCue: cue) }
+                        Divider()
+                        Button("This Line Is Playing Now") { model.alignTranscriptCueWithPlayback(cue) }
+                            .disabled(!model.canAlignTranscriptCueWithPlayback(cue))
                     }
                     .id(cue.id)
                 }
@@ -246,6 +251,7 @@ struct TranscriptCueList: View {
 
 struct TranscriptCueRow: View {
     let cue: TranscriptCue
+    let displayTime: TimeInterval
     let isActive: Bool
     let isFocusedMatch: Bool
     let isRevealedFromBookmark: Bool
@@ -256,7 +262,7 @@ struct TranscriptCueRow: View {
     var body: some View {
         Button(action: action) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(TimeFormatting.clock(cue.startTime))
+                Text(TimeFormatting.clock(displayTime))
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(isActive ? Color.accentColor : Color.secondary)
                     .frame(minWidth: 40, alignment: .trailing)
@@ -285,7 +291,7 @@ struct TranscriptCueRow: View {
                 .stroke(isRevealedFromBookmark ? Color.accentColor : Color.clear, lineWidth: 2)
         )
         .buttonStyle(.plain)
-        .help("Jump to \(TimeFormatting.clock(cue.startTime))")
+        .help("Jump to \(TimeFormatting.clock(displayTime))")
         .accessibilityIdentifier("transcriptCueRow-\(cue.id)")
     }
 
@@ -363,5 +369,87 @@ public struct LiveTranscriptCaption: View {
                 Button("Copy Current Line as Markdown Quote") { model.copyCurrentTranscriptLine(style: .markdown) }
             }
         }
+    }
+}
+
+struct TranscriptTimingControls: View {
+    @ObservedObject var model: PlayerViewModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                Button("Later") { model.makeTranscriptLater() }
+                    .disabled(!model.canMakeTranscriptLater)
+                    .help("Show transcript lines later")
+                    .accessibilityIdentifier("transcriptLaterButton")
+                Text(model.transcriptTimingOffsetText)
+                    .font(.caption)
+                    .monospacedDigit()
+                    .accessibilityIdentifier("transcriptTimingOffsetText")
+                Button("Earlier") { model.makeTranscriptEarlier() }
+                    .disabled(!model.canMakeTranscriptEarlier)
+                    .help("Show transcript lines earlier")
+                    .accessibilityIdentifier("transcriptEarlierButton")
+                Button("Reset") { model.resetTranscriptTimingOffset() }
+                    .disabled(!model.canResetTranscriptTimingOffset)
+                    .accessibilityIdentifier("resetTranscriptTimingButton")
+                Spacer()
+                Menu {
+                    Picker("Step", selection: Binding(
+                        get: { model.transcriptTimingOffsetSettings.stepSeconds },
+                        set: { model.setTranscriptTimingStep($0) }
+                    )) {
+                        ForEach(model.transcriptTimingStepChoices, id: \.self) { step in
+                            Text(model.transcriptTimingStepLabel(step)).tag(step)
+                        }
+                    }
+                    Toggle("Show shifted line times", isOn: Binding(
+                        get: { model.transcriptTimingOffsetSettings.showsShiftedTimestamps },
+                        set: { model.setShowsShiftedTranscriptTimestamps($0) }
+                    ))
+                    Divider()
+                    Button(model.applyTranscriptTimingOffsetToShowTitle) { model.applyTranscriptTimingOffsetToCurrentShow() }
+                        .disabled(!model.canApplyTranscriptTimingOffsetToShow)
+                    Button("Clear Timing for All Tracks") { model.clearAllTranscriptTimingOffsets() }
+                        .disabled(!model.canClearAllTranscriptTimingOffsets)
+                } label: {
+                    Image(systemName: "timer")
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .help("Transcript timing options")
+                .accessibilityLabel("Transcript timing options")
+                .accessibilityIdentifier("transcriptTimingMenu")
+            }
+            .controlSize(.small)
+            Text(model.transcriptTimingSummaryText)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("transcriptTimingSummaryText")
+            if let status = model.transcriptTimingStatusText {
+                Text(status)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("transcriptTimingStatusText")
+            }
+            if let error = model.transcriptTimingErrorText {
+                Text(error)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .accessibilityIdentifier("transcriptTimingErrorText")
+            }
+            if let warning = model.transcriptTimingRecoveryWarningText {
+                HStack(spacing: 6) {
+                    Text(warning)
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                        .accessibilityIdentifier("transcriptTimingRecoveryWarningText")
+                    Button("Dismiss") { model.dismissTranscriptTimingRecoveryWarning() }
+                        .controlSize(.small)
+                        .accessibilityIdentifier("dismissTranscriptTimingRecoveryButton")
+                }
+            }
+        }
+        .disabled(!model.canAdjustTranscriptTiming && !model.canClearAllTranscriptTimingOffsets)
     }
 }
