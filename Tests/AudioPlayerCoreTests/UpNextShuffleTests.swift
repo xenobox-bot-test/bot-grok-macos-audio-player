@@ -11,7 +11,7 @@ private struct ScriptedGenerator: RandomNumberGenerator {
 }
 
 private struct ConstantGenerator: RandomNumberGenerator {
-    mutating func next() -> UInt64 { 0 }
+    mutating func next() -> UInt64 { UInt64.max }
 }
 
 final class UpNextShuffleTests: XCTestCase {
@@ -39,8 +39,7 @@ final class UpNextShuffleTests: XCTestCase {
     func testShuffleFallsBackToRotatingWhenRandomOrderNeverChanges() {
         var generator = ConstantGenerator()
         let shuffled = UpNextShuffle.shuffledIDs(ids, using: &generator)
-        XCTAssertNotEqual(shuffled, ids)
-        XCTAssertEqual(Set(shuffled), Set(ids))
+        XCTAssertEqual(shuffled, Array(ids.dropFirst()) + [ids[0]])
     }
 
     func testShuffleLeavesFewerThanTwoTracksAlone() {
