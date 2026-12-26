@@ -155,6 +155,15 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var dockBadgeRecoveryWarningText: String?
     var lastAppliedDockBadgeLabel: String?
     var hasAppliedDockBadge = false
+    public let finishNotificationStore: (any FinishNotificationStore)?
+    public let finishNotificationDelivery: (any FinishNotificationDelivering)?
+    public var finishNotificationAppIsActive: () -> Bool = { NSApplication.shared.isActive }
+    @Published public internal(set) var finishNotificationState = FinishNotificationState.empty
+    @Published public var isFinishNotificationsPresented = false
+    @Published public internal(set) var finishNotificationStatusText: String?
+    @Published public internal(set) var finishNotificationErrorText: String?
+    @Published public internal(set) var finishNotificationRecoveryWarningText: String?
+    var observedFinishNotificationCount = 0
     @Published public internal(set) var speedBoostStatus: String?
     var speedBoostSession: SpeedBoostSession?
     public let nowPlayingPreferencesStore: (any NowPlayingPreferencesStore)?
@@ -572,7 +581,9 @@ public final class PlayerViewModel: ObservableObject {
         ambientSoundDriver: (any AmbientSoundAudioDriver)? = nil,
         playbackFadeInStore: (any PlaybackFadeInStore)? = nil,
         dockBadgeStore: (any DockBadgeStore)? = nil,
-        dockBadgeDisplay: (any DockBadgeDisplaying)? = nil
+        dockBadgeDisplay: (any DockBadgeDisplaying)? = nil,
+        finishNotificationStore: (any FinishNotificationStore)? = nil,
+        finishNotificationDelivery: (any FinishNotificationDelivering)? = nil
     ) {
         self.libraryStore = libraryStore
         self.preferencesStore = preferencesStore
@@ -606,6 +617,8 @@ public final class PlayerViewModel: ObservableObject {
         self.playbackFadeInStore = playbackFadeInStore
         self.dockBadgeStore = dockBadgeStore
         self.dockBadgeDisplay = dockBadgeDisplay
+        self.finishNotificationStore = finishNotificationStore
+        self.finishNotificationDelivery = finishNotificationDelivery
         if let speedBoostPreferencesStore {
             self.speedBoostPreferences = speedBoostPreferencesStore.loadSpeedBoostPreferences()
         }
@@ -673,6 +686,11 @@ public final class PlayerViewModel: ObservableObject {
             let loaded = dockBadgeStore.loadDockBadgeSettingsWithRecovery()
             self.dockBadgeSettings = loaded.settings
             self.dockBadgeRecoveryWarningText = loaded.recoveryWarning
+        }
+        if let finishNotificationStore {
+            let loaded = finishNotificationStore.loadFinishNotificationStateWithRecovery()
+            self.finishNotificationState = loaded.state
+            self.finishNotificationRecoveryWarningText = loaded.recoveryWarning
         }
         if let outputDisconnectPausePreferencesStore {
             self.outputDisconnectPausePreferences = outputDisconnectPausePreferencesStore.loadOutputDisconnectPausePreferences()
@@ -863,6 +881,7 @@ public final class PlayerViewModel: ObservableObject {
         startNowPlaying()
         refreshDrivingModeScreenAwake()
         syncDockBadge()
+        observedFinishNotificationCount = controller.finishedPlaybackCount
     }
 
     public var lastCustomSleepMinutesText: String {
@@ -3907,12 +3926,20 @@ public final class PlayerViewModel: ObservableObject {
     }
 
     private func recordFinishedTracksIfNeeded() {
+        deliverFinishNotificationForNewFinishIfNeeded()
         guard controller.finishedPlaybackCount != observedFinishedPlaybackCount else { return }
         observedFinishedPlaybackCount = controller.finishedPlaybackCount
         guard let finished = controller.lastFinishedTrackID else { return }
         guard listeningStatus(for: finished) != .played else { return }
         setListeningStatus(.played, for: finished)
         revision += 1
+    }
+
+    private func deliverFinishNotificationForNewFinishIfNeeded() {
+        guard controller.finishedPlaybackCount != observedFinishNotificationCount else { return }
+        observedFinishNotificationCount = controller.finishedPlaybackCount
+        guard let finished = controller.lastFinishedTrackID else { return }
+        deliverFinishNotificationIfNeeded(for: finished)
     }
 
     private func dropListeningStatusesForTracksNoLongerPresent() {

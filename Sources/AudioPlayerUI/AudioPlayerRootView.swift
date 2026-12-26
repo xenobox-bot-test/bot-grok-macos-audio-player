@@ -199,6 +199,9 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isDockBadgePresented) {
             DockBadgeView(model: model) { model.closeDockBadge() }
         }
+        .sheet(isPresented: $model.isFinishNotificationsPresented) {
+            FinishNotificationsView(model: model) { model.closeFinishNotifications() }
+        }
         .sheet(isPresented: $model.isSpeedTrainerPresented) {
             SpeedTrainerView(model: model) { model.closeSpeedTrainer() }
         }
@@ -335,6 +338,9 @@ public struct AudioPlayerRootView: View {
                 Button { model.presentDockBadge() } label: { Label(model.dockBadgeButtonTitle, systemImage: "app.badge") }
                     .help("Dock Badge")
                     .accessibilityIdentifier("dockBadgeButton")
+                Button { model.presentFinishNotifications() } label: { Label(model.finishNotificationButtonTitle, systemImage: "bell") }
+                    .help("Finish Notifications")
+                    .accessibilityIdentifier("finishNotificationButton")
                 Button { model.presentQueueSnapshots() } label: { Label(model.queueSnapshotsButtonTitle, systemImage: "tray.2") }
                     .help("Queue Snapshots")
                     .accessibilityIdentifier("queueSnapshotsButton")
