@@ -1954,6 +1954,7 @@ public final class PlayerViewModel: ObservableObject {
         skipMarkedChapterIfNeeded()
         let chapterEnded = enforceSleepAtChapterEnd()
         repeatChapterIfNeeded()
+        _ = evaluateCommandPaletteAuditionBoundary()
         let expired = ticked || chapterEnded
         recordListeningTimeIfPlaying(elapsed, wasPlaying: wasPlaying)
         touch()
@@ -1970,9 +1971,10 @@ public final class PlayerViewModel: ObservableObject {
         let chapterEnded = enforceSleepAtChapterEnd()
         let chapterLooped = repeatChapterIfNeeded()
         let clipEnded = enforceActiveAudioClipEnd()
+        let auditionEnded = evaluateCommandPaletteAuditionBoundary() != .none
         let expired = ticked || chapterEnded
         recordListeningTimeIfPlaying(elapsed, wasPlaying: wasPlaying)
-        if loopedBack || chapterLooped || clipEnded || controller.isPlaying || controller.sleepTimer.isActive {
+        if loopedBack || chapterLooped || clipEnded || auditionEnded || controller.isPlaying || controller.sleepTimer.isActive {
             touch()
         } else {
             recordFinishedTracksIfNeeded()

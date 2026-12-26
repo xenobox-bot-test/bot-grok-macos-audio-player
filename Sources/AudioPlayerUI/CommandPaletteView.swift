@@ -37,8 +37,14 @@ public struct CommandPaletteView: View {
                 .controlSize(.small)
                 .keyboardShortcut(.downArrow, modifiers: [])
                 .help("Next Match")
-                Button("Done") { onDismiss() }
-                    .keyboardShortcut(.cancelAction)
+                Button(model.commandPaletteAuditionReturnPoint != nil ? "Return" : "Done") {
+                    if model.commandPaletteAuditionReturnPoint != nil {
+                        model.handleCommandPaletteEscape()
+                    } else {
+                        onDismiss()
+                    }
+                }
+                .keyboardShortcut(.cancelAction)
             }
 
             HStack(spacing: 8) {
@@ -221,7 +227,7 @@ public struct CommandPaletteView: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-                Text("↑↓ Navigate • Return Run")
+                Text("↑↓ Navigate • Return Run • Esc Return/Close")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
@@ -374,6 +380,10 @@ public struct CommandPaletteView: View {
                                     .font(.caption.weight(.medium))
                             }
                         }
+                        if let activeWindow = model.activeCommandPaletteAuditionWindow {
+                            ProgressView(value: activeWindow.progress(at: model.currentTime))
+                                .progressViewStyle(.linear)
+                        }
                         HStack(spacing: 6) {
                             Button("Return to \(returnPoint.formattedPosition)") {
                                 model.restoreCommandPaletteAuditionReturnPoint()
@@ -395,24 +405,46 @@ public struct CommandPaletteView: View {
                 }
 
                 if let auditionWindow = model.selectedCommandPaletteAuditionWindow {
-                    HStack(spacing: 6) {
-                        Button {
-                            model.auditionSelectedCommandPaletteEntry()
-                        } label: {
-                            Label("Audition 15s (\(auditionWindow.formattedRange))", systemImage: "waveform")
+                    let isAuditioningSelected = model.activeCommandPaletteAuditionWindow == auditionWindow
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 6) {
+                            Button {
+                                model.toggleSelectedCommandPaletteAudition()
+                            } label: {
+                                Label(
+                                    isAuditioningSelected
+                                        ? "Stop Audition"
+                                        : "Audition 15s (\(auditionWindow.formattedRange))",
+                                    systemImage: isAuditioningSelected ? "stop.fill" : "waveform"
+                                )
                                 .lineLimit(1)
-                        }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
 
-                        Button {
-                            model.queueSelectedCommandPaletteEntryNext()
-                        } label: {
-                            Label("Play Next", systemImage: "text.insert")
+                            Button {
+                                model.queueSelectedCommandPaletteEntryNext()
+                            } label: {
+                                Label("Play Next", systemImage: "text.insert")
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                            .disabled(!model.canQueueSelectedCommandPaletteEntryNext)
                         }
-                        .buttonStyle(.bordered)
+
+                        Picker(
+                            "Audition End",
+                            selection: Binding(
+                                get: { model.commandPalettePreferences.auditionEndBehavior },
+                                set: { model.setCommandPaletteAuditionEndBehavior($0) }
+                            )
+                        ) {
+                            ForEach(CommandPaletteAuditionEndBehavior.allCases, id: \.self) { behavior in
+                                Text(behavior.displayName).tag(behavior)
+                            }
+                        }
+                        .pickerStyle(.menu)
                         .controlSize(.small)
-                        .disabled(!model.canQueueSelectedCommandPaletteEntryNext)
                     }
                 }
 

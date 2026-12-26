@@ -200,6 +200,87 @@ extension PlayerViewModel {
         touch()
     }
 
+    public func setCommandPaletteAuditionEndBehavior(_ behavior: CommandPaletteAuditionEndBehavior) {
+        commandPalettePreferences.auditionEndBehavior = behavior
+        persistCommandPalettePreferences()
+        touch()
+    }
+
+    @discardableResult
+    public func evaluateCommandPaletteAuditionBoundary(
+        currentTime overrideTime: Double? = nil
+    ) -> CommandPaletteAuditionBoundaryAction {
+        let evaluatedTime = overrideTime ?? currentTime
+        let action = CommandPaletteEngine.auditionBoundaryAction(
+            currentTrackID: currentTrack?.id,
+            currentTime: evaluatedTime,
+            activeWindow: activeCommandPaletteAuditionWindow,
+            returnPoint: commandPaletteAuditionReturnPoint,
+            behavior: commandPalettePreferences.auditionEndBehavior
+        )
+        switch action {
+        case .none:
+            return .none
+        case .pauseAtEnd(let endSeconds):
+            if isPlaying {
+                togglePlayPause()
+            }
+            _ = seek(to: endSeconds)
+            activeCommandPaletteAuditionWindow = nil
+            commandPaletteStatusText = "Paused at end of audition (\(CommandPaletteEngine.formatTimestamp(endSeconds)))"
+            touch()
+            return action
+        case .returnToPrior:
+            _ = restoreCommandPaletteAuditionReturnPoint()
+            return action
+        case .clearAuditionKeepPlaying:
+            keepListeningAtCommandPaletteAuditionPosition()
+            return action
+        }
+    }
+
+    @discardableResult
+    public func toggleSelectedCommandPaletteAudition(
+        leadInSeconds: Double = 15,
+        tailSeconds: Double = 15
+    ) -> Bool {
+        if let match = selectedCommandPaletteMatch,
+           let activeWindow = activeCommandPaletteAuditionWindow {
+            let tracks = library + controller.queue
+            let candidateWindow = CommandPaletteEngine.auditionWindow(
+                for: match.entry,
+                tracks: tracks,
+                leadInSeconds: leadInSeconds,
+                tailSeconds: tailSeconds
+            )
+            if candidateWindow == activeWindow {
+                if commandPaletteAuditionReturnPoint != nil {
+                    return restoreCommandPaletteAuditionReturnPoint()
+                }
+                if isPlaying {
+                    togglePlayPause()
+                }
+                activeCommandPaletteAuditionWindow = nil
+                commandPaletteStatusText = "Stopped audition"
+                touch()
+                return true
+            }
+        }
+        return auditionSelectedCommandPaletteEntry(
+            leadInSeconds: leadInSeconds,
+            tailSeconds: tailSeconds
+        )
+    }
+
+    public func handleCommandPaletteEscape() {
+        if commandPaletteAuditionReturnPoint != nil {
+            _ = restoreCommandPaletteAuditionReturnPoint()
+        } else {
+            closeCommandPalette()
+            touch()
+        }
+    }
+
     @discardableResult
     public func queueSelectedCommandPaletteEntryNext() -> Bool {
         commandPaletteErrorText = nil

@@ -120,6 +120,20 @@ public struct CommandPaletteUsageRecord: Codable, Equatable, Sendable {
     }
 }
 
+public enum CommandPaletteAuditionEndBehavior: String, Codable, CaseIterable, Equatable, Sendable, Hashable {
+    case autoReturn
+    case autoPause
+    case keepPlaying
+
+    public var displayName: String {
+        switch self {
+        case .autoReturn: return "Auto Return"
+        case .autoPause: return "Auto Pause"
+        case .keepPlaying: return "Keep Playing"
+        }
+    }
+}
+
 public struct CommandPalettePreferences: Codable, Equatable, Sendable {
     public var pinnedEntryIDs: [String]
     public var usageHistory: [CommandPaletteUsageRecord]
@@ -129,6 +143,7 @@ public struct CommandPalettePreferences: Codable, Equatable, Sendable {
     public var includeLibraryTracks: Bool
     public var includeMoments: Bool
     public var maxRecentHistory: Int
+    public var auditionEndBehavior: CommandPaletteAuditionEndBehavior
 
     public init(
         pinnedEntryIDs: [String] = [],
@@ -138,7 +153,8 @@ public struct CommandPalettePreferences: Codable, Equatable, Sendable {
         showPinnedOnly: Bool = false,
         includeLibraryTracks: Bool = true,
         includeMoments: Bool = true,
-        maxRecentHistory: Int = 12
+        maxRecentHistory: Int = 12,
+        auditionEndBehavior: CommandPaletteAuditionEndBehavior = .autoReturn
     ) {
         self.pinnedEntryIDs = pinnedEntryIDs
         self.usageHistory = usageHistory
@@ -148,6 +164,7 @@ public struct CommandPalettePreferences: Codable, Equatable, Sendable {
         self.includeLibraryTracks = includeLibraryTracks
         self.includeMoments = includeMoments
         self.maxRecentHistory = max(1, min(50, maxRecentHistory))
+        self.auditionEndBehavior = auditionEndBehavior
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -159,6 +176,7 @@ public struct CommandPalettePreferences: Codable, Equatable, Sendable {
         case includeLibraryTracks
         case includeMoments
         case maxRecentHistory
+        case auditionEndBehavior
     }
 
     public init(from decoder: Decoder) throws {
@@ -171,7 +189,8 @@ public struct CommandPalettePreferences: Codable, Equatable, Sendable {
             showPinnedOnly: try container.decodeIfPresent(Bool.self, forKey: .showPinnedOnly) ?? false,
             includeLibraryTracks: try container.decodeIfPresent(Bool.self, forKey: .includeLibraryTracks) ?? true,
             includeMoments: try container.decodeIfPresent(Bool.self, forKey: .includeMoments) ?? true,
-            maxRecentHistory: try container.decodeIfPresent(Int.self, forKey: .maxRecentHistory) ?? 12
+            maxRecentHistory: try container.decodeIfPresent(Int.self, forKey: .maxRecentHistory) ?? 12,
+            auditionEndBehavior: try container.decodeIfPresent(CommandPaletteAuditionEndBehavior.self, forKey: .auditionEndBehavior) ?? .autoReturn
         )
     }
 
@@ -256,6 +275,14 @@ public struct CommandPaletteAuditionWindow: Equatable, Sendable, Hashable {
     public var formattedRange: String {
         "\(CommandPaletteEngine.formatTimestamp(startSeconds)) - \(CommandPaletteEngine.formatTimestamp(endSeconds))"
     }
+
+    public func progress(at currentTime: Double) -> Double {
+        guard currentTime.isFinite else { return 0 }
+        guard durationSeconds > 0 else {
+            return currentTime >= endSeconds ? 1 : 0
+        }
+        return min(1, max(0, (currentTime - startSeconds) / durationSeconds))
+    }
 }
 
 public struct CommandPaletteAuditionReturnPoint: Equatable, Sendable, Hashable {
@@ -276,6 +303,13 @@ public struct CommandPaletteAuditionReturnPoint: Equatable, Sendable, Hashable {
     public var formattedPosition: String {
         CommandPaletteEngine.formatTimestamp(positionSeconds)
     }
+}
+
+public enum CommandPaletteAuditionBoundaryAction: Equatable, Sendable {
+    case none
+    case pauseAtEnd(endSeconds: Double)
+    case returnToPrior(CommandPaletteAuditionReturnPoint)
+    case clearAuditionKeepPlaying
 }
 
 public struct CommandPalettePreviewContext: Equatable, Sendable {
@@ -937,7 +971,8 @@ public enum CommandPaletteEngine {
             showPinnedOnly: preferences.showPinnedOnly,
             includeLibraryTracks: preferences.includeLibraryTracks,
             includeMoments: preferences.includeMoments,
-            maxRecentHistory: clampedMaxHistory
+            maxRecentHistory: clampedMaxHistory,
+            auditionEndBehavior: preferences.auditionEndBehavior
         )
     }
 
@@ -1438,6 +1473,32 @@ public enum CommandPaletteEngine {
             leadInSeconds: safeLeadIn,
             tailSeconds: safeTail
         )
+    }
+
+    public static func auditionBoundaryAction(
+        currentTrackID: UUID?,
+        currentTime: Double,
+        activeWindow: CommandPaletteAuditionWindow?,
+        returnPoint: CommandPaletteAuditionReturnPoint?,
+        behavior: CommandPaletteAuditionEndBehavior
+    ) -> CommandPaletteAuditionBoundaryAction {
+        guard let activeWindow,
+              currentTrackID == activeWindow.trackID,
+              currentTime.isFinite,
+              currentTime >= activeWindow.endSeconds else {
+            return .none
+        }
+        switch behavior {
+        case .autoReturn:
+            if let returnPoint {
+                return .returnToPrior(returnPoint)
+            }
+            return .pauseAtEnd(endSeconds: activeWindow.endSeconds)
+        case .autoPause:
+            return .pauseAtEnd(endSeconds: activeWindow.endSeconds)
+        case .keepPlaying:
+            return .clearAuditionKeepPlaying
+        }
     }
 
     public static func importJSON(_ data: Data) -> Result<CommandPalettePreferences, CommandPaletteError> {

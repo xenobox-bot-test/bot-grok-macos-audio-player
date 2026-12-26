@@ -562,4 +562,151 @@ final class PlayerViewModelCommandPaletteTests: XCTestCase {
         XCTAssertNil(model.activeCommandPaletteAuditionWindow)
         XCTAssertEqual(model.commandPaletteErrorText, "Prior playback track is no longer available.")
     }
+
+    func testAuditionEndBehaviorPersistsAcrossStoreReload() {
+        let storeURL = tempDir.appendingPathComponent("library-audition-behavior.json")
+        let fileStore = FileLibraryStore(fileURL: storeURL)
+        let model = makeModel(tracks: [], store: fileStore)
+
+        XCTAssertEqual(model.commandPalettePreferences.auditionEndBehavior, .autoReturn)
+        model.setCommandPaletteAuditionEndBehavior(.autoPause)
+        XCTAssertEqual(model.commandPalettePreferences.auditionEndBehavior, .autoPause)
+
+        let reloaded = makeModel(tracks: [], store: FileLibraryStore(fileURL: storeURL))
+        XCTAssertEqual(reloaded.commandPalettePreferences.auditionEndBehavior, .autoPause)
+
+        reloaded.setCommandPaletteAuditionEndBehavior(.keepPlaying)
+        let reloadedAgain = makeModel(tracks: [], store: FileLibraryStore(fileURL: storeURL))
+        XCTAssertEqual(reloadedAgain.commandPalettePreferences.auditionEndBehavior, .keepPlaying)
+    }
+
+    func testEvaluateAuditionBoundaryAppliesAutoReturnAutoPauseAndKeepPlaying() {
+        let trackA = AudioTrack(
+            url: URL(fileURLWithPath: "/tmp/audition-boundary-a.mp3"),
+            title: "Origin Episode",
+            artist: "Host",
+            album: "Daily Pod",
+            duration: 300,
+            kind: .podcast
+        )
+        let trackB = AudioTrack(
+            url: URL(fileURLWithPath: "/tmp/audition-boundary-b.mp3"),
+            title: "Target Episode",
+            artist: "Host",
+            album: "Daily Pod",
+            duration: 300,
+            kind: .podcast
+        )
+        let bookmarkB = Bookmark(trackID: trackB.id, title: "Highlight", time: 120)
+
+        let controller = PlaybackController(playlist: Playlist(tracks: [trackA]), engine: StubAudioEngine())
+        controller.analyzesSilenceOnLoad = false
+        let model = PlayerViewModel(
+            library: [trackA, trackB],
+            controller: controller,
+            bookmarks: [bookmarkB],
+            libraryStore: InMemoryLibraryStore(tracks: [trackA, trackB])
+        )
+
+        XCTAssertTrue(model.playFromLibrary(trackID: trackA.id))
+        XCTAssertTrue(model.seek(to: 60))
+        if model.isPlaying {
+            model.togglePlayPause()
+        }
+
+        let bookmarkEntryID = CommandPaletteEngine.bookmarkEntryID(trackID: trackB.id, bookmarkID: bookmarkB.id)
+        model.presentCommandPalette()
+        model.setCommandPaletteCategory(.moments)
+        model.selectCommandPaletteEntry(id: bookmarkEntryID)
+
+        model.setCommandPaletteAuditionEndBehavior(.autoReturn)
+        XCTAssertTrue(model.auditionSelectedCommandPaletteEntry())
+        XCTAssertEqual(model.evaluateCommandPaletteAuditionBoundary(currentTime: 130), .none)
+        let expectedReturn = CommandPaletteAuditionReturnPoint(trackID: trackA.id, positionSeconds: 60, wasPlaying: false)
+        XCTAssertEqual(model.evaluateCommandPaletteAuditionBoundary(currentTime: 135), .returnToPrior(expectedReturn))
+        XCTAssertEqual(model.currentTrack?.id, trackA.id)
+        XCTAssertEqual(model.currentTime, 60, accuracy: 0.5)
+        XCTAssertFalse(model.isPlaying)
+        XCTAssertNil(model.activeCommandPaletteAuditionWindow)
+        XCTAssertNil(model.commandPaletteAuditionReturnPoint)
+
+        model.setCommandPaletteAuditionEndBehavior(.autoPause)
+        XCTAssertTrue(model.auditionSelectedCommandPaletteEntry())
+        XCTAssertEqual(model.evaluateCommandPaletteAuditionBoundary(currentTime: 135), .pauseAtEnd(endSeconds: 135))
+        XCTAssertEqual(model.currentTrack?.id, trackB.id)
+        XCTAssertEqual(model.currentTime, 135, accuracy: 0.5)
+        XCTAssertFalse(model.isPlaying)
+        XCTAssertNil(model.activeCommandPaletteAuditionWindow)
+        XCTAssertEqual(model.commandPaletteAuditionReturnPoint?.trackID, trackA.id)
+
+        XCTAssertTrue(model.restoreCommandPaletteAuditionReturnPoint())
+        model.setCommandPaletteAuditionEndBehavior(.keepPlaying)
+        XCTAssertTrue(model.auditionSelectedCommandPaletteEntry())
+        XCTAssertEqual(model.evaluateCommandPaletteAuditionBoundary(currentTime: 135), .clearAuditionKeepPlaying)
+        XCTAssertEqual(model.currentTrack?.id, trackB.id)
+        XCTAssertTrue(model.isPlaying)
+        XCTAssertNil(model.activeCommandPaletteAuditionWindow)
+        XCTAssertNil(model.commandPaletteAuditionReturnPoint)
+    }
+
+    func testToggleAuditionAndEscapeRestoreBeforeClosingPalette() {
+        let trackA = AudioTrack(
+            url: URL(fileURLWithPath: "/tmp/audition-toggle-a.mp3"),
+            title: "First Episode",
+            artist: "Host",
+            album: "Daily Pod",
+            duration: 300,
+            kind: .podcast
+        )
+        let trackB = AudioTrack(
+            url: URL(fileURLWithPath: "/tmp/audition-toggle-b.mp3"),
+            title: "Second Episode",
+            artist: "Host",
+            album: "Daily Pod",
+            duration: 300,
+            kind: .podcast
+        )
+        let chapterB = Chapter(trackID: trackB.id, title: "Segment", startTime: 100)
+
+        let controller = PlaybackController(playlist: Playlist(tracks: [trackA]), engine: StubAudioEngine())
+        controller.analyzesSilenceOnLoad = false
+        let model = PlayerViewModel(
+            library: [trackA, trackB],
+            controller: controller,
+            chapters: [chapterB],
+            libraryStore: InMemoryLibraryStore(tracks: [trackA, trackB])
+        )
+
+        XCTAssertTrue(model.playFromLibrary(trackID: trackA.id))
+        XCTAssertTrue(model.seek(to: 45))
+
+        let chapterEntryID = CommandPaletteEngine.chapterEntryID(trackID: trackB.id, chapterID: chapterB.id)
+        model.presentCommandPalette()
+        model.setCommandPaletteCategory(.moments)
+        model.selectCommandPaletteEntry(id: chapterEntryID)
+
+        XCTAssertTrue(model.toggleSelectedCommandPaletteAudition())
+        XCTAssertEqual(model.currentTrack?.id, trackB.id)
+        XCTAssertEqual(model.activeCommandPaletteAuditionWindow?.startSeconds, 85)
+
+        XCTAssertTrue(model.toggleSelectedCommandPaletteAudition())
+        XCTAssertEqual(model.currentTrack?.id, trackA.id)
+        XCTAssertEqual(model.currentTime, 45, accuracy: 0.5)
+        XCTAssertNil(model.activeCommandPaletteAuditionWindow)
+        XCTAssertNil(model.commandPaletteAuditionReturnPoint)
+
+        XCTAssertTrue(model.toggleSelectedCommandPaletteAudition())
+        XCTAssertTrue(model.isCommandPalettePresented)
+        XCTAssertNotNil(model.commandPaletteAuditionReturnPoint)
+
+        model.handleCommandPaletteEscape()
+        XCTAssertTrue(model.isCommandPalettePresented)
+        XCTAssertNil(model.commandPaletteAuditionReturnPoint)
+        XCTAssertEqual(model.currentTrack?.id, trackA.id)
+        XCTAssertEqual(model.currentTime, 45, accuracy: 0.5)
+
+        model.handleCommandPaletteEscape()
+        XCTAssertFalse(model.isCommandPalettePresented)
+    }
 }
+
