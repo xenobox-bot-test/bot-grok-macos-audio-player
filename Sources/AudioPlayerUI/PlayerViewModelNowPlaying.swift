@@ -66,9 +66,17 @@ extension PlayerViewModel {
         let handled: Bool
         switch command {
         case .play:
-            handled = isPlaying || (currentTrack != nil && togglePlayPause())
+            if controller.isPauseFadingOut {
+                handled = controller.play()
+            } else {
+                handled = isPlaying || (currentTrack != nil && togglePlayPause())
+            }
         case .pause:
-            handled = !isPlaying || togglePlayPause()
+            if controller.isPauseFadingOut {
+                handled = controller.pauseNowEndingFadeOut()
+            } else {
+                handled = !isPlaying || togglePlayPause()
+            }
         case .togglePlayPause:
             handled = currentTrack != nil && togglePlayPause()
         case .nextTrack:
