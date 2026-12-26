@@ -165,8 +165,9 @@ final class PlayerViewModelMiniPlayerTests: XCTestCase {
         XCTAssertEqual(model.miniPlayerElapsedText, "5:00")
         XCTAssertEqual(model.miniPlayerRemainingText, "-5:00")
         XCTAssertTrue(model.miniPlayerNextTrack())
-        XCTAssertEqual(model.miniPlayerTitleText, "Episode 1")
+        XCTAssertEqual(model.miniPlayerTitleText, "Episode 3")
         XCTAssertTrue(model.miniPlayerPreviousTrack())
+        XCTAssertEqual(model.miniPlayerTitleText, "Episode 0")
     }
 
     func testVolumeSliderClampsAndUpdatesSymbol() {
