@@ -98,6 +98,12 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var playedThresholdErrorText: String?
     @Published public internal(set) var playedThresholdRecoveryWarningText: String?
     var playedThresholdSuppressedTrackID: UUID?
+    public let libraryBulkSelectionStore: (any LibraryBulkSelectionStore)?
+    @Published public internal(set) var libraryBulkSelection = LibraryBulkSelectionState.standard
+    @Published public var isLibraryBulkSelectionPresented = false
+    @Published public internal(set) var libraryBulkSelectionStatusText: String?
+    @Published public internal(set) var libraryBulkSelectionErrorText: String?
+    @Published public internal(set) var libraryBulkSelectionRecoveryWarningText: String?
     @Published public internal(set) var speedBoostStatus: String?
     var speedBoostSession: SpeedBoostSession?
     public let nowPlayingPreferencesStore: (any NowPlayingPreferencesStore)?
@@ -504,7 +510,8 @@ public final class PlayerViewModel: ObservableObject {
         queueSnapshotStore: (any QueueSnapshotStore)? = nil,
         quietHoursStore: (any QuietHoursStore)? = nil,
         speedTrainerStore: (any SpeedTrainerStore)? = nil,
-        playedThresholdStore: (any PlayedThresholdStore)? = nil
+        playedThresholdStore: (any PlayedThresholdStore)? = nil,
+        libraryBulkSelectionStore: (any LibraryBulkSelectionStore)? = nil
     ) {
         self.libraryStore = libraryStore
         self.preferencesStore = preferencesStore
@@ -527,6 +534,7 @@ public final class PlayerViewModel: ObservableObject {
         self.quietHoursStore = quietHoursStore
         self.speedTrainerStore = speedTrainerStore
         self.playedThresholdStore = playedThresholdStore
+        self.libraryBulkSelectionStore = libraryBulkSelectionStore
         if let speedBoostPreferencesStore {
             self.speedBoostPreferences = speedBoostPreferencesStore.loadSpeedBoostPreferences()
         }
@@ -549,6 +557,11 @@ public final class PlayerViewModel: ObservableObject {
             let loaded = playedThresholdStore.loadPlayedThresholdSettingsWithRecovery()
             self.playedThresholdSettings = loaded.settings
             self.playedThresholdRecoveryWarningText = loaded.recoveryWarning
+        }
+        if let libraryBulkSelectionStore {
+            let loaded = libraryBulkSelectionStore.loadLibraryBulkSelectionWithRecovery()
+            self.libraryBulkSelection = loaded.state
+            self.libraryBulkSelectionRecoveryWarningText = loaded.recoveryWarning
         }
         if let outputDisconnectPausePreferencesStore {
             self.outputDisconnectPausePreferences = outputDisconnectPausePreferencesStore.loadOutputDisconnectPausePreferences()
@@ -4171,6 +4184,7 @@ public final class PlayerViewModel: ObservableObject {
         }
         dropDiscardedResumePositions()
         dropPlayedThresholdHistoryForTracksNoLongerPresent()
+        pruneLibraryBulkSelection()
         syncNowPlaying()
         reconcileSpeedBoostWhileHeld()
         revision += 1

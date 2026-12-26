@@ -690,6 +690,24 @@ public struct LibraryTrackListView: View {
 
     @ViewBuilder
     private func libraryTrackRow(_ track: AudioTrack) -> some View {
+        HStack(spacing: 6) {
+            if model.isLibraryBulkSelecting {
+                Button {
+                    model.toggleLibraryBulkSelection(trackID: track.id)
+                } label: {
+                    Image(systemName: model.libraryBulkSelectionSymbol(for: track.id))
+                        .foregroundStyle(model.isLibraryBulkSelected(track.id) ? Color.accentColor : Color.secondary)
+                }
+                .buttonStyle(.borderless)
+                .help(model.isLibraryBulkSelected(track.id) ? "Deselect for bulk actions" : "Select for bulk actions")
+                .accessibilityIdentifier("bulkSelectToggle-\(track.id.uuidString)")
+            }
+            libraryTrackRowContent(track)
+        }
+    }
+
+    @ViewBuilder
+    private func libraryTrackRowContent(_ track: AudioTrack) -> some View {
         TrackRowView(track: track, isCurrent: track.id == model.currentTrack?.id, isFailed: model.isFailedTrack(track.id), failureReason: model.failedTrackReason(for: track.id), isFavorite: model.isFavorite(track.id), isPinned: model.isPinned(track.id), listeningDetail: model.listeningDetailText(for: track.id), listeningStatusText: model.listeningStatusBadgeText(for: track.id), listeningStatusSystemImage: model.listeningStatusBadgeSystemImage(for: track.id), hasNote: model.hasEpisodeNote(for: track.id), noteHelp: model.episodeNoteBadgeHelp(for: track.id), ratingBadgeText: model.trackRatingBadgeText(for: track.id), ratingHelp: model.trackRatingHelp(for: track.id), tagBadgeText: model.trackTagBadgeText(for: track.id), tagHelp: model.trackTagHelp(for: track.id), upNextPositionText: model.listenLaterPositionText(for: track.id), displayTitle: model.displayTitle(for: track), displayArtist: model.displayArtist(for: track), renamedBadgeText: model.customTrackNameBadgeText(for: track.id), renamedHelp: model.customTrackNameHelp(for: track.id), model: model)
             .contentShape(Rectangle())
             .onTapGesture(count: 2) {

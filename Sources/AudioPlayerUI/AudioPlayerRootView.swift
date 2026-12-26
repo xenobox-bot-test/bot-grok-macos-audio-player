@@ -179,6 +179,9 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isPlayedThresholdPresented) {
             PlayedThresholdView(model: model) { model.closePlayedThreshold() }
         }
+        .sheet(isPresented: $model.isLibraryBulkSelectionPresented) {
+            LibraryBulkSelectionView(model: model) { model.closeLibraryBulkSelection() }
+        }
         .toolbar {
             ToolbarItemGroup {
                 Button { onRequestImportFolder?() } label: { Label("Import Folder", systemImage: "folder.badge.plus") }
@@ -269,6 +272,9 @@ public struct AudioPlayerRootView: View {
                 Button { model.presentEpisodeResearch() } label: { Label(model.episodeResearchButtonTitle, systemImage: "doc.text.magnifyingglass") }
                     .help("Episode Research & Fact-Check Workspace")
                     .accessibilityIdentifier("episodeResearchButton")
+                Button { model.presentLibraryBulkSelection() } label: { Label(model.libraryBulkButtonTitle, systemImage: "checklist") }
+                    .help("Library Bulk Selection")
+                    .accessibilityIdentifier("libraryBulkSelectionButton")
                 Button { model.presentPlayedThreshold() } label: { Label(model.playedThresholdButtonTitle, systemImage: "checkmark.circle") }
                     .help("Auto-Mark Played Threshold")
                     .accessibilityIdentifier("playedThresholdButton")
