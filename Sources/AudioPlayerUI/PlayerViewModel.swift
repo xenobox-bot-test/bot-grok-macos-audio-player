@@ -148,6 +148,7 @@ public final class PlayerViewModel: ObservableObject {
     @Published public var miniPlayerShowNotesFilter = ""
     @Published public var miniPlayerShowNotesCurrentSectionOnly = false
     @Published var storedMiniPlayerShowNotesStatus: (trackID: UUID?, noteText: String, text: String)?
+    @Published var storedMiniPlayerSkipTrimStatus: (trackID: UUID?, signature: String, text: String)?
     var miniPlayerBookmarkEditSeenTrackID: UUID?
     var hasSeenMiniPlayerBookmarkEditTrack = false
     @Published var storedMiniPlayerUpNextEditStatusText: String?
