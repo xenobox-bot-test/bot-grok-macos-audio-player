@@ -244,6 +244,12 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var transcriptTimingStatusText: String?
     @Published public internal(set) var transcriptTimingErrorText: String?
     @Published public internal(set) var transcriptTimingRecoveryWarningText: String?
+    public let trackColorLabelStore: (any TrackColorLabelStore)?
+    @Published public internal(set) var trackColorLabelSettings = TrackColorLabelSettings.standard
+    @Published public internal(set) var trackColorLabelStatusText: String?
+    @Published public internal(set) var trackColorLabelErrorText: String?
+    @Published public internal(set) var trackColorLabelRecoveryWarningText: String?
+    @Published public var isTrackColorLabelNamesEditorPresented = false
     @Published public internal(set) var speedBoostStatus: String?
     var speedBoostSession: SpeedBoostSession?
     public let nowPlayingPreferencesStore: (any NowPlayingPreferencesStore)?
@@ -674,7 +680,8 @@ public final class PlayerViewModel: ObservableObject {
         trackGapStore: (any TrackGapStore)? = nil,
         keepAwakeStore: (any KeepAwakeStore)? = nil,
         keepAwakeActivityManager: (any KeepAwakeActivityManaging)? = nil,
-        transcriptTimingOffsetStore: (any TranscriptTimingOffsetStore)? = nil
+        transcriptTimingOffsetStore: (any TranscriptTimingOffsetStore)? = nil,
+        trackColorLabelStore: (any TrackColorLabelStore)? = nil
     ) {
         self.libraryStore = libraryStore
         self.preferencesStore = preferencesStore
@@ -721,6 +728,7 @@ public final class PlayerViewModel: ObservableObject {
         self.keepAwakeStore = keepAwakeStore
         self.keepAwakeActivityManager = keepAwakeActivityManager
         self.transcriptTimingOffsetStore = transcriptTimingOffsetStore
+        self.trackColorLabelStore = trackColorLabelStore
         if let speedBoostPreferencesStore {
             self.speedBoostPreferences = speedBoostPreferencesStore.loadSpeedBoostPreferences()
         }
@@ -844,6 +852,11 @@ public final class PlayerViewModel: ObservableObject {
             let loaded = transcriptTimingOffsetStore.loadTranscriptTimingOffsetSettingsWithRecovery()
             self.transcriptTimingOffsetSettings = loaded.settings
             self.transcriptTimingRecoveryWarningText = loaded.recoveryWarning
+        }
+        if let trackColorLabelStore {
+            let loaded = trackColorLabelStore.loadTrackColorLabelSettingsWithRecovery()
+            self.trackColorLabelSettings = loaded.settings
+            self.trackColorLabelRecoveryWarningText = loaded.recoveryWarning
         }
         if let outputDisconnectPausePreferencesStore {
             self.outputDisconnectPausePreferences = outputDisconnectPausePreferencesStore.loadOutputDisconnectPausePreferences()
@@ -1085,24 +1098,28 @@ public final class PlayerViewModel: ObservableObject {
                 .filter { listeningStatusFilter.includes(listeningStatus(for: $0.id)) }
                 .filter { libraryDurationFilter.includes(duration: $0.duration) }
                 .filter { libraryRatingFilter.includes(stars: ratingStars(for: $0.id)) }
+                .filter { libraryColorLabelFilter.includes(trackColorLabel(for: $0.id)) }
         }
         if isListenLaterSelected {
             return listenLaterForVisibleList()
                 .filter { listeningStatusFilter.includes(listeningStatus(for: $0.id)) }
                 .filter { libraryDurationFilter.includes(duration: $0.duration) }
                 .filter { libraryRatingFilter.includes(stars: ratingStars(for: $0.id)) }
+                .filter { libraryColorLabelFilter.includes(trackColorLabel(for: $0.id)) }
         }
         if isHiddenTracksSelected {
             let hiddenShown = hiddenTracksForVisibleList()
                 .filter { listeningStatusFilter.includes(listeningStatus(for: $0.id)) }
                 .filter { libraryDurationFilter.includes(duration: $0.duration) }
                 .filter { libraryRatingFilter.includes(stars: ratingStars(for: $0.id)) }
+                .filter { libraryColorLabelFilter.includes(trackColorLabel(for: $0.id)) }
             return hiddenShown
         }
         let filtered = tracksMatchingFiltersExceptDuration
             .filter { !isTrackHidden($0.id) || isQueueSectionShowingHiddenTracks }
             .filter { libraryDurationFilter.includes(duration: $0.duration) }
             .filter { libraryRatingFilter.includes(stars: ratingStars(for: $0.id)) }
+            .filter { libraryColorLabelFilter.includes(trackColorLabel(for: $0.id)) }
         var ordered = filtered
         if isLibrarySortAvailable {
             var lastPlayed: [UUID: Date] = [:]
@@ -3771,6 +3788,9 @@ public final class PlayerViewModel: ObservableObject {
         }
         if libraryRatingFilter.isActive, visibleTracks.isEmpty {
             return "No tracks match \(libraryRatingFilter.title)"
+        }
+        if let colorLabelEmpty = libraryColorLabelFilterEmptyText {
+            return colorLabelEmpty
         }
         if let tagName = selectedTrackTagName, visibleTracks.isEmpty {
             return "No tracks tagged \(tagName)"
