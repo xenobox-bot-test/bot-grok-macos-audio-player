@@ -31,7 +31,7 @@ public struct TranscriptTimingOffsetSettings: Codable, Equatable, Sendable {
 
     public static func clampedOffset(_ offset: TimeInterval) -> TimeInterval {
         guard offset.isFinite else { return 0 }
-        let rounded = (offset * 10).rounded() / 10
+        let rounded = (offset * 100).rounded() / 100
         let clamped = min(max(rounded, -offsetLimit), offsetLimit)
         return abs(clamped) < 0.05 ? 0 : clamped
     }
@@ -87,7 +87,11 @@ public enum TranscriptTimingOffset {
     public static func offsetText(_ offset: TimeInterval) -> String {
         if abs(offset) < 0.05 { return "In sync" }
         let direction = offset > 0 ? "earlier" : "later"
-        return String(format: "%.1f s %@", abs(offset), direction)
+        let magnitude = abs(offset)
+        if abs(magnitude * 10 - (magnitude * 10).rounded()) < 0.001 {
+            return String(format: "%.1f s %@", magnitude, direction)
+        }
+        return String(format: "%.2f s %@", magnitude, direction)
     }
 
     public static func stepText(_ step: TimeInterval) -> String {
