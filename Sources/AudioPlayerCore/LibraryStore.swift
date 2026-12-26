@@ -80,6 +80,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
     public var listeningRecapPreferences: ListeningRecapPreferences
     public var storageUsagePreferences: LibraryStoragePreferences
     public var retentionPreferences: EpisodeRetentionPreferences
+    public var sessionMixPreferences: SessionMixPreferences
 
     public init(
         tracks: [AudioTrack],
@@ -128,7 +129,8 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         fileHealthSettings: LibraryFileHealthSettings = .empty,
         listeningRecapPreferences: ListeningRecapPreferences = .standard,
         storageUsagePreferences: LibraryStoragePreferences = .standard,
-        retentionPreferences: EpisodeRetentionPreferences = .standard
+        retentionPreferences: EpisodeRetentionPreferences = .standard,
+        sessionMixPreferences: SessionMixPreferences = .standard
     ) {
         self.version = version
         self.tracks = tracks.map(StoredTrack.init)
@@ -177,6 +179,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         self.listeningRecapPreferences = listeningRecapPreferences
         self.storageUsagePreferences = storageUsagePreferences
         self.retentionPreferences = retentionPreferences
+        self.sessionMixPreferences = sessionMixPreferences
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -227,6 +230,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         case listeningRecapPreferences
         case storageUsagePreferences
         case retentionPreferences
+        case sessionMixPreferences
     }
 
     public init(from decoder: Decoder) throws {
@@ -278,6 +282,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
             listeningRecapPreferences = .standard
             storageUsagePreferences = .standard
             retentionPreferences = .standard
+            sessionMixPreferences = .standard
             return
         }
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -328,6 +333,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         listeningRecapPreferences = ((try? container.decodeIfPresent(ListeningRecapPreferences.self, forKey: .listeningRecapPreferences)) ?? nil) ?? .standard
         storageUsagePreferences = ((try? container.decodeIfPresent(LibraryStoragePreferences.self, forKey: .storageUsagePreferences)) ?? nil) ?? .standard
         retentionPreferences = ((try? container.decodeIfPresent(EpisodeRetentionPreferences.self, forKey: .retentionPreferences)) ?? nil) ?? .standard
+        sessionMixPreferences = ((try? container.decodeIfPresent(SessionMixPreferences.self, forKey: .sessionMixPreferences)) ?? nil) ?? .standard
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -379,6 +385,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         try container.encode(listeningRecapPreferences, forKey: .listeningRecapPreferences)
         try container.encode(storageUsagePreferences, forKey: .storageUsagePreferences)
         try container.encode(retentionPreferences, forKey: .retentionPreferences)
+        try container.encode(sessionMixPreferences, forKey: .sessionMixPreferences)
     }
 
     static func decodeTrackTags(from decoder: Decoder) -> [TrackTagAssignment] {
@@ -541,6 +548,8 @@ public protocol LibraryStore: AnyObject {
     func saveStorageUsagePreferences(_ value: LibraryStoragePreferences)
     func loadRetentionPreferences() -> EpisodeRetentionPreferences
     func saveRetentionPreferences(_ value: EpisodeRetentionPreferences)
+    func loadSessionMixPreferences() -> SessionMixPreferences
+    func saveSessionMixPreferences(_ value: SessionMixPreferences)
     var corruptionBackupURL: URL? { get }
 }
 
@@ -660,6 +669,7 @@ public final class InMemoryLibraryStore: LibraryStore {
     private var listeningRecapPreferences: ListeningRecapPreferences
     private var storageUsagePreferences: LibraryStoragePreferences
     private var retentionPreferences: EpisodeRetentionPreferences
+    private var sessionMixPreferences: SessionMixPreferences
     public private(set) var saveCount = 0
 
     public init(
@@ -708,7 +718,8 @@ public final class InMemoryLibraryStore: LibraryStore {
         fileHealthSettings: LibraryFileHealthSettings = .empty,
         listeningRecapPreferences: ListeningRecapPreferences = .standard,
         storageUsagePreferences: LibraryStoragePreferences = .standard,
-        retentionPreferences: EpisodeRetentionPreferences = .standard
+        retentionPreferences: EpisodeRetentionPreferences = .standard,
+        sessionMixPreferences: SessionMixPreferences = .standard
     ) {
         self.tracks = tracks
         self.sourceFolders = LibrarySourceFolders.deduplicated(sourceFolders)
@@ -756,6 +767,7 @@ public final class InMemoryLibraryStore: LibraryStore {
         self.listeningRecapPreferences = listeningRecapPreferences
         self.storageUsagePreferences = storageUsagePreferences
         self.retentionPreferences = retentionPreferences
+        self.sessionMixPreferences = sessionMixPreferences
     }
 
     public func loadLibrary() -> [AudioTrack] {
@@ -1970,6 +1982,8 @@ extension LibraryStore {
     public func saveStorageUsagePreferences(_ value: LibraryStoragePreferences) {}
     public func loadRetentionPreferences() -> EpisodeRetentionPreferences { .standard }
     public func saveRetentionPreferences(_ value: EpisodeRetentionPreferences) {}
+    public func loadSessionMixPreferences() -> SessionMixPreferences { .standard }
+    public func saveSessionMixPreferences(_ value: SessionMixPreferences) {}
 }
 
 extension InMemoryLibraryStore {
@@ -1997,6 +2011,15 @@ extension InMemoryLibraryStore {
 
     public func saveRetentionPreferences(_ value: EpisodeRetentionPreferences) {
         retentionPreferences = value
+        saveCount += 1
+    }
+
+    public func loadSessionMixPreferences() -> SessionMixPreferences {
+        sessionMixPreferences
+    }
+
+    public func saveSessionMixPreferences(_ value: SessionMixPreferences) {
+        sessionMixPreferences = value
         saveCount += 1
     }
 }
@@ -2032,6 +2055,17 @@ extension FileLibraryStore {
     public func saveRetentionPreferences(_ value: EpisodeRetentionPreferences) {
         var snapshot = existingSnapshotForSaving()
         snapshot.retentionPreferences = value
+        writeSnapshot(snapshot)
+    }
+
+    public func loadSessionMixPreferences() -> SessionMixPreferences {
+        guard case .decoded(let snapshot) = readSnapshot() else { return .standard }
+        return snapshot.sessionMixPreferences
+    }
+
+    public func saveSessionMixPreferences(_ value: SessionMixPreferences) {
+        var snapshot = existingSnapshotForSaving()
+        snapshot.sessionMixPreferences = value
         writeSnapshot(snapshot)
     }
 }

@@ -172,6 +172,13 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var retentionErrorText: String?
     @Published public internal(set) var retentionStatusText: String?
     @Published public internal(set) var retentionLastAppliedHiddenTrackIDs: [UUID] = []
+    @Published public var isSessionMixPresented = false
+    @Published public internal(set) var sessionMixPreferences = SessionMixPreferences.standard
+    @Published public internal(set) var sessionMixLockedTrackIDs: [UUID] = []
+    @Published public internal(set) var sessionMixExcludedTrackIDs: [UUID] = []
+    @Published public internal(set) var sessionMixPlan = SessionMixPlan.empty
+    @Published public internal(set) var sessionMixErrorText: String?
+    @Published public internal(set) var sessionMixStatusText: String?
     var showAutoplayLastEventText: String?
     var showAutoplayLastStartedTrackID: UUID?
     var observedShowAutoplayFinishedCount = 0
@@ -367,6 +374,7 @@ public final class PlayerViewModel: ObservableObject {
             self.listeningRecapPreferences = libraryStore.loadListeningRecapPreferences()
             self.storageUsagePreferences = libraryStore.loadStorageUsagePreferences()
             self.retentionPreferences = libraryStore.loadRetentionPreferences()
+            self.sessionMixPreferences = libraryStore.loadSessionMixPreferences()
         }
         if let storedPins = libraryStore?.loadPinnedTrackIDs() {
             self.pinnedTrackIDs = PinnedTrackIDs.deduplicated(storedPins)

@@ -107,6 +107,9 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isRetentionPolicyPresented) {
             RetentionPolicyView(model: model) { model.closeRetentionPolicy() }
         }
+        .sheet(isPresented: $model.isSessionMixPresented) {
+            SessionMixView(model: model) { model.closeSessionMix() }
+        }
         .toolbar {
             ToolbarItemGroup {
                 Button { onRequestImportFolder?() } label: { Label("Import Folder", systemImage: "folder.badge.plus") }
@@ -164,6 +167,9 @@ public struct AudioPlayerRootView: View {
                 Button { model.presentRetentionPolicy() } label: { Label(model.retentionButtonTitle, systemImage: "archivebox") }
                     .help("Episode Retention Policy")
                     .accessibilityIdentifier("retentionPolicyButton")
+                Button { model.presentSessionMix() } label: { Label(model.sessionMixButtonTitle, systemImage: "shuffle.circle") }
+                    .help("Session Mix Generator")
+                    .accessibilityIdentifier("sessionMixButton")
                 Button { model.presentEpisodeNoteEditorForCurrentTrack() } label: { Label("Note", systemImage: "note.text") }
                     .disabled(!model.canOpenEpisodeNoteForCurrentTrack)
                     .help("Episode Note")
