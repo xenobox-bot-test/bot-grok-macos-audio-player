@@ -68,6 +68,9 @@ public struct AudioPlayerRootView: View {
                 DrivingModeView(model: model)
             }
         }
+        .background {
+            MiniPlayerPanelSync(model: model)
+        }
         .task {
             await model.runSourceFolderWatchLoop()
         }
@@ -311,6 +314,9 @@ public struct AudioPlayerRootView: View {
                 Button { model.presentDrivingModeSettings() } label: { Label(model.drivingModeButtonTitle, systemImage: "car.fill") }
                     .help("Driving Mode")
                     .accessibilityIdentifier("drivingModeButton")
+                Button { _ = model.toggleMiniPlayer() } label: { Label(model.miniPlayerButtonTitle, systemImage: "pip") }
+                    .help(model.miniPlayerToggleTitle)
+                    .accessibilityIdentifier("miniPlayerButton")
                 Button { model.presentQueueSnapshots() } label: { Label(model.queueSnapshotsButtonTitle, systemImage: "tray.2") }
                     .help("Queue Snapshots")
                     .accessibilityIdentifier("queueSnapshotsButton")

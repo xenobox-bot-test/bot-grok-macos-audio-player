@@ -1,0 +1,483 @@
+import AppKit
+import SwiftUI
+import AudioPlayerCore
+
+public struct MiniPlayerView: View {
+    @ObservedObject private var model: PlayerViewModel
+    @State private var scrubProgress: Double?
+
+    public init(model: PlayerViewModel) {
+        self.model = model
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            header
+            HStack(alignment: .center, spacing: 12) {
+                if model.miniPlayerShowsArtwork {
+                    artwork
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    trackText
+                    if model.miniPlayerShowsProgress {
+                        progressSection
+                    }
+                    transportControls
+                }
+            }
+            if model.miniPlayerShowsVolume {
+                volumeRow
+            }
+            if model.miniPlayerShowsUpNext {
+                Divider()
+                upNextSection
+            }
+            if let warning = model.miniPlayerRecoveryWarningText {
+                HStack(spacing: 6) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(Color.orange)
+                    Text(warning)
+                        .font(.caption)
+                    Spacer()
+                    Button("Dismiss") { model.dismissMiniPlayerRecoveryWarning() }
+                        .buttonStyle(.borderless)
+                }
+                .accessibilityIdentifier("miniPlayerRecoveryWarning")
+            }
+        }
+        .padding(12)
+        .frame(width: CGFloat(model.miniPlayerWidth))
+        .background(.regularMaterial)
+        .accessibilityIdentifier("miniPlayerWindow")
+    }
+
+    private var header: some View {
+        HStack(spacing: 8) {
+            Label("Mini Player", systemImage: "pip")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+            Spacer()
+            Text(model.miniPlayerRateText)
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("miniPlayerRate")
+            Button {
+                _ = model.toggleMiniPlayerStaysOnTop()
+            } label: {
+                Image(systemName: model.miniPlayerStaysOnTop ? "pin.fill" : "pin")
+            }
+            .buttonStyle(.plain)
+            .help(model.miniPlayerStaysOnTop ? "Stop keeping the Mini Player on top" : "Keep the Mini Player on top")
+            .accessibilityIdentifier("miniPlayerPinButton")
+            Button {
+                model.presentMiniPlayerOptions()
+            } label: {
+                Image(systemName: "slider.horizontal.3")
+            }
+            .buttonStyle(.plain)
+            .help("Mini Player Options")
+            .accessibilityIdentifier("miniPlayerOptionsButton")
+            .popover(isPresented: $model.isMiniPlayerOptionsPresented, arrowEdge: .bottom) {
+                MiniPlayerOptionsView(model: model)
+            }
+            Button {
+                _ = model.closeMiniPlayer()
+            } label: {
+                Image(systemName: "xmark.circle.fill")
+            }
+            .buttonStyle(.plain)
+            .help("Close Mini Player")
+            .accessibilityIdentifier("miniPlayerCloseButton")
+        }
+    }
+
+    private var artwork: some View {
+        Group {
+            if let data = model.displayedCurrentTrackArtwork?.data, let image = NSImage(data: data) {
+                Image(nsImage: image)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(Color.secondary.opacity(0.18))
+                    Image(systemName: model.currentTrack?.kind == .podcast ? "mic.fill" : "music.note")
+                        .font(.system(size: CGFloat(model.miniPlayerArtworkSide) * 0.4))
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .frame(width: CGFloat(model.miniPlayerArtworkSide), height: CGFloat(model.miniPlayerArtworkSide))
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .accessibilityIdentifier("miniPlayerArtwork")
+    }
+
+    private var trackText: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(model.miniPlayerTitleText)
+                .font(.system(size: CGFloat(model.miniPlayerTitleFontSize), weight: .semibold))
+                .lineLimit(1)
+                .accessibilityIdentifier("miniPlayerTitle")
+            Text(model.miniPlayerSubtitleText)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .accessibilityIdentifier("miniPlayerSubtitle")
+        }
+    }
+
+    private var progressSection: some View {
+        VStack(spacing: 2) {
+            Slider(
+                value: Binding(
+                    get: { scrubProgress ?? model.miniPlayerProgressFraction },
+                    set: { scrubProgress = $0 }
+                ),
+                in: 0...1,
+                onEditingChanged: { editing in
+                    guard !editing, let target = scrubProgress else { return }
+                    _ = model.miniPlayerSeek(toProgress: target)
+                    scrubProgress = nil
+                }
+            )
+            .controlSize(.mini)
+            .disabled(!model.miniPlayerCanSeek)
+            .accessibilityIdentifier("miniPlayerProgressSlider")
+            HStack {
+                Text(model.miniPlayerElapsedText)
+                    .accessibilityIdentifier("miniPlayerElapsed")
+                Spacer()
+                Text(model.miniPlayerRemainingText)
+                    .accessibilityIdentifier("miniPlayerRemaining")
+            }
+            .font(.caption2.monospacedDigit())
+            .foregroundStyle(.secondary)
+        }
+    }
+
+    private var transportControls: some View {
+        HStack(spacing: 14) {
+            Button {
+                _ = model.miniPlayerPreviousTrack()
+            } label: {
+                Image(systemName: "backward.end.fill")
+            }
+            .help("Previous Track")
+            .accessibilityIdentifier("miniPlayerPreviousButton")
+            Button {
+                _ = model.miniPlayerSkipBackward()
+            } label: {
+                Image(systemName: model.miniPlayerBackwardSymbolName)
+            }
+            .disabled(!model.miniPlayerHasTrack)
+            .help("Skip Back \(model.miniPlayerSettings.skipInterval.rawValue) Seconds")
+            .accessibilityIdentifier("miniPlayerSkipBackwardButton")
+            Button {
+                _ = model.miniPlayerTogglePlayPause()
+            } label: {
+                Image(systemName: model.miniPlayerPlayPauseSymbolName)
+                    .font(.system(size: CGFloat(model.miniPlayerControlSymbolSize) + 4))
+            }
+            .disabled(!model.miniPlayerHasTrack)
+            .help(model.miniPlayerPlayPauseTitle)
+            .accessibilityIdentifier("miniPlayerPlayPauseButton")
+            Button {
+                _ = model.miniPlayerSkipForward()
+            } label: {
+                Image(systemName: model.miniPlayerForwardSymbolName)
+            }
+            .disabled(!model.miniPlayerHasTrack)
+            .help("Skip Forward \(model.miniPlayerSettings.skipInterval.rawValue) Seconds")
+            .accessibilityIdentifier("miniPlayerSkipForwardButton")
+            Button {
+                _ = model.miniPlayerNextTrack()
+            } label: {
+                Image(systemName: "forward.end.fill")
+            }
+            .help("Next Track")
+            .accessibilityIdentifier("miniPlayerNextButton")
+            Spacer(minLength: 0)
+            Button {
+                MenuBarPlayerWindowProbe.bringMainPlayerWindowForward()
+            } label: {
+                Image(systemName: "macwindow")
+            }
+            .help("Show Main Player Window")
+            .accessibilityIdentifier("miniPlayerShowMainWindowButton")
+        }
+        .buttonStyle(.plain)
+        .font(.system(size: CGFloat(model.miniPlayerControlSymbolSize)))
+    }
+
+    private var volumeRow: some View {
+        HStack(spacing: 8) {
+            Image(systemName: model.miniPlayerVolumeSymbolName)
+                .foregroundStyle(.secondary)
+            Slider(
+                value: Binding(
+                    get: { Double(model.volume) },
+                    set: { _ = model.miniPlayerSetVolume($0) }
+                ),
+                in: 0...1
+            )
+            .controlSize(.mini)
+            .accessibilityIdentifier("miniPlayerVolumeSlider")
+            Text(model.volumePercentLabel)
+                .font(.caption2.monospacedDigit())
+                .foregroundStyle(.secondary)
+                .frame(width: 38, alignment: .trailing)
+        }
+    }
+
+    private var upNextSection: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(model.miniPlayerUpNextSummaryText)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("miniPlayerUpNextSummary")
+            ForEach(model.miniPlayerUpNextTracks) { track in
+                Button {
+                    _ = model.miniPlayerPlayUpNextTrack(track.id)
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "play.circle")
+                            .foregroundStyle(.secondary)
+                        Text(track.title)
+                            .lineLimit(1)
+                        Spacer(minLength: 0)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .font(.caption)
+                .accessibilityIdentifier("miniPlayerUpNextRow")
+            }
+        }
+    }
+}
+
+public struct MiniPlayerOptionsView: View {
+    @ObservedObject private var model: PlayerViewModel
+
+    public init(model: PlayerViewModel) {
+        self.model = model
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Mini Player Options")
+                .font(.headline)
+            Picker("Size", selection: Binding(
+                get: { model.miniPlayerSettings.size },
+                set: { model.setMiniPlayerSize($0) }
+            )) {
+                ForEach(MiniPlayerSize.allCases) { size in
+                    Text(size.title).tag(size)
+                }
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("miniPlayerSizePicker")
+            Picker("Skip Buttons", selection: Binding(
+                get: { model.miniPlayerSettings.skipInterval },
+                set: { model.setMiniPlayerSkipInterval($0) }
+            )) {
+                ForEach(MiniPlayerSkipInterval.allCases) { interval in
+                    Text(interval.title).tag(interval)
+                }
+            }
+            .accessibilityIdentifier("miniPlayerSkipIntervalPicker")
+            Toggle("Keep on Top of Other Windows", isOn: Binding(
+                get: { model.miniPlayerStaysOnTop },
+                set: { model.setMiniPlayerStaysOnTop($0) }
+            ))
+            .accessibilityIdentifier("miniPlayerStaysOnTopToggle")
+            HStack {
+                Text("Opacity")
+                Slider(
+                    value: Binding(
+                        get: { model.miniPlayerOpacity },
+                        set: { model.setMiniPlayerOpacity($0) }
+                    ),
+                    in: MiniPlayerSettings.opacityRange
+                )
+                .accessibilityIdentifier("miniPlayerOpacitySlider")
+                Text(model.miniPlayerOpacityPercentText)
+                    .font(.caption.monospacedDigit())
+                    .frame(width: 40, alignment: .trailing)
+            }
+            Toggle("Show Artwork", isOn: Binding(
+                get: { model.miniPlayerShowsArtwork },
+                set: { model.setMiniPlayerShowsArtwork($0) }
+            ))
+            Toggle("Show Progress", isOn: Binding(
+                get: { model.miniPlayerShowsProgress },
+                set: { model.setMiniPlayerShowsProgress($0) }
+            ))
+            Toggle("Show Volume", isOn: Binding(
+                get: { model.miniPlayerShowsVolume },
+                set: { model.setMiniPlayerShowsVolume($0) }
+            ))
+            Toggle("Show Up Next", isOn: Binding(
+                get: { model.miniPlayerShowsUpNext },
+                set: { model.setMiniPlayerShowsUpNext($0) }
+            ))
+            .accessibilityIdentifier("miniPlayerShowsUpNextToggle")
+            if model.miniPlayerShowsUpNext {
+                Stepper(
+                    "Up Next Rows: \(model.miniPlayerSettings.upNextLimit)",
+                    value: Binding(
+                        get: { model.miniPlayerSettings.upNextLimit },
+                        set: { model.setMiniPlayerUpNextLimit($0) }
+                    ),
+                    in: MiniPlayerSettings.upNextLimitRange
+                )
+                .accessibilityIdentifier("miniPlayerUpNextLimitStepper")
+            }
+            Divider()
+            HStack {
+                Text(model.miniPlayerSummaryText)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("miniPlayerSummary")
+                Spacer()
+                Button("Reset Options") {
+                    _ = model.resetMiniPlayerPreferences()
+                }
+                .disabled(!model.miniPlayerSettings.hasCustomPreferences)
+                Button("Done") {
+                    model.closeMiniPlayerOptions()
+                }
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(16)
+        .frame(width: 340)
+        .accessibilityIdentifier("miniPlayerOptions")
+    }
+}
+
+@MainActor
+public final class MiniPlayerPanelController: NSObject, NSWindowDelegate {
+    public static let shared = MiniPlayerPanelController()
+
+    public static let panelIdentifier = NSUserInterfaceItemIdentifier("MiniPlayerPanel")
+
+    private var panel: NSPanel?
+    private weak var model: PlayerViewModel?
+    private var isClosingFromModel = false
+
+    public var isPanelVisible: Bool {
+        panel?.isVisible ?? false
+    }
+
+    public func sync(with model: PlayerViewModel) {
+        self.model = model
+        if model.isMiniPlayerOpen {
+            show(model: model)
+            apply(settings: model.miniPlayerSettings)
+        } else {
+            hide()
+        }
+    }
+
+    private func show(model: PlayerViewModel) {
+        let panel = panel ?? makePanel(model: model)
+        self.panel = panel
+        if !panel.isVisible {
+            if !panel.setFrameUsingName(Self.panelIdentifier.rawValue) {
+                positionAtTopRight(panel)
+            }
+            panel.orderFrontRegardless()
+        }
+    }
+
+    private func hide() {
+        guard let panel, panel.isVisible else { return }
+        isClosingFromModel = true
+        panel.orderOut(nil)
+        isClosingFromModel = false
+    }
+
+    private func apply(settings: MiniPlayerSettings) {
+        guard let panel else { return }
+        panel.level = settings.staysOnTop ? .floating : .normal
+        panel.alphaValue = CGFloat(settings.opacity)
+        let fitting = panel.contentView?.fittingSize ?? .zero
+        if fitting.width > 0, fitting.height > 0, panel.contentLayoutRect.size != fitting {
+            var frame = panel.frame
+            let delta = fitting.height - panel.contentLayoutRect.height
+            frame.origin.y -= delta
+            frame.size = panel.frameRect(forContentRect: NSRect(origin: .zero, size: fitting)).size
+            panel.setFrame(frame, display: true, animate: false)
+        }
+    }
+
+    private func makePanel(model: PlayerViewModel) -> NSPanel {
+        let panel = NSPanel(
+            contentRect: NSRect(x: 0, y: 0, width: CGFloat(model.miniPlayerWidth), height: 160),
+            styleMask: [.titled, .closable, .nonactivatingPanel, .fullSizeContentView],
+            backing: .buffered,
+            defer: false
+        )
+        panel.identifier = Self.panelIdentifier
+        panel.title = "Mini Player"
+        panel.titleVisibility = .hidden
+        panel.titlebarAppearsTransparent = true
+        panel.isMovableByWindowBackground = true
+        panel.hidesOnDeactivate = false
+        panel.isReleasedWhenClosed = false
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        panel.isFloatingPanel = true
+        panel.becomesKeyOnlyIfNeeded = true
+        panel.delegate = self
+        panel.setFrameAutosaveName(Self.panelIdentifier.rawValue)
+        let hosting = NSHostingView(rootView: MiniPlayerView(model: model))
+        panel.contentView = hosting
+        return panel
+    }
+
+    private func positionAtTopRight(_ panel: NSPanel) {
+        guard let screen = NSScreen.main else { return }
+        let visible = screen.visibleFrame
+        let size = panel.frame.size
+        panel.setFrameOrigin(NSPoint(x: visible.maxX - size.width - 24, y: visible.maxY - size.height - 24))
+    }
+
+    public func windowShouldClose(_ sender: NSWindow) -> Bool {
+        sender.orderOut(nil)
+        if !isClosingFromModel {
+            _ = model?.closeMiniPlayer()
+        }
+        return false
+    }
+}
+
+struct MiniPlayerPanelSync: View {
+    @ObservedObject var model: PlayerViewModel
+
+    var body: some View {
+        Color.clear
+            .frame(width: 0, height: 0)
+            .onAppear {
+                MiniPlayerPanelController.shared.sync(with: model)
+            }
+            .onChange(of: model.miniPlayerSettings) { _ in
+                MiniPlayerPanelController.shared.sync(with: model)
+            }
+    }
+}
+
+public struct MiniPlayerCommands: Commands {
+    @ObservedObject private var model: PlayerViewModel
+
+    public init(model: PlayerViewModel) {
+        self.model = model
+    }
+
+    public var body: some Commands {
+        CommandGroup(after: .sidebar) {
+            Button(model.miniPlayerToggleTitle) { _ = model.toggleMiniPlayer() }
+                .keyboardShortcut("m", modifiers: [.command, .option])
+        }
+    }
+}

@@ -130,6 +130,11 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var drivingModeStatusText: String?
     @Published public internal(set) var drivingModeRecoveryWarningText: String?
     var drivingModeScreenAwakeActivity: (any NSObjectProtocol)?
+    public let miniPlayerStore: (any MiniPlayerStore)?
+    @Published public internal(set) var miniPlayerSettings = MiniPlayerSettings.standard
+    @Published public var isMiniPlayerOptionsPresented = false
+    @Published public internal(set) var miniPlayerStatusText: String?
+    @Published public internal(set) var miniPlayerRecoveryWarningText: String?
     @Published public internal(set) var speedBoostStatus: String?
     var speedBoostSession: SpeedBoostSession?
     public let nowPlayingPreferencesStore: (any NowPlayingPreferencesStore)?
@@ -541,7 +546,8 @@ public final class PlayerViewModel: ObservableObject {
         focusListeningStore: (any FocusListeningStore)? = nil,
         wakeUpAlarmStore: (any WakeUpAlarmStore)? = nil,
         playerAppearanceStore: (any PlayerAppearanceStore)? = nil,
-        drivingModeStore: (any DrivingModeStore)? = nil
+        drivingModeStore: (any DrivingModeStore)? = nil,
+        miniPlayerStore: (any MiniPlayerStore)? = nil
     ) {
         self.libraryStore = libraryStore
         self.preferencesStore = preferencesStore
@@ -569,6 +575,7 @@ public final class PlayerViewModel: ObservableObject {
         self.wakeUpAlarmStore = wakeUpAlarmStore
         self.playerAppearanceStore = playerAppearanceStore
         self.drivingModeStore = drivingModeStore
+        self.miniPlayerStore = miniPlayerStore
         if let speedBoostPreferencesStore {
             self.speedBoostPreferences = speedBoostPreferencesStore.loadSpeedBoostPreferences()
         }
@@ -616,6 +623,11 @@ public final class PlayerViewModel: ObservableObject {
             let loaded = drivingModeStore.loadDrivingModeSettingsWithRecovery()
             self.drivingModeSettings = loaded.settings
             self.drivingModeRecoveryWarningText = loaded.recoveryWarning
+        }
+        if let miniPlayerStore {
+            let loaded = miniPlayerStore.loadMiniPlayerSettingsWithRecovery()
+            self.miniPlayerSettings = loaded.settings
+            self.miniPlayerRecoveryWarningText = loaded.recoveryWarning
         }
         if let outputDisconnectPausePreferencesStore {
             self.outputDisconnectPausePreferences = outputDisconnectPausePreferencesStore.loadOutputDisconnectPausePreferences()
