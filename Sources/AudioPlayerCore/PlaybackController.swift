@@ -713,6 +713,14 @@ public final class PlaybackController {
     }
 
     @discardableResult
+    public func reorderUpcomingTracks(_ orderedUpcomingIDs: [UUID]) -> Bool {
+        if isShuffleEnabled, playlist.count > 1 {
+            return shuffleOrder.reorderUpcoming(orderedUpcomingIDs, currentID: playlist.currentTrackID)
+        }
+        return playlist.reorderUpcoming(orderedUpcomingIDs)
+    }
+
+    @discardableResult
     public func load(trackID: UUID) -> Bool {
         guard playlist.contains(trackID) else { return false }
         if playlist.currentTrackID != trackID {
