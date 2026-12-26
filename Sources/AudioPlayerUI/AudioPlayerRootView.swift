@@ -205,6 +205,9 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isVolumeStepPresented) {
             VolumeStepView(model: model) { model.closeVolumeStep() }
         }
+        .sheet(isPresented: $model.isLaunchVolumePresented) {
+            LaunchVolumeView(model: model) { model.closeLaunchVolume() }
+        }
         .sheet(isPresented: $model.isSpeedTrainerPresented) {
             SpeedTrainerView(model: model) { model.closeSpeedTrainer() }
         }
@@ -347,6 +350,9 @@ public struct AudioPlayerRootView: View {
                 Button { model.presentVolumeStep() } label: { Label(model.volumeStepButtonTitle, systemImage: "speaker.plus") }
                     .help("Volume Step")
                     .accessibilityIdentifier("volumeStepButton")
+                Button { model.presentLaunchVolume() } label: { Label("Launch Volume", systemImage: "speaker.wave.1") }
+                    .help(model.launchVolumeButtonTitle)
+                    .accessibilityIdentifier("launchVolumeButton")
                 Button { model.presentQueueSnapshots() } label: { Label(model.queueSnapshotsButtonTitle, systemImage: "tray.2") }
                     .help("Queue Snapshots")
                     .accessibilityIdentifier("queueSnapshotsButton")

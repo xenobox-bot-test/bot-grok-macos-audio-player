@@ -38,6 +38,7 @@ struct AudioPlayerApp: App {
         let dockBadgeURL = directory.appendingPathComponent("dock-badge.json")
         let finishNotificationURL = directory.appendingPathComponent("finish-notifications.json")
         let volumeStepURL = directory.appendingPathComponent("volume-step.json")
+        let launchVolumeURL = directory.appendingPathComponent("launch-volume.json")
         let audioOutputDeviceLister = CoreAudioOutputDeviceLister()
         let viewModel = PlayerViewModel(
             controller: PlaybackController(
@@ -75,7 +76,8 @@ struct AudioPlayerApp: App {
             dockBadgeDisplay: SystemDockBadgeDisplay(),
             finishNotificationStore: FileFinishNotificationStore(fileURL: finishNotificationURL),
             finishNotificationDelivery: Bundle.main.bundleIdentifier == nil ? UnavailableFinishNotificationDelivery() : SystemFinishNotificationDelivery(),
-            volumeStepStore: FileVolumeStepStore(fileURL: volumeStepURL)
+            volumeStepStore: FileVolumeStepStore(fileURL: volumeStepURL),
+            launchVolumeStore: FileLaunchVolumeStore(fileURL: launchVolumeURL)
         )
         _model = StateObject(wrappedValue: viewModel)
     }

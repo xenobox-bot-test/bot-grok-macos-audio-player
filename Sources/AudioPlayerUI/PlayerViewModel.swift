@@ -170,6 +170,13 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var volumeStepStatusText: String?
     @Published public internal(set) var volumeStepErrorText: String?
     @Published public internal(set) var volumeStepRecoveryWarningText: String?
+    public let launchVolumeStore: (any LaunchVolumeStore)?
+    @Published public internal(set) var launchVolumeSettings = LaunchVolumeSettings.standard
+    @Published public var isLaunchVolumePresented = false
+    @Published public internal(set) var launchVolumeStatusText: String?
+    @Published public internal(set) var launchVolumeErrorText: String?
+    @Published public internal(set) var launchVolumeAppliedText: String?
+    @Published public internal(set) var launchVolumeRecoveryWarningText: String?
     @Published public internal(set) var speedBoostStatus: String?
     var speedBoostSession: SpeedBoostSession?
     public let nowPlayingPreferencesStore: (any NowPlayingPreferencesStore)?
@@ -590,7 +597,8 @@ public final class PlayerViewModel: ObservableObject {
         dockBadgeDisplay: (any DockBadgeDisplaying)? = nil,
         finishNotificationStore: (any FinishNotificationStore)? = nil,
         finishNotificationDelivery: (any FinishNotificationDelivering)? = nil,
-        volumeStepStore: (any VolumeStepStore)? = nil
+        volumeStepStore: (any VolumeStepStore)? = nil,
+        launchVolumeStore: (any LaunchVolumeStore)? = nil
     ) {
         self.libraryStore = libraryStore
         self.preferencesStore = preferencesStore
@@ -627,6 +635,7 @@ public final class PlayerViewModel: ObservableObject {
         self.finishNotificationStore = finishNotificationStore
         self.finishNotificationDelivery = finishNotificationDelivery
         self.volumeStepStore = volumeStepStore
+        self.launchVolumeStore = launchVolumeStore
         if let speedBoostPreferencesStore {
             self.speedBoostPreferences = speedBoostPreferencesStore.loadSpeedBoostPreferences()
         }
@@ -704,6 +713,11 @@ public final class PlayerViewModel: ObservableObject {
             let loaded = volumeStepStore.loadVolumeStepSettingsWithRecovery()
             self.volumeStepSettings = loaded.settings
             self.volumeStepRecoveryWarningText = loaded.recoveryWarning
+        }
+        if let launchVolumeStore {
+            let loaded = launchVolumeStore.loadLaunchVolumeSettingsWithRecovery()
+            self.launchVolumeSettings = loaded.settings
+            self.launchVolumeRecoveryWarningText = loaded.recoveryWarning
         }
         if let outputDisconnectPausePreferencesStore {
             self.outputDisconnectPausePreferences = outputDisconnectPausePreferencesStore.loadOutputDisconnectPausePreferences()
@@ -895,6 +909,7 @@ public final class PlayerViewModel: ObservableObject {
         refreshDrivingModeScreenAwake()
         syncDockBadge()
         observedFinishNotificationCount = controller.finishedPlaybackCount
+        applyLaunchVolumeAtStartup()
     }
 
     public var lastCustomSleepMinutesText: String {
