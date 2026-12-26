@@ -217,6 +217,17 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var removedTracksStatusText: String?
     @Published public internal(set) var removedTracksErrorText: String?
     @Published public internal(set) var removedTracksRecoveryWarningText: String?
+    public let trackGapStore: (any TrackGapStore)?
+    @Published public internal(set) var trackGapSettings = TrackGapSettings.standard
+    @Published public var isTrackGapPresented = false
+    @Published public internal(set) var trackGapStatusText: String?
+    @Published public internal(set) var trackGapErrorText: String?
+    @Published public internal(set) var trackGapRecoveryWarningText: String?
+    @Published public internal(set) var trackGapRemainingSeconds: Double?
+    @Published public internal(set) var trackGapHeldCount = 0
+    var trackGapHeldTrackID: UUID?
+    var observedTrackGapFinishedCount = 0
+    var observedTrackGapSleepStopCount = 0
     @Published public internal(set) var speedBoostStatus: String?
     var speedBoostSession: SpeedBoostSession?
     public let nowPlayingPreferencesStore: (any NowPlayingPreferencesStore)?
@@ -643,7 +654,8 @@ public final class PlayerViewModel: ObservableObject {
         continuousPlayStore: (any ContinuousPlayStore)? = nil,
         speedPresetStore: (any SpeedPresetStore)? = nil,
         launchPlaybackStore: (any LaunchPlaybackStore)? = nil,
-        removedTracksStore: (any RemovedTracksStore)? = nil
+        removedTracksStore: (any RemovedTracksStore)? = nil,
+        trackGapStore: (any TrackGapStore)? = nil
     ) {
         self.libraryStore = libraryStore
         self.preferencesStore = preferencesStore
@@ -686,6 +698,7 @@ public final class PlayerViewModel: ObservableObject {
         self.speedPresetStore = speedPresetStore
         self.launchPlaybackStore = launchPlaybackStore
         self.removedTracksStore = removedTracksStore
+        self.trackGapStore = trackGapStore
         if let speedBoostPreferencesStore {
             self.speedBoostPreferences = speedBoostPreferencesStore.loadSpeedBoostPreferences()
         }
@@ -794,6 +807,12 @@ public final class PlayerViewModel: ObservableObject {
             self.removedTracksLog = loaded.log
             self.removedTracksRecoveryWarningText = loaded.recoveryWarning
         }
+        if let trackGapStore {
+            let loaded = trackGapStore.loadTrackGapSettingsWithRecovery()
+            self.trackGapSettings = loaded.settings
+            self.trackGapRecoveryWarningText = loaded.recoveryWarning
+        }
+        observedTrackGapFinishedCount = controller.finishedPlaybackCount
         if let outputDisconnectPausePreferencesStore {
             self.outputDisconnectPausePreferences = outputDisconnectPausePreferencesStore.loadOutputDisconnectPausePreferences()
         }
@@ -2433,6 +2452,7 @@ public final class PlayerViewModel: ObservableObject {
 
     @discardableResult
     public func refreshPlaybackProgress(elapsed: TimeInterval) -> Bool {
+        advanceTrackGapHold(elapsed: elapsed)
         let wasPlaying = controller.isPlaying
         loadEmbeddedChaptersForCurrentTrackIfNeeded()
         let loopedBack = controller.enforceSegmentLoop()
@@ -2454,6 +2474,7 @@ public final class PlayerViewModel: ObservableObject {
             recordFinishedTracksIfNeeded()
             continuePlaybackAfterFinishIfNeeded()
             continueShowAutoplayIfNeeded()
+            holdNextTrackForGapIfNeeded()
             recordStatisticsCompletionsIfNeeded()
             if unsavedListeningSeconds > 0 {
                 persistListeningStatistics()
@@ -4436,6 +4457,7 @@ public final class PlayerViewModel: ObservableObject {
         recordFinishedTracksIfNeeded()
         continuePlaybackAfterFinishIfNeeded()
         continueShowAutoplayIfNeeded()
+        holdNextTrackForGapIfNeeded()
         recordStatisticsCompletionsIfNeeded()
         if !controller.isPlaying, unsavedListeningSeconds > 0 {
             persistListeningStatistics()
