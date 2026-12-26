@@ -70,6 +70,13 @@ public final class PlayerViewModel: ObservableObject {
     var lastPublishedNowPlaying: NowPlayingInfo?
     var hasPublishedNowPlaying = false
     var lastRemoteCommandsEnabled: Bool?
+    public let sourceFolderWatchPreferencesStore: (any LibraryFolderWatchPreferencesStore)?
+    @Published public internal(set) var isSourceFolderWatchEnabled = true
+    var sourceFolderWatchTracker = LibraryFolderWatchTracker()
+    var isCheckingSourceFolders = false
+    @Published public internal(set) var lastSourceFolderWatchAddedCount: Int?
+    @Published public internal(set) var lastSourceFolderWatchRejectedCount = 0
+    @Published public internal(set) var lastSourceFolderWatchAddedTracks: [AudioTrack] = []
     var lastRemoteSkipForwardSeconds: Int?
     var lastRemoteSkipBackwardSeconds: Int?
     @Published public internal(set) var showsWaveformOverview = true
@@ -441,7 +448,8 @@ public final class PlayerViewModel: ObservableObject {
         audioOutputDeviceLister: (any AudioOutputDeviceListing)? = nil,
         audioOutputDeviceObserver: (any AudioOutputDeviceChangeObserving)? = nil,
         nowPlayingPreferencesStore: (any NowPlayingPreferencesStore)? = nil,
-        nowPlayingCenter: (any NowPlayingPublishing)? = nil
+        nowPlayingCenter: (any NowPlayingPublishing)? = nil,
+        sourceFolderWatchPreferencesStore: (any LibraryFolderWatchPreferencesStore)? = nil
     ) {
         self.libraryStore = libraryStore
         self.preferencesStore = preferencesStore
@@ -455,6 +463,12 @@ public final class PlayerViewModel: ObservableObject {
         self.audioOutputDeviceObserver = audioOutputDeviceObserver
         self.nowPlayingPreferencesStore = nowPlayingPreferencesStore
         self.nowPlayingCenter = nowPlayingCenter
+        self.sourceFolderWatchPreferencesStore = sourceFolderWatchPreferencesStore
+        if let sourceFolderWatchPreferencesStore {
+            let folderWatchPreferences = sourceFolderWatchPreferencesStore.loadLibraryFolderWatchPreferences()
+            self.isSourceFolderWatchEnabled = folderWatchPreferences.isEnabled
+            self.sourceFolderWatchTracker = LibraryFolderWatchTracker(baseline: folderWatchPreferences.baseline)
+        }
         if let nowPlayingPreferencesStore {
             let nowPlayingPreferences = nowPlayingPreferencesStore.loadNowPlayingPreferences()
             self.showsInNowPlaying = nowPlayingPreferences.showsInNowPlaying
@@ -965,6 +979,10 @@ public final class PlayerViewModel: ObservableObject {
         dropCommandPaletteEntriesForTracksNoLongerPresent()
         touch()
         return true
+    }
+
+    func appendTracksToLibrary(_ tracks: [AudioTrack]) {
+        library.append(contentsOf: tracks)
     }
 
     public func persistLibrary() {
@@ -3074,6 +3092,7 @@ public final class PlayerViewModel: ObservableObject {
         dropFileHealthIgnoredTracksNoLongerPresent()
         dropCommandPaletteEntriesForTracksNoLongerPresent()
         touch()
+        adoptCurrentSourceFolderSnapshotAsWatchBaseline()
         return result
     }
 
