@@ -156,6 +156,10 @@ extension PlayerViewModel {
     @discardableResult
     public func setContinuousPlayStopAfterCurrent(_ armed: Bool) -> Bool {
         guard continuousPlayStopAfterCurrentArmed != armed else { return false }
+        guard !armed || currentTrack != nil || !controller.queue.isEmpty else {
+            continuousPlayErrorText = "Play a track before choosing Stop After This Track"
+            return false
+        }
         continuousPlayStopAfterCurrentArmed = armed
         continuousPlayErrorText = nil
         continuousPlayStatusText = armed ? "Playback stops when this track ends" : "Stop After This Track is cancelled"
@@ -265,7 +269,8 @@ extension PlayerViewModel {
             let candidates = continuousPlayFallbackCandidates(after: decision, finishedTrack: finishedTrack)
             var skipped = 0
             for candidate in candidates {
-                if playFromLibrary(trackID: candidate) {
+                let started = playFromLibrary(trackID: candidate)
+                if started || (isTrackGapHolding && currentTrack?.id == candidate) {
                     continuousPlayContinuedCount += 1
                     let title = continuousPlayTitle(for: candidate)
                     switch decision {
