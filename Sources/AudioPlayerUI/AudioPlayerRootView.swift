@@ -560,6 +560,7 @@ public struct PlayerControlBar: View {
                     }
                 }
                 .frame(width: 90)
+                SpeedBoostControl(model: model)
                 ShowSpeedMenu(model: model)
                 ShowTrimMenu(model: model)
                 VolumeControl(model: model)

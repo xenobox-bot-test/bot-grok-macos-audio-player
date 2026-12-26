@@ -69,6 +69,10 @@ public final class PlayerViewModel: ObservableObject {
     var lastKnownActiveOutputDevice: AudioOutputDevice?
     var outputDisconnectPauseArm: OutputDisconnectPauseArm?
     var hasObservedActiveOutputDevice = false
+    public let speedBoostPreferencesStore: (any SpeedBoostPreferencesStore)?
+    @Published public internal(set) var speedBoostPreferences = SpeedBoostPreferences()
+    @Published public internal(set) var speedBoostStatus: String?
+    var speedBoostSession: SpeedBoostSession?
     public let nowPlayingPreferencesStore: (any NowPlayingPreferencesStore)?
     public let nowPlayingCenter: (any NowPlayingPublishing)?
     @Published public internal(set) var showsInNowPlaying = true
@@ -468,7 +472,8 @@ public final class PlayerViewModel: ObservableObject {
         sourceFolderWatchPreferencesStore: (any LibraryFolderWatchPreferencesStore)? = nil,
         lyricsPreferencesStore: (any LyricsPreferencesStore)? = nil,
         lyricsReader: any LyricsReading = FileLyricsReader(),
-        outputDisconnectPausePreferencesStore: (any OutputDisconnectPausePreferencesStore)? = nil
+        outputDisconnectPausePreferencesStore: (any OutputDisconnectPausePreferencesStore)? = nil,
+        speedBoostPreferencesStore: (any SpeedBoostPreferencesStore)? = nil
     ) {
         self.libraryStore = libraryStore
         self.preferencesStore = preferencesStore
@@ -486,6 +491,10 @@ public final class PlayerViewModel: ObservableObject {
         self.lyricsPreferencesStore = lyricsPreferencesStore
         self.lyricsReader = lyricsReader
         self.outputDisconnectPausePreferencesStore = outputDisconnectPausePreferencesStore
+        self.speedBoostPreferencesStore = speedBoostPreferencesStore
+        if let speedBoostPreferencesStore {
+            self.speedBoostPreferences = speedBoostPreferencesStore.loadSpeedBoostPreferences()
+        }
         if let outputDisconnectPausePreferencesStore {
             self.outputDisconnectPausePreferences = outputDisconnectPausePreferencesStore.loadOutputDisconnectPausePreferences()
         }
@@ -2125,6 +2134,7 @@ public final class PlayerViewModel: ObservableObject {
             }
         }
         syncNowPlaying()
+        reconcileSpeedBoostWhileHeld()
         return expired
     }
 
@@ -4093,6 +4103,7 @@ public final class PlayerViewModel: ObservableObject {
         }
         dropDiscardedResumePositions()
         syncNowPlaying()
+        reconcileSpeedBoostWhileHeld()
         revision += 1
     }
 }
