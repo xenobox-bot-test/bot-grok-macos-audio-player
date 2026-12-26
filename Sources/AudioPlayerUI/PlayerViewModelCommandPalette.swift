@@ -1,0 +1,268 @@
+import Foundation
+import AudioPlayerCore
+
+extension PlayerViewModel {
+    public var commandPaletteButtonTitle: String {
+        let pinned = commandPalettePreferences.pinnedEntryIDs.count
+        return pinned == 0 ? "Commands" : "Commands (\(pinned))"
+    }
+
+    public var allCommandPaletteEntries: [CommandPaletteEntry] {
+        var entries = CommandPaletteEngine.builtInEntries
+        if commandPalettePreferences.includeLibraryTracks {
+            entries.append(contentsOf: CommandPaletteEngine.trackEntries(from: library))
+        }
+        return entries
+    }
+
+    public var visibleCommandPaletteMatches: [CommandPaletteScoredMatch] {
+        CommandPaletteEngine.search(
+            query: commandPaletteQuery,
+            builtInEntries: CommandPaletteEngine.builtInEntries,
+            trackEntries: CommandPaletteEngine.trackEntries(from: library),
+            preferences: commandPalettePreferences
+        )
+    }
+
+    public var pinnedCommandPaletteMatches: [CommandPaletteScoredMatch] {
+        var pinnedPrefs = commandPalettePreferences
+        pinnedPrefs.showPinnedOnly = true
+        pinnedPrefs.selectedCategory = nil
+        return CommandPaletteEngine.search(
+            query: "",
+            builtInEntries: CommandPaletteEngine.builtInEntries,
+            trackEntries: CommandPaletteEngine.trackEntries(from: library),
+            preferences: pinnedPrefs
+        )
+    }
+
+    public var commandPaletteStats: CommandPaletteStats {
+        CommandPaletteEngine.stats(
+            for: commandPalettePreferences,
+            allEntries: allCommandPaletteEntries
+        )
+    }
+
+    public func presentCommandPalette() {
+        commandPaletteErrorText = nil
+        commandPaletteStatusText = nil
+        isCommandPalettePresented = true
+        touch()
+    }
+
+    public func closeCommandPalette() {
+        isCommandPalettePresented = false
+    }
+
+    @discardableResult
+    public func executeCommandPaletteEntry(_ entry: CommandPaletteEntry, now: Date = Date()) -> Bool {
+        commandPaletteErrorText = nil
+        let didRun: Bool
+        if let trackID = entry.trackID {
+            isCommandPalettePresented = false
+            didRun = playFromLibrary(trackID: trackID)
+        } else if let actionID = entry.actionID {
+            isCommandPalettePresented = false
+            didRun = performCommandPaletteAction(actionID)
+        } else {
+            commandPaletteErrorText = CommandPaletteError.entryNotFound.localizedDescription
+            touch()
+            return false
+        }
+
+        if didRun {
+            commandPalettePreferences = CommandPaletteEngine.recordExecution(
+                entryID: entry.id,
+                query: commandPaletteQuery,
+                in: commandPalettePreferences,
+                now: now
+            )
+            persistCommandPalettePreferences()
+            commandPaletteStatusText = "Ran \(entry.title)"
+        } else {
+            commandPaletteErrorText = "Could not run \(entry.title)."
+        }
+        touch()
+        return didRun
+    }
+
+    @discardableResult
+    public func executeTopCommandPaletteMatch(now: Date = Date()) -> Bool {
+        guard let first = visibleCommandPaletteMatches.first else {
+            commandPaletteErrorText = CommandPaletteError.entryNotFound.localizedDescription
+            touch()
+            return false
+        }
+        return executeCommandPaletteEntry(first.entry, now: now)
+    }
+
+    @discardableResult
+    public func togglePinCommandPaletteEntry(entryID: String) -> Bool {
+        switch CommandPaletteEngine.togglePin(entryID: entryID, in: commandPalettePreferences) {
+        case .failure(let error):
+            commandPaletteStatusText = nil
+            commandPaletteErrorText = error.localizedDescription
+            touch()
+            return false
+        case .success(let updated):
+            commandPalettePreferences = updated
+            persistCommandPalettePreferences()
+            commandPaletteErrorText = nil
+            commandPaletteStatusText = updated.pinnedEntryIDs.contains(entryID) ? "Pinned command." : "Unpinned command."
+            touch()
+            return true
+        }
+    }
+
+    public func setCommandPaletteCategory(_ category: CommandPaletteCategory?) {
+        commandPalettePreferences.selectedCategory = category
+        persistCommandPalettePreferences()
+        touch()
+    }
+
+    public func setCommandPaletteShowPinnedOnly(_ value: Bool) {
+        commandPalettePreferences.showPinnedOnly = value
+        persistCommandPalettePreferences()
+        touch()
+    }
+
+    public func setCommandPaletteIncludeLibraryTracks(_ value: Bool) {
+        commandPalettePreferences.includeLibraryTracks = value
+        persistCommandPalettePreferences()
+        touch()
+    }
+
+    public func applyRecentCommandPaletteQuery(_ query: String) {
+        commandPaletteQuery = query
+        touch()
+    }
+
+    public func clearCommandPaletteHistory() {
+        commandPalettePreferences = CommandPaletteEngine.clearHistory(in: commandPalettePreferences)
+        persistCommandPalettePreferences()
+        commandPaletteErrorText = nil
+        commandPaletteStatusText = "Cleared command history."
+        touch()
+    }
+
+    public func exportCommandPaletteJSON() -> String? {
+        guard let data = CommandPaletteEngine.exportJSON(commandPalettePreferences) else {
+            return nil
+        }
+        return String(data: data, encoding: .utf8)
+    }
+
+    @discardableResult
+    public func importCommandPaletteJSON(_ text: String) -> Bool {
+        guard let data = text.data(using: .utf8) else {
+            commandPaletteErrorText = CommandPaletteError.invalidImportData.localizedDescription
+            touch()
+            return false
+        }
+        switch CommandPaletteEngine.importJSON(data) {
+        case .failure(let error):
+            commandPaletteStatusText = nil
+            commandPaletteErrorText = error.localizedDescription
+            touch()
+            return false
+        case .success(let decoded):
+            commandPalettePreferences = decoded
+            persistCommandPalettePreferences()
+            commandPaletteErrorText = nil
+            commandPaletteStatusText = "Imported command palette preferences."
+            touch()
+            return true
+        }
+    }
+
+    private func performCommandPaletteAction(_ actionID: CommandPaletteActionID) -> Bool {
+        switch actionID {
+        case .togglePlayPause:
+            return togglePlayPause()
+        case .skipForward:
+            return skipForward()
+        case .skipBackward:
+            return skipBackward()
+        case .openShortcuts:
+            isShortcutListPresented = true
+            return true
+        case .openListeningCalendar:
+            presentListeningCalendar()
+            return true
+        case .openCatchUpPlanner:
+            presentCatchUpPlanner()
+            return true
+        case .openBingeBuilder:
+            presentBingeBuilder()
+            return true
+        case .openAllBookmarks:
+            presentAllBookmarks()
+            return true
+        case .openEpisodeSpeeds:
+            presentEpisodeSpeedOverrides()
+            return true
+        case .openFollowedShows:
+            presentFollowedShows()
+            return true
+        case .openFollowedShowInbox:
+            presentFollowedShowInbox()
+            return true
+        case .openShowAutoplay:
+            presentShowAutoplay()
+            return true
+        case .openShowPriority:
+            presentShowPriority()
+            return true
+        case .openLibraryFileHealth:
+            presentLibraryFileHealth()
+            return true
+        case .openListeningRecap:
+            presentListeningRecap()
+            return true
+        case .openStorageUsage:
+            presentStorageUsage()
+            return true
+        case .openRetentionPolicy:
+            presentRetentionPolicy()
+            return true
+        case .openSessionMix:
+            presentSessionMix()
+            return true
+        case .openShowCadence:
+            presentShowCadence()
+            return true
+        case .openSponsorSkip:
+            presentSponsorSkip()
+            return true
+        case .openSeriesTracker:
+            presentSeriesTracker()
+            return true
+        case .openEpisodeDigest:
+            presentEpisodeDigest()
+            return true
+        case .openAudioEQ:
+            presentAudioEQ()
+            return true
+        case .openGuestDirectory:
+            presentGuestDirectory()
+            return true
+        case .openMediaRecovery:
+            presentMediaRecovery()
+            return true
+        case .openHighlightReelStudio:
+            presentHighlightReelStudio()
+            return true
+        case .openOPMLCatalog:
+            presentOPMLCatalog()
+            return true
+        case .openEpisodeResearch:
+            presentEpisodeResearch()
+            return true
+        }
+    }
+
+    private func persistCommandPalettePreferences() {
+        guard libraryStore?.corruptionBackupURL == nil else { return }
+        libraryStore?.saveCommandPalettePreferences(commandPalettePreferences)
+    }
+}

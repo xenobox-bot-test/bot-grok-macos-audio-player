@@ -140,6 +140,9 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isEpisodeResearchPresented) {
             EpisodeResearchView(model: model) { model.closeEpisodeResearch() }
         }
+        .sheet(isPresented: $model.isCommandPalettePresented) {
+            CommandPaletteView(model: model) { model.closeCommandPalette() }
+        }
         .toolbar {
             ToolbarItemGroup {
                 Button { onRequestImportFolder?() } label: { Label("Import Folder", systemImage: "folder.badge.plus") }
@@ -230,6 +233,10 @@ public struct AudioPlayerRootView: View {
                 Button { model.presentEpisodeResearch() } label: { Label(model.episodeResearchButtonTitle, systemImage: "doc.text.magnifyingglass") }
                     .help("Episode Research & Fact-Check Workspace")
                     .accessibilityIdentifier("episodeResearchButton")
+                Button { model.presentCommandPalette() } label: { Label(model.commandPaletteButtonTitle, systemImage: "command") }
+                    .keyboardShortcut("k", modifiers: .command)
+                    .help("Workspace Command Palette")
+                    .accessibilityIdentifier("commandPaletteButton")
                 Button { model.presentEpisodeNoteEditorForCurrentTrack() } label: { Label("Note", systemImage: "note.text") }
                     .disabled(!model.canOpenEpisodeNoteForCurrentTrack)
                     .help("Episode Note")

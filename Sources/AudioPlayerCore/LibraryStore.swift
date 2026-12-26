@@ -91,6 +91,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
     public var highlightReelPreferences: HighlightReelPreferences
     public var opmlCatalogPreferences: OPMLCatalogPreferences
     public var episodeResearchPreferences: EpisodeResearchPreferences
+    public var commandPalettePreferences: CommandPalettePreferences
 
     public init(
         tracks: [AudioTrack],
@@ -150,7 +151,8 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         mediaRecoveryPreferences: MediaRecoveryPreferences = .standard,
         highlightReelPreferences: HighlightReelPreferences = .standard,
         opmlCatalogPreferences: OPMLCatalogPreferences = .standard,
-        episodeResearchPreferences: EpisodeResearchPreferences = .standard
+        episodeResearchPreferences: EpisodeResearchPreferences = .standard,
+        commandPalettePreferences: CommandPalettePreferences = .standard
     ) {
         self.version = version
         self.tracks = tracks.map(StoredTrack.init)
@@ -210,6 +212,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         self.highlightReelPreferences = highlightReelPreferences
         self.opmlCatalogPreferences = opmlCatalogPreferences
         self.episodeResearchPreferences = episodeResearchPreferences
+        self.commandPalettePreferences = commandPalettePreferences
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -271,6 +274,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         case highlightReelPreferences
         case opmlCatalogPreferences
         case episodeResearchPreferences
+        case commandPalettePreferences
     }
 
     public init(from decoder: Decoder) throws {
@@ -333,6 +337,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
             highlightReelPreferences = .standard
             opmlCatalogPreferences = .standard
             episodeResearchPreferences = .standard
+            commandPalettePreferences = .standard
             return
         }
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -394,6 +399,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         highlightReelPreferences = ((try? container.decodeIfPresent(HighlightReelPreferences.self, forKey: .highlightReelPreferences)) ?? nil) ?? .standard
         opmlCatalogPreferences = ((try? container.decodeIfPresent(OPMLCatalogPreferences.self, forKey: .opmlCatalogPreferences)) ?? nil) ?? .standard
         episodeResearchPreferences = ((try? container.decodeIfPresent(EpisodeResearchPreferences.self, forKey: .episodeResearchPreferences)) ?? nil) ?? .standard
+        commandPalettePreferences = ((try? container.decodeIfPresent(CommandPalettePreferences.self, forKey: .commandPalettePreferences)) ?? nil) ?? .standard
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -456,6 +462,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         try container.encode(highlightReelPreferences, forKey: .highlightReelPreferences)
         try container.encode(opmlCatalogPreferences, forKey: .opmlCatalogPreferences)
         try container.encode(episodeResearchPreferences, forKey: .episodeResearchPreferences)
+        try container.encode(commandPalettePreferences, forKey: .commandPalettePreferences)
     }
 
     static func decodeTrackTags(from decoder: Decoder) -> [TrackTagAssignment] {
@@ -640,6 +647,8 @@ public protocol LibraryStore: AnyObject {
     func saveOPMLCatalogPreferences(_ value: OPMLCatalogPreferences)
     func loadEpisodeResearchPreferences() -> EpisodeResearchPreferences
     func saveEpisodeResearchPreferences(_ value: EpisodeResearchPreferences)
+    func loadCommandPalettePreferences() -> CommandPalettePreferences
+    func saveCommandPalettePreferences(_ value: CommandPalettePreferences)
     var corruptionBackupURL: URL? { get }
 }
 
@@ -770,6 +779,7 @@ public final class InMemoryLibraryStore: LibraryStore {
     private var highlightReelPreferences: HighlightReelPreferences
     private var opmlCatalogPreferences: OPMLCatalogPreferences
     private var episodeResearchPreferences: EpisodeResearchPreferences
+    private var commandPalettePreferences: CommandPalettePreferences
     public private(set) var saveCount = 0
 
     public init(
@@ -829,7 +839,8 @@ public final class InMemoryLibraryStore: LibraryStore {
         mediaRecoveryPreferences: MediaRecoveryPreferences = .standard,
         highlightReelPreferences: HighlightReelPreferences = .standard,
         opmlCatalogPreferences: OPMLCatalogPreferences = .standard,
-        episodeResearchPreferences: EpisodeResearchPreferences = .standard
+        episodeResearchPreferences: EpisodeResearchPreferences = .standard,
+        commandPalettePreferences: CommandPalettePreferences = .standard
     ) {
         self.tracks = tracks
         self.sourceFolders = LibrarySourceFolders.deduplicated(sourceFolders)
@@ -888,6 +899,7 @@ public final class InMemoryLibraryStore: LibraryStore {
         self.highlightReelPreferences = highlightReelPreferences
         self.opmlCatalogPreferences = opmlCatalogPreferences
         self.episodeResearchPreferences = episodeResearchPreferences
+        self.commandPalettePreferences = commandPalettePreferences
     }
 
     public func loadLibrary() -> [AudioTrack] {
@@ -2124,6 +2136,8 @@ extension LibraryStore {
     public func saveOPMLCatalogPreferences(_ value: OPMLCatalogPreferences) {}
     public func loadEpisodeResearchPreferences() -> EpisodeResearchPreferences { .standard }
     public func saveEpisodeResearchPreferences(_ value: EpisodeResearchPreferences) {}
+    public func loadCommandPalettePreferences() -> CommandPalettePreferences { .standard }
+    public func saveCommandPalettePreferences(_ value: CommandPalettePreferences) {}
 }
 
 extension InMemoryLibraryStore {
@@ -2250,6 +2264,15 @@ extension InMemoryLibraryStore {
 
     public func saveEpisodeResearchPreferences(_ value: EpisodeResearchPreferences) {
         episodeResearchPreferences = value
+        saveCount += 1
+    }
+
+    public func loadCommandPalettePreferences() -> CommandPalettePreferences {
+        commandPalettePreferences
+    }
+
+    public func saveCommandPalettePreferences(_ value: CommandPalettePreferences) {
+        commandPalettePreferences = value
         saveCount += 1
     }
 }
@@ -2406,6 +2429,17 @@ extension FileLibraryStore {
     public func saveEpisodeResearchPreferences(_ value: EpisodeResearchPreferences) {
         var snapshot = existingSnapshotForSaving()
         snapshot.episodeResearchPreferences = value
+        writeSnapshot(snapshot)
+    }
+
+    public func loadCommandPalettePreferences() -> CommandPalettePreferences {
+        guard case .decoded(let snapshot) = readSnapshot() else { return .standard }
+        return snapshot.commandPalettePreferences
+    }
+
+    public func saveCommandPalettePreferences(_ value: CommandPalettePreferences) {
+        var snapshot = existingSnapshotForSaving()
+        snapshot.commandPalettePreferences = value
         writeSnapshot(snapshot)
     }
 }
