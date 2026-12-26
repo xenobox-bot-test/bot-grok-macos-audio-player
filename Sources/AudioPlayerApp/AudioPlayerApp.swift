@@ -31,6 +31,7 @@ struct AudioPlayerApp: App {
         let focusListeningURL = directory.appendingPathComponent("focus-listening.json")
         let wakeUpAlarmURL = directory.appendingPathComponent("wake-up-alarm.json")
         let playerAppearanceURL = directory.appendingPathComponent("player-appearance.json")
+        let drivingModeURL = directory.appendingPathComponent("driving-mode.json")
         let audioOutputDeviceLister = CoreAudioOutputDeviceLister()
         let viewModel = PlayerViewModel(
             controller: PlaybackController(
@@ -58,7 +59,8 @@ struct AudioPlayerApp: App {
             libraryBulkSelectionStore: FileLibraryBulkSelectionStore(fileURL: libraryBulkSelectionURL),
             focusListeningStore: FileFocusListeningStore(fileURL: focusListeningURL),
             wakeUpAlarmStore: FileWakeUpAlarmStore(fileURL: wakeUpAlarmURL),
-            playerAppearanceStore: FilePlayerAppearanceStore(fileURL: playerAppearanceURL)
+            playerAppearanceStore: FilePlayerAppearanceStore(fileURL: playerAppearanceURL),
+            drivingModeStore: FileDrivingModeStore(fileURL: drivingModeURL)
         )
         _model = StateObject(wrappedValue: viewModel)
     }

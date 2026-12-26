@@ -63,6 +63,11 @@ public struct AudioPlayerRootView: View {
                 LibraryDropTargetOverlay()
             }
         }
+        .overlay {
+            if model.isDrivingModeActive {
+                DrivingModeView(model: model)
+            }
+        }
         .task {
             await model.runSourceFolderWatchLoop()
         }
@@ -178,6 +183,9 @@ public struct AudioPlayerRootView: View {
         }
         .sheet(isPresented: $model.isPlayerAppearancePresented) {
             PlayerAppearanceView(model: model) { model.closePlayerAppearance() }
+        }
+        .sheet(isPresented: $model.isDrivingModeSettingsPresented) {
+            DrivingModeSettingsView(model: model) { model.closeDrivingModeSettings() }
         }
         .sheet(isPresented: $model.isSpeedTrainerPresented) {
             SpeedTrainerView(model: model) { model.closeSpeedTrainer() }
@@ -300,6 +308,9 @@ public struct AudioPlayerRootView: View {
                     .accessibilityIdentifier("wakeUpAlarmButton")
                 Button { model.presentPlayerAppearance() } label: { Label(model.playerAppearanceButtonTitle, systemImage: "paintpalette") }
                     .accessibilityIdentifier("playerAppearanceButton")
+                Button { model.presentDrivingModeSettings() } label: { Label(model.drivingModeButtonTitle, systemImage: "car.fill") }
+                    .help("Driving Mode")
+                    .accessibilityIdentifier("drivingModeButton")
                 Button { model.presentQueueSnapshots() } label: { Label(model.queueSnapshotsButtonTitle, systemImage: "tray.2") }
                     .help("Queue Snapshots")
                     .accessibilityIdentifier("queueSnapshotsButton")
