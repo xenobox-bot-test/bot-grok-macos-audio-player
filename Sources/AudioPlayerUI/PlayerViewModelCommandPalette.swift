@@ -166,7 +166,11 @@ extension PlayerViewModel {
             touch()
             return false
         case .success(let decoded):
-            commandPalettePreferences = decoded
+            let validTrackIDs = Set(library.map(\.id))
+            commandPalettePreferences = CommandPaletteEngine.pruningOrphanedTrackEntries(
+                in: decoded,
+                validTrackIDs: validTrackIDs
+            )
             persistCommandPalettePreferences()
             commandPaletteErrorText = nil
             commandPaletteStatusText = "Imported command palette preferences."
@@ -259,6 +263,17 @@ extension PlayerViewModel {
             presentEpisodeResearch()
             return true
         }
+    }
+
+    func dropCommandPaletteEntriesForTracksNoLongerPresent() {
+        let validTrackIDs = Set(library.map(\.id))
+        let pruned = CommandPaletteEngine.pruningOrphanedTrackEntries(
+            in: commandPalettePreferences,
+            validTrackIDs: validTrackIDs
+        )
+        guard pruned != commandPalettePreferences else { return }
+        commandPalettePreferences = pruned
+        persistCommandPalettePreferences()
     }
 
     private func persistCommandPalettePreferences() {

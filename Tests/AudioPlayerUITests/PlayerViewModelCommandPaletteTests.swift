@@ -83,4 +83,86 @@ final class PlayerViewModelCommandPaletteTests: XCTestCase {
         XCTAssertTrue(reloadedModel.importCommandPaletteJSON(json))
         XCTAssertEqual(reloadedModel.commandPaletteStats.totalExecutions, 1)
     }
+
+    func testRemovingLibraryTrackPrunesPinnedAndUsageCommandPaletteEntries() {
+        let storeURL = tempDir.appendingPathComponent("library-prune.json")
+        let fileStore = FileLibraryStore(fileURL: storeURL)
+        let keptTrack = AudioTrack(
+            url: tempDir.appendingPathComponent("kept.mp3"),
+            title: "Kept Episode",
+            album: "Daily Pod",
+            duration: 900,
+            kind: .podcast
+        )
+        let removedTrack = AudioTrack(
+            url: tempDir.appendingPathComponent("removed.mp3"),
+            title: "Removed Episode",
+            album: "Daily Pod",
+            duration: 1200,
+            kind: .podcast
+        )
+        let model = makeModel(tracks: [keptTrack, removedTrack], store: fileStore)
+        let removedEntryID = CommandPaletteEngine.trackEntryID(for: removedTrack.id)
+        let keptEntryID = CommandPaletteEngine.trackEntryID(for: keptTrack.id)
+
+        XCTAssertTrue(model.togglePinCommandPaletteEntry(entryID: "action.openAudioEQ"))
+        XCTAssertTrue(model.togglePinCommandPaletteEntry(entryID: removedEntryID))
+        XCTAssertTrue(model.togglePinCommandPaletteEntry(entryID: keptEntryID))
+        XCTAssertEqual(model.commandPaletteButtonTitle, "Commands (3)")
+
+        model.commandPaletteQuery = "Removed Episode"
+        XCTAssertTrue(model.executeTopCommandPaletteMatch())
+        XCTAssertTrue(model.commandPalettePreferences.usageHistory.contains { $0.entryID == removedEntryID })
+
+        XCTAssertTrue(model.removeFromLibrary(trackID: removedTrack.id))
+        XCTAssertEqual(model.commandPaletteButtonTitle, "Commands (2)")
+        XCTAssertEqual(model.commandPalettePreferences.pinnedEntryIDs, ["action.openAudioEQ", keptEntryID])
+        XCTAssertFalse(model.commandPalettePreferences.usageHistory.contains { $0.entryID == removedEntryID })
+
+        let reloaded = makeModel(tracks: [keptTrack], store: FileLibraryStore(fileURL: storeURL))
+        XCTAssertEqual(reloaded.commandPalettePreferences.pinnedEntryIDs, ["action.openAudioEQ", keptEntryID])
+        XCTAssertFalse(reloaded.commandPalettePreferences.usageHistory.contains { $0.entryID == removedEntryID })
+    }
+
+    func testImportJSONPrunesOrphanedTrackReferencesAndSanitizesMalformedData() {
+        let keptTrack = AudioTrack(
+            url: tempDir.appendingPathComponent("alive.mp3"),
+            title: "Alive Episode",
+            album: "Tech Pod",
+            duration: 1500,
+            kind: .podcast
+        )
+        let deletedTrackID = UUID()
+        let model = makeModel(tracks: [keptTrack])
+
+        let rawJSON = """
+        {
+          "includeLibraryTracks": true,
+          "maxRecentHistory": 0,
+          "pinnedEntryIDs": [
+            "action.openAudioEQ",
+            "\(CommandPaletteEngine.trackEntryID(for: keptTrack.id))",
+            "\(CommandPaletteEngine.trackEntryID(for: deletedTrackID))"
+          ],
+          "recentQueries": ["alive", "ALIVE"],
+          "showPinnedOnly": false,
+          "usageHistory": [
+            { "entryID": "action.openAudioEQ", "executionCount": 2, "lastExecutedAt": "2026-12-01T10:00:00Z" },
+            { "entryID": "action.openAudioEQ", "executionCount": 3, "lastExecutedAt": "2026-12-02T10:00:00Z" },
+            { "entryID": "\(CommandPaletteEngine.trackEntryID(for: deletedTrackID))", "executionCount": 10, "lastExecutedAt": "2026-12-03T10:00:00Z" }
+          ]
+        }
+        """
+
+        XCTAssertTrue(model.importCommandPaletteJSON(rawJSON))
+        XCTAssertEqual(model.commandPaletteButtonTitle, "Commands (2)")
+        XCTAssertEqual(
+            model.commandPalettePreferences.pinnedEntryIDs,
+            ["action.openAudioEQ", CommandPaletteEngine.trackEntryID(for: keptTrack.id)]
+        )
+        XCTAssertEqual(model.commandPalettePreferences.maxRecentHistory, 1)
+        XCTAssertEqual(model.commandPaletteStats.totalExecutions, 5)
+        XCTAssertEqual(model.commandPaletteStats.topEntryTitle, "Voice & Audio Equalizer")
+        XCTAssertFalse(model.visibleCommandPaletteMatches.isEmpty)
+    }
 }
