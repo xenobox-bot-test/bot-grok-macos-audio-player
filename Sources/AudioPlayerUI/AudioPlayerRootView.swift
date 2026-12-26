@@ -196,6 +196,9 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isPlaybackFadeInPresented) {
             PlaybackFadeInView(model: model) { model.closePlaybackFadeIn() }
         }
+        .sheet(isPresented: $model.isPauseFadeOutPresented) {
+            PauseFadeOutView(model: model) { model.closePauseFadeOut() }
+        }
         .sheet(isPresented: $model.isDockBadgePresented) {
             DockBadgeView(model: model) { model.closeDockBadge() }
         }
@@ -362,6 +365,9 @@ public struct AudioPlayerRootView: View {
                 Button { model.presentPlaybackFadeIn() } label: { Label(model.playbackFadeInButtonTitle, systemImage: "speaker.wave.1") }
                     .help("Playback Fade-In")
                     .accessibilityIdentifier("playbackFadeInButton")
+                Button { model.presentPauseFadeOut() } label: { Label(model.pauseFadeOutButtonTitle, systemImage: "speaker.wave.3") }
+                    .help("Pause Fade-Out")
+                    .accessibilityIdentifier("pauseFadeOutButton")
                 Button { model.presentDockBadge() } label: { Label(model.dockBadgeButtonTitle, systemImage: "app.badge") }
                     .help("Dock Badge")
                     .accessibilityIdentifier("dockBadgeButton")
@@ -630,9 +636,10 @@ public struct PlayerControlBar: View {
                     .accessibilityIdentifier("skipBackwardButton")
                     .contextMenu { SkipIntervalMenuContent(model: model, direction: .backward) }
                 Button { model.togglePlayPause() } label: {
-                    Image(systemName: model.isPlaying ? "pause.circle.fill" : "play.circle.fill")
+                    Image(systemName: model.playPauseButtonSystemImage)
                         .font(.title)
                 }
+                .help(model.playPauseButtonHelp)
                 Button { model.skipForward() } label: {
                     SkipIntervalButtonLabel(symbolName: model.forwardSkipSymbolName, seconds: model.forwardSkipSeconds, showsOverlayNumber: model.forwardSkipSeconds == 5)
                 }

@@ -250,6 +250,11 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var trackColorLabelErrorText: String?
     @Published public internal(set) var trackColorLabelRecoveryWarningText: String?
     @Published public var isTrackColorLabelNamesEditorPresented = false
+    public let pauseFadeOutStore: (any PauseFadeOutStore)?
+    @Published public internal(set) var pauseFadeOutSettings = PauseFadeOutSettings.standard
+    @Published public internal(set) var pauseFadeOutStatusText: String?
+    @Published public internal(set) var pauseFadeOutRecoveryWarningText: String?
+    @Published public var isPauseFadeOutPresented = false
     @Published public internal(set) var speedBoostStatus: String?
     var speedBoostSession: SpeedBoostSession?
     public let nowPlayingPreferencesStore: (any NowPlayingPreferencesStore)?
@@ -681,7 +686,8 @@ public final class PlayerViewModel: ObservableObject {
         keepAwakeStore: (any KeepAwakeStore)? = nil,
         keepAwakeActivityManager: (any KeepAwakeActivityManaging)? = nil,
         transcriptTimingOffsetStore: (any TranscriptTimingOffsetStore)? = nil,
-        trackColorLabelStore: (any TrackColorLabelStore)? = nil
+        trackColorLabelStore: (any TrackColorLabelStore)? = nil,
+        pauseFadeOutStore: (any PauseFadeOutStore)? = nil
     ) {
         self.libraryStore = libraryStore
         self.preferencesStore = preferencesStore
@@ -729,6 +735,7 @@ public final class PlayerViewModel: ObservableObject {
         self.keepAwakeActivityManager = keepAwakeActivityManager
         self.transcriptTimingOffsetStore = transcriptTimingOffsetStore
         self.trackColorLabelStore = trackColorLabelStore
+        self.pauseFadeOutStore = pauseFadeOutStore
         if let speedBoostPreferencesStore {
             self.speedBoostPreferences = speedBoostPreferencesStore.loadSpeedBoostPreferences()
         }
@@ -857,6 +864,11 @@ public final class PlayerViewModel: ObservableObject {
             let loaded = trackColorLabelStore.loadTrackColorLabelSettingsWithRecovery()
             self.trackColorLabelSettings = loaded.settings
             self.trackColorLabelRecoveryWarningText = loaded.recoveryWarning
+        }
+        if let pauseFadeOutStore {
+            let loaded = pauseFadeOutStore.loadPauseFadeOutSettingsWithRecovery()
+            self.pauseFadeOutSettings = loaded.settings
+            self.pauseFadeOutRecoveryWarningText = loaded.recoveryWarning
         }
         if let outputDisconnectPausePreferencesStore {
             self.outputDisconnectPausePreferences = outputDisconnectPausePreferencesStore.loadOutputDisconnectPausePreferences()
@@ -1048,6 +1060,7 @@ public final class PlayerViewModel: ObservableObject {
         syncDockBadge()
         observedFinishNotificationCount = controller.finishedPlaybackCount
         controller.setPlaybackFadeInSettings(playbackFadeInSettings)
+        controller.setPauseFadeOutSettings(pauseFadeOutSettings)
         applyLaunchVolumeAtStartup()
         applyLaunchPlaybackAtStartup()
         refreshKeepAwake(elapsed: 0)
