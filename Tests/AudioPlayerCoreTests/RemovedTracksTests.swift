@@ -68,7 +68,7 @@ final class RemovedTracksTests: XCTestCase {
     }
 
     func testDecodingFallsBackAndSkipsInvalidRecords() throws {
-        let json = #"{"historyLimit": 5, "recordsQueueRemovals": false, "records": [{"trackID": "#(UUID().uuidString)", "url": "file:///lib/good.mp3", "source": "library", "index": -4, "kind": "podcast"}, "junk", {"title": "No id"}, {"trackID": "#(UUID().uuidString)", "url": "file:///lib/next.mp3", "source": "weird"}]}"#
+        let json = #"{"historyLimit": 5, "recordsQueueRemovals": false, "records": [{"trackID": "\#(UUID().uuidString)", "url": "file:///lib/good.mp3", "source": "library", "index": -4, "kind": "podcast"}, "junk", {"title": "No id"}, {"trackID": "\#(UUID().uuidString)", "url": "file:///lib/next.mp3", "source": "weird"}]}"#
         let decoded = try JSONDecoder().decode(RemovedTracksLog.self, from: Data(json.utf8))
         XCTAssertEqual(decoded.historyLimit, 20)
         XCTAssertFalse(decoded.recordsQueueRemovals)
