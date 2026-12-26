@@ -71,6 +71,13 @@ public final class PlayerViewModel: ObservableObject {
     var hasObservedActiveOutputDevice = false
     public let speedBoostPreferencesStore: (any SpeedBoostPreferencesStore)?
     @Published public internal(set) var speedBoostPreferences = SpeedBoostPreferences()
+    public let queueSnapshotStore: (any QueueSnapshotStore)?
+    @Published public internal(set) var queueSnapshots: [QueueSnapshot] = []
+    @Published public var isQueueSnapshotsPresented = false
+    @Published public var queueSnapshotSearchText = ""
+    @Published public internal(set) var queueSnapshotStatusText: String?
+    @Published public internal(set) var queueSnapshotErrorText: String?
+    @Published public internal(set) var queueSnapshotRecoveryWarningText: String?
     @Published public internal(set) var speedBoostStatus: String?
     var speedBoostSession: SpeedBoostSession?
     public let nowPlayingPreferencesStore: (any NowPlayingPreferencesStore)?
@@ -473,7 +480,8 @@ public final class PlayerViewModel: ObservableObject {
         lyricsPreferencesStore: (any LyricsPreferencesStore)? = nil,
         lyricsReader: any LyricsReading = FileLyricsReader(),
         outputDisconnectPausePreferencesStore: (any OutputDisconnectPausePreferencesStore)? = nil,
-        speedBoostPreferencesStore: (any SpeedBoostPreferencesStore)? = nil
+        speedBoostPreferencesStore: (any SpeedBoostPreferencesStore)? = nil,
+        queueSnapshotStore: (any QueueSnapshotStore)? = nil
     ) {
         self.libraryStore = libraryStore
         self.preferencesStore = preferencesStore
@@ -492,8 +500,14 @@ public final class PlayerViewModel: ObservableObject {
         self.lyricsReader = lyricsReader
         self.outputDisconnectPausePreferencesStore = outputDisconnectPausePreferencesStore
         self.speedBoostPreferencesStore = speedBoostPreferencesStore
+        self.queueSnapshotStore = queueSnapshotStore
         if let speedBoostPreferencesStore {
             self.speedBoostPreferences = speedBoostPreferencesStore.loadSpeedBoostPreferences()
+        }
+        if let queueSnapshotStore {
+            let loaded = queueSnapshotStore.loadQueueSnapshotsWithRecovery()
+            self.queueSnapshots = loaded.snapshots
+            self.queueSnapshotRecoveryWarningText = loaded.recoveryWarning
         }
         if let outputDisconnectPausePreferencesStore {
             self.outputDisconnectPausePreferences = outputDisconnectPausePreferencesStore.loadOutputDisconnectPausePreferences()
