@@ -146,7 +146,7 @@ extension PlayerViewModel {
 
     @discardableResult
     public func resetLaunchVolumeSettings() -> Bool {
-        guard launchVolumeSettings.isCustomized || launchVolumeStatusText != nil || launchVolumeErrorText != nil || launchVolumeAppliedText != nil else { return false }
+        guard launchVolumeSettings.isCustomized || (launchVolumeStatusText != nil && launchVolumeStatusText != "Launch Volume settings reset to defaults") || launchVolumeErrorText != nil || launchVolumeAppliedText != nil else { return false }
         launchVolumeSettings = .standard
         launchVolumeErrorText = nil
         launchVolumeAppliedText = nil
@@ -183,7 +183,7 @@ extension PlayerViewModel {
 
 public enum LaunchVolumeInput {
     public static func parsePercent(_ text: String) -> Float? {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "%", with: "")
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "%", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, let value = Double(trimmed), value.isFinite else { return nil }
         guard value >= 0, value <= 100 else { return nil }
         return Float(value / 100)

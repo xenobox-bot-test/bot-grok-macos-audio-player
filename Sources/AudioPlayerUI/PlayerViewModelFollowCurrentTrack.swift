@@ -159,6 +159,11 @@ extension PlayerViewModel {
         let queueScrolled: Bool
         if case .scroll = queueOutcome { queueScrolled = true } else { queueScrolled = false }
         touch()
+        if libraryOutcome == .hiddenByFilter {
+            followCurrentTrackErrorText = FollowCurrentTrackPlanner.statusText(for: libraryOutcome, list: .library)
+            followCurrentTrackStatusText = nil
+            return false
+        }
         guard libraryScrolled || queueScrolled else {
             followCurrentTrackErrorText = FollowCurrentTrackPlanner.statusText(for: libraryOutcome, list: .library)
             followCurrentTrackStatusText = nil
@@ -173,7 +178,7 @@ extension PlayerViewModel {
 
     @discardableResult
     public func resetFollowCurrentTrackSettings() -> Bool {
-        guard followCurrentTrackSettings != .standard || followCurrentTrackStatusText != nil || followCurrentTrackErrorText != nil else { return false }
+        guard followCurrentTrackSettings != .standard || (followCurrentTrackStatusText != nil && followCurrentTrackStatusText != "Follow Current Track settings reset to defaults") || followCurrentTrackErrorText != nil else { return false }
         followCurrentTrackSettings = .standard
         followCurrentTrackErrorText = nil
         followCurrentTrackStatusText = "Follow Current Track settings reset to defaults"

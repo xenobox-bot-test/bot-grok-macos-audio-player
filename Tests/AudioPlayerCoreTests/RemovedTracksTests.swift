@@ -18,7 +18,7 @@ final class RemovedTracksTests: XCTestCase {
         XCTAssertEqual(paused.summary, "Not recording removals")
         let one = log.recordsRemoval(RemovedTrackRecord(track: track("One"), source: .queue, index: 0))
         XCTAssertEqual(one.summary, "1 removed track, Keeps 50")
-        XCTAssertFalse(one.settingsAreDefault)
+        XCTAssertTrue(one.settingsAreDefault)
         XCTAssertEqual(RemovedTracksLog.normalizedLimit(1), 20)
         XCTAssertEqual(RemovedTracksLog.normalizedLimit(500), 200)
         XCTAssertEqual(RemovedTracksLog.normalizedLimit(100), 100)

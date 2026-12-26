@@ -219,7 +219,7 @@ extension PlayerViewModel {
 
     @discardableResult
     public func resetFinishNotificationSettings() -> Bool {
-        guard finishNotificationState.settings != .standard || finishNotificationStatusText != nil else { return false }
+        guard finishNotificationState.settings != .standard || (finishNotificationStatusText != nil && finishNotificationStatusText != "Finish Notifications settings reset to defaults") else { return false }
         finishNotificationState.settings = .standard
         finishNotificationErrorText = nil
         finishNotificationStatusText = "Finish Notifications settings reset to defaults"

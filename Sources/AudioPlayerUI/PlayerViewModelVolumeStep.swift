@@ -114,7 +114,7 @@ extension PlayerViewModel {
 
     @discardableResult
     public func resetVolumeStepSettings() -> Bool {
-        guard volumeStepSettings.isCustomized || volumeStepStatusText != nil || volumeStepErrorText != nil else { return false }
+        guard volumeStepSettings.isCustomized || (volumeStepStatusText != nil && volumeStepStatusText != "Volume Step settings reset to defaults") || volumeStepErrorText != nil else { return false }
         volumeStepSettings = .standard
         volumeStepErrorText = nil
         volumeStepStatusText = "Volume Step settings reset to defaults"

@@ -195,7 +195,11 @@ public enum ContinuousPlayPlanner {
         case .stop:
             return .stopAtEnd
         case .restartQueue:
-            let candidates = restartCandidates(queue: queue, finishedTrackID: finishedTrack.id, settings: settings, hiddenTrackIDs: hiddenTrackIDs)
+            let candidates = queue.filter { candidate in
+                guard allows(candidate.kind, scope: settings.scope) else { return false }
+                if settings.skipsHiddenTracks, hiddenTrackIDs.contains(candidate.id) { return false }
+                return true
+            }.map(\.id)
             guard let first = candidates.first else { return .noCandidate }
             return .restartQueue(first)
         case .playNextUnplayed:

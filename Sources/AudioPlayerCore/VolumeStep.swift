@@ -95,9 +95,9 @@ public enum VolumeStepCalculator {
             let nextUnits: Double
             switch direction {
             case .up:
-                nextUnits = (units - gridTolerance).rounded(.down) + 1
+                nextUnits = (units + gridTolerance).rounded(.down) + 1
             case .down:
-                nextUnits = (units + gridTolerance).rounded(.up) - 1
+                nextUnits = (units - gridTolerance).rounded(.up) - 1
             }
             return PlaybackVolume.clamped(Float(nextUnits * Double(percent) / 100))
         }

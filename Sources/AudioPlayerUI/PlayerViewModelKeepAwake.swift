@@ -126,7 +126,7 @@ extension PlayerViewModel {
 
     @discardableResult
     public func resetKeepAwakeSettings() -> Bool {
-        guard keepAwakeSettings.isCustomized || isKeepAwakeHolding || keepAwakeStatusText != nil || keepAwakeErrorText != nil else { return false }
+        guard keepAwakeSettings.isCustomized || isKeepAwakeHolding || (keepAwakeStatusText != nil && keepAwakeStatusText != "Keep Awake settings reset to defaults") || keepAwakeErrorText != nil else { return false }
         keepAwakeSettings = .standard
         endKeepAwakeActivity()
         keepAwakeGraceRemainingSeconds = nil

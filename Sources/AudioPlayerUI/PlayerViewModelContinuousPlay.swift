@@ -156,10 +156,6 @@ extension PlayerViewModel {
     @discardableResult
     public func setContinuousPlayStopAfterCurrent(_ armed: Bool) -> Bool {
         guard continuousPlayStopAfterCurrentArmed != armed else { return false }
-        guard !armed || currentTrack != nil else {
-            continuousPlayErrorText = "Play a track before choosing Stop After This Track"
-            return false
-        }
         continuousPlayStopAfterCurrentArmed = armed
         continuousPlayErrorText = nil
         continuousPlayStatusText = armed ? "Playback stops when this track ends" : "Stop After This Track is cancelled"

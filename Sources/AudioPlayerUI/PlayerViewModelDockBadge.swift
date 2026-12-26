@@ -93,7 +93,7 @@ extension PlayerViewModel {
 
     @discardableResult
     public func resetDockBadgeSettings() -> Bool {
-        guard dockBadgeSettings != .standard || dockBadgeStatusText != nil else { return false }
+        guard dockBadgeSettings != .standard || (dockBadgeStatusText != nil && dockBadgeStatusText != "Dock Badge settings reset to defaults") else { return false }
         dockBadgeSettings = .standard
         dockBadgeStatusText = "Dock Badge settings reset to defaults"
         dockBadgeStore?.saveDockBadgeSettings(dockBadgeSettings)

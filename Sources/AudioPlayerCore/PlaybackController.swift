@@ -47,6 +47,7 @@ public final class PlaybackController {
     private var crossfadeFadeInPending = false
     public private(set) var playbackFadeIn = PlaybackFadeInRamp()
     public private(set) var playbackFadeInGain: Float = 1
+    private var playbackPausedAfterStart = false
     public var analyzesSilenceOnLoad = true
     public var silenceSettings = SilenceDetectionSettings()
     public var errorRecoveryPolicy = ErrorRecoveryPolicy.automatic
@@ -429,6 +430,7 @@ public final class PlaybackController {
 
     private func pauseForSleepTimer() {
         if stateMachine.canHandle(.pause), stateMachine.isPlaying {
+            playbackPausedAfterStart = true
             engine.pause()
             _ = try? stateMachine.handle(.pause)
         }
@@ -748,7 +750,8 @@ public final class PlaybackController {
             guard loadCurrentTrack() else { return false }
         }
         guard stateMachine.canHandle(.play) else { return false }
-        let isResume = stateMachine.state == .paused
+        let isResume = playbackPausedAfterStart && stateMachine.state == .paused
+        playbackPausedAfterStart = false
         applyResumeRewindIfNeeded()
         let started = engine.play()
         _ = try? stateMachine.handle(.play)
@@ -770,6 +773,9 @@ public final class PlaybackController {
     @discardableResult
     public func pause() -> Bool {
         guard stateMachine.canHandle(.pause) else { return false }
+        if stateMachine.isPlaying {
+            playbackPausedAfterStart = true
+        }
         engine.pause()
         _ = try? stateMachine.handle(.pause)
         cancelPlaybackFadeIn()
@@ -787,6 +793,7 @@ public final class PlaybackController {
         guard stateMachine.canHandle(.stop) else { return false }
         saveCurrentPosition()
         engine.stop()
+        playbackPausedAfterStart = false
         _ = try? stateMachine.handle(.stop)
         playbackStopCount += 1
         crossfade.cancelFadeIn()
@@ -1096,6 +1103,7 @@ public final class PlaybackController {
             return false
         }
         loadedTrackID = track.id
+        playbackPausedAfterStart = false
         crossfadeFadeInPending = true
         crossfade.cancelFadeIn()
         introSkipArmed = true

@@ -87,7 +87,7 @@ extension PlayerViewModel {
 
     @discardableResult
     public func resetPlaybackFadeInSettings() -> Bool {
-        guard playbackFadeInSettings != .standard || playbackFadeInStatusText != nil else { return false }
+        guard playbackFadeInSettings != .standard || (playbackFadeInStatusText != nil && playbackFadeInStatusText != "Playback Fade-In settings reset to defaults") else { return false }
         playbackFadeInSettings = .standard
         playbackFadeInStatusText = "Playback Fade-In settings reset to defaults"
         controller.setPlaybackFadeInSettings(playbackFadeInSettings)
