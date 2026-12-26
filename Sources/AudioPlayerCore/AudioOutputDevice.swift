@@ -177,7 +177,7 @@ public enum AudioOutputRouter {
                 engineDeviceUID: nil
             )
         case .device(let uid, _):
-            if let match = outputs.first(where: { $0.uid == uid }) {
+            if let match = connectedDevice(forUID: uid, in: outputs) {
                 return AudioOutputResolution(
                     selection: selection,
                     activeDevice: match,
@@ -194,6 +194,21 @@ public enum AudioOutputRouter {
                 engineDeviceUID: nil
             )
         }
+    }
+
+    public static func connectedDevice(forUID uid: String, in outputs: [AudioOutputDevice]) -> AudioOutputDevice? {
+        if let exact = outputs.first(where: { $0.uid == uid }) {
+            return exact
+        }
+        guard let identity = usbIdentityIgnoringLocation(uid) else { return nil }
+        let candidates = outputs.filter { usbIdentityIgnoringLocation($0.uid) == identity }
+        return candidates.count == 1 ? candidates[0] : nil
+    }
+
+    public static func usbIdentityIgnoringLocation(_ uid: String) -> String? {
+        let parts = uid.split(separator: ":", omittingEmptySubsequences: false).map(String.init)
+        guard parts.count == 5, parts[0] == "AppleUSBAudioEngine" else { return nil }
+        return [parts[0], parts[1], parts[2], parts[4]].joined(separator: ":")
     }
 
     public static func statusText(for resolution: AudioOutputResolution) -> String {
