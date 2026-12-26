@@ -19,6 +19,7 @@ public struct MiniPlayerView: View {
     @State private var showsGoals = false
     @State private var showsReview = false
     @State private var showsSaved = false
+    @State private var showsShowPreferences = false
 
     public init(model: PlayerViewModel) {
         self.model = model
@@ -537,6 +538,24 @@ public struct MiniPlayerView: View {
             .accessibilityIdentifier("miniPlayerSavedButton")
             .popover(isPresented: $showsSaved, arrowEdge: .bottom) {
                 MiniPlayerSavedEpisodesView(model: model)
+            }
+            Button {
+                showsShowPreferences.toggle()
+            } label: {
+                HStack(spacing: 3) {
+                    Image(systemName: "slider.horizontal.3")
+                    Text(model.miniPlayerShowPreferencesBadgeText)
+                        .font(.caption)
+                        .lineLimit(1)
+                        .fontWeight(model.miniPlayerShowPreferencesIsHighlighted ? .semibold : .regular)
+                }
+                .foregroundStyle(model.miniPlayerShowPreferencesIsHighlighted ? Color.accentColor : Color.secondary)
+            }
+            .buttonStyle(.plain)
+            .help(model.miniPlayerShowPreferencesButtonHelp)
+            .accessibilityIdentifier("miniPlayerShowPreferencesButton")
+            .popover(isPresented: $showsShowPreferences, arrowEdge: .bottom) {
+                MiniPlayerShowPreferencesView(model: model)
             }
             Button {
                 showsSleepChoices.toggle()
