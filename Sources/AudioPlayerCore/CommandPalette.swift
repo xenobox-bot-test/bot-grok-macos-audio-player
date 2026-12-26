@@ -1,0 +1,698 @@
+import Foundation
+
+public enum CommandPaletteCategory: String, Codable, CaseIterable, Equatable, Hashable, Sendable {
+    case workspace
+    case playback
+    case library
+    case organization
+    case diagnostics
+
+    public var displayName: String {
+        switch self {
+        case .workspace: return "Workspace"
+        case .playback: return "Playback"
+        case .library: return "Library"
+        case .organization: return "Organization"
+        case .diagnostics: return "Diagnostics"
+        }
+    }
+
+    public var symbolName: String {
+        switch self {
+        case .workspace: return "square.grid.2x2"
+        case .playback: return "play.circle"
+        case .library: return "music.note.list"
+        case .organization: return "folder"
+        case .diagnostics: return "stethoscope"
+        }
+    }
+}
+
+public enum CommandPaletteActionID: String, Codable, CaseIterable, Equatable, Hashable, Sendable {
+    case togglePlayPause
+    case skipForward
+    case skipBackward
+    case openShortcuts
+    case openListeningCalendar
+    case openCatchUpPlanner
+    case openBingeBuilder
+    case openAllBookmarks
+    case openEpisodeSpeeds
+    case openFollowedShows
+    case openFollowedShowInbox
+    case openShowAutoplay
+    case openShowPriority
+    case openLibraryFileHealth
+    case openListeningRecap
+    case openStorageUsage
+    case openRetentionPolicy
+    case openSessionMix
+    case openShowCadence
+    case openSponsorSkip
+    case openSeriesTracker
+    case openEpisodeDigest
+    case openAudioEQ
+    case openGuestDirectory
+    case openMediaRecovery
+    case openHighlightReelStudio
+    case openOPMLCatalog
+    case openEpisodeResearch
+}
+
+public struct CommandPaletteEntry: Identifiable, Codable, Equatable, Hashable, Sendable {
+    public let id: String
+    public let title: String
+    public let subtitle: String
+    public let category: CommandPaletteCategory
+    public let keywords: [String]
+    public let symbolName: String
+    public let shortcutHint: String?
+    public let actionID: CommandPaletteActionID?
+    public let trackID: UUID?
+
+    public init(
+        id: String,
+        title: String,
+        subtitle: String,
+        category: CommandPaletteCategory,
+        keywords: [String] = [],
+        symbolName: String,
+        shortcutHint: String? = nil,
+        actionID: CommandPaletteActionID? = nil,
+        trackID: UUID? = nil
+    ) {
+        self.id = id
+        self.title = title
+        self.subtitle = subtitle
+        self.category = category
+        self.keywords = keywords
+        self.symbolName = symbolName
+        self.shortcutHint = shortcutHint
+        self.actionID = actionID
+        self.trackID = trackID
+    }
+}
+
+public struct CommandPaletteUsageRecord: Codable, Equatable, Sendable {
+    public let entryID: String
+    public var executionCount: Int
+    public var lastExecutedAt: Date
+
+    public init(entryID: String, executionCount: Int = 1, lastExecutedAt: Date = Date()) {
+        self.entryID = entryID
+        self.executionCount = max(1, executionCount)
+        self.lastExecutedAt = lastExecutedAt
+    }
+}
+
+public struct CommandPalettePreferences: Codable, Equatable, Sendable {
+    public var pinnedEntryIDs: [String]
+    public var usageHistory: [CommandPaletteUsageRecord]
+    public var recentQueries: [String]
+    public var selectedCategory: CommandPaletteCategory?
+    public var showPinnedOnly: Bool
+    public var includeLibraryTracks: Bool
+    public var maxRecentHistory: Int
+
+    public init(
+        pinnedEntryIDs: [String] = [],
+        usageHistory: [CommandPaletteUsageRecord] = [],
+        recentQueries: [String] = [],
+        selectedCategory: CommandPaletteCategory? = nil,
+        showPinnedOnly: Bool = false,
+        includeLibraryTracks: Bool = true,
+        maxRecentHistory: Int = 12
+    ) {
+        self.pinnedEntryIDs = pinnedEntryIDs
+        self.usageHistory = usageHistory
+        self.recentQueries = recentQueries
+        self.selectedCategory = selectedCategory
+        self.showPinnedOnly = showPinnedOnly
+        self.includeLibraryTracks = includeLibraryTracks
+        self.maxRecentHistory = max(1, min(50, maxRecentHistory))
+    }
+
+    public static let standard = CommandPalettePreferences()
+}
+
+public struct CommandPaletteScoredMatch: Identifiable, Equatable, Sendable {
+    public var id: String { entry.id }
+    public let entry: CommandPaletteEntry
+    public let score: Int
+    public let isPinned: Bool
+    public let executionCount: Int
+    public let lastExecutedAt: Date?
+
+    public init(
+        entry: CommandPaletteEntry,
+        score: Int,
+        isPinned: Bool,
+        executionCount: Int,
+        lastExecutedAt: Date?
+    ) {
+        self.entry = entry
+        self.score = score
+        self.isPinned = isPinned
+        self.executionCount = executionCount
+        self.lastExecutedAt = lastExecutedAt
+    }
+}
+
+public struct CommandPaletteStats: Equatable, Sendable {
+    public let totalCommands: Int
+    public let pinnedCount: Int
+    public let totalExecutions: Int
+    public let recentQueryCount: Int
+    public let topEntryTitle: String?
+
+    public init(
+        totalCommands: Int,
+        pinnedCount: Int,
+        totalExecutions: Int,
+        recentQueryCount: Int,
+        topEntryTitle: String?
+    ) {
+        self.totalCommands = totalCommands
+        self.pinnedCount = pinnedCount
+        self.totalExecutions = totalExecutions
+        self.recentQueryCount = recentQueryCount
+        self.topEntryTitle = topEntryTitle
+    }
+}
+
+public enum CommandPaletteError: LocalizedError, Equatable, Sendable {
+    case entryNotFound
+    case pinLimitExceeded(Int)
+    case invalidImportData
+
+    public var errorDescription: String? {
+        switch self {
+        case .entryNotFound:
+            return "Command entry could not be found."
+        case .pinLimitExceeded(let limit):
+            return "You can pin at most \(limit) commands."
+        case .invalidImportData:
+            return "Command palette preferences JSON is invalid."
+        }
+    }
+}
+
+public enum CommandPaletteEngine {
+    public static let maxPinnedEntries = 10
+
+    public static let builtInEntries: [CommandPaletteEntry] = [
+        CommandPaletteEntry(
+            id: "action.togglePlayPause",
+            title: "Play or Pause",
+            subtitle: "Toggle playback for the active episode",
+            category: .playback,
+            keywords: ["play", "pause", "resume", "stop", "transport"],
+            symbolName: "playpause.fill",
+            shortcutHint: "Space",
+            actionID: .togglePlayPause
+        ),
+        CommandPaletteEntry(
+            id: "action.skipForward",
+            title: "Skip Forward",
+            subtitle: "Jump ahead by the configured skip interval",
+            category: .playback,
+            keywords: ["forward", "seek", "jump", "ahead"],
+            symbolName: "goforward",
+            shortcutHint: "→",
+            actionID: .skipForward
+        ),
+        CommandPaletteEntry(
+            id: "action.skipBackward",
+            title: "Skip Backward",
+            subtitle: "Rewind by the configured skip interval",
+            category: .playback,
+            keywords: ["back", "rewind", "seek", "previous"],
+            symbolName: "gobackward",
+            shortcutHint: "←",
+            actionID: .skipBackward
+        ),
+        CommandPaletteEntry(
+            id: "action.openShortcuts",
+            title: "Keyboard Shortcuts",
+            subtitle: "Inspect playback and navigation key bindings",
+            category: .workspace,
+            keywords: ["keys", "hotkeys", "bindings", "help"],
+            symbolName: "keyboard",
+            actionID: .openShortcuts
+        ),
+        CommandPaletteEntry(
+            id: "action.openListeningCalendar",
+            title: "Listening Calendar",
+            subtitle: "Browse daily listening streaks and history",
+            category: .workspace,
+            keywords: ["calendar", "history", "streak", "days"],
+            symbolName: "calendar",
+            actionID: .openListeningCalendar
+        ),
+        CommandPaletteEntry(
+            id: "action.openCatchUpPlanner",
+            title: "Catch-Up Planner",
+            subtitle: "Schedule backlog episodes across your week",
+            category: .organization,
+            keywords: ["backlog", "plan", "catchup", "schedule"],
+            symbolName: "calendar.badge.clock",
+            actionID: .openCatchUpPlanner
+        ),
+        CommandPaletteEntry(
+            id: "action.openBingeBuilder",
+            title: "Show Binge Builder",
+            subtitle: "Build sequential queues for a show marathon",
+            category: .organization,
+            keywords: ["binge", "queue", "marathon", "series"],
+            symbolName: "play.rectangle.on.rectangle",
+            actionID: .openBingeBuilder
+        ),
+        CommandPaletteEntry(
+            id: "action.openAllBookmarks",
+            title: "All Bookmarks",
+            subtitle: "Search and jump to saved timestamps across shows",
+            category: .library,
+            keywords: ["bookmarks", "timestamps", "markers", "clips"],
+            symbolName: "bookmark.square",
+            actionID: .openAllBookmarks
+        ),
+        CommandPaletteEntry(
+            id: "action.openEpisodeSpeeds",
+            title: "Episode Speed Overrides",
+            subtitle: "Manage custom playback rates per episode",
+            category: .playback,
+            keywords: ["speed", "rate", "tempo", "override"],
+            symbolName: "speedometer",
+            actionID: .openEpisodeSpeeds
+        ),
+        CommandPaletteEntry(
+            id: "action.openFollowedShows",
+            title: "Followed Shows",
+            subtitle: "Review and manage your followed podcast shows",
+            category: .organization,
+            keywords: ["follow", "subscriptions", "favorite", "shows"],
+            symbolName: "heart",
+            actionID: .openFollowedShows
+        ),
+        CommandPaletteEntry(
+            id: "action.openFollowedShowInbox",
+            title: "Followed Show Inbox",
+            subtitle: "Triage new unplayed episodes from followed shows",
+            category: .organization,
+            keywords: ["inbox", "new", "unplayed", "triage"],
+            symbolName: "tray.and.arrow.down",
+            actionID: .openFollowedShowInbox
+        ),
+        CommandPaletteEntry(
+            id: "action.openShowAutoplay",
+            title: "Show Autoplay",
+            subtitle: "Configure automatic next-episode queuing per show",
+            category: .playback,
+            keywords: ["autoplay", "continuous", "next", "queue"],
+            symbolName: "play.circle",
+            actionID: .openShowAutoplay
+        ),
+        CommandPaletteEntry(
+            id: "action.openShowPriority",
+            title: "Show Priorities",
+            subtitle: "Rank shows to prioritize queue ordering",
+            category: .organization,
+            keywords: ["priority", "rank", "order", "tier"],
+            symbolName: "line.3.horizontal.decrease.circle",
+            actionID: .openShowPriority
+        ),
+        CommandPaletteEntry(
+            id: "action.openLibraryFileHealth",
+            title: "Library File Health",
+            subtitle: "Scan for missing, moved, or unreadable audio files",
+            category: .diagnostics,
+            keywords: ["health", "missing", "broken", "scan", "repair"],
+            symbolName: "stethoscope",
+            actionID: .openLibraryFileHealth
+        ),
+        CommandPaletteEntry(
+            id: "action.openListeningRecap",
+            title: "Listening Recap",
+            subtitle: "Review top shows and listening time summaries",
+            category: .workspace,
+            keywords: ["recap", "stats", "summary", "report"],
+            symbolName: "chart.bar.doc.horizontal",
+            actionID: .openListeningRecap
+        ),
+        CommandPaletteEntry(
+            id: "action.openStorageUsage",
+            title: "Library Storage Usage",
+            subtitle: "Inspect disk usage by show and episode",
+            category: .diagnostics,
+            keywords: ["storage", "disk", "space", "size", "gb"],
+            symbolName: "internaldrive",
+            actionID: .openStorageUsage
+        ),
+        CommandPaletteEntry(
+            id: "action.openRetentionPolicy",
+            title: "Episode Retention Policy",
+            subtitle: "Configure automatic cleanup rules for finished episodes",
+            category: .organization,
+            keywords: ["retention", "cleanup", "archive", "expire"],
+            symbolName: "archivebox",
+            actionID: .openRetentionPolicy
+        ),
+        CommandPaletteEntry(
+            id: "action.openSessionMix",
+            title: "Session Mix Generator",
+            subtitle: "Create a time-budgeted listening session mix",
+            category: .playback,
+            keywords: ["mix", "session", "commute", "generator"],
+            symbolName: "shuffle.circle",
+            actionID: .openSessionMix
+        ),
+        CommandPaletteEntry(
+            id: "action.openShowCadence",
+            title: "Show Cadence & Backlog Forecast",
+            subtitle: "Forecast release intervals and catch-up dates",
+            category: .workspace,
+            keywords: ["cadence", "forecast", "frequency", "backlog"],
+            symbolName: "waveform.path.ecg",
+            actionID: .openShowCadence
+        ),
+        CommandPaletteEntry(
+            id: "action.openSponsorSkip",
+            title: "Sponsor & Ad Auto-Skipper",
+            subtitle: "Define sponsor and ad time ranges to skip automatically",
+            category: .playback,
+            keywords: ["sponsor", "ads", "skip", "segments"],
+            symbolName: "scissors",
+            actionID: .openSponsorSkip
+        ),
+        CommandPaletteEntry(
+            id: "action.openSeriesTracker",
+            title: "Episode Series & Arc Tracker",
+            subtitle: "Track multi-part podcast arcs and story progress",
+            category: .organization,
+            keywords: ["series", "arc", "multipart", "progress"],
+            symbolName: "books.vertical",
+            actionID: .openSeriesTracker
+        ),
+        CommandPaletteEntry(
+            id: "action.openEpisodeDigest",
+            title: "Episode Show Notes & Digest",
+            subtitle: "Assemble structured show notes and markdown digests",
+            category: .workspace,
+            keywords: ["notes", "digest", "markdown", "summary"],
+            symbolName: "doc.richtext",
+            actionID: .openEpisodeDigest
+        ),
+        CommandPaletteEntry(
+            id: "action.openAudioEQ",
+            title: "Voice & Audio Equalizer",
+            subtitle: "Tune vocal clarity, bass, and per-show EQ presets",
+            category: .playback,
+            keywords: ["eq", "equalizer", "voice", "audio", "preset"],
+            symbolName: "slider.vertical.3",
+            actionID: .openAudioEQ
+        ),
+        CommandPaletteEntry(
+            id: "action.openGuestDirectory",
+            title: "Guest & Host Directory",
+            subtitle: "Browse appearances by podcast guests and hosts",
+            category: .library,
+            keywords: ["guest", "host", "people", "appearances"],
+            symbolName: "person.2.wave.2",
+            actionID: .openGuestDirectory
+        ),
+        CommandPaletteEntry(
+            id: "action.openMediaRecovery",
+            title: "Corrupt Media Quarantine Vault",
+            subtitle: "Inspect quarantined files and attempt header recovery",
+            category: .diagnostics,
+            keywords: ["corrupt", "quarantine", "recovery", "header", "vault"],
+            symbolName: "wrench.and.screwdriver",
+            actionID: .openMediaRecovery
+        ),
+        CommandPaletteEntry(
+            id: "action.openHighlightReelStudio",
+            title: "Highlight Reel Studio",
+            subtitle: "Curate and export podcast highlight clip reels",
+            category: .workspace,
+            keywords: ["highlight", "reel", "clips", "studio", "export"],
+            symbolName: "film",
+            actionID: .openHighlightReelStudio
+        ),
+        CommandPaletteEntry(
+            id: "action.openOPMLCatalog",
+            title: "OPML Subscription Catalog",
+            subtitle: "Import, organize, and export OPML podcast feeds",
+            category: .organization,
+            keywords: ["opml", "rss", "feeds", "catalog", "import"],
+            symbolName: "dot.radiowaves.left.and.right",
+            actionID: .openOPMLCatalog
+        ),
+        CommandPaletteEntry(
+            id: "action.openEpisodeResearch",
+            title: "Episode Research & Fact-Check",
+            subtitle: "Capture claims, references, and fact-check notes",
+            category: .workspace,
+            keywords: ["research", "fact", "check", "claims", "citations"],
+            symbolName: "doc.text.magnifyingglass",
+            actionID: .openEpisodeResearch
+        )
+    ]
+
+    public static func trackEntries(from tracks: [AudioTrack]) -> [CommandPaletteEntry] {
+        tracks.map { track in
+            let showName = ShowIdentity.name(for: track) ?? track.displayArtist
+            let minutes = Int(track.duration / 60)
+            let subtitle = minutes > 0 ? "\(showName) — \(minutes)m" : showName
+            var keywords: [String] = [showName, track.displayArtist, track.kind.rawValue]
+            if let album = track.album {
+                keywords.append(album)
+            }
+            return CommandPaletteEntry(
+                id: "track.\(track.id.uuidString)",
+                title: track.title,
+                subtitle: subtitle,
+                category: .library,
+                keywords: keywords,
+                symbolName: track.kind == .podcast ? "mic.fill" : "music.note",
+                trackID: track.id
+            )
+        }
+    }
+
+    public static func fuzzyScore(query: String, target: String) -> Int? {
+        let normalizedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !normalizedQuery.isEmpty else { return 0 }
+        let normalizedTarget = target.lowercased()
+        guard !normalizedTarget.isEmpty else { return nil }
+
+        if normalizedTarget == normalizedQuery {
+            return 1000
+        }
+        if normalizedTarget.hasPrefix(normalizedQuery) {
+            return 850 - min(100, normalizedTarget.count - normalizedQuery.count)
+        }
+
+        let words = normalizedTarget.split { !$0.isLetter && !$0.isNumber }
+        if words.contains(where: { $0.hasPrefix(normalizedQuery) }) {
+            return 720
+        }
+        if let range = normalizedTarget.range(of: normalizedQuery) {
+            let offset = normalizedTarget.distance(from: normalizedTarget.startIndex, to: range.lowerBound)
+            return max(500, 650 - offset * 2)
+        }
+
+        var searchIndex = normalizedTarget.startIndex
+        var consecutiveBonus = 0
+        var lastMatchIndex: String.Index?
+        var firstMatchOffset = 0
+        var matchedFirst = false
+
+        for ch in normalizedQuery {
+            guard let found = normalizedTarget[searchIndex...].firstIndex(of: ch) else {
+                return nil
+            }
+            if !matchedFirst {
+                firstMatchOffset = normalizedTarget.distance(from: normalizedTarget.startIndex, to: found)
+                matchedFirst = true
+            }
+            if let prev = lastMatchIndex, normalizedTarget.index(after: prev) == found {
+                consecutiveBonus += 15
+            }
+            lastMatchIndex = found
+            searchIndex = normalizedTarget.index(after: found)
+        }
+
+        return max(100, 320 + consecutiveBonus - firstMatchOffset * 2)
+    }
+
+    public static func search(
+        query: String,
+        builtInEntries: [CommandPaletteEntry] = CommandPaletteEngine.builtInEntries,
+        trackEntries: [CommandPaletteEntry] = [],
+        preferences: CommandPalettePreferences
+    ) -> [CommandPaletteScoredMatch] {
+        let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let pinnedSet = Set(preferences.pinnedEntryIDs)
+        let usageByID = Dictionary(uniqueKeysWithValues: preferences.usageHistory.map { ($0.entryID, $0) })
+
+        var candidates = builtInEntries
+        if preferences.includeLibraryTracks {
+            candidates.append(contentsOf: trackEntries)
+        }
+
+        var results: [CommandPaletteScoredMatch] = []
+        for entry in candidates {
+            if let category = preferences.selectedCategory, entry.category != category {
+                continue
+            }
+            let isPinned = pinnedSet.contains(entry.id)
+            if preferences.showPinnedOnly && !isPinned {
+                continue
+            }
+
+            let usage = usageByID[entry.id]
+            let executionCount = usage?.executionCount ?? 0
+            let pinBoost = isPinned ? 120 : 0
+            let usageBoost = min(80, executionCount * 12)
+
+            if trimmedQuery.isEmpty {
+                let baseScore = entry.trackID == nil ? 200 : 50
+                results.append(CommandPaletteScoredMatch(
+                    entry: entry,
+                    score: baseScore + pinBoost + usageBoost,
+                    isPinned: isPinned,
+                    executionCount: executionCount,
+                    lastExecutedAt: usage?.lastExecutedAt
+                ))
+                continue
+            }
+
+            let titleScore = fuzzyScore(query: trimmedQuery, target: entry.title)
+            let subtitleScore = fuzzyScore(query: trimmedQuery, target: entry.subtitle).map { $0 / 2 }
+            let keywordScore = entry.keywords
+                .compactMap { fuzzyScore(query: trimmedQuery, target: $0) }
+                .max()
+                .map { ($0 * 3) / 4 }
+
+            guard let bestMatch = [titleScore, subtitleScore, keywordScore].compactMap({ $0 }).max() else {
+                continue
+            }
+
+            results.append(CommandPaletteScoredMatch(
+                entry: entry,
+                score: bestMatch + pinBoost + usageBoost,
+                isPinned: isPinned,
+                executionCount: executionCount,
+                lastExecutedAt: usage?.lastExecutedAt
+            ))
+        }
+
+        return results.sorted { lhs, rhs in
+            if lhs.score != rhs.score {
+                return lhs.score > rhs.score
+            }
+            if lhs.isPinned != rhs.isPinned {
+                return lhs.isPinned && !rhs.isPinned
+            }
+            return lhs.entry.title.localizedCaseInsensitiveCompare(rhs.entry.title) == .orderedAscending
+        }
+    }
+
+    public static func togglePin(
+        entryID: String,
+        in preferences: CommandPalettePreferences
+    ) -> Result<CommandPalettePreferences, CommandPaletteError> {
+        let trimmed = entryID.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            return .failure(.entryNotFound)
+        }
+        var updated = preferences
+        if let index = updated.pinnedEntryIDs.firstIndex(of: trimmed) {
+            updated.pinnedEntryIDs.remove(at: index)
+            return .success(updated)
+        }
+        if updated.pinnedEntryIDs.count >= maxPinnedEntries {
+            return .failure(.pinLimitExceeded(maxPinnedEntries))
+        }
+        updated.pinnedEntryIDs.append(trimmed)
+        return .success(updated)
+    }
+
+    public static func recordExecution(
+        entryID: String,
+        query: String,
+        in preferences: CommandPalettePreferences,
+        now: Date = Date()
+    ) -> CommandPalettePreferences {
+        var updated = preferences
+        if let index = updated.usageHistory.firstIndex(where: { $0.entryID == entryID }) {
+            updated.usageHistory[index].executionCount += 1
+            updated.usageHistory[index].lastExecutedAt = now
+        } else {
+            updated.usageHistory.append(CommandPaletteUsageRecord(
+                entryID: entryID,
+                executionCount: 1,
+                lastExecutedAt: now
+            ))
+        }
+        updated.usageHistory.sort { $0.lastExecutedAt > $1.lastExecutedAt }
+        if updated.usageHistory.count > updated.maxRecentHistory * 4 {
+            updated.usageHistory = Array(updated.usageHistory.prefix(updated.maxRecentHistory * 4))
+        }
+
+        let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmedQuery.isEmpty {
+            updated.recentQueries.removeAll { $0.caseInsensitiveCompare(trimmedQuery) == .orderedSame }
+            updated.recentQueries.insert(trimmedQuery, at: 0)
+            if updated.recentQueries.count > updated.maxRecentHistory {
+                updated.recentQueries = Array(updated.recentQueries.prefix(updated.maxRecentHistory))
+            }
+        }
+        return updated
+    }
+
+    public static func clearHistory(in preferences: CommandPalettePreferences) -> CommandPalettePreferences {
+        var updated = preferences
+        updated.usageHistory = []
+        updated.recentQueries = []
+        return updated
+    }
+
+    public static func stats(
+        for preferences: CommandPalettePreferences,
+        allEntries: [CommandPaletteEntry] = CommandPaletteEngine.builtInEntries
+    ) -> CommandPaletteStats {
+        let totalExecutions = preferences.usageHistory.reduce(0) { $0 + $1.executionCount }
+        let topRecord = preferences.usageHistory.max { lhs, rhs in
+            if lhs.executionCount != rhs.executionCount {
+                return lhs.executionCount < rhs.executionCount
+            }
+            return lhs.lastExecutedAt < rhs.lastExecutedAt
+        }
+        let titleMap = Dictionary(uniqueKeysWithValues: allEntries.map { ($0.id, $0.title) })
+        let topTitle = topRecord.flatMap { titleMap[$0.entryID] }
+        return CommandPaletteStats(
+            totalCommands: allEntries.count,
+            pinnedCount: preferences.pinnedEntryIDs.count,
+            totalExecutions: totalExecutions,
+            recentQueryCount: preferences.recentQueries.count,
+            topEntryTitle: topTitle
+        )
+    }
+
+    public static func exportJSON(_ preferences: CommandPalettePreferences) -> Data? {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.dateEncodingStrategy = .iso8601
+        return try? encoder.encode(preferences)
+    }
+
+    public static func importJSON(_ data: Data) -> Result<CommandPalettePreferences, CommandPaletteError> {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        guard let decoded = try? decoder.decode(CommandPalettePreferences.self, from: data) else {
+            return .failure(.invalidImportData)
+        }
+        return .success(decoded)
+    }
+}

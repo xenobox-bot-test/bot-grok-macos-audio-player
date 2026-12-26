@@ -234,6 +234,11 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var episodeResearchPreferences = EpisodeResearchPreferences.standard
     @Published public internal(set) var episodeResearchErrorText: String?
     @Published public internal(set) var episodeResearchStatusText: String?
+    @Published public var isCommandPalettePresented = false
+    @Published public var commandPaletteQuery = ""
+    @Published public internal(set) var commandPalettePreferences = CommandPalettePreferences.standard
+    @Published public internal(set) var commandPaletteErrorText: String?
+    @Published public internal(set) var commandPaletteStatusText: String?
     var showAutoplayLastEventText: String?
     var showAutoplayLastStartedTrackID: UUID?
     var observedShowAutoplayFinishedCount = 0
@@ -440,6 +445,7 @@ public final class PlayerViewModel: ObservableObject {
             self.highlightReelPreferences = libraryStore.loadHighlightReelPreferences()
             self.opmlCatalogPreferences = libraryStore.loadOPMLCatalogPreferences()
             self.episodeResearchPreferences = libraryStore.loadEpisodeResearchPreferences()
+            self.commandPalettePreferences = libraryStore.loadCommandPalettePreferences()
         }
         if let storedPins = libraryStore?.loadPinnedTrackIDs() {
             self.pinnedTrackIDs = PinnedTrackIDs.deduplicated(storedPins)
