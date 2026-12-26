@@ -229,6 +229,11 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var opmlCatalogAuditIssues: [OPMLAuditIssue] = []
     @Published public internal(set) var opmlCatalogErrorText: String?
     @Published public internal(set) var opmlCatalogStatusText: String?
+    @Published public var isEpisodeResearchPresented = false
+    @Published public var episodeResearchSearchText = ""
+    @Published public internal(set) var episodeResearchPreferences = EpisodeResearchPreferences.standard
+    @Published public internal(set) var episodeResearchErrorText: String?
+    @Published public internal(set) var episodeResearchStatusText: String?
     var showAutoplayLastEventText: String?
     var showAutoplayLastStartedTrackID: UUID?
     var observedShowAutoplayFinishedCount = 0
@@ -434,6 +439,7 @@ public final class PlayerViewModel: ObservableObject {
             self.mediaRecoveryPreferences = libraryStore.loadMediaRecoveryPreferences()
             self.highlightReelPreferences = libraryStore.loadHighlightReelPreferences()
             self.opmlCatalogPreferences = libraryStore.loadOPMLCatalogPreferences()
+            self.episodeResearchPreferences = libraryStore.loadEpisodeResearchPreferences()
         }
         if let storedPins = libraryStore?.loadPinnedTrackIDs() {
             self.pinnedTrackIDs = PinnedTrackIDs.deduplicated(storedPins)

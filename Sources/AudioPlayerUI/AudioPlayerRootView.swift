@@ -137,6 +137,9 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isOPMLCatalogPresented) {
             OPMLCatalogView(model: model) { model.closeOPMLCatalog() }
         }
+        .sheet(isPresented: $model.isEpisodeResearchPresented) {
+            EpisodeResearchView(model: model) { model.closeEpisodeResearch() }
+        }
         .toolbar {
             ToolbarItemGroup {
                 Button { onRequestImportFolder?() } label: { Label("Import Folder", systemImage: "folder.badge.plus") }
@@ -224,6 +227,9 @@ public struct AudioPlayerRootView: View {
                 Button { model.presentOPMLCatalog() } label: { Label(model.opmlCatalogButtonTitle, systemImage: "dot.radiowaves.left.and.right") }
                     .help("OPML & Podcast Subscription Catalog")
                     .accessibilityIdentifier("opmlCatalogButton")
+                Button { model.presentEpisodeResearch() } label: { Label(model.episodeResearchButtonTitle, systemImage: "doc.text.magnifyingglass") }
+                    .help("Episode Research & Fact-Check Workspace")
+                    .accessibilityIdentifier("episodeResearchButton")
                 Button { model.presentEpisodeNoteEditorForCurrentTrack() } label: { Label("Note", systemImage: "note.text") }
                     .disabled(!model.canOpenEpisodeNoteForCurrentTrack)
                     .help("Episode Note")
