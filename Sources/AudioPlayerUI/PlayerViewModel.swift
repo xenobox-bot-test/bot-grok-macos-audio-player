@@ -408,6 +408,10 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var miniPlayerListeningJournalDeletion: MiniPlayerListeningJournalDeletion?
     @Published public var miniPlayerTranscriptSearchText = ""
     @Published public internal(set) var miniPlayerTranscriptStatusText: String?
+    @Published public var miniPlayerTranscriptSavedFilter: MiniPlayerTranscriptSavedFilter = .all
+    @Published var storedMiniPlayerTranscriptSave: MiniPlayerTranscriptSaveRecord?
+    var miniPlayerTranscriptSaveSeenTrackID: UUID?
+    var hasSeenMiniPlayerTranscriptSaveTrack = false
     @Published public var isListeningCalendarPresented = false
     @Published public internal(set) var listeningCalendarPreferences = ListeningCalendarPreferences.standard
     @Published public internal(set) var listeningCalendarViewedMonth: ListeningCalendarMonth?
@@ -4625,6 +4629,7 @@ public final class PlayerViewModel: ObservableObject {
 
     func touch() {
         reconcileMiniPlayerBookmarkEdit()
+        reconcileMiniPlayerTranscriptSave()
         reconcileFollowedShowInbox()
         loadEmbeddedChaptersForCurrentTrackIfNeeded()
         applyRememberedShowSpeedIfTrackChanged()
