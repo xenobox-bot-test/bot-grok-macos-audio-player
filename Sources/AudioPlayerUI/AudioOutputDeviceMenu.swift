@@ -36,6 +36,18 @@ public struct AudioOutputDeviceMenu: View {
                     }
                 }
                 Divider()
+                Toggle("Pause When Output Disconnects", isOn: Binding(
+                    get: { model.pausesWhenOutputDisconnects },
+                    set: { model.setPausesWhenOutputDisconnects($0) }
+                ))
+                .accessibilityIdentifier("pauseWhenOutputDisconnectsToggle")
+                Toggle("Resume When That Output Reconnects", isOn: Binding(
+                    get: { model.resumesWhenOutputReconnects },
+                    set: { model.setResumesWhenOutputReconnects($0) }
+                ))
+                .disabled(!model.pausesWhenOutputDisconnects)
+                .accessibilityIdentifier("resumeWhenOutputReconnectsToggle")
+                Divider()
                 Button("Refresh Output Devices") {
                     model.refreshAudioOutputDevices()
                 }
@@ -55,6 +67,20 @@ public struct AudioOutputDeviceMenu: View {
                     .foregroundStyle(.orange)
                     .lineLimit(1)
                     .accessibilityIdentifier("audioOutputFallbackText")
+            }
+            if let status = model.outputDisconnectPauseStatus {
+                Text(status)
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                    .lineLimit(2)
+                    .accessibilityIdentifier("outputDisconnectPauseStatus")
+                Button {
+                    model.clearOutputDisconnectPauseStatus()
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                }
+                .buttonStyle(.borderless)
+                .accessibilityIdentifier("clearOutputDisconnectPauseStatusButton")
             }
             if let status = model.audioOutputSelectionStatus {
                 Text(status)
