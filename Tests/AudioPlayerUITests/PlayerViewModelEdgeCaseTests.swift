@@ -105,6 +105,7 @@ final class PlayerViewModelEdgeCaseTests: XCTestCase {
         model.seek(to: 10)
         XCTAssertNotNil(model.addBookmarkAtCurrentTime())
         XCTAssertEqual(model.currentTrackBookmarks.count, 1)
+        model.seek(to: 0)
         model.previous()
         XCTAssertEqual(model.currentTrackBookmarks.map(\.title), ["Episode mark"])
     }

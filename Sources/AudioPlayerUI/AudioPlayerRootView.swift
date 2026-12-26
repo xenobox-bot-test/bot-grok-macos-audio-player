@@ -199,6 +199,9 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isPauseFadeOutPresented) {
             PauseFadeOutView(model: model) { model.closePauseFadeOut() }
         }
+        .sheet(isPresented: $model.isPreviousTrackRestartPresented) {
+            PreviousTrackRestartView(model: model) { model.closePreviousTrackRestart() }
+        }
         .sheet(isPresented: $model.isTrackAudioInspectorPresented) {
             TrackAudioInspectorView(model: model) { model.closeTrackAudioInspector() }
         }
@@ -371,6 +374,9 @@ public struct AudioPlayerRootView: View {
                 Button { model.presentPauseFadeOut() } label: { Label(model.pauseFadeOutButtonTitle, systemImage: "speaker.wave.3") }
                     .help("Pause Fade-Out")
                     .accessibilityIdentifier("pauseFadeOutButton")
+                Button { model.presentPreviousTrackRestart() } label: { Label(model.previousTrackRestartButtonTitle, systemImage: "backward.end.circle") }
+                    .help("Previous Restart")
+                    .accessibilityIdentifier("previousTrackRestartButton")
                 Button { model.presentCurrentTrackAudioInspector() } label: { Label(model.trackAudioInspectorButtonTitle, systemImage: "info.circle") }
                     .help("Show audio format, sample rate, bitrate and file location of the current track")
                     .disabled(!model.canInspectCurrentTrackAudio)
@@ -636,6 +642,9 @@ public struct PlayerControlBar: View {
                 .help(model.shuffleButtonHelp)
                 .accessibilityIdentifier("shuffleButton")
                 Button { model.previous() } label: { Image(systemName: "backward.end.fill") }
+                    .help(model.previousButtonHelp)
+                    .accessibilityIdentifier("previousButton")
+                    .contextMenu { PreviousTrackRestartMenuContent(model: model) }
                 Button { model.skipBackward() } label: {
                     SkipIntervalButtonLabel(symbolName: model.backwardSkipSymbolName, seconds: model.backwardSkipSeconds, showsOverlayNumber: model.backwardSkipSeconds == 5)
                 }

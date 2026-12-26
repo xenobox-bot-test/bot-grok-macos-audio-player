@@ -255,6 +255,11 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var pauseFadeOutStatusText: String?
     @Published public internal(set) var pauseFadeOutRecoveryWarningText: String?
     @Published public var isPauseFadeOutPresented = false
+    public let previousTrackRestartStore: (any PreviousTrackRestartStore)?
+    @Published public internal(set) var previousTrackRestartSettings = PreviousTrackRestartSettings.standard
+    @Published public internal(set) var previousTrackRestartStatusText: String?
+    @Published public internal(set) var previousTrackRestartRecoveryWarningText: String?
+    @Published public var isPreviousTrackRestartPresented = false
     @Published public var isTrackAudioInspectorPresented = false
     @Published public internal(set) var trackAudioInspectorTrackID: UUID?
     @Published public internal(set) var trackAudioInspectorStatusText: String?
@@ -690,7 +695,8 @@ public final class PlayerViewModel: ObservableObject {
         keepAwakeActivityManager: (any KeepAwakeActivityManaging)? = nil,
         transcriptTimingOffsetStore: (any TranscriptTimingOffsetStore)? = nil,
         trackColorLabelStore: (any TrackColorLabelStore)? = nil,
-        pauseFadeOutStore: (any PauseFadeOutStore)? = nil
+        pauseFadeOutStore: (any PauseFadeOutStore)? = nil,
+        previousTrackRestartStore: (any PreviousTrackRestartStore)? = nil
     ) {
         self.libraryStore = libraryStore
         self.preferencesStore = preferencesStore
@@ -739,6 +745,7 @@ public final class PlayerViewModel: ObservableObject {
         self.transcriptTimingOffsetStore = transcriptTimingOffsetStore
         self.trackColorLabelStore = trackColorLabelStore
         self.pauseFadeOutStore = pauseFadeOutStore
+        self.previousTrackRestartStore = previousTrackRestartStore
         if let speedBoostPreferencesStore {
             self.speedBoostPreferences = speedBoostPreferencesStore.loadSpeedBoostPreferences()
         }
@@ -872,6 +879,11 @@ public final class PlayerViewModel: ObservableObject {
             let loaded = pauseFadeOutStore.loadPauseFadeOutSettingsWithRecovery()
             self.pauseFadeOutSettings = loaded.settings
             self.pauseFadeOutRecoveryWarningText = loaded.recoveryWarning
+        }
+        if let previousTrackRestartStore {
+            let loaded = previousTrackRestartStore.loadPreviousTrackRestartSettingsWithRecovery()
+            self.previousTrackRestartSettings = loaded.settings
+            self.previousTrackRestartRecoveryWarningText = loaded.recoveryWarning
         }
         if let outputDisconnectPausePreferencesStore {
             self.outputDisconnectPausePreferences = outputDisconnectPausePreferencesStore.loadOutputDisconnectPausePreferences()
@@ -2130,12 +2142,6 @@ public final class PlayerViewModel: ObservableObject {
         return result
     }
 
-    @discardableResult
-    public func previous() -> TrackNavigationResult {
-        let result = controller.previous()
-        touch()
-        return result
-    }
 
     @discardableResult
     public func jump(toChapter chapter: Chapter) -> Bool {
