@@ -115,7 +115,7 @@ public struct QuietHoursView: View {
                                 _ = model.toggleQuietHoursWeekday(day)
                             }
                             .buttonStyle(.borderedProminent)
-                            .tint(selected ? .accentColor : .secondary.opacity(0.35))
+                            .tint(selected ? Color.accentColor : Color.secondary.opacity(0.35))
                         }
                     }
                 }

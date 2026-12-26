@@ -138,7 +138,8 @@ public struct FocusListeningState: Codable, Equatable, Sendable {
             self.currentRound = min(max(currentRound, 1), self.rounds)
             self.completedRounds = min(max(completedRounds, 0), self.rounds)
             let elapsed = phaseElapsedSeconds.isFinite ? max(0, phaseElapsedSeconds) : 0
-            self.phaseElapsedSeconds = min(elapsed, self.phaseDurationSeconds)
+            let phaseDuration = phase == .onBreak ? TimeInterval(self.breakMinutes * 60) : TimeInterval(self.focusMinutes * 60)
+            self.phaseElapsedSeconds = min(elapsed, phaseDuration)
             self.totalFocusedSeconds = totalFocusedSeconds.isFinite ? max(0, totalFocusedSeconds) : 0
             self.sessionStartedAt = sessionStartedAt
             var seen: Set<String> = []
