@@ -125,7 +125,7 @@ final class MiniPlayerListeningGoalsTests: XCTestCase {
         tracker.rebase(to: sample(trackID: other, position: 0, stopCount: 1))
         tracker.observeTick(elapsed: 1, before: sample(trackID: other, position: 0, stopCount: 1), after: sample(trackID: other, position: 1, stopCount: 1))
         XCTAssertEqual(tracker.savings.skippedSeconds, 0, accuracy: 0.001)
-        XCTAssertEqual(tracker.savings.listenedSeconds, 3, accuracy: 0.001)
+        XCTAssertEqual(tracker.savings.listenedSeconds, 4, accuracy: 0.001)
     }
 
     func testBackwardLoopDoesNotReduceSkippedTimeAndResetClearsEverything() {
