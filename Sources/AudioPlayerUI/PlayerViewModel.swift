@@ -138,6 +138,9 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var miniPlayerSleepStatusText: String?
     @Published public internal(set) var miniPlayerChapterStatusText: String?
     @Published var storedMiniPlayerBookmarkStatus: (trackID: UUID?, text: String)?
+    @Published var storedMiniPlayerBookmarkEdit: MiniPlayerBookmarkEditSession?
+    var miniPlayerBookmarkEditSeenTrackID: UUID?
+    var hasSeenMiniPlayerBookmarkEditTrack = false
     @Published var storedMiniPlayerUpNextEditStatusText: String?
     var miniPlayerUpNextEditBefore: PlaybackController.QueueArrangement?
     var miniPlayerUpNextEditAfter: PlaybackController.QueueArrangement?
@@ -4573,6 +4576,7 @@ public final class PlayerViewModel: ObservableObject {
     }
 
     func touch() {
+        reconcileMiniPlayerBookmarkEdit()
         reconcileFollowedShowInbox()
         loadEmbeddedChaptersForCurrentTrackIfNeeded()
         applyRememberedShowSpeedIfTrackChanged()

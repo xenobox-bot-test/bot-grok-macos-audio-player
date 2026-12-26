@@ -8,7 +8,7 @@ extension PlayerViewModel {
         return status.text
     }
 
-    private func recordMiniPlayerBookmarkStatus(_ text: String) {
+    func recordMiniPlayerBookmarkStatus(_ text: String) {
         storedMiniPlayerBookmarkStatus = (currentTrack?.id, text)
     }
 
