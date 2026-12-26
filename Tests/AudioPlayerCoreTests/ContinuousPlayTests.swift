@@ -70,7 +70,7 @@ final class ContinuousPlayTests: XCTestCase {
         XCTAssertEqual(decide(playing: true), .alreadyContinued)
         XCTAssertEqual(decide(current: next), .alreadyContinued)
         XCTAssertEqual(decide(settings: ContinuousPlaySettings(isEnabled: true, scope: .podcastsOnly), finishedKind: .music), .outOfScope)
-        XCTAssertEqual(decide(armed: true, settings: .standard), .stopAfterCurrent(wasPlaying: false))
+        XCTAssertEqual(decide(settings: .standard, armed: true), .stopAfterCurrent(wasPlaying: false))
         XCTAssertEqual(decide(armed: true, repeatMode: .all, playing: true, current: next), .stopAfterCurrent(wasPlaying: true))
         XCTAssertEqual(decide(armed: true, sleep: true), .stoppedBySleep)
     }
@@ -83,7 +83,7 @@ final class ContinuousPlayTests: XCTestCase {
             ContinuousPlayCandidate(id: later, kind: .podcast)
         ]
         XCTAssertEqual(decide(upcoming: upcoming, hiddenIDs: [hidden]), .playQueueTrack(song))
-        XCTAssertEqual(decide(upcoming: upcoming, hiddenIDs: [hidden], settings: ContinuousPlaySettings(isEnabled: true, skipsHiddenTracks: false)), .playQueueTrack(hidden))
+        XCTAssertEqual(decide(settings: ContinuousPlaySettings(isEnabled: true, skipsHiddenTracks: false), upcoming: upcoming, hiddenIDs: [hidden]), .playQueueTrack(hidden))
         XCTAssertEqual(decide(settings: ContinuousPlaySettings(isEnabled: true, scope: .podcastsOnly), upcoming: upcoming, hiddenIDs: [hidden]), .playQueueTrack(later))
         XCTAssertEqual(decide(settings: ContinuousPlaySettings(isEnabled: true, scope: .podcastsOnly), upcoming: [ContinuousPlayCandidate(id: song, kind: .music)]), .stopAtEnd)
     }
@@ -120,7 +120,7 @@ final class ContinuousPlayTests: XCTestCase {
         )
         XCTAssertEqual(decide(settings: settings, upcoming: [], library: [ContinuousPlayCandidate(id: later, kind: .podcast, status: .played)]), .noCandidate)
         XCTAssertEqual(
-            decide(settings: ContinuousPlaySettings(isEnabled: true, endBehavior: .restartQueue), upcoming: [], queue: [ContinuousPlayCandidate(id: song, kind: .music)], finishedKind: .podcast),
+            decide(settings: ContinuousPlaySettings(isEnabled: true, endBehavior: .restartQueue), finishedKind: .podcast, upcoming: [], queue: [ContinuousPlayCandidate(id: song, kind: .music)]),
             .restartQueue(song)
         )
     }
