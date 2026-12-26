@@ -13,6 +13,7 @@ public struct MiniPlayerView: View {
     @State private var showsSegmentLoop = false
     @State private var showsShowNotes = false
     @State private var showsSkipTrim = false
+    @State private var showsAudioOutputBalance = false
 
     public init(model: PlayerViewModel) {
         self.model = model
@@ -187,6 +188,27 @@ public struct MiniPlayerView: View {
                     .accessibilityIdentifier("miniPlayerDismissSkipTrimStatusButton")
                 }
             }
+            if let audioOutputStatus = model.miniPlayerAudioOutputBalanceStatusText {
+                HStack(spacing: 6) {
+                    Image(systemName: "speaker.wave.2")
+                        .foregroundStyle(.secondary)
+                    Text(audioOutputStatus)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .accessibilityIdentifier("miniPlayerAudioOutputBalanceStatus")
+                    Spacer(minLength: 0)
+                    Button {
+                        model.dismissMiniPlayerAudioOutputBalanceStatus()
+                    } label: {
+                        Image(systemName: "xmark")
+                    }
+                    .buttonStyle(.borderless)
+                    .font(.caption)
+                    .help("Dismiss Audio Output and Balance Status")
+                    .accessibilityIdentifier("miniPlayerDismissAudioOutputBalanceStatusButton")
+                }
+            }
             if let loopStatus = model.miniPlayerSegmentLoopStatusText {
                 HStack(spacing: 6) {
                     Image(systemName: "repeat")
@@ -318,6 +340,24 @@ public struct MiniPlayerView: View {
             .accessibilityIdentifier("miniPlayerSkipTrimButton")
             .popover(isPresented: $showsSkipTrim, arrowEdge: .bottom) {
                 MiniPlayerSkipTrimView(model: model)
+            }
+            Button {
+                showsAudioOutputBalance.toggle()
+            } label: {
+                HStack(spacing: 3) {
+                    Image(systemName: model.miniPlayerAudioOutputBalanceSymbolName)
+                    Text(model.miniPlayerAudioOutputBalanceBadgeText)
+                        .font(.caption)
+                        .lineLimit(1)
+                        .fontWeight(model.miniPlayerAudioOutputBalanceIsHighlighted ? .semibold : .regular)
+                }
+                .foregroundStyle(model.miniPlayerAudioOutputBalanceIsHighlighted ? Color.accentColor : Color.secondary)
+            }
+            .buttonStyle(.plain)
+            .help(model.miniPlayerAudioOutputBalanceButtonHelp)
+            .accessibilityIdentifier("miniPlayerAudioOutputBalanceButton")
+            .popover(isPresented: $showsAudioOutputBalance, arrowEdge: .bottom) {
+                MiniPlayerAudioOutputBalanceView(model: model)
             }
             Button {
                 showsSleepChoices.toggle()
