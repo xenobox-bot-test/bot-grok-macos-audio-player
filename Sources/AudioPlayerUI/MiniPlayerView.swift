@@ -7,6 +7,7 @@ public struct MiniPlayerView: View {
     @State private var scrubProgress: Double?
     @State private var showsSleepChoices = false
     @State private var showsChapterPicker = false
+    @State private var showsBookmarks = false
 
     public init(model: PlayerViewModel) {
         self.model = model
@@ -76,6 +77,27 @@ public struct MiniPlayerView: View {
                     .accessibilityIdentifier("miniPlayerDismissChapterStatusButton")
                 }
             }
+            if let bookmarkStatus = model.miniPlayerBookmarkStatusText {
+                HStack(spacing: 6) {
+                    Image(systemName: "bookmark")
+                        .foregroundStyle(.secondary)
+                    Text(bookmarkStatus)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .accessibilityIdentifier("miniPlayerBookmarkStatus")
+                    Spacer(minLength: 0)
+                    Button {
+                        model.dismissMiniPlayerBookmarkStatus()
+                    } label: {
+                        Image(systemName: "xmark")
+                    }
+                    .buttonStyle(.borderless)
+                    .font(.caption)
+                    .help("Dismiss Bookmark Status")
+                    .accessibilityIdentifier("miniPlayerDismissBookmarkStatusButton")
+                }
+            }
             if let warning = model.miniPlayerRecoveryWarningText {
                 HStack(spacing: 6) {
                     Image(systemName: "exclamationmark.triangle.fill")
@@ -133,6 +155,23 @@ public struct MiniPlayerView: View {
             .accessibilityIdentifier("miniPlayerChaptersButton")
             .popover(isPresented: $showsChapterPicker, arrowEdge: .bottom) {
                 MiniPlayerChapterPickerView(model: model)
+            }
+            Button {
+                showsBookmarks.toggle()
+            } label: {
+                HStack(spacing: 3) {
+                    Image(systemName: model.miniPlayerBookmarkButtonSymbolName)
+                    if model.miniPlayerHasBookmarks {
+                        Text("\(model.miniPlayerBookmarkRows.count)")
+                            .font(.caption.monospacedDigit())
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+            .help(model.miniPlayerBookmarkButtonHelp)
+            .accessibilityIdentifier("miniPlayerBookmarksButton")
+            .popover(isPresented: $showsBookmarks, arrowEdge: .bottom) {
+                MiniPlayerBookmarksView(model: model)
             }
             Button {
                 _ = model.toggleMiniPlayerStaysOnTop()
