@@ -2955,6 +2955,9 @@ public final class PlayerViewModel: ObservableObject {
     }
 
     @Published public private(set) var lastImportResult: ImportResult?
+    @Published public internal(set) var isLibraryDropTargeted = false
+    @Published public internal(set) var libraryDropSummaryText: String?
+    @Published public internal(set) var libraryDropImportedTracks: [AudioTrack] = []
 
     @discardableResult
     public func importAudio(from urls: [URL], recursive: Bool = true) async -> ImportResult {

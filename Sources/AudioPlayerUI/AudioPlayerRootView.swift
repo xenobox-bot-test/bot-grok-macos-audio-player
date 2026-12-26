@@ -45,13 +45,28 @@ public struct AudioPlayerRootView: View {
                 if let warning = model.preferencesRecoveryWarningText, !model.isPreferencesRecoveryWarningDismissed {
                     PreferencesRecoveryWarningBanner(model: model, warning: warning)
                 }
-                if let summary = model.importSummaryText {
+                if let dropSummary = model.libraryDropSummaryText {
+                    LibraryDropSummaryBanner(model: model, summary: dropSummary)
+                } else if let summary = model.importSummaryText {
                     ImportSummaryBanner(model: model, summary: summary)
                 }
             }
         }
         .safeAreaInset(edge: .bottom) {
             PlayerControlBar(model: model)
+        }
+        .overlay {
+            if model.isLibraryDropTargeted {
+                LibraryDropTargetOverlay()
+            }
+        }
+        .onDrop(of: [.fileURL], isTargeted: libraryDropTargetBinding) { providers in
+            guard !providers.isEmpty else { return false }
+            Task { @MainActor in
+                let urls = await LibraryDropReader.fileURLs(from: providers)
+                await model.importDroppedItems(urls)
+            }
+            return true
         }
         .sheet(isPresented: $model.isArtworkDetailPresented) {
             TrackArtworkDetailView(model: model)
@@ -253,6 +268,13 @@ public struct AudioPlayerRootView: View {
                     .help(model.listeningStatisticsButtonHelp)
             }
         }
+    }
+
+    var libraryDropTargetBinding: Binding<Bool> {
+        Binding(
+            get: { model.isLibraryDropTargeted },
+            set: { model.setLibraryDropTargeted($0) }
+        )
     }
 }
 
