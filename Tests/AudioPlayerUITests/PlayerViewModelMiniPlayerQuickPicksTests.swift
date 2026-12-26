@@ -108,13 +108,14 @@ final class PlayerViewModelMiniPlayerQuickPicksTests: XCTestCase {
 
     func testAddingAPickMovesAnEpisodeThatWasAlreadyPlayedBackToTheEnd() {
         XCTAssertTrue(model.controller.enqueue(second))
-        XCTAssertTrue(model.controller.enqueue(third))
-        XCTAssertTrue(model.playFromLibrary(trackID: third.id))
-        XCTAssertTrue(model.selectMiniPlayerQuickPickSource(.inProgress))
         XCTAssertTrue(model.playFromLibrary(trackID: first.id))
-        XCTAssertFalse(model.controller.upcomingTrackIDs().contains(second.id))
+        XCTAssertTrue(model.playFromLibrary(trackID: second.id))
+        XCTAssertEqual(model.listeningStatus(for: first.id), .inProgress)
+        XCTAssertFalse(model.controller.upcomingTrackIDs().contains(first.id))
+        XCTAssertTrue(model.selectMiniPlayerQuickPickSource(.inProgress))
         XCTAssertEqual(model.addMiniPlayerQuickPickToUpNext(), 1)
-        XCTAssertEqual(model.controller.upcomingTrackIDs().last, second.id)
+        XCTAssertEqual(model.controller.upcomingTrackIDs().last, first.id)
+        XCTAssertEqual(queueIDs, [second.id, first.id])
     }
 
     func testRowPlayAndPlayNextReportTheirResults() {
