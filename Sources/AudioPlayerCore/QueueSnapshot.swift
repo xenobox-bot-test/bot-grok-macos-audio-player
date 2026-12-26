@@ -73,12 +73,14 @@ public struct QueueSnapshot: Codable, Equatable, Hashable, Sendable, Identifiabl
         self.note = QueueSnapshotCatalog.cleanedNote(note)
         let deduplicated = QueueSnapshotCatalog.deduplicatedEntries(entries)
         self.entries = deduplicated
+        let resolvedTrackID: UUID?
         if let currentTrackID, deduplicated.contains(where: { $0.trackID == currentTrackID }) {
-            self.currentTrackID = currentTrackID
+            resolvedTrackID = currentTrackID
         } else {
-            self.currentTrackID = deduplicated.first?.trackID
+            resolvedTrackID = deduplicated.first?.trackID
         }
-        let activeDuration = deduplicated.first(where: { $0.trackID == self.currentTrackID })?.duration ?? 0
+        self.currentTrackID = resolvedTrackID
+        let activeDuration = deduplicated.first(where: { $0.trackID == resolvedTrackID })?.duration ?? 0
         if currentTime.isFinite, currentTime > 0 {
             self.currentTime = activeDuration > 0 ? min(currentTime, activeDuration) : currentTime
         } else {
