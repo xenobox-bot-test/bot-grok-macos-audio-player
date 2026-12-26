@@ -876,7 +876,6 @@ public final class PlayerViewModel: ObservableObject {
             self.library = library
         }
         self.controller = controller
-        controller.setPlaybackFadeInSettings(self.playbackFadeInSettings)
         self.chapters = chapters
         self.bookmarkStore = BookmarkStore(bookmarks: bookmarks)
         if let storedFolders = libraryStore?.loadSourceFolders() {
@@ -1023,6 +1022,7 @@ public final class PlayerViewModel: ObservableObject {
         refreshDrivingModeScreenAwake()
         syncDockBadge()
         observedFinishNotificationCount = controller.finishedPlaybackCount
+        controller.setPlaybackFadeInSettings(playbackFadeInSettings)
         applyLaunchVolumeAtStartup()
         applyLaunchPlaybackAtStartup()
         refreshKeepAwake(elapsed: 0)
