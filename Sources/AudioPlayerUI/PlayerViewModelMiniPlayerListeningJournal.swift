@@ -54,8 +54,15 @@ extension PlayerViewModel {
         )
     }
 
+    public var miniPlayerListeningJournalMoment: TimeInterval {
+        guard controller.state == .stopped, currentTime <= 0, let trackID = currentTrack?.id else {
+            return currentTime
+        }
+        return controller.resumeStore?.position(for: trackID) ?? currentTime
+    }
+
     public var miniPlayerListeningJournalMomentText: String {
-        MiniPlayerTimeText.clock(currentTime)
+        MiniPlayerTimeText.clock(miniPlayerListeningJournalMoment)
     }
 
     public var miniPlayerListeningJournalAddTitle: String {
@@ -83,7 +90,7 @@ extension PlayerViewModel {
             text: miniPlayerListeningJournalDraft,
             day: currentDate(),
             trackID: track.id,
-            position: currentTime
+            position: miniPlayerListeningJournalMoment
         ) != nil else {
             miniPlayerListeningJournalStatusText = listeningJournalErrorText
             touch()

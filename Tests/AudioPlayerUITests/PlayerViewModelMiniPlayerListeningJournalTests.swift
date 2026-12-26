@@ -51,6 +51,77 @@ final class PlayerViewModelMiniPlayerListeningJournalTests: XCTestCase {
         XCTAssertEqual(row?.jumpTitle, "Jump to 1:35")
     }
 
+    private func stoppedJournalModel(resumeStore: InMemoryResumePositionStore?) -> PlayerViewModel {
+        let controller = PlaybackController(
+            playlist: Playlist(tracks: [track, other], currentTrackID: track.id),
+            engine: engine,
+            resumeStore: resumeStore
+        )
+        return PlayerViewModel(library: [track, other], controller: controller)
+    }
+
+    func testAddingAnEntryAfterStoppingSavesTheStoppedMomentInsteadOfZero() throws {
+        let resumeStore = InMemoryResumePositionStore()
+        let stopped = stoppedJournalModel(resumeStore: resumeStore)
+        XCTAssertTrue(stopped.playFromLibrary(trackID: track.id))
+        XCTAssertTrue(stopped.seek(to: 150))
+        XCTAssertTrue(stopped.stop())
+        XCTAssertEqual(stopped.state, .stopped)
+        XCTAssertEqual(stopped.currentTime, 0)
+        XCTAssertEqual(resumeStore.position(for: track.id), 150)
+        XCTAssertEqual(stopped.miniPlayerListeningJournalMoment, 150)
+        XCTAssertEqual(stopped.miniPlayerListeningJournalAddTitle, "Add at 2:30")
+        XCTAssertEqual(stopped.miniPlayerListeningJournalTargetText, "Episode 1 at 2:30")
+        stopped.miniPlayerListeningJournalDraft = "Stopped here"
+        XCTAssertTrue(stopped.addMiniPlayerListeningJournalEntry())
+        let saved = try XCTUnwrap(stopped.listeningJournal.first)
+        XCTAssertEqual(saved.position, 150)
+        XCTAssertEqual(saved.trackID, track.id)
+        XCTAssertEqual(stopped.miniPlayerListeningJournalStatusText, "Saved a journal entry for Episode 1 at 2:30")
+        XCTAssertEqual(stopped.miniPlayerListeningJournalRows.first?.positionText, "2:30")
+    }
+
+    func testStoppedMomentFallsBackToThePlayheadWithoutASavedPosition() {
+        let stopped = stoppedJournalModel(resumeStore: nil)
+        XCTAssertTrue(stopped.playFromLibrary(trackID: track.id))
+        XCTAssertTrue(stopped.seek(to: 150))
+        XCTAssertTrue(stopped.stop())
+        XCTAssertEqual(stopped.miniPlayerListeningJournalMoment, 0)
+        XCTAssertEqual(stopped.miniPlayerListeningJournalAddTitle, "Add at 0:00")
+        stopped.miniPlayerListeningJournalDraft = "No saved moment"
+        XCTAssertTrue(stopped.addMiniPlayerListeningJournalEntry())
+        XCTAssertEqual(stopped.listeningJournal.first?.position, 0)
+    }
+
+    func testSeekingWhileStoppedUsesTheNewPlayheadForTheJournalMoment() {
+        let resumeStore = InMemoryResumePositionStore()
+        let stopped = stoppedJournalModel(resumeStore: resumeStore)
+        XCTAssertTrue(stopped.playFromLibrary(trackID: track.id))
+        XCTAssertTrue(stopped.seek(to: 150))
+        XCTAssertTrue(stopped.stop())
+        XCTAssertTrue(stopped.seek(to: 40))
+        XCTAssertEqual(stopped.state, .stopped)
+        XCTAssertEqual(stopped.miniPlayerListeningJournalMoment, 40)
+        XCTAssertEqual(stopped.miniPlayerListeningJournalAddTitle, "Add at 0:40")
+        stopped.miniPlayerListeningJournalDraft = "Moved while stopped"
+        XCTAssertTrue(stopped.addMiniPlayerListeningJournalEntry())
+        XCTAssertEqual(stopped.listeningJournal.first?.position, 40)
+    }
+
+    func testPausingKeepsThePausedPlayheadAsTheJournalMoment() {
+        let resumeStore = InMemoryResumePositionStore()
+        let paused = stoppedJournalModel(resumeStore: resumeStore)
+        XCTAssertTrue(paused.playFromLibrary(trackID: track.id))
+        XCTAssertTrue(paused.seek(to: 80))
+        XCTAssertTrue(paused.togglePlayPause())
+        XCTAssertEqual(paused.state, .paused)
+        XCTAssertEqual(paused.miniPlayerListeningJournalMoment, 80)
+        XCTAssertEqual(paused.miniPlayerListeningJournalAddTitle, "Add at 1:20")
+        paused.miniPlayerListeningJournalDraft = "Paused here"
+        XCTAssertTrue(paused.addMiniPlayerListeningJournalEntry())
+        XCTAssertEqual(paused.listeningJournal.first?.position, 80)
+    }
+
     func testAddingAnEmptyEntryIsRejectedWithFeedback() {
         model.miniPlayerListeningJournalDraft = "   "
         XCTAssertFalse(model.canAddMiniPlayerListeningJournalEntry)
