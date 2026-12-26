@@ -109,4 +109,94 @@ final class CommandPaletteTests: XCTestCase {
         XCTAssertEqual(reloaded.pinnedEntryIDs, ["action.openEpisodeResearch"])
         XCTAssertEqual(reloaded.recentQueries, ["research"])
     }
+
+    func testImportJSONSanitizesDuplicateUsageInvalidLimitsAndOverflowPins() throws {
+        let overflowPins = CommandPaletteEngine.builtInEntries.prefix(12).map { "\"" + $0.id + "\"" }
+        let pinsJSON = ([ "\"  \"", "\"action.openAudioEQ\"", "\"action.openAudioEQ\"" ] + overflowPins).joined(separator: ", ")
+        let rawJSON = """
+        {
+          "includeLibraryTracks": true,
+          "maxRecentHistory": -5,
+          "pinnedEntryIDs": [\(pinsJSON)],
+          "recentQueries": ["  ", "eq", "EQ", "opml"],
+          "showPinnedOnly": false,
+          "usageHistory": [
+            { "entryID": "action.openAudioEQ", "executionCount": 0, "lastExecutedAt": "2026-12-01T10:00:00Z" },
+            { "entryID": "action.openAudioEQ", "executionCount": 3, "lastExecutedAt": "2026-12-02T10:00:00Z" },
+            { "entryID": "   ", "executionCount": 5, "lastExecutedAt": "2026-12-03T10:00:00Z" }
+          ]
+        }
+        """
+
+        let imported = try CommandPaletteEngine.importJSON(Data(rawJSON.utf8)).get()
+        XCTAssertEqual(imported.maxRecentHistory, 1)
+        XCTAssertEqual(imported.pinnedEntryIDs.count, CommandPaletteEngine.maxPinnedEntries)
+        XCTAssertEqual(Set(imported.pinnedEntryIDs).count, CommandPaletteEngine.maxPinnedEntries)
+        XCTAssertEqual(imported.recentQueries, ["eq"])
+        XCTAssertEqual(imported.usageHistory.count, 1)
+        XCTAssertEqual(imported.usageHistory.first?.entryID, "action.openAudioEQ")
+        XCTAssertEqual(imported.usageHistory.first?.executionCount, 4)
+
+        let matches = CommandPaletteEngine.search(query: "equalizer", preferences: imported)
+        XCTAssertEqual(matches.first?.entry.id, "action.openAudioEQ")
+        XCTAssertEqual(matches.first?.executionCount, 4)
+
+        let afterExec = CommandPaletteEngine.recordExecution(
+            entryID: "action.openOPMLCatalog",
+            query: "opml",
+            in: imported,
+            now: Date(timeIntervalSince1970: 1_770_000_000)
+        )
+        XCTAssertEqual(afterExec.recentQueries, ["opml"])
+        XCTAssertEqual(afterExec.usageHistory.count, 2)
+    }
+
+    func testSearchAndStatsHandleDuplicateUsageAndDuplicateEntriesSafely() {
+        let earlier = Date(timeIntervalSince1970: 1_700_000_000)
+        let later = Date(timeIntervalSince1970: 1_700_000_500)
+        let deletedTrackID = UUID()
+        let malformedPrefs = CommandPalettePreferences(
+            pinnedEntryIDs: ["action.openAudioEQ"],
+            usageHistory: [
+                CommandPaletteUsageRecord(entryID: "action.openAudioEQ", executionCount: 2, lastExecutedAt: earlier),
+                CommandPaletteUsageRecord(entryID: "action.openAudioEQ", executionCount: 3, lastExecutedAt: later),
+                CommandPaletteUsageRecord(entryID: CommandPaletteEngine.trackEntryID(for: deletedTrackID), executionCount: 99, lastExecutedAt: later)
+            ],
+            recentQueries: ["eq"]
+        )
+
+        let matches = CommandPaletteEngine.search(query: "equalizer", preferences: malformedPrefs)
+        XCTAssertEqual(matches.first?.entry.id, "action.openAudioEQ")
+        XCTAssertEqual(matches.first?.executionCount, 5)
+
+        let duplicatedEntries = CommandPaletteEngine.builtInEntries + [CommandPaletteEngine.builtInEntries[0]]
+        let stats = CommandPaletteEngine.stats(for: malformedPrefs, allEntries: duplicatedEntries)
+        XCTAssertEqual(stats.totalCommands, CommandPaletteEngine.builtInEntries.count)
+        XCTAssertEqual(stats.totalExecutions, 104)
+        XCTAssertEqual(stats.topEntryTitle, "Voice & Audio Equalizer")
+    }
+
+    func testPruningOrphanedTrackEntriesKeepsBuiltInsAndValidTracks() {
+        let keptID = UUID()
+        let deletedID = UUID()
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let prefs = CommandPalettePreferences(
+            pinnedEntryIDs: [
+                "action.openAudioEQ",
+                CommandPaletteEngine.trackEntryID(for: keptID),
+                CommandPaletteEngine.trackEntryID(for: deletedID),
+                "track.not-a-valid-uuid"
+            ],
+            usageHistory: [
+                CommandPaletteUsageRecord(entryID: "action.openAudioEQ", executionCount: 1, lastExecutedAt: now),
+                CommandPaletteUsageRecord(entryID: CommandPaletteEngine.trackEntryID(for: keptID), executionCount: 2, lastExecutedAt: now),
+                CommandPaletteUsageRecord(entryID: CommandPaletteEngine.trackEntryID(for: deletedID), executionCount: 4, lastExecutedAt: now),
+                CommandPaletteUsageRecord(entryID: "track.not-a-valid-uuid", executionCount: 3, lastExecutedAt: now)
+            ]
+        )
+
+        let pruned = CommandPaletteEngine.pruningOrphanedTrackEntries(in: prefs, validTrackIDs: [keptID])
+        XCTAssertEqual(pruned.pinnedEntryIDs, ["action.openAudioEQ", CommandPaletteEngine.trackEntryID(for: keptID)])
+        XCTAssertEqual(Set(pruned.usageHistory.map(\.entryID)), ["action.openAudioEQ", CommandPaletteEngine.trackEntryID(for: keptID)])
+    }
 }

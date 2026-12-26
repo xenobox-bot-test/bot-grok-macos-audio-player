@@ -445,7 +445,7 @@ public final class PlayerViewModel: ObservableObject {
             self.highlightReelPreferences = libraryStore.loadHighlightReelPreferences()
             self.opmlCatalogPreferences = libraryStore.loadOPMLCatalogPreferences()
             self.episodeResearchPreferences = libraryStore.loadEpisodeResearchPreferences()
-            self.commandPalettePreferences = libraryStore.loadCommandPalettePreferences()
+            self.commandPalettePreferences = CommandPaletteEngine.sanitized(libraryStore.loadCommandPalettePreferences())
         }
         if let storedPins = libraryStore?.loadPinnedTrackIDs() {
             self.pinnedTrackIDs = PinnedTrackIDs.deduplicated(storedPins)
@@ -868,6 +868,7 @@ public final class PlayerViewModel: ObservableObject {
         dropEpisodeLinksForTracksNoLongerPresent()
         dropEpisodeSpeedOverridesForTracksNoLongerPresent()
         dropFileHealthIgnoredTracksNoLongerPresent()
+        dropCommandPaletteEntriesForTracksNoLongerPresent()
         touch()
         return true
     }
@@ -932,6 +933,7 @@ public final class PlayerViewModel: ObservableObject {
         dropEpisodeLinksForTracksNoLongerPresent()
         dropEpisodeSpeedOverridesForTracksNoLongerPresent()
         dropFileHealthIgnoredTracksNoLongerPresent()
+        dropCommandPaletteEntriesForTracksNoLongerPresent()
         hasAppliedSpeedForCurrentTrack = false
         hasAppliedSilenceForCurrentTrack = false
         hasAppliedSkipIntervalsForCurrentTrack = false
@@ -1004,6 +1006,7 @@ public final class PlayerViewModel: ObservableObject {
         dropEpisodeLinksForTracksNoLongerPresent()
         dropEpisodeSpeedOverridesForTracksNoLongerPresent()
         dropFileHealthIgnoredTracksNoLongerPresent()
+        dropCommandPaletteEntriesForTracksNoLongerPresent()
         }
         touch()
         return removed
@@ -2932,6 +2935,7 @@ public final class PlayerViewModel: ObservableObject {
         dropEpisodeLinksForTracksNoLongerPresent()
         dropEpisodeSpeedOverridesForTracksNoLongerPresent()
         dropFileHealthIgnoredTracksNoLongerPresent()
+        dropCommandPaletteEntriesForTracksNoLongerPresent()
         touch()
         return removed
     }
@@ -2968,6 +2972,7 @@ public final class PlayerViewModel: ObservableObject {
         dropEpisodeLinksForTracksNoLongerPresent()
         dropEpisodeSpeedOverridesForTracksNoLongerPresent()
         dropFileHealthIgnoredTracksNoLongerPresent()
+        dropCommandPaletteEntriesForTracksNoLongerPresent()
         touch()
         return result
     }

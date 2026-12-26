@@ -458,6 +458,12 @@ public enum CommandPaletteEngine {
         )
     ]
 
+    public static let trackEntryPrefix = "track."
+
+    public static func trackEntryID(for trackID: UUID) -> String {
+        "\(trackEntryPrefix)\(trackID.uuidString)"
+    }
+
     public static func trackEntries(from tracks: [AudioTrack]) -> [CommandPaletteEntry] {
         tracks.map { track in
             let showName = ShowIdentity.name(for: track) ?? track.displayArtist
@@ -468,7 +474,7 @@ public enum CommandPaletteEngine {
                 keywords.append(album)
             }
             return CommandPaletteEntry(
-                id: "track.\(track.id.uuidString)",
+                id: trackEntryID(for: track.id),
                 title: track.title,
                 subtitle: subtitle,
                 category: .library,
@@ -477,6 +483,116 @@ public enum CommandPaletteEngine {
                 trackID: track.id
             )
         }
+    }
+
+    public static func sanitized(_ preferences: CommandPalettePreferences) -> CommandPalettePreferences {
+        let clampedMaxHistory = max(1, min(50, preferences.maxRecentHistory))
+
+        var seenPins: Set<String> = []
+        var cleanPins: [String] = []
+        for rawID in preferences.pinnedEntryIDs {
+            let trimmed = rawID.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, !seenPins.contains(trimmed) else { continue }
+            seenPins.insert(trimmed)
+            cleanPins.append(trimmed)
+            if cleanPins.count >= maxPinnedEntries {
+                break
+            }
+        }
+
+        var mergedUsage: [String: CommandPaletteUsageRecord] = [:]
+        for record in preferences.usageHistory {
+            let trimmed = record.entryID.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { continue }
+            let safeCount = max(1, record.executionCount)
+            if var existing = mergedUsage[trimmed] {
+                existing.executionCount += safeCount
+                if record.lastExecutedAt > existing.lastExecutedAt {
+                    existing.lastExecutedAt = record.lastExecutedAt
+                }
+                mergedUsage[trimmed] = existing
+            } else {
+                mergedUsage[trimmed] = CommandPaletteUsageRecord(
+                    entryID: trimmed,
+                    executionCount: safeCount,
+                    lastExecutedAt: record.lastExecutedAt
+                )
+            }
+        }
+        let sortedUsage = mergedUsage.values.sorted { lhs, rhs in
+            if lhs.lastExecutedAt != rhs.lastExecutedAt {
+                return lhs.lastExecutedAt > rhs.lastExecutedAt
+            }
+            return lhs.entryID < rhs.entryID
+        }
+        let cleanUsage = Array(sortedUsage.prefix(clampedMaxHistory * 4))
+
+        var cleanQueries: [String] = []
+        for rawQuery in preferences.recentQueries {
+            let trimmed = rawQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { continue }
+            if cleanQueries.contains(where: { $0.caseInsensitiveCompare(trimmed) == .orderedSame }) {
+                continue
+            }
+            cleanQueries.append(trimmed)
+            if cleanQueries.count >= clampedMaxHistory {
+                break
+            }
+        }
+
+        return CommandPalettePreferences(
+            pinnedEntryIDs: cleanPins,
+            usageHistory: cleanUsage,
+            recentQueries: cleanQueries,
+            selectedCategory: preferences.selectedCategory,
+            showPinnedOnly: preferences.showPinnedOnly,
+            includeLibraryTracks: preferences.includeLibraryTracks,
+            maxRecentHistory: clampedMaxHistory
+        )
+    }
+
+    public static func pruningOrphanedTrackEntries(
+        in preferences: CommandPalettePreferences,
+        validTrackIDs: Set<UUID>
+    ) -> CommandPalettePreferences {
+        var updated = preferences
+        updated.pinnedEntryIDs = updated.pinnedEntryIDs.filter {
+            isEntryIDValid($0, validTrackIDs: validTrackIDs)
+        }
+        updated.usageHistory = updated.usageHistory.filter {
+            isEntryIDValid($0.entryID, validTrackIDs: validTrackIDs)
+        }
+        return updated
+    }
+
+    private static func isEntryIDValid(_ entryID: String, validTrackIDs: Set<UUID>) -> Bool {
+        guard entryID.hasPrefix(trackEntryPrefix) else { return true }
+        let rawUUID = String(entryID.dropFirst(trackEntryPrefix.count))
+        guard let trackID = UUID(uuidString: rawUUID) else { return false }
+        return validTrackIDs.contains(trackID)
+    }
+
+    private static func aggregatedUsageMap(from history: [CommandPaletteUsageRecord]) -> [String: CommandPaletteUsageRecord] {
+        var usageByID: [String: CommandPaletteUsageRecord] = [:]
+        for record in history {
+            let trimmed = record.entryID.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { continue }
+            let safeCount = max(1, record.executionCount)
+            if var existing = usageByID[trimmed] {
+                existing.executionCount += safeCount
+                if record.lastExecutedAt > existing.lastExecutedAt {
+                    existing.lastExecutedAt = record.lastExecutedAt
+                }
+                usageByID[trimmed] = existing
+            } else {
+                usageByID[trimmed] = CommandPaletteUsageRecord(
+                    entryID: trimmed,
+                    executionCount: safeCount,
+                    lastExecutedAt: record.lastExecutedAt
+                )
+            }
+        }
+        return usageByID
     }
 
     public static func fuzzyScore(query: String, target: String) -> Int? {
@@ -533,7 +649,7 @@ public enum CommandPaletteEngine {
     ) -> [CommandPaletteScoredMatch] {
         let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let pinnedSet = Set(preferences.pinnedEntryIDs)
-        let usageByID = Dictionary(uniqueKeysWithValues: preferences.usageHistory.map { ($0.entryID, $0) })
+        let usageByID = aggregatedUsageMap(from: preferences.usageHistory)
 
         var candidates = builtInEntries
         if preferences.includeLibraryTracks {
@@ -624,7 +740,8 @@ public enum CommandPaletteEngine {
         in preferences: CommandPalettePreferences,
         now: Date = Date()
     ) -> CommandPalettePreferences {
-        var updated = preferences
+        var updated = sanitized(preferences)
+        let maxHistory = updated.maxRecentHistory
         if let index = updated.usageHistory.firstIndex(where: { $0.entryID == entryID }) {
             updated.usageHistory[index].executionCount += 1
             updated.usageHistory[index].lastExecutedAt = now
@@ -636,16 +753,16 @@ public enum CommandPaletteEngine {
             ))
         }
         updated.usageHistory.sort { $0.lastExecutedAt > $1.lastExecutedAt }
-        if updated.usageHistory.count > updated.maxRecentHistory * 4 {
-            updated.usageHistory = Array(updated.usageHistory.prefix(updated.maxRecentHistory * 4))
+        if updated.usageHistory.count > maxHistory * 4 {
+            updated.usageHistory = Array(updated.usageHistory.prefix(maxHistory * 4))
         }
 
         let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmedQuery.isEmpty {
             updated.recentQueries.removeAll { $0.caseInsensitiveCompare(trimmedQuery) == .orderedSame }
             updated.recentQueries.insert(trimmedQuery, at: 0)
-            if updated.recentQueries.count > updated.maxRecentHistory {
-                updated.recentQueries = Array(updated.recentQueries.prefix(updated.maxRecentHistory))
+            if updated.recentQueries.count > maxHistory {
+                updated.recentQueries = Array(updated.recentQueries.prefix(maxHistory))
             }
         }
         return updated
@@ -662,17 +779,23 @@ public enum CommandPaletteEngine {
         for preferences: CommandPalettePreferences,
         allEntries: [CommandPaletteEntry] = CommandPaletteEngine.builtInEntries
     ) -> CommandPaletteStats {
-        let totalExecutions = preferences.usageHistory.reduce(0) { $0 + $1.executionCount }
-        let topRecord = preferences.usageHistory.max { lhs, rhs in
-            if lhs.executionCount != rhs.executionCount {
-                return lhs.executionCount < rhs.executionCount
+        let usageByID = aggregatedUsageMap(from: preferences.usageHistory)
+        let totalExecutions = usageByID.values.reduce(0) { $0 + $1.executionCount }
+        let titleMap = Dictionary(
+            allEntries.map { ($0.id, $0.title) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        let topRecord = usageByID.values
+            .filter { titleMap[$0.entryID] != nil }
+            .max { lhs, rhs in
+                if lhs.executionCount != rhs.executionCount {
+                    return lhs.executionCount < rhs.executionCount
+                }
+                return lhs.lastExecutedAt < rhs.lastExecutedAt
             }
-            return lhs.lastExecutedAt < rhs.lastExecutedAt
-        }
-        let titleMap = Dictionary(uniqueKeysWithValues: allEntries.map { ($0.id, $0.title) })
         let topTitle = topRecord.flatMap { titleMap[$0.entryID] }
         return CommandPaletteStats(
-            totalCommands: allEntries.count,
+            totalCommands: titleMap.count,
             pinnedCount: preferences.pinnedEntryIDs.count,
             totalExecutions: totalExecutions,
             recentQueryCount: preferences.recentQueries.count,
@@ -693,6 +816,6 @@ public enum CommandPaletteEngine {
         guard let decoded = try? decoder.decode(CommandPalettePreferences.self, from: data) else {
             return .failure(.invalidImportData)
         }
-        return .success(decoded)
+        return .success(sanitized(decoded))
     }
 }
