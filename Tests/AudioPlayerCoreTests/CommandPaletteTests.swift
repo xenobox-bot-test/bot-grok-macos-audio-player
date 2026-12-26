@@ -591,4 +591,157 @@ final class CommandPaletteTests: XCTestCase {
         let zeroEntry = CommandPaletteEngine.trackEntries(from: [zeroDurationTrack])[0]
         XCTAssertNil(CommandPaletteEngine.auditionWindow(for: zeroEntry, tracks: [zeroDurationTrack]))
     }
+
+    func testPreferencesBackwardCompatibleDecodingDefaultsAuditionEndBehavior() throws {
+        let legacyJSON = """
+        {
+            "pinnedEntryIDs": ["action.openAudioEQ"],
+            "usageHistory": [],
+            "recentQueries": ["eq"],
+            "showPinnedOnly": false,
+            "includeLibraryTracks": true,
+            "includeMoments": true,
+            "maxRecentHistory": 12
+        }
+        """
+        let data = try XCTUnwrap(legacyJSON.data(using: .utf8))
+        let decoded = try JSONDecoder().decode(CommandPalettePreferences.self, from: data)
+        XCTAssertEqual(decoded.auditionEndBehavior, .autoReturn)
+        XCTAssertEqual(decoded.pinnedEntryIDs, ["action.openAudioEQ"])
+
+        var updated = decoded
+        updated.auditionEndBehavior = .autoPause
+        let sanitized = CommandPaletteEngine.sanitized(updated)
+        XCTAssertEqual(sanitized.auditionEndBehavior, .autoPause)
+    }
+
+    func testAuditionWindowProgressClampsAndHandlesEdgeCases() {
+        let window = CommandPaletteAuditionWindow(
+            trackID: UUID(),
+            anchorSeconds: 100,
+            startSeconds: 85,
+            endSeconds: 115,
+            leadInSeconds: 15,
+            tailSeconds: 15
+        )
+        XCTAssertEqual(window.progress(at: 70), 0, accuracy: 0.0001)
+        XCTAssertEqual(window.progress(at: 85), 0, accuracy: 0.0001)
+        XCTAssertEqual(window.progress(at: 100), 0.5, accuracy: 0.0001)
+        XCTAssertEqual(window.progress(at: 115), 1, accuracy: 0.0001)
+        XCTAssertEqual(window.progress(at: 140), 1, accuracy: 0.0001)
+        XCTAssertEqual(window.progress(at: .nan), 0, accuracy: 0.0001)
+        XCTAssertEqual(window.progress(at: .infinity), 0, accuracy: 0.0001)
+
+        let zeroWindow = CommandPaletteAuditionWindow(
+            trackID: UUID(),
+            anchorSeconds: 50,
+            startSeconds: 50,
+            endSeconds: 50,
+            leadInSeconds: 0,
+            tailSeconds: 0
+        )
+        XCTAssertEqual(zeroWindow.progress(at: 49), 0, accuracy: 0.0001)
+        XCTAssertEqual(zeroWindow.progress(at: 50), 1, accuracy: 0.0001)
+        XCTAssertEqual(zeroWindow.progress(at: .nan), 0, accuracy: 0.0001)
+    }
+
+    func testAuditionBoundaryActionCoversAllBehaviorsAndGuards() {
+        let trackID = UUID()
+        let otherTrackID = UUID()
+        let window = CommandPaletteAuditionWindow(
+            trackID: trackID,
+            anchorSeconds: 120,
+            startSeconds: 105,
+            endSeconds: 135,
+            leadInSeconds: 15,
+            tailSeconds: 15
+        )
+        let returnPoint = CommandPaletteAuditionReturnPoint(
+            trackID: otherTrackID,
+            positionSeconds: 42,
+            wasPlaying: true
+        )
+
+        XCTAssertEqual(
+            CommandPaletteEngine.auditionBoundaryAction(
+                currentTrackID: trackID,
+                currentTime: 135,
+                activeWindow: nil,
+                returnPoint: returnPoint,
+                behavior: .autoReturn
+            ),
+            .none
+        )
+        XCTAssertEqual(
+            CommandPaletteEngine.auditionBoundaryAction(
+                currentTrackID: otherTrackID,
+                currentTime: 135,
+                activeWindow: window,
+                returnPoint: returnPoint,
+                behavior: .autoReturn
+            ),
+            .none
+        )
+        XCTAssertEqual(
+            CommandPaletteEngine.auditionBoundaryAction(
+                currentTrackID: trackID,
+                currentTime: 134.9,
+                activeWindow: window,
+                returnPoint: returnPoint,
+                behavior: .autoReturn
+            ),
+            .none
+        )
+        XCTAssertEqual(
+            CommandPaletteEngine.auditionBoundaryAction(
+                currentTrackID: trackID,
+                currentTime: .nan,
+                activeWindow: window,
+                returnPoint: returnPoint,
+                behavior: .autoReturn
+            ),
+            .none
+        )
+        XCTAssertEqual(
+            CommandPaletteEngine.auditionBoundaryAction(
+                currentTrackID: trackID,
+                currentTime: 135,
+                activeWindow: window,
+                returnPoint: returnPoint,
+                behavior: .autoReturn
+            ),
+            .returnToPrior(returnPoint)
+        )
+        XCTAssertEqual(
+            CommandPaletteEngine.auditionBoundaryAction(
+                currentTrackID: trackID,
+                currentTime: 136,
+                activeWindow: window,
+                returnPoint: nil,
+                behavior: .autoReturn
+            ),
+            .pauseAtEnd(endSeconds: 135)
+        )
+        XCTAssertEqual(
+            CommandPaletteEngine.auditionBoundaryAction(
+                currentTrackID: trackID,
+                currentTime: 135,
+                activeWindow: window,
+                returnPoint: returnPoint,
+                behavior: .autoPause
+            ),
+            .pauseAtEnd(endSeconds: 135)
+        )
+        XCTAssertEqual(
+            CommandPaletteEngine.auditionBoundaryAction(
+                currentTrackID: trackID,
+                currentTime: 135,
+                activeWindow: window,
+                returnPoint: returnPoint,
+                behavior: .keepPlaying
+            ),
+            .clearAuditionKeepPlaying
+        )
+    }
 }
+
