@@ -53,6 +53,11 @@ public final class PlayerViewModel: ObservableObject {
     @Published public internal(set) var artworkCacheRevision = 0
     var artworkCache: [String: TrackArtwork?] = [:]
     var artworkLoadGeneration = 0
+    public let menuBarPlayerPreferencesStore: (any MenuBarPlayerPreferencesStore)?
+    @Published public internal(set) var showsMenuBarPlayer = true
+    @Published public internal(set) var showsTitleInMenuBar = false
+    @Published public internal(set) var showsMenuBarUpNext = true
+    @Published public internal(set) var menuBarBookmarkStatus: String?
     public private(set) var librarySourceFolders: [URL] = []
     public private(set) var lastRefreshResult: LibraryRefreshResult?
     @Published public private(set) var isLibraryRecoveryWarningDismissed = false
@@ -398,12 +403,20 @@ public final class PlayerViewModel: ObservableObject {
         libraryStore: (any LibraryStore)? = nil,
         preferencesStore: (any PlaybackPreferencesStore)? = nil,
         artworkPreferencesStore: (any TrackArtworkPreferencesStore)? = nil,
-        artworkReader: any TrackArtworkReading = FileTrackArtworkReader()
+        artworkReader: any TrackArtworkReading = FileTrackArtworkReader(),
+        menuBarPlayerPreferencesStore: (any MenuBarPlayerPreferencesStore)? = nil
     ) {
         self.libraryStore = libraryStore
         self.preferencesStore = preferencesStore
         self.artworkPreferencesStore = artworkPreferencesStore
         self.artworkReader = artworkReader
+        self.menuBarPlayerPreferencesStore = menuBarPlayerPreferencesStore
+        if let menuBarPlayerPreferencesStore {
+            let menuBarPreferences = menuBarPlayerPreferencesStore.loadMenuBarPlayerPreferences()
+            self.showsMenuBarPlayer = menuBarPreferences.showsMenuBarPlayer
+            self.showsTitleInMenuBar = menuBarPreferences.showsTitleInMenuBar
+            self.showsMenuBarUpNext = menuBarPreferences.showsUpNext
+        }
         if let artworkPreferencesStore {
             self.showsTrackArtwork = artworkPreferencesStore.loadArtworkPreferences().showsArtwork
         }

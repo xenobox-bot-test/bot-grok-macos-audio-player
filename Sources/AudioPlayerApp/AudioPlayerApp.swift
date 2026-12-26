@@ -15,6 +15,7 @@ struct AudioPlayerApp: App {
         let resumeURL = directory.appendingPathComponent("resume.json")
         let preferencesURL = directory.appendingPathComponent("preferences.json")
         let artworkPreferencesURL = directory.appendingPathComponent("artwork-preferences.json")
+        let menuBarPlayerPreferencesURL = directory.appendingPathComponent("menu-bar-player-preferences.json")
         let viewModel = PlayerViewModel(
             controller: PlaybackController(
                 engine: AVFoundationAudioEngine(),
@@ -22,7 +23,8 @@ struct AudioPlayerApp: App {
             ),
             libraryStore: FileLibraryStore(fileURL: storeURL),
             preferencesStore: FilePlaybackPreferencesStore(fileURL: preferencesURL),
-            artworkPreferencesStore: FileTrackArtworkPreferencesStore(fileURL: artworkPreferencesURL)
+            artworkPreferencesStore: FileTrackArtworkPreferencesStore(fileURL: artworkPreferencesURL),
+            menuBarPlayerPreferencesStore: FileMenuBarPlayerPreferencesStore(fileURL: menuBarPlayerPreferencesURL)
         )
         _model = StateObject(wrappedValue: viewModel)
     }
@@ -37,7 +39,18 @@ struct AudioPlayerApp: App {
         }
         .commands {
             PlaybackShortcutCommands(model: model)
+            MenuBarPlayerCommands(model: model)
         }
+
+        MenuBarExtra(isInserted: Binding(
+            get: { model.showsMenuBarPlayer },
+            set: { model.setShowsMenuBarPlayer($0) }
+        )) {
+            MenuBarPlayerView(model: model)
+        } label: {
+            MenuBarPlayerLabel(model: model)
+        }
+        .menuBarExtraStyle(.window)
     }
 
     @MainActor
