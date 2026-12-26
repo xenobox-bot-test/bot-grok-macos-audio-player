@@ -79,7 +79,7 @@ extension PlayerViewModel {
         let added = result.tracks.filter {
             !knownIDs.contains($0.id) && !knownPaths.contains($0.url.standardizedFileURL.resolvingSymlinksInPath().path)
         }
-        library.append(contentsOf: added)
+        appendTracksToLibrary(added)
         if !added.isEmpty {
             persistLibrary()
         }
