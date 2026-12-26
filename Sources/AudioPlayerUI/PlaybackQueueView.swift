@@ -135,6 +135,14 @@ public struct PlaybackQueueView: View {
                     Button("Undo Sort") { model.undoUpNextSort() }
                         .accessibilityIdentifier("undoUpNextSortButton")
                 }
+                Button("Shuffle Up Next") { model.shuffleUpNext() }
+                    .disabled(!model.canShuffleUpNext)
+                    .help(model.shuffleUpNextHelp)
+                    .accessibilityIdentifier("shuffleUpNextButton")
+                if model.canUndoUpNextShuffle {
+                    Button("Undo Shuffle") { model.undoUpNextShuffle() }
+                        .accessibilityIdentifier("undoUpNextShuffleButton")
+                }
                 Button(model.removePlayedFromQueueButtonTitle) { model.removePlayedTracksFromQueue() }
                     .disabled(!model.canRemovePlayedTracksFromQueue)
                     .help(model.removePlayedFromQueueHelp)
@@ -153,7 +161,7 @@ public struct PlaybackQueueView: View {
         }
         .navigationTitle("Playback Queue")
         .safeAreaInset(edge: .bottom) {
-            if let status = model.upNextSortStatusText ?? model.queuePlayedRemovalStatusText ?? model.queuePlaylistStatusText {
+            if let status = model.upNextShuffleStatusText ?? model.upNextSortStatusText ?? model.queuePlayedRemovalStatusText ?? model.queuePlaylistStatusText {
                 HStack {
                     Text(status)
                         .font(.caption)
@@ -161,7 +169,9 @@ public struct PlaybackQueueView: View {
                         .accessibilityIdentifier("queuePlaylistStatusText")
                     Spacer()
                     Button {
-                        if model.upNextSortStatusText != nil {
+                        if model.upNextShuffleStatusText != nil {
+                            model.upNextShuffleStatusText = nil
+                        } else if model.upNextSortStatusText != nil {
                             model.upNextSortStatusText = nil
                         } else if model.queuePlayedRemovalStatusText != nil {
                             model.queuePlayedRemovalStatusText = nil
