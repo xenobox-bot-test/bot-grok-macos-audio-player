@@ -412,6 +412,13 @@ public final class PlayerViewModel: ObservableObject {
     @Published var storedMiniPlayerTranscriptSave: MiniPlayerTranscriptSaveRecord?
     var miniPlayerTranscriptSaveSeenTrackID: UUID?
     var hasSeenMiniPlayerTranscriptSaveTrack = false
+    var miniPlayerTranscriptEpisodeSession = MiniPlayerTranscriptEpisodeSession()
+    var miniPlayerTranscriptEpisodeGeneration = 0
+    var miniPlayerTranscriptExportStore: MiniPlayerJSONFileStore<MiniPlayerTranscriptExportPreferences>?
+    @Published public internal(set) var miniPlayerTranscriptExportPreferences = MiniPlayerTranscriptExportPreferences()
+    @Published public internal(set) var miniPlayerTranscriptExportPreferencesWarning: String?
+    @Published public internal(set) var miniPlayerTranscriptExportErrorText: String?
+    @Published var miniPlayerTranscriptFailedExport: MiniPlayerTranscriptFailedExport?
     @Published public var isListeningCalendarPresented = false
     @Published public internal(set) var listeningCalendarPreferences = ListeningCalendarPreferences.standard
     @Published public internal(set) var listeningCalendarViewedMonth: ListeningCalendarMonth?
@@ -1174,6 +1181,7 @@ public final class PlayerViewModel: ObservableObject {
         applyLaunchVolumeAtStartup()
         applyLaunchPlaybackAtStartup()
         refreshKeepAwake(elapsed: 0)
+        reconcileMiniPlayerTranscriptEpisode()
     }
 
     public var lastCustomSleepMinutesText: String {
@@ -4628,6 +4636,7 @@ public final class PlayerViewModel: ObservableObject {
     }
 
     func touch() {
+        reconcileMiniPlayerTranscriptEpisode()
         reconcileMiniPlayerBookmarkEdit()
         reconcileMiniPlayerTranscriptSave()
         reconcileFollowedShowInbox()
@@ -4654,6 +4663,7 @@ public final class PlayerViewModel: ObservableObject {
         syncAmbientSoundPlaybackState()
         syncDockBadge()
         reconcileSpeedBoostWhileHeld()
+        reconcileMiniPlayerTranscriptEpisode()
         revision += 1
     }
 }

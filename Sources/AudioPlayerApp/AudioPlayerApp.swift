@@ -102,6 +102,9 @@ struct AudioPlayerApp: App {
             pauseFadeOutStore: FilePauseFadeOutStore(fileURL: pauseFadeOutURL),
             previousTrackRestartStore: FilePreviousTrackRestartStore(fileURL: previousTrackRestartURL)
         )
+        viewModel.attachMiniPlayerTranscriptExportStore(
+            MiniPlayerJSONFileStore(fileURL: directory.appendingPathComponent("mini-player-transcript-export.json"))
+        )
         _model = StateObject(wrappedValue: viewModel)
     }
 

@@ -1,4 +1,6 @@
 import SwiftUI
+import AppKit
+import UniformTypeIdentifiers
 import AudioPlayerCore
 
 public struct MiniPlayerTranscriptView: View {
@@ -37,7 +39,13 @@ public struct MiniPlayerTranscriptView: View {
                     .accessibilityIdentifier("miniPlayerTranscriptCurrentLine")
             }
             HStack(spacing: 6) {
-                TextField(MiniPlayerTranscriptText.searchPlaceholder, text: $model.miniPlayerTranscriptSearchText)
+                TextField(MiniPlayerTranscriptText.searchPlaceholder, text: Binding(
+                        get: { model.miniPlayerTranscriptSearchText },
+                        set: { value in
+                            model.reconcileMiniPlayerTranscriptEpisode()
+                            model.miniPlayerTranscriptSearchText = value
+                        }
+                    ))
                     .textFieldStyle(.roundedBorder)
                     .accessibilityIdentifier("miniPlayerTranscriptSearchField")
                 if !model.miniPlayerTranscriptSearchText.isEmpty {
@@ -50,7 +58,13 @@ public struct MiniPlayerTranscriptView: View {
                     .accessibilityIdentifier("miniPlayerTranscriptClearSearchButton")
                 }
             }
-            Picker(MiniPlayerTranscriptText.title, selection: $model.miniPlayerTranscriptSavedFilter) {
+            Picker(MiniPlayerTranscriptText.title, selection: Binding(
+                get: { model.miniPlayerTranscriptSavedFilter },
+                set: { value in
+                    model.reconcileMiniPlayerTranscriptEpisode()
+                    model.miniPlayerTranscriptSavedFilter = value
+                }
+            )) {
                 ForEach(MiniPlayerTranscriptSavedFilter.allCases) { filter in
                     Text(model.miniPlayerTranscriptFilterTitle(filter)).tag(filter)
                 }
@@ -106,7 +120,10 @@ public struct MiniPlayerTranscriptView: View {
                 Spacer(minLength: 0)
             }
             .controlSize(.small)
-            Divider()
+            VStack(alignment: .leading, spacing: 8) {
+                MiniPlayerTranscriptExportControls(model: model)
+                Divider()
+            }
             if let empty = model.miniPlayerTranscriptEmptyText {
                 Text(empty)
                     .font(.caption)
@@ -141,6 +158,7 @@ public struct MiniPlayerTranscriptView: View {
                         }
                     }
                 }
+                .id(model.currentTrack?.id)
             }
             if model.miniPlayerTranscriptStatusText != nil || model.canUndoMiniPlayerTranscriptSave {
                 HStack(spacing: 6) {
@@ -175,6 +193,12 @@ public struct MiniPlayerTranscriptView: View {
         }
         .padding(12)
         .frame(width: 400)
+        .onAppear {
+            model.reconcileMiniPlayerTranscriptEpisode()
+        }
+        .onChange(of: model.currentTrack?.id) { _ in
+            model.reconcileMiniPlayerTranscriptEpisode()
+        }
         .accessibilityIdentifier("miniPlayerTranscriptPopover")
     }
 }
@@ -260,5 +284,106 @@ struct MiniPlayerTranscriptSavedRowView: View {
             }
             .disabled(!model.canSaveMiniPlayerTranscriptRow(row))
         }
+    }
+}
+
+struct MiniPlayerTranscriptExportControls: View {
+    @ObservedObject var model: PlayerViewModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Picker("Export Scope", selection: Binding(
+                    get: { model.miniPlayerTranscriptExportPreferences.scope },
+                    set: { model.setMiniPlayerTranscriptExportScope($0) }
+                )) {
+                    ForEach(MiniPlayerTranscriptExportScope.allCases) { scope in
+                        Text(scope.title).tag(scope)
+                    }
+                }
+                .labelsHidden()
+                .fixedSize()
+                .accessibilityIdentifier("miniPlayerTranscriptExportScope")
+                Menu("Export\u{2026}") {
+                    Button("Export as \(model.miniPlayerTranscriptExportPreferences.format.title)\u{2026}") {
+                        MiniPlayerTranscriptExportPanel.present(format: model.miniPlayerTranscriptExportPreferences.format, model: model)
+                    }
+                    .accessibilityIdentifier("miniPlayerTranscriptExportPreferred")
+                    Divider()
+                    ForEach(MiniPlayerTranscriptExportFormat.allCases) { format in
+                        Button("\(format.title) (.\(format.fileExtension))\u{2026}") {
+                            MiniPlayerTranscriptExportPanel.present(format: format, model: model)
+                        }
+                        .accessibilityIdentifier("miniPlayerTranscriptExport_\(format.rawValue)")
+                    }
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .disabled(!model.canExportMiniPlayerTranscript)
+                .help(model.miniPlayerTranscriptExportSummary)
+                .accessibilityIdentifier("miniPlayerTranscriptExportMenu")
+                Spacer(minLength: 0)
+            }
+            if model.currentTranscriptTimingOffset != 0 || model.miniPlayerTranscriptExportPreferences.appliesTimingOffset {
+                Toggle("Use adjusted playback times in exported files", isOn: Binding(
+                    get: { model.miniPlayerTranscriptExportPreferences.appliesTimingOffset },
+                    set: { model.setMiniPlayerTranscriptExportAppliesTimingOffset($0) }
+                ))
+                .toggleStyle(.checkbox)
+                .font(.caption)
+                .accessibilityIdentifier("miniPlayerTranscriptExportTimingToggle")
+            }
+            if let error = model.miniPlayerTranscriptExportErrorText {
+                HStack(spacing: 6) {
+                    Text(error)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("miniPlayerTranscriptExportError")
+                    Spacer(minLength: 0)
+                    if model.canRetryMiniPlayerTranscriptExport {
+                        Button("Retry") {
+                            _ = model.retryMiniPlayerTranscriptExport()
+                        }
+                        .accessibilityIdentifier("miniPlayerTranscriptExportRetry")
+                    }
+                    Button {
+                        model.dismissMiniPlayerTranscriptExportError()
+                    } label: {
+                        Image(systemName: "xmark")
+                    }
+                    .buttonStyle(.borderless)
+                    .help("Dismiss Export Error")
+                    .accessibilityIdentifier("miniPlayerTranscriptExportDismissError")
+                }
+            }
+            if let warning = model.miniPlayerTranscriptExportPreferencesWarning {
+                Text(warning)
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("miniPlayerTranscriptExportPreferencesWarning")
+            }
+        }
+        .controlSize(.small)
+    }
+}
+
+@MainActor
+enum MiniPlayerTranscriptExportPanel {
+    static func present(format: MiniPlayerTranscriptExportFormat, model: PlayerViewModel) {
+        guard let request = model.prepareMiniPlayerTranscriptExport(format: format) else { return }
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = request.document.fileName
+        panel.canCreateDirectories = true
+        panel.isExtensionHidden = false
+        if let directory = model.miniPlayerTranscriptExportDirectory {
+            panel.directoryURL = directory
+        }
+        if let type = UTType(filenameExtension: format.fileExtension) {
+            panel.allowedContentTypes = [type]
+        }
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        _ = model.completeMiniPlayerTranscriptExport(request, to: url)
     }
 }
