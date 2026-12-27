@@ -320,10 +320,9 @@ final class TranscriptChapterGeneratorTests: XCTestCase {
         XCTAssertEqual(merged.chapters[0].title, original.chapters[1].title)
         XCTAssertTrue(merged.chapters[0].isIncluded)
         XCTAssertFalse(merged.chapters[0].excludedForConflict)
-        XCTAssertEqual(
-            merged.chapters[0].excerpt,
-            TranscriptChapterGenerator.excerpt([original.chapters[0].excerpt, original.chapters[1].excerpt])
-        )
+        let combinedExcerpt = original.chapters[0].excerpt + " " + original.chapters[1].excerpt
+        XCTAssertGreaterThan(combinedExcerpt.count, 240)
+        XCTAssertEqual(merged.chapters[0].excerpt, String(combinedExcerpt.prefix(239)) + "…")
         XCTAssertTrue(merged.chapters[0].excerpt.hasPrefix("Ocean whales"))
         XCTAssertNil(editor.validationProblem)
 
