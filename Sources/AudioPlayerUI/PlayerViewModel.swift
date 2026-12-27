@@ -447,6 +447,7 @@ public final class PlayerViewModel: ObservableObject {
     public private(set) lazy var dictationReview = DictationReviewModel()
     public private(set) lazy var weeklyStudyPlan = WeeklyStudyPlanModel()
     public private(set) lazy var clipStitcher = ClipStitcherModel()
+    public private(set) lazy var podcastGlossary = PodcastGlossaryModel()
     @Published public var isListeningCalendarPresented = false
     @Published public internal(set) var listeningCalendarPreferences = ListeningCalendarPreferences.standard
     @Published public internal(set) var listeningCalendarViewedMonth: ListeningCalendarMonth?
