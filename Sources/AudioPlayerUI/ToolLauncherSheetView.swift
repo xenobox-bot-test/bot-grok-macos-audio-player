@@ -348,6 +348,7 @@ struct ToolLauncherQuickAccessBar: View {
                     BranchingAudioStoryLauncherButton(player: player)
                     SoundboardLauncherButton(player: player)
                     ListeningTournamentLauncherButton(player: player)
+                    ListeningClubLauncherButton(player: player)
                     AudioCourseLauncherButton(player: player)
                     MultipartAudiobookLauncherButton(player: player)
                 }
