@@ -179,6 +179,7 @@ public struct ShadowingDailyReviewState: Codable, Equatable, Sendable {
     public var coachingImpact: ShadowingCoachingImpactPreferences? = nil
     public var coachingRecoveryDismissals: [ShadowingCoachingRecoveryDismissal]? = nil
     public var restorationPreferences: ShadowingRestorationPreferences? = nil
+    public var coachingGoals: ShadowingCoachingGoalState? = nil
 
     public init() {}
 
@@ -189,6 +190,7 @@ public struct ShadowingDailyReviewState: Codable, Equatable, Sendable {
         try settings.validate()
         try coachingImpact?.validate()
         try restorationPreferences?.validate()
+        try coachingGoals?.validate()
         let archive = focusedArchive ?? []
         guard archive.count <= 10,
               Set(archive.map { $0.focusedIdentifier }).count == archive.count,
