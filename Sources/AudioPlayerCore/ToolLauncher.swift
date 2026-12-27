@@ -209,7 +209,7 @@ public enum ToolLauncher {
         ToolLauncherEntry(tool: .podcastActions, title: "Podcast Action Items", category: .notebooks, systemImage: "checklist", keywords: "action items tasks todo follow up due dates priority deadlines recurring"),
         ToolLauncherEntry(tool: .weeklyActionReview, title: "Weekly Action Review", category: .notebooks, systemImage: "calendar.badge.checkmark", keywords: "weekly review retrospective reflection outcomes impact carry over streak trends goals"),
         ToolLauncherEntry(tool: .monthlyActionReview, title: "Monthly Action Review", category: .notebooks, systemImage: "calendar", keywords: "monthly review retrospective month impact blockers themes trends goals focus"),
-        ToolLauncherEntry(tool: .reviewReplay, title: "Review Replay Playlist", category: .listening, systemImage: "play.square.stack", keywords: "review replay playlist clips continuous playback monthly weekly impact listen again speed"),
+        ToolLauncherEntry(tool: .reviewReplay, title: "Review Replay Playlist", category: .listening, systemImage: "play.square.stack", keywords: "review replay playlist clips continuous playback monthly weekly impact listen again speed spaced repetition recall due"),
         ToolLauncherEntry(tool: .statistics, title: "Listening Statistics", category: .listening, systemImage: "chart.bar.xaxis", keywords: "stats time history"),
         ToolLauncherEntry(tool: .duplicates, title: "Duplicate Tracks", category: .library, systemImage: "doc.on.doc", keywords: "copies cleanup"),
         ToolLauncherEntry(tool: .journal, title: "Listening Journal", category: .notebooks, systemImage: "book", keywords: "diary notes quotes"),

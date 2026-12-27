@@ -18,6 +18,7 @@ public final class ReviewReplayModel: ObservableObject {
     @Published public private(set) var isPlaying = false
     @Published public private(set) var repetition = 1
     @Published public private(set) var playbackWarnings: [String] = []
+    @Published public private(set) var recallPlaybackKey: ReviewRecallKey?
 
     private var store: StudyFileStore<ReviewReplayState>?
     private weak var player: PlayerViewModel?
@@ -700,6 +701,7 @@ public final class ReviewReplayModel: ObservableObject {
         engine?.stop()
         loadedClipID = nil
         loadedPlaylistID = nil
+        recallPlaybackKey = nil
     }
 
     private func startTimer() {
@@ -734,11 +736,111 @@ public final class ReviewReplayModel: ObservableObject {
     }
 
     @discardableResult
+    public func toggleRecallPlayback(_ key: ReviewRecallKey) -> Bool {
+        guard canEdit else {
+            if !loadFailed { errorText = "Save or cancel your current clip edits first" }
+            return false
+        }
+        if recallPlaybackKey == key, isPlaying {
+            pause()
+            return true
+        }
+        guard let item = saved.recallItems(defaultSpeed: defaultSpeed).first(where: { $0.id == key }) else {
+            errorText = "This clip is no longer in your review playlists"
+            return false
+        }
+        let resume = recallPlaybackKey == key &&
+            currentClip.map { ReviewRecallKey($0) == key && $0.status == .inProgress } == true
+        if saved.selectedID != item.playlistID {
+            guard select(item.playlistID) else { return false }
+        }
+        guard let p = saved.selectedIndex,
+              let c = saved.playlists[p].clips.firstIndex(where: { ReviewRecallKey($0) == key }) else {
+            return false
+        }
+        if isPlaying { pause() }
+        let clip = saved.playlists[p].clips[c]
+        recallPlaybackKey = key
+        playbackWarnings = []
+        errorText = nil
+        repetition = 1
+        return start(at: c, position: resume ? clip.position : clip.start)
+    }
+
+    public func endRecallPlayback() {
+        guard recallPlaybackKey != nil else { return }
+        pause()
+        unload()
+        recallPlaybackKey = nil
+    }
+
+    public func recallItems() -> [ReviewRecallItem] {
+        saved.recallItems(defaultSpeed: defaultSpeed)
+    }
+
+    @discardableResult
+    public func rateRecall(_ key: ReviewRecallKey, rating: ReviewRecallRating) -> Bool {
+        let date = now
+        return changeRecall(key, message: "Saved recall rating") { schedule in
+            guard !schedule.suspended else {
+                throw ReviewReplayError.invalid("Resume this clip before rating it")
+            }
+            return try schedule.rated(rating, at: date)
+        }
+    }
+
+    @discardableResult
+    public func snoozeRecall(_ key: ReviewRecallKey, days: Int = 1) -> Bool {
+        let date = now
+        return changeRecall(key, message: "Snoozed recall review") {
+            try $0.snoozed(days: days, at: date)
+        }
+    }
+
+    @discardableResult
+    public func setRecallSuspended(_ key: ReviewRecallKey, suspended: Bool) -> Bool {
+        changeRecall(key, message: suspended ? "Suspended recall review" : "Resumed recall review") {
+            $0.withSuspended(suspended)
+        }
+    }
+
+    @discardableResult
+    public func reviewRecallNow(_ key: ReviewRecallKey) -> Bool {
+        let date = now
+        return changeRecall(key, message: "Moved clip to due reviews") {
+            try $0.dueNow(at: date)
+        }
+    }
+
+    private func changeRecall(
+        _ key: ReviewRecallKey,
+        message: String,
+        _ transform: (ReviewRecallSchedule) throws -> ReviewRecallSchedule
+    ) -> Bool {
+        var updated: ReviewRecallSchedule?
+        let success = change(message) { state in
+            try state.updateRecall(key) { schedule in
+                let value = try transform(schedule)
+                updated = value
+                return value
+            }
+        }
+        if success {
+            recallPlaybackKey = nil
+            if let due = updated?.dueAt, updated?.suspended != true {
+                statusText = message + ". Next review: " + due.formatted(date: .abbreviated, time: .shortened)
+            }
+        }
+        return success
+    }
+
+    @discardableResult
     public func play(clipID: UUID? = nil, fromBeginning: Bool = false) -> Bool {
         guard canEdit else {
             if !loadFailed { errorText = "Save or cancel your current clip edits first" }
             return false
         }
+        recallPlaybackKey = nil
         guard let p = saved.selectedIndex, !saved.playlists[p].clips.isEmpty else {
             errorText = "Add clips to a review playlist before playing"
             return false
@@ -823,7 +925,7 @@ public final class ReviewReplayModel: ObservableObject {
                 loadedPlaylistID = nil
                 let message = "\(clip.source.episodeTitle): \(error.localizedDescription)"
                 playbackWarnings.append(message)
-                if saved.playlists[p].skipUnavailable {
+                if saved.playlists[p].skipUnavailable && recallPlaybackKey == nil {
                     saved.playlists[p].clips[index].status = .skipped
                     index += 1
                     repetition = 1
@@ -856,6 +958,19 @@ public final class ReviewReplayModel: ObservableObject {
             return
         }
         let wasPlaying = isPlaying
+        if recallPlaybackKey != nil {
+            if completed {
+                saved.playlists[p].clips[c].position = saved.playlists[p].clips[c].end
+                saved.playlists[p].clips[c].status = .completed
+                saved.playlists[p].clips[c].playCount += 1
+            }
+            recallPlaybackKey = nil
+            unload()
+            repetition = 1
+            statusText = "Recall what you heard, reveal your notes, and rate this clip"
+            _ = saveProgress()
+            return
+        }
         if completed {
             if repetition < saved.playlists[p].repetitions {
                 repetition += 1
