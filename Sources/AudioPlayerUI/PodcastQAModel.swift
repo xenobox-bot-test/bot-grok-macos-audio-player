@@ -96,6 +96,9 @@ public final class PodcastQAModel: ObservableObject {
     public func saveSuggestion(_ entry: PodcastQAEntry) -> Bool {
         guard canEdit, !sourceFailed else { return false }
         return storage.change("Saved question") { state in
+            guard !state.entries.contains(where: { $0.id == entry.id || $0.question.id == entry.question.id }) else {
+                throw SpeakerMapError.invalid("This question is already in the notebook")
+            }
             guard !entry.sourceChanged(in: self.map) else {
                 throw SpeakerMapError.invalid("The speaker map changed. Review the updated question before saving")
             }
