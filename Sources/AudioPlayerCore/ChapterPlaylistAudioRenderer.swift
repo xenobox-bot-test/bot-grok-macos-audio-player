@@ -44,6 +44,10 @@ private final class ChapterExportSource {
               let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: 8_192) else {
             throw ChapterPlaylistError.invalid("The audio format for \(segment.episodeTitle) is not supported")
         }
+        let availableDuration = Double(file.length) / file.processingFormat.sampleRate
+        guard segment.sourceEnd <= availableDuration else {
+            throw ChapterPlaylistError.invalid("The audio file for \(segment.episodeTitle) is shorter than when the export was prepared. Check Files Again before exporting \(segment.title)")
+        }
         self.buffer = buffer
     }
 
