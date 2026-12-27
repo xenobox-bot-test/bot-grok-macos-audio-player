@@ -5,6 +5,7 @@ public enum ShadowingReviewTab: String, CaseIterable, Identifiable {
     case today
     case schedule
     case history
+    case learning
 
     public var id: String { rawValue }
 
@@ -13,6 +14,7 @@ public enum ShadowingReviewTab: String, CaseIterable, Identifiable {
         case .today: return "Today"
         case .schedule: return "Next 7 Days"
         case .history: return "History"
+        case .learning: return "Learning Progress"
         }
     }
 }
@@ -173,6 +175,9 @@ public extension SpeakerShadowingModel {
             guard !state.review.settings.excludedDeckIDs.contains(item.key.deckID) else {
                 throw SpeakerMapError.invalid("This practice deck is excluded from daily reviews. Skip this card to continue")
             }
+            if let expected = item.expectedProgress, ShadowingProgress(card) != expected {
+                throw SpeakerMapError.invalid("This card's progress changed after focused practice started. Skip it to keep the newer progress")
+            }
             guard player.speakerMap.saved.turns.contains(item.turn) else {
                 throw SpeakerMapError.invalid("This turn changed in Speaker Map. Skip this card and update its practice deck")
             }
@@ -181,7 +186,7 @@ public extension SpeakerShadowingModel {
                 card.rate(rating, at: date)
             }
             let isNew = card.lastRating == nil && card.scheduledBeforePractice != true && !item.retry
-            let record = ShadowingReviewRecord(
+            var record = ShadowingReviewRecord(
                 id: UUID(),
                 key: item.key,
                 deckName: state.decks.first(where: { $0.id == item.key.deckID })?.name ?? "Practice deck",
@@ -193,9 +198,17 @@ public extension SpeakerShadowingModel {
                 isNew: isNew,
                 retry: item.retry
             )
+            record.turn = item.turn
+            if session.focusedTitle != nil {
+                record.focused = true
+            }
             session.reviewed += 1
             if rating == .again, !item.retry, session.settings.retryForgottenCards, session.items.count < 500 {
-                session.items.append(ShadowingReviewItem(key: item.key, turn: item.turn, isNew: false, retry: true))
+                var retry = ShadowingReviewItem(key: item.key, turn: item.turn, isNew: false, retry: true)
+                if session.focusedTitle != nil {
+                    retry.expectedProgress = change.after
+                }
+                session.items.append(retry)
             }
             session.position += 1
             state.review.session = session
@@ -259,6 +272,12 @@ public extension SpeakerShadowingModel {
                     let prefix = Array(session.items.prefix(session.position))
                     let suffix = session.items.dropFirst(session.position).filter { $0.key != key }
                     session.items = prefix + suffix
+                } else {
+                    for index in session.position..<session.items.count where session.items[index].key == key {
+                        if session.items[index].expectedProgress == change.before {
+                            session.items[index].expectedProgress = change.after
+                        }
+                    }
                 }
                 state.review.session = session
             }
@@ -424,7 +443,10 @@ extension SpeakerShadowingModel {
         if card.turn != item.turn || !player.speakerMap.saved.turns.contains(item.turn) {
             return "Turn changed in Speaker Map"
         }
-        if !item.retry && !card.isDue(at: now()) {
+        if let expected = item.expectedProgress, ShadowingProgress(card) != expected {
+            return "Card progress changed after focused practice started"
+        }
+        if state.review.session?.focusedTitle == nil && !item.retry && !card.isDue(at: now()) {
             return "Card is no longer due"
         }
         return SpeakerSequencePlayer.unavailableReason(item.turn, tracks: tracks)
@@ -460,7 +482,7 @@ extension SpeakerShadowingModel {
         if !skippedMessages.isEmpty {
             storage.statusText = "Review ended after skipping \(skippedMessages.count) unavailable or changed cards"
         } else if dailyReview.session?.isFinished == true {
-            storage.statusText = "Daily review session finished"
+            storage.statusText = dailyReview.session?.focusedTitle == nil ? "Daily review session finished" : "Focused practice finished"
         }
         return false
     }
