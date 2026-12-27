@@ -91,13 +91,18 @@ public extension SpeakerShadowingModel {
 
     @discardableResult
     func updateReviewSettings(_ settings: ShadowingReviewSettings) -> Bool {
-        storage.change("Saved daily review settings", recordUndo: false) { state in
+        let saved = storage.change("Saved daily review settings", recordUndo: false) { state in
             try settings.validate()
             var cleaned = settings
             let existing = Set(state.decks.map { $0.id })
             cleaned.excludedDeckIDs = cleaned.excludedDeckIDs.filter { existing.contains($0) }
             state.review.settings = cleaned
         }
+        if saved, dailyReviewActive, let item = dailyReview.session?.current,
+           dailyReview.settings.excludedDeckIDs.contains(item.key.deckID) {
+            continueDailyReview()
+        }
+        return saved
     }
 
     @discardableResult
@@ -164,6 +169,9 @@ public extension SpeakerShadowingModel {
             }
             guard let card = state.reviewCard(item.key), card.turn == item.turn, !card.suspended else {
                 throw SpeakerMapError.invalid("This review card changed or was suspended. Skip it to continue")
+            }
+            guard !state.review.settings.excludedDeckIDs.contains(item.key.deckID) else {
+                throw SpeakerMapError.invalid("This practice deck is excluded from daily reviews. Skip this card to continue")
             }
             guard player.speakerMap.saved.turns.contains(item.turn) else {
                 throw SpeakerMapError.invalid("This turn changed in Speaker Map. Skip this card and update its practice deck")
