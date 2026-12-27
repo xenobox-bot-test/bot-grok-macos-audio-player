@@ -18,7 +18,7 @@ struct ReviewNotesTagFilterBar: View {
                 Label("Tags", systemImage: "tag").font(.subheadline.bold())
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
-                        chip("All", active: library.query.tags.isEmpty && !library.query.untaggedOnly) {
+                        chip("All", active: library.query.tags.isEmpty && !library.query.untaggedOnly && library.query.removedTags.isEmpty) {
                             library.clearTagFilters()
                         }
                         ForEach(summaries) { summary in

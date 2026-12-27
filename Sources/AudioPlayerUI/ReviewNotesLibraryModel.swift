@@ -6,6 +6,8 @@ import AudioPlayerCore
 public final class ReviewNotesLibraryModel: ObservableObject {
     public let replay: ReviewReplayModel
     @Published public var query = ReviewNotesQuery()
+    @Published public internal(set) var activeSmartCollectionID: UUID?
+    private var smartCollectionSubscription: AnyCancellable?
     @Published public var selection = Set<ReviewAnnotationLocation>()
     public var selectionAnchor: ReviewAnnotationLocation?
     @Published public var importPolicy: ReviewNotesImportPolicy = .keepExisting {
@@ -22,6 +24,26 @@ public final class ReviewNotesLibraryModel: ObservableObject {
 
     public init(replay: ReviewReplayModel) {
         self.replay = replay
+        var previous = replay.saved
+        smartCollectionSubscription = replay.$saved.dropFirst().sink { [weak self] current in
+            let before = previous
+            previous = current
+            guard before.smartCollections != current.smartCollections else { return }
+            self?.synchronizeActiveSmartCollection(before: before, after: current)
+        }
+    }
+
+    private func synchronizeActiveSmartCollection(before: ReviewReplayState, after: ReviewReplayState) {
+        guard let id = activeSmartCollectionID else { return }
+        guard let updated = after.smartCollection(id) else {
+            activeSmartCollectionID = nil
+            return
+        }
+        guard let old = before.smartCollection(id), old.query != updated.query else { return }
+        if old.matches(query) {
+            query = updated.query
+            pruneSelection()
+        }
     }
 
     public var results: [ReviewNotesLibraryEntry] {
@@ -45,7 +67,17 @@ public final class ReviewNotesLibraryModel: ObservableObject {
         let sort = query.sort
         query = ReviewNotesQuery()
         query.sort = sort
+        activeSmartCollectionID = nil
         selection.removeAll()
+    }
+
+    func reportSmartCollectionError(_ message: String) {
+        errorText = message
+    }
+
+    func reportSmartCollection(_ message: String) {
+        errorText = nil
+        statusText = message
     }
 
     public func toggleSelection(_ id: ReviewAnnotationLocation) {
@@ -274,6 +306,7 @@ public extension ReviewNotesLibraryModel {
         var next = query
         next.untaggedOnly.toggle()
         next.tags = []
+        next.removedTags = []
         query = next
         pruneSelection()
     }
@@ -282,6 +315,7 @@ public extension ReviewNotesLibraryModel {
         var next = query
         next.tags = []
         next.untaggedOnly = false
+        next.removedTags = []
         query = next
         pruneSelection()
     }

@@ -34,6 +34,7 @@ struct ReviewNotesLibraryView: View {
                 }
                 .disabled(replay.annotationDraft != nil)
             }
+            ReviewSmartCollectionsView(replay: replay, library: library)
             filters
             ReviewNotesTagFilterBar(replay: replay, library: library)
             actions(results)
@@ -103,12 +104,18 @@ struct ReviewNotesLibraryView: View {
             HStack {
                 Picker("Playlist", selection: $library.query.playlistID) {
                     Text("All Playlists").tag(UUID?.none)
+                    if let id = library.query.playlistID, !replay.saved.playlists.contains(where: { $0.id == id }) {
+                        Text("Deleted Playlist").tag(Optional(id))
+                    }
                     ForEach(replay.saved.playlists) { playlist in
                         Text(playlist.title).tag(Optional(playlist.id))
                     }
                 }
                 Picker("Episode", selection: $library.query.trackID) {
                     Text("All Episodes").tag(UUID?.none)
+                    if let id = library.query.trackID, !replay.saved.notesLibraryEpisodes().contains(where: { $0.id == id }) {
+                        Text("Unavailable Episode").tag(Optional(id))
+                    }
                     ForEach(replay.saved.notesLibraryEpisodes()) { episode in
                         Text(episode.title).tag(Optional(episode.id))
                     }
