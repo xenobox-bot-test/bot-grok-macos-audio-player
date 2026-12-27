@@ -344,4 +344,119 @@ final class ReviewReminderTests: XCTestCase {
         XCTAssertTrue(reminder.history.isEmpty)
         XCTAssertEqual(reminder.handledDay, decoded.handledDay)
     }
+
+    func testPlaylistReminderUsesItsOwnCopiesOfSharedClips() throws {
+        let shared = clip("Shared", duration: 400)
+        var slow = ReviewReplayPlaylist(title: "Slow", clips: [shared], createdAt: date())
+        slow.speed = 0.5
+        var fastClip = ReviewReplayClip(
+            title: "Fast copy",
+            source: shared.source,
+            notes: "Notes for the fast playlist",
+            start: shared.start,
+            end: shared.end
+        )
+        fastClip.impact = 5
+        let duplicate = ReviewReplayClip(title: "Duplicate", source: shared.source, start: shared.start, end: shared.end)
+        var fast = ReviewReplayPlaylist(title: "Fast", clips: [fastClip, duplicate], createdAt: date())
+        fast.speed = 2
+        var data = ReviewReplayState()
+        data.playlists = [slow, fast]
+        data.selectedID = slow.id
+
+        var reminder = try enabled {
+            $0.playlistID = fast.id
+            $0.listeningMinutes = 5
+        }
+        let value = summary(reminder, data, date())
+        XCTAssertEqual(value.items.count, 1)
+        let item = try XCTUnwrap(value.items.first)
+        XCTAssertEqual(item.playlistID, fast.id)
+        XCTAssertEqual(item.playlistTitle, "Fast")
+        XCTAssertEqual(item.clip, fastClip)
+        XCTAssertEqual(item.speed, 2)
+        XCTAssertEqual(value.listeningTime, 200)
+        XCTAssertEqual(value.excludedByLimit, 0)
+
+        XCTAssertEqual(reminder.nextReminder(replay: data, at: date(15, 8), calendar: calendar) { _ in true }, date(15, 9))
+        let days = reminder.forecast(replay: data, at: date(15, 8), calendar: calendar) { _ in true }
+        XCTAssertEqual(days.first?.reminderAt, date(15, 9))
+        XCTAssertEqual(days.first?.summary.items, value.items)
+
+        check(&reminder, data, date(15, 9))
+        let delivery = try XCTUnwrap(reminder.active)
+        XCTAssertEqual(reminder.history.first?.clipCount, 1)
+
+        var preferences = reminder.preferences
+        preferences.playlistID = slow.id
+        try reminder.configure(preferences, at: date(15, 9, 1), calendar: calendar)
+        let slowValue = summary(reminder, data, date(15, 9, 1))
+        XCTAssertTrue(slowValue.items.isEmpty)
+        XCTAssertEqual(slowValue.excludedByLimit, 1)
+
+        preferences.playlistID = fast.id
+        try reminder.configure(preferences, at: date(15, 9, 2), calendar: calendar)
+        data.playlists[1].title = "Renamed Fast"
+        data.playlists[1].clips[0].speed = 1
+        data.selectedID = fast.id
+        let overridden = summary(reminder, data, date(15, 9, 2))
+        XCTAssertTrue(overridden.items.isEmpty)
+        XCTAssertEqual(overridden.excludedByLimit, 1)
+        XCTAssertEqual(overridden.listeningTime, 0)
+        XCTAssertEqual(reminder.scopedItems(data).first?.playlistTitle, "Renamed Fast")
+        XCTAssertEqual(reminder.scopedItems(data).first?.speed, 1)
+
+        data.playlists[1].clips[0].speed = nil
+        data.playlists[1].speed = nil
+        let inherited = reminder.summary(data, defaultSpeed: 1.6, at: date(15, 9, 2)) { _ in true }
+        XCTAssertEqual(inherited.items.first?.speed, 1.6)
+        XCTAssertEqual(inherited.listeningTime, 250)
+
+        data.selectedID = slow.id
+        check(&reminder, data, date(15, 9, 3))
+        XCTAssertEqual(reminder.active, delivery)
+
+        preferences.playlistID = nil
+        preferences.listeningMinutes = 0
+        try reminder.configure(preferences, at: date(15, 9, 4), calendar: calendar)
+        let all = summary(reminder, data, date(15, 9, 4))
+        XCTAssertEqual(all.items.count, 1)
+        XCTAssertEqual(all.items.first?.playlistID, slow.id)
+        XCTAssertEqual(all.listeningTime, 800)
+    }
+
+    func testPlaylistReminderKeepsSharedReviewProgressAndHandlesDeletion() throws {
+        let shared = clip("Shared", duration: 120)
+        var data = replay([shared])
+        let original = data.playlists[0].id
+        var copy = shared
+        copy.speed = 2
+        let other = ReviewReplayPlaylist(title: "Other", clips: [copy], createdAt: date())
+        data.playlists.append(other)
+        try data.updateRecall(ReviewRecallKey(shared)) { try $0.rated(.again, at: date(15, 9)) }
+
+        var reminder = try enabled {
+            $0.playlistID = other.id
+            $0.includeNewClips = false
+        }
+        XCTAssertTrue(summary(reminder, data, date(15, 9)).items.isEmpty)
+        XCTAssertEqual(reminder.nextReminder(replay: data, at: date(15, 9), calendar: calendar) { _ in true }, date(15, 9, 10))
+        let due = summary(reminder, data, date(15, 9, 10))
+        XCTAssertEqual(due.items.first?.playlistID, other.id)
+        XCTAssertEqual(due.items.first?.clip.id, copy.id)
+        XCTAssertEqual(due.items.first?.schedule, data.recallSchedule(for: shared))
+        XCTAssertEqual(due.listeningTime, 60)
+
+        try data.updateRecall(ReviewRecallKey(shared)) { $0.withSuspended(true) }
+        XCTAssertTrue(summary(reminder, data, date(15, 9, 10)).items.isEmpty)
+        try data.updateRecall(ReviewRecallKey(shared)) { $0.withSuspended(false) }
+        check(&reminder, data, date(15, 9, 10))
+        XCTAssertNotNil(reminder.active)
+
+        data.playlists.removeAll { $0.id == other.id }
+        XCTAssertEqual(data.selectedID, original)
+        XCTAssertTrue(reminder.scopedItems(data).isEmpty)
+        check(&reminder, data, date(15, 9, 11))
+        XCTAssertNil(reminder.active)
+    }
 }

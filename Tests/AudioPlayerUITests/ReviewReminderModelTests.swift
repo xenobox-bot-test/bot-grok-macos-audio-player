@@ -262,4 +262,37 @@ final class ReviewReminderModelTests: XCTestCase {
         review.layoutSubtreeIfNeeded()
         XCTAssertGreaterThan(review.fittingSize.width, 0)
     }
+
+    func testDuplicatedPlaylistReminderMatchesOpenedReviewAfterReload() throws {
+        _ = try makeClips()
+        let original = try XCTUnwrap(replay.playlist).id
+        XCTAssertTrue(replay.setSpeed(0.5))
+        XCTAssertTrue(replay.duplicatePlaylist())
+        let copy = try XCTUnwrap(replay.playlist).id
+        XCTAssertNotEqual(copy, original)
+        XCTAssertTrue(replay.setSpeed(2))
+        XCTAssertTrue(replay.rename("Quick Review"))
+        let copyClips = try XCTUnwrap(replay.playlist).clips
+        XCTAssertTrue(replay.select(original))
+
+        XCTAssertTrue(enable {
+            $0.playlistID = copy
+            $0.listeningMinutes = 5
+        })
+        advance(3_600)
+        XCTAssertTrue(reminders.isBannerVisible)
+        replay.attach(store())
+        reminders.refresh()
+
+        let before = reminders.summary()
+        XCTAssertEqual(before.items.map { $0.playlistID }, [copy, copy])
+        XCTAssertEqual(before.items.map { $0.playlistTitle }, ["Quick Review", "Quick Review"])
+        XCTAssertEqual(before.items.map { $0.clip.id }, copyClips.map { $0.id })
+        XCTAssertEqual(before.listeningTime, 25)
+        XCTAssertEqual(replay.saved.selectedID, original)
+
+        XCTAssertTrue(reminders.openReview())
+        XCTAssertEqual(replay.saved.selectedID, copy)
+        XCTAssertEqual(replay.recallItems(), before.items)
+    }
 }
