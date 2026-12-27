@@ -236,4 +236,23 @@ final class PodcastErrataTests: XCTestCase {
         XCTAssertFalse(labels.isActive)
         XCTAssertEqual(player.currentTime, 8, accuracy: 0.001)
     }
+
+    func testRestartingNearEndShowsBeginningCorrection() throws {
+        let id = try create(times: [0, 60])
+        XCTAssertTrue(model.edit(id) {
+            $0.position = $0.audio.end - 0.0005
+            $0.finished = false
+            $0.pendingID = nil
+        })
+        XCTAssertFalse(model.play(id))
+        XCTAssertFalse(model.isActive)
+        XCTAssertEqual(try project().pending?.time, 0)
+        XCTAssertEqual(try project().position, 0)
+        let saved = try StudyFileStore<AudioProjectState<PodcastErrataProject>>(fileURL: storeURL).load()
+        XCTAssertEqual(saved, model.state)
+
+        let pending = try XCTUnwrap(try project().pending)
+        XCTAssertTrue(model.edit(id) { try $0.acknowledge(pending.id) })
+        XCTAssertTrue(model.play(id))
+    }
 }

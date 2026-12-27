@@ -134,6 +134,30 @@ func audioToolTimeField(_ time: TimeInterval) -> String {
     String(format: "%.3f", locale: Locale(identifier: "en_US_POSIX"), time)
 }
 
+func audioToolEditedTime(_ text: String, original: TimeInterval) throws -> TimeInterval {
+    if text == audioToolTimeField(original) { return original }
+    return try AudioToolText.parse(text)
+}
+
+@MainActor
+func audioToolEditedSegment(player: PlayerViewModel, original: AudioToolSegment, trackID: UUID?,
+                            start: String, end: String) throws -> AudioToolSegment {
+    guard trackID == original.trackID else {
+        return try audioToolSegment(player: player, trackID: trackID, start: start, end: end)
+    }
+    let keepStart = start == audioToolTimeField(original.start)
+    let keepEnd = end == audioToolTimeField(original.end)
+    if keepStart && keepEnd {
+        _ = try original.validate(in: player.library)
+        return original
+    }
+    var segment = try audioToolSegment(player: player, trackID: trackID, start: start, end: end)
+    if keepStart { segment.start = original.start }
+    if keepEnd { segment.end = original.end }
+    _ = try segment.validate(in: player.library)
+    return segment
+}
+
 @MainActor
 func audioToolSavePanel(name: String, extension ext: String) -> URL? {
     let panel = NSSavePanel()
@@ -655,7 +679,8 @@ private struct BranchingSceneEditor: View {
             var scene = draft.scene
             scene.title = try AudioToolText.name(title, label: "scene title")
             scene.narration = narration
-            scene.audio = try audioToolSegment(player: player, trackID: trackID, start: start, end: end)
+            scene.audio = try audioToolEditedSegment(player: player, original: draft.scene.audio,
+                trackID: trackID, start: start, end: end)
             scene.isEnding = isEnding
             scene.allowsEarlyChoice = early
             if model.saveScene(scene, in: draft.storyID) {

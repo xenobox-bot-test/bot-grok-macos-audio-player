@@ -253,4 +253,25 @@ final class AudioIntervalTests: XCTestCase {
         XCTAssertTrue(player.playFromLibrary(trackID: tracks[1].id))
         XCTAssertFalse(model.isActive)
     }
+
+    func testOverflowingSavedProgressFailsLoadingAndCanBeRecovered() throws {
+        _ = try create()
+        let original = try Data(contentsOf: storeURL)
+        for key in ["completedSteps", "skippedSteps"] {
+            var object = try XCTUnwrap(JSONSerialization.jsonObject(with: original) as? [String: Any])
+            var projects = try XCTUnwrap(object["projects"] as? [[String: Any]])
+            projects[0][key] = Int.max
+            projects[0][key == "completedSteps" ? "skippedSteps" : "completedSteps"] = 1
+            object["projects"] = projects
+            let corrupt = try JSONSerialization.data(withJSONObject: object)
+            try corrupt.write(to: storeURL)
+            model.reload()
+            XCTAssertTrue(model.loadFailed)
+            XCTAssertEqual(try Data(contentsOf: storeURL), corrupt)
+        }
+        XCTAssertTrue(model.recoverUnreadableData())
+        XCTAssertFalse(model.loadFailed)
+        XCTAssertTrue(model.state.projects.isEmpty)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: storeURL.appendingPathExtension("corrupt").path))
+    }
 }

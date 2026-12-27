@@ -171,9 +171,14 @@ public struct MultipartAudiobook: Codable, Equatable, Identifiable, Sendable {
 
     public mutating func seek(global: TimeInterval) throws {
         let location = try locate(global)
-        currentPartID = parts[location.index].id
-        position = location.time
         finished = global >= duration - 0.000001
+        if finished {
+            currentPartID = parts[parts.count - 1].id
+            position = parts[parts.count - 1].audio.end
+        } else {
+            currentPartID = parts[location.index].id
+            position = location.time
+        }
     }
 
     public mutating func updatePosition(_ time: TimeInterval) {

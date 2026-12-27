@@ -362,7 +362,7 @@ private struct PodcastErratumEditor: View {
     private func save() {
         do {
             var entry = draft.entry
-            entry.time = try AudioToolText.parse(time)
+            entry.time = try audioToolEditedTime(time, original: draft.entry.time)
             entry.original = original
             entry.correction = correction
             entry.source = source

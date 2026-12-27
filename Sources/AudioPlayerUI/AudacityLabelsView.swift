@@ -374,8 +374,12 @@ private struct AudacityLabelEditor: View {
             }
             var label = draft.label
             label.text = text
-            label.start = try AudioToolText.parse(start)
-            label.end = point ? label.start : try AudioToolText.parse(end)
+            label.start = try audioToolEditedTime(start, original: draft.label.start)
+            if point {
+                label.end = label.start
+            } else {
+                label.end = try audioToolEditedTime(end, original: draft.label.end)
+            }
             if label.end > project.audio.end && label.end - project.audio.end <= 0.001 {
                 label.end = project.audio.end
             }

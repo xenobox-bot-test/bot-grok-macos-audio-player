@@ -364,11 +364,12 @@ private struct AudioIntervalEditor: View {
 
     private func save() {
         do {
-            let audio = try audioToolSegment(player: player, trackID: trackID, start: start, end: end)
+            let audio = try audioToolEditedSegment(player: player, original: draft.phase.audio,
+                                                   trackID: trackID, start: start, end: end)
             let phase = AudioIntervalPhase(
                 enabled: enabled,
                 audio: audio,
-                duration: try AudioToolText.parse(duration),
+                duration: try audioToolEditedTime(duration, original: draft.phase.duration),
                 instruction: instruction
             )
             let kind = draft.kind

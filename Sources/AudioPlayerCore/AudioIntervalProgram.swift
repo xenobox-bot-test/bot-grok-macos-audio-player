@@ -218,7 +218,8 @@ public struct AudioIntervalProgram: AudioProject {
             throw AudioToolError.invalid("The saved position is outside the current interval")
         }
         guard completedSteps >= 0, skippedSteps >= 0,
-              completedSteps + skippedSteps <= all.count else {
+              completedSteps <= all.count,
+              skippedSteps <= all.count - completedSteps else {
             throw AudioToolError.invalid("The saved interval progress is invalid")
         }
         guard history.count <= 100, Set(history.map(\.id)).count == history.count else {

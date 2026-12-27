@@ -163,7 +163,7 @@ struct CueAlbumView: View {
                             Text(CueSheet.formatTime(entry.start)).monospacedDigit().foregroundColor(.secondary)
                         }
                     }
-                    ForEach(CueSheet.problems(in: preview, library: player.library), id: \.self) { problem in
+                    ForEach(Array(CueSheet.problems(in: preview, library: player.library).enumerated()), id: \.offset) { _, problem in
                         Label(problem, systemImage: "exclamationmark.triangle").foregroundColor(.orange)
                     }
                 }

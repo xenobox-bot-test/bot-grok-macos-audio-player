@@ -600,7 +600,8 @@ private struct AudioCourseLessonEditor: View {
                             }
                             _ = try lesson.audio.validate(in: [track])
                         } else {
-                            lesson.audio = try audioToolSegment(player: player, trackID: trackID, start: start, end: end)
+                            lesson.audio = try audioToolEditedSegment(player: player, original: lesson.audio,
+                                trackID: trackID, start: start, end: end)
                         }
                         if model.saveLesson(lesson, in: draft.courseID) {
                             close()

@@ -298,4 +298,37 @@ final class RecordingComparisonTests: XCTestCase {
         XCTAssertFalse(model.isActive)
         XCTAssertEqual(model.state.selected?.position, 0)
     }
+
+    func testUnchangedEditorTimesPreserveExactAlignment() throws {
+        let id = try create()
+        let anchor = RecordingAlignmentAnchor(timeA: 12.3456, timeB: 22.9876)
+        XCTAssertTrue(model.saveAnchor(anchor, in: id))
+        let displayed = RecordingComparison.format(anchor.timeA)
+        XCTAssertEqual(try recordingEditedTime(displayed, original: anchor.timeA), anchor.timeA)
+        XCTAssertEqual(try recordingEditedTime("13.25", original: anchor.timeA), 13.25)
+        XCTAssertEqual(try recordingEditedTime(displayed, original: nil), try RecordingComparison.parseTime(displayed))
+        XCTAssertThrowsError(try recordingEditedTime("-1", original: anchor.timeA))
+
+        XCTAssertEqual(try audioToolEditedTime(audioToolTimeField(12.3456), original: 12.3456), 12.3456)
+        let original = AudioToolSegment(track: a, start: 1.2345, end: 299.9996)
+        let unchanged = try audioToolEditedSegment(
+            player: player, original: original, trackID: a.id,
+            start: audioToolTimeField(original.start), end: audioToolTimeField(original.end)
+        )
+        XCTAssertEqual(unchanged, original)
+        let changed = try audioToolEditedSegment(
+            player: player, original: original, trackID: a.id,
+            start: "5", end: audioToolTimeField(original.end)
+        )
+        XCTAssertEqual(changed.start, 5)
+        XCTAssertEqual(changed.end, original.end)
+        let replaced = try audioToolEditedSegment(
+            player: player, original: original, trackID: b.id, start: "2", end: "20"
+        )
+        XCTAssertEqual(replaced.trackID, b.id)
+        XCTAssertThrowsError(try audioToolEditedSegment(
+            player: player, original: original, trackID: UUID(),
+            start: audioToolTimeField(original.start), end: audioToolTimeField(original.end)
+        ))
+    }
 }

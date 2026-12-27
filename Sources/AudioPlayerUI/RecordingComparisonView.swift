@@ -492,10 +492,12 @@ private struct RecordingAnchorEditor: View {
                 Button("Cancel", action: close).keyboardShortcut(.cancelAction)
                 Button("Save") {
                     do {
+                        let original = model.state.comparisons.first(where: { $0.id == draft.comparisonID })?
+                            .anchors.first(where: { $0.id == draft.id })
                         let anchor = RecordingAlignmentAnchor(
                             id: draft.id,
-                            timeA: try RecordingComparison.parseTime(draft.timeA),
-                            timeB: try RecordingComparison.parseTime(draft.timeB),
+                            timeA: try recordingEditedTime(draft.timeA, original: original?.timeA),
+                            timeB: try recordingEditedTime(draft.timeB, original: original?.timeB),
                             label: draft.label
                         )
                         parseError = nil
@@ -542,7 +544,11 @@ private struct RecordingDifferenceEditor: View {
                     do {
                         let difference = RecordingDifference(
                             id: draft.id,
-                            timeA: try RecordingComparison.parseTime(draft.timeA),
+                            timeA: try recordingEditedTime(
+                                draft.timeA,
+                                original: model.state.comparisons.first(where: { $0.id == draft.comparisonID })?
+                                    .differences.first(where: { $0.id == draft.id })?.timeA
+                            ),
                             kind: draft.kind,
                             note: draft.note,
                             resolved: draft.resolved
@@ -559,4 +565,9 @@ private struct RecordingDifferenceEditor: View {
         .padding(20)
         .frame(width: 460)
     }
+}
+
+func recordingEditedTime(_ text: String, original: TimeInterval?) throws -> TimeInterval {
+    if let original, text == RecordingComparison.format(original) { return original }
+    return try RecordingComparison.parseTime(text)
 }

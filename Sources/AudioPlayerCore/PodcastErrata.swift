@@ -344,7 +344,7 @@ public struct PodcastErrataProject: AudioProject {
 
     public func blockedPlaybackState() -> PodcastErrataProject? {
         var next = self
-        if next.finished {
+        if next.finished || (next.pendingID == nil && next.position >= next.audio.end - 0.001) {
             next.position = next.audio.start
             next.finished = false
             next.pendingID = nil

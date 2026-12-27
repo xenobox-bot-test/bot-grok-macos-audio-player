@@ -469,7 +469,8 @@ private struct SoundboardPadEditor: View {
         do {
             var value = pad
             value.name = try AudioToolText.name(pad.name, label: "pad name", limit: 100)
-            value.audio = try audioToolSegment(player: player, trackID: trackID, start: start, end: end)
+            value.audio = try audioToolEditedSegment(player: player, original: draft.pad.audio,
+                trackID: trackID, start: start, end: end)
             guard let seconds = Double(AudioToolText.clean(cooldown)), seconds.isFinite else {
                 throw AudioToolError.invalid("Enter a valid cooldown in seconds")
             }

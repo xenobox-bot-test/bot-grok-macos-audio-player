@@ -260,4 +260,25 @@ final class MultipartAudiobookTests: XCTestCase {
         ).load()
         XCTAssertEqual(saved?.books.first?.id, attachedID)
     }
+
+    func testSeekingJustBeforeEndFinishesAndPersists() throws {
+        let id = try create()
+        let duration = try book().duration
+        XCTAssertTrue(model.seek(id, to: duration - 0.0000005))
+        XCTAssertTrue(try book().finished)
+        XCTAssertEqual(try book().currentPartID, try book().parts.last?.id)
+        XCTAssertEqual(try book().position, try book().parts.last?.audio.end)
+        XCTAssertNoThrow(try book().validate())
+
+        let restored = MultipartAudiobookModel()
+        restored.attach(StudyFileStore<MultipartAudiobookState>(fileURL: storeURL))
+        XCTAssertFalse(restored.loadFailed)
+        XCTAssertEqual(restored.state, model.state)
+
+        XCTAssertTrue(model.seek(id, to: duration + 0.0005))
+        XCTAssertTrue(try book().finished)
+        XCTAssertTrue(model.seek(id, to: 0))
+        XCTAssertFalse(try book().finished)
+        XCTAssertEqual(try book().position, 0)
+    }
 }

@@ -474,8 +474,15 @@ private struct AudiobookPartEditor: View {
                     guard let part = book?.parts.first(where: { $0.id == draft.id }) else {
                         throw AudioToolError.invalid("This audiobook part no longer exists")
                     }
-                    let adjustedEnd = end > part.audio.end && end - part.audio.end <= 0.001 ? part.audio.end : end
-                    let adjustedStart = abs(start - part.audio.start) <= 0.001 ? part.audio.start : start
+                    let adjustedEnd: TimeInterval
+                    if draft.end == audioToolTimeField(part.audio.end) ||
+                        (end > part.audio.end && end - part.audio.end <= 0.001) {
+                        adjustedEnd = part.audio.end
+                    } else {
+                        adjustedEnd = end
+                    }
+                    let adjustedStart = draft.start == audioToolTimeField(part.audio.start) ||
+                        abs(start - part.audio.start) <= 0.001 ? part.audio.start : start
                     let playerLibrary = player.library
                     finish(model.edit(draft.bookID, stopping: true) { book in
                         try book.trim(draft.id, title: draft.title, start: adjustedStart, end: adjustedEnd)
