@@ -444,7 +444,7 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
             return
         }
         if controller.sleepStoppedFinishCount != sleepCount || controller.sleepPauseCount != sleepPauseCount {
-            interrupt("The sleep timer stopped playback. Autoplay stopped")
+            interruptForSleepTimer()
             return
         }
 
@@ -587,7 +587,7 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
         }
         guard controller.sleepStoppedFinishCount == sleepCount,
               controller.sleepPauseCount == sleepPauseCount else {
-            interrupt("The sleep timer stopped playback. Autoplay stopped")
+            interruptForSleepTimer()
             return false
         }
         guard controller.playbackStopCount == stopCount,
@@ -645,7 +645,11 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
         let nextID = stopIDs.indices.contains(nextIndex) ? stopIDs[nextIndex] : nil
         let atEpisodeEnd = episodeFinished || (player.duration > 0 && player.currentTime >= player.duration - 0.05)
         if sleepTimerPreventsContinuing(to: nextID, episodeEnded: atEpisodeEnd) {
-            interrupt("The sleep timer stopped playback at the end of the episode. Autoplay stopped")
+            recordFinishedStopBeforeSleep(skipped: skipped)
+            interrupt(
+                "The sleep timer stopped playback at the end of the episode. Autoplay stopped",
+                recapOutcome: nextID == nil ? .completed : .interrupted
+            )
             return
         }
 
@@ -738,7 +742,50 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
         }
     }
 
-    private func interrupt(_ reason: String, pause: Bool = true) {
+    private func recordFinishedStopBeforeSleep(skipped: Bool = false) {
+        guard !isOnBreak, let stopID = currentStopID,
+              sessionRecorder?.playback(of: stopID) == .listening else { return }
+        syncSessionListening()
+        sessionRecorder?.finishStop(stopID, skipped: skipped, updatedStatus: false)
+    }
+
+    private func interruptForSleepTimer() {
+        let reason = "The sleep timer stopped playback. Autoplay stopped"
+        guard phase == .playing, let player, let recorder = sessionRecorder,
+              let stopID = currentStopID, recorder.playback(of: stopID) == .listening,
+              player.controller.userSeekCount == seekCount else {
+            interrupt(reason)
+            return
+        }
+        let controller = player.controller
+        var finished = false
+        if controller.finishedPlaybackCount != finishedCount {
+            finished = controller.finishedPlaybackCount == finishedCount + 1
+                && controller.lastFinishedTrackID == trackID
+                && controller.playbackStopCount == stopCount + 1
+        } else if controller.playbackStopCount == stopCount, player.currentTrack?.id == trackID {
+            let position = player.currentTime
+            let delta = position - lastPosition
+            if position.isFinite && delta >= -0.5 {
+                let listened = elapsed + max(0, delta)
+                finished = listened + 0.001 >= limit
+                    || (player.duration > 0 && position >= player.duration - 0.05)
+            }
+        }
+        if finished {
+            recordFinishedStopBeforeSleep()
+        }
+        interrupt(
+            reason,
+            recapOutcome: finished && nextStopID == nil ? .completed : .interrupted
+        )
+    }
+
+    private func interrupt(
+        _ reason: String,
+        pause: Bool = true,
+        recapOutcome: BookmarkTourRecapOutcome = .interrupted
+    ) {
         syncSessionListening()
         if pause {
             pauseOwnedPlayback()
@@ -747,7 +794,7 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
             savedBreakReview = nil
         }
         endTimer()
-        finishSessionRecap(.interrupted, reason: reason)
+        finishSessionRecap(recapOutcome, reason: reason)
         phase = .interrupted
         message = reason
     }
