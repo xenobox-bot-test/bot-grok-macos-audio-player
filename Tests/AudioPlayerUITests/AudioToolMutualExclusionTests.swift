@@ -45,6 +45,7 @@ final class AudioToolMutualExclusionTests: XCTestCase {
         c.listeningClubs.connect(player: p)
         c.audacityLabels.connect(player: p)
         c.podcastErrata.connect(player: p)
+        c.contentWarnings.connect(player: p)
         c.audioIntervals.connect(player: p)
         c.loopPractice.connect(player: p)
 
@@ -107,6 +108,10 @@ final class AudioToolMutualExclusionTests: XCTestCase {
         tools.append(Tool(name: "Intervals", start: { c.audioIntervals.play(interval) },
                           active: { c.audioIntervals.isActive }, stop: { c.audioIntervals.stop() }))
 
+        let warnings = try XCTUnwrap(c.contentWarnings.add(try ContentWarningProject(name: "Warnings", track: a)))
+        tools.append(Tool(name: "Content Warnings", start: { c.contentWarnings.play(warnings) },
+                          active: { c.contentWarnings.isActive }, stop: { c.contentWarnings.stop() }))
+
         let candidate = try XCTUnwrap(c.candidates(for: a.id, player: p).first)
         let chapters = try XCTUnwrap(c.create(name: "Chapters", candidates: [candidate]))
         tools.append(Tool(name: "Chapters", start: { c.start(player: p, playlistID: chapters) },
@@ -129,7 +134,7 @@ final class AudioToolMutualExclusionTests: XCTestCase {
     }
 
     func testEveryToolStopsEveryOtherTool() throws {
-        XCTAssertEqual(tools.count, 14)
+        XCTAssertEqual(tools.count, 15)
         for previous in tools.indices {
             for next in tools.indices where previous != next {
                 let from = tools[previous]

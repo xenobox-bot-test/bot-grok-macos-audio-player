@@ -434,3 +434,24 @@ public final class AudioProjectModel<Project: AudioProject>: ObservableObject {
 }
 
 public typealias AudacityLabelsModel = AudioProjectModel<AudacityLabelProject>
+
+extension AudioProjectModel {
+    @discardableResult
+    public func salvageUnreadableData() -> Bool {
+        guard loadFailed, let store else { return false }
+        do {
+            let data = try Data(contentsOf: store.fileURL)
+            let result = try ListenerProjectRecovery.salvage(data, as: Project.self)
+            try store.save(result.state)
+            state = result.state
+            loadFailed = false
+            errorText = nil
+            undoHistory = []
+            statusText = "Recovered \(result.state.projects.count) projects and set aside \(result.discarded). The original file was backed up"
+            return true
+        } catch {
+            errorText = "Could not recover individual projects: \(error.localizedDescription)"
+            return false
+        }
+    }
+}

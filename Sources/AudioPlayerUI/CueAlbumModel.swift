@@ -508,6 +508,7 @@ public final class CueAlbumModel: ObservableObject {
         player.chapterPlaylists.listeningClubs.relinquish()
         player.chapterPlaylists.audioIntervals.relinquish()
         player.chapterPlaylists.podcastErrata.relinquish()
+        player.chapterPlaylists.contentWarnings.relinquish()
         player.chapterPlaylists.audacityLabels.relinquish()
         player.chapterPlaylists.audioCourses.relinquish()
         player.chapterPlaylists.audiobooks.relinquish()

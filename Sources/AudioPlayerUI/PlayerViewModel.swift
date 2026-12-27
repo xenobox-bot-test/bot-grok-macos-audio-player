@@ -475,6 +475,7 @@ public final class PlayerViewModel: ObservableObject {
     weak var activeAudioToolDriver: AudioToolPlaybackDriver?
     var registeredAudioTools: [WeakRegisteredAudioTool] = []
     public var podcastErrata: PodcastErrataModel { chapterPlaylists.podcastErrata }
+    public var contentWarnings: ContentWarningsModel { chapterPlaylists.contentWarnings }
     public var audioIntervals: AudioIntervalModel { chapterPlaylists.audioIntervals }
     public var audacityLabels: AudacityLabelsModel { chapterPlaylists.audacityLabels }
     public private(set) lazy var podcastTravelPlanner = PodcastTravelPlannerModel()
