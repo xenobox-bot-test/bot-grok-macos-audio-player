@@ -32,7 +32,7 @@ final class ReviewSmartCollectionOrganizationTests: XCTestCase {
     func testBackwardCompatibleCodableDefaultsAndRoundTrip() throws {
         let id = UUID()
         let legacyJSON = """
-        {"id":"\(id.uuidString)","name":"Legacy","query":{"content":"All Clips","sort":"Playlist Order","status":"All Review States","tagMatch":"Match All Tags","tags":["focus"],"text":"","untaggedOnly":false}}
+        {"id":"\(id.uuidString)","name":"Legacy","query":{"content":"All Clips","sort":"Playlist Order","status":"Any Review Status","tagMatch":"Match All Tags","tags":["focus"],"text":"","untaggedOnly":false}}
         """
         let decoded = try JSONDecoder().decode(ReviewSmartCollection.self, from: Data(legacyJSON.utf8))
         XCTAssertEqual(decoded.id, id)

@@ -11,6 +11,7 @@ struct ReviewNotesLibraryView: View {
     @State private var exportFormat: ReviewNotesFormat = .markdown
     @State private var showsCreate = false
     @State private var playlistTitle = ""
+    @State private var showingCoverage = false
 
     init(replay: ReviewReplayModel, onClose: @escaping () -> Void) {
         self.replay = replay
@@ -28,6 +29,13 @@ struct ReviewNotesLibraryView: View {
                         .font(.caption).foregroundColor(.secondary)
                 }
                 Spacer()
+                Button {
+                    showingCoverage = true
+                } label: {
+                    Label("Coverage", systemImage: "chart.bar.doc.horizontal")
+                }
+                .disabled(replay.loadFailed)
+                .accessibilityIdentifier("reviewNotesCoverageButton")
                 Button("Back to Playlist") {
                     replay.endRecallPlayback()
                     onClose()
@@ -93,6 +101,11 @@ struct ReviewNotesLibraryView: View {
         .onChange(of: library.query) { _ in
             let visible = Set(library.results.map(\.id))
             library.selection.formIntersection(visible)
+        }
+        .sheet(isPresented: $showingCoverage) {
+            ReviewNotesCoverageView(replay: replay, library: library) {
+                showingCoverage = false
+            }
         }
     }
 
