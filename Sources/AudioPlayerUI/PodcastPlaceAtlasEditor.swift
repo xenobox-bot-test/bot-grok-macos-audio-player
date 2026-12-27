@@ -2,7 +2,7 @@ import SwiftUI
 import AudioPlayerCore
 
 
-private struct PodcastPlaceAtlasCard: View {
+struct PodcastPlaceAtlasCard: View {
     @ObservedObject var atlas: PodcastPlaceAtlasModel
     let place: PodcastAtlasPlace
     @State private var note = ""
@@ -130,7 +130,7 @@ private struct PodcastPlaceAtlasCard: View {
     }
 }
 
-private struct PodcastPlaceAtlasEditor: View {
+struct PodcastPlaceAtlasEditor: View {
     @ObservedObject var atlas: PodcastPlaceAtlasModel
     @State private var place: PodcastAtlasPlace
     @State private var aliases: String
