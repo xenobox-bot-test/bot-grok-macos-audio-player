@@ -478,4 +478,88 @@ final class ShadowingCoachingNoteTests: XCTestCase {
         deck.layoutSubtreeIfNeeded()
         XCTAssertEqual(card(0, 0)?.coachingNote?.text, "Practice this sound.")
     }
+
+    func testUndoKeepsLatestCoachingNoteAfterRemovingAndReaddingCard() throws {
+        createTwoDecks()
+        XCTAssertTrue(shadowing.createDeck(name: "Another Alice Practice", speaker: "Alice", maximumDuration: 30, limit: 20))
+        XCTAssertTrue(save("Original cue.", deck: 0, turn: 0))
+        XCTAssertTrue(save("Separate deck cue.", deck: 2, turn: 0))
+        let target = key(0, 0)
+        let other = key(2, 0)
+        let otherNote = shadowing.storage.saved.reviewCard(other)?.coachingNote
+
+        XCTAssertTrue(shadowing.selectDeck(target.deckID))
+        XCTAssertTrue(shadowing.removeCard(target.cardID))
+        XCTAssertTrue(shadowing.addNewCards(maximumDuration: 30))
+        XCTAssertNotNil(shadowing.storage.saved.reviewCard(target))
+        XCTAssertNil(shadowing.storage.saved.reviewCard(target)?.coachingNote)
+        XCTAssertTrue(save("Latest cue.", deck: 0, turn: 0, focus: .intonation))
+        let latest = try XCTUnwrap(shadowing.storage.saved.reviewCard(target)?.coachingNote)
+
+        XCTAssertTrue(shadowing.undo())
+        XCTAssertNil(shadowing.storage.saved.reviewCard(target))
+        XCTAssertTrue(shadowing.undo())
+        XCTAssertEqual(shadowing.storage.saved.reviewCard(target)?.coachingNote, latest)
+        XCTAssertEqual(shadowing.storage.saved.reviewCard(other)?.coachingNote, otherNote)
+
+        shadowing.attach(store())
+        XCTAssertEqual(shadowing.storage.saved.reviewCard(target)?.coachingNote, latest)
+        XCTAssertEqual(shadowing.storage.saved.reviewCard(other)?.coachingNote, otherNote)
+    }
+
+    func testUndoDoesNotRestoreDeletedCoachingNoteAfterSynchronizingCard() throws {
+        createDeck()
+        let target = key(0, 0)
+        XCTAssertTrue(save("Original cue.", turn: 0))
+        try saveMap(turns.enumerated().filter { $0.offset != 0 }.map { $0.element })
+        XCTAssertTrue(shadowing.synchronizeDeck())
+        XCTAssertNil(shadowing.storage.saved.reviewCard(target))
+        try saveMap(turns)
+        XCTAssertTrue(shadowing.addNewCards(maximumDuration: 30))
+        XCTAssertTrue(save("Replacement cue.", turn: 0))
+        let replacement = try XCTUnwrap(shadowing.storage.saved.reviewCard(target)?.coachingNote)
+        XCTAssertTrue(shadowing.deleteCoachingNote(for: target, expectedNote: replacement))
+
+        XCTAssertTrue(shadowing.undo())
+        XCTAssertNil(shadowing.storage.saved.reviewCard(target))
+        XCTAssertTrue(shadowing.undo())
+        let restored = try XCTUnwrap(shadowing.storage.saved.reviewCard(target))
+        XCTAssertNil(restored.coachingNote)
+        shadowing.attach(store())
+        XCTAssertNotNil(shadowing.storage.saved.reviewCard(target))
+        XCTAssertNil(shadowing.storage.saved.reviewCard(target)?.coachingNote)
+    }
+
+    func testFailedCoachingChangesLeaveUndoHistoryUnchanged() throws {
+        createDeck()
+        let target = key(0, 0)
+        XCTAssertTrue(save("Original cue.", turn: 0))
+        XCTAssertTrue(shadowing.removeCard(target.cardID))
+        XCTAssertTrue(shadowing.addNewCards(maximumDuration: 30))
+        let history = shadowing.storage.undoStack
+        let before = shadowing.storage.saved
+
+        XCTAssertFalse(save(" ", turn: 0))
+        XCTAssertFalse(shadowing.saveCoachingNote(
+            "Conflicting cue.",
+            focus: .stress,
+            for: target,
+            expectedTurn: turns[0],
+            expectedNote: history[1].reviewCard(target)?.coachingNote
+        ))
+        XCTAssertFalse(shadowing.deleteCoachingNote(for: target, expectedNote: nil))
+
+        let data = try Data(contentsOf: store().fileURL)
+        try FileManager.default.removeItem(at: store().fileURL)
+        try FileManager.default.createDirectory(at: store().fileURL, withIntermediateDirectories: false)
+        XCTAssertFalse(save("Cannot save this.", turn: 0))
+        XCTAssertEqual(shadowing.storage.saved, before)
+        XCTAssertEqual(shadowing.storage.undoStack, history)
+
+        try FileManager.default.removeItem(at: store().fileURL)
+        try data.write(to: store().fileURL)
+        XCTAssertTrue(shadowing.undo())
+        XCTAssertTrue(shadowing.undo())
+        XCTAssertEqual(shadowing.storage.saved.reviewCard(target)?.coachingNote?.text, "Original cue.")
+    }
 }
