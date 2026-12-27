@@ -549,6 +549,7 @@ public final class PLSPlaylistModel: ObservableObject {
         tools.cueAlbums.relinquish()
         tools.recordingComparisons.relinquish()
         tools.listeningTournaments.relinquish()
+        tools.audiobooks.relinquish()
         tools.soundboards.relinquish()
         tools.branchingStories.relinquish()
         tools.pendingAlerts.quickChoices.stopPreview(resume: false)
