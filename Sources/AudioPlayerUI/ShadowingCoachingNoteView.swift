@@ -30,17 +30,18 @@ extension SpeakerShadowingModel {
     @discardableResult
     func deleteCoachingNote(for key: ShadowingReviewKey, expectedNote: ShadowingCoachingNote?) -> Bool {
         guard canUseDailyReview() else { return false }
+        let date = now()
         let success = storage.change("Deleted coaching note", recordUndo: false) { state in
-            try state.deleteCoachingNote(for: key, expectedNote: expectedNote)
+            try state.deleteCoachingNote(for: key, expectedNote: expectedNote, at: date)
         }
         if success { updateCoachingNoteUndoHistory(for: key) }
         return success
     }
 
-    private func updateCoachingNoteUndoHistory(for key: ShadowingReviewKey) {
-        let note = storage.saved.reviewCard(key)?.coachingNote
+    func updateCoachingNoteUndoHistory(for key: ShadowingReviewKey) {
+        let card = storage.saved.reviewCard(key)
         storage.updateUndoHistory { previous in
-            previous.replaceCoachingNote(for: key, with: note)
+            previous.replaceCoachingNote(for: key, with: card?.coachingNote, revisions: card?.coachingRevisions)
         }
     }
 
@@ -308,7 +309,7 @@ private struct ShadowingCoachingEditor: View {
                 }
             }
         } message: {
-            Text("The card's general note and practice progress will be kept.")
+            Text("The deleted note will remain in Coaching Impact revision history, where you can restore it. The card's general note and practice progress will be kept.")
         }
     }
 }

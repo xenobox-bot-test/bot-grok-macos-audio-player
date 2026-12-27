@@ -40,6 +40,7 @@ public struct ShadowingCoachingNote: Codable, Equatable, Sendable {
     public var turn: SpeakerTurn
     public var identity: UUID? = nil
     public var revision: UUID? = nil
+    public var restoredFrom: Int? = nil
 
     public init(focus: ShadowingCoachingFocus, text: String, createdAt: Date, updatedAt: Date, turn: SpeakerTurn) {
         self.focus = focus
@@ -200,10 +201,11 @@ public extension SpeakerShadowingState {
             note.identity = UUID()
         }
         note.revision = UUID()
+        try decks[deckIndex].cards[cardIndex].archiveCoachingNote(at: date, end: .edited)
         decks[deckIndex].cards[cardIndex].coachingNote = note
     }
 
-    mutating func deleteCoachingNote(for key: ShadowingReviewKey, expectedNote: ShadowingCoachingNote?) throws {
+    mutating func deleteCoachingNote(for key: ShadowingReviewKey, expectedNote: ShadowingCoachingNote?, at date: Date = Date()) throws {
         guard let deckIndex = decks.firstIndex(where: { $0.id == key.deckID }),
               let cardIndex = decks[deckIndex].cards.firstIndex(where: { $0.id == key.cardID }) else {
             throw SpeakerMapError.invalid("This card or its practice deck no longer exists")
@@ -215,13 +217,19 @@ public extension SpeakerShadowingState {
         guard existing != nil else {
             throw SpeakerMapError.invalid("This card has no coaching note to delete")
         }
+        try decks[deckIndex].cards[cardIndex].archiveCoachingNote(at: date, end: .deleted)
         decks[deckIndex].cards[cardIndex].coachingNote = nil
     }
 
-    mutating func replaceCoachingNote(for key: ShadowingReviewKey, with note: ShadowingCoachingNote?) {
+    mutating func replaceCoachingNote(
+        for key: ShadowingReviewKey,
+        with note: ShadowingCoachingNote?,
+        revisions: [ShadowingCoachingRevision]?
+    ) {
         guard let deckIndex = decks.firstIndex(where: { $0.id == key.deckID }),
               let cardIndex = decks[deckIndex].cards.firstIndex(where: { $0.id == key.cardID }) else { return }
         decks[deckIndex].cards[cardIndex].coachingNote = note
+        decks[deckIndex].cards[cardIndex].coachingRevisions = revisions
     }
 
     mutating func preserveCoachingNotes(from current: SpeakerShadowingState) {
@@ -231,6 +239,7 @@ public extension SpeakerShadowingState {
                 let id = decks[deckIndex].cards[cardIndex].id
                 if let card = latest.cards.first(where: { $0.id == id }) {
                     decks[deckIndex].cards[cardIndex].coachingNote = card.coachingNote
+                    decks[deckIndex].cards[cardIndex].coachingRevisions = card.coachingRevisions
                 }
             }
         }
