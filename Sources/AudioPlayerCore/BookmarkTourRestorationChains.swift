@@ -415,6 +415,12 @@ public struct BookmarkTourChainRecap: Equatable, Identifiable, Sendable {
                 return draft
             }
 
+            if result.recoveredNoteDraft == nil,
+               let unsaved = result.unsavedNote,
+               sources.contains(unsaved.bookmarkID),
+               result.retainedNoteDraft?.bookmarkID != unsaved.bookmarkID {
+                result.retainedNoteDraft = result.recapNoteDraft
+            }
             result.recoveredNoteDraft = transferred(result.recoveredNoteDraft)
             result.retainedNoteDraft = transferred(result.retainedNoteDraft)
             if var unsaved = result.unsavedNote, sources.contains(unsaved.bookmarkID) {
