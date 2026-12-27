@@ -15,7 +15,7 @@ public final class ChapterPlaylistModel: ObservableObject {
     @Published public private(set) var activeEntryID: UUID?
     @Published public private(set) var isWaiting = false
     @Published public private(set) var warnings: [String] = []
-    @Published public private(set) var errorText: String?
+    @Published public internal(set) var errorText: String?
     @Published public internal(set) var statusText: String?
     @Published public private(set) var loadFailed = false
     @Published public private(set) var isLoadingChapters = false
