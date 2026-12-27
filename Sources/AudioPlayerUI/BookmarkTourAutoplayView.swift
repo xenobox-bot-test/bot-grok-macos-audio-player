@@ -11,6 +11,7 @@ struct BookmarkTourAutoplayView: View {
     @State private var settings: BookmarkTourAutoplaySettings
     @State private var durations: [UUID: Int]
     @State private var error: String?
+    @State private var showsRecap = false
 
     init(player: PlayerViewModel, tours: BookmarkTourModel, tour: BookmarkTour) {
         self.player = player
@@ -41,7 +42,22 @@ struct BookmarkTourAutoplayView: View {
         hasChanges && current != original
     }
 
+    @ViewBuilder
     var body: some View {
+        if showsRecap {
+            BookmarkTourSessionRecapView(
+                player: player,
+                tours: tours,
+                tourID: original.id,
+                onClose: { showsRecap = false },
+                onFollowUpCreated: { dismiss() }
+            )
+        } else {
+            autoplayContent
+        }
+    }
+
+    private var autoplayContent: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("Autoplay: \(current?.name ?? original.name)").font(.title2)
@@ -259,6 +275,25 @@ struct BookmarkTourAutoplayView: View {
                 Text(message)
                     .font(.caption)
                     .foregroundColor(autoplay.phase == .interrupted ? .red : .secondary)
+            }
+            if !autoplay.isActive {
+                if let recap = autoplay.lastRecap, recap.tourID == original.id {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Session recap: \(recap.outcome.title)").font(.headline)
+                            Text("\(AllBookmarksLog.clock(recap.totalListeningSeconds)) listened. Notes changed: \(recap.noteChanges.count). Listen again: \(recap.listenAgainStops.count).")
+                                .font(.caption).foregroundColor(.secondary)
+                            if tours.recaps.unsaved.contains(where: { $0.id == recap.id }) {
+                                Text("This recap could not be saved. Open it to retry or export it.")
+                                    .font(.caption).foregroundColor(.red)
+                            }
+                        }
+                        Spacer()
+                        Button("View Session Recap") { showsRecap = true }
+                    }
+                } else {
+                    Button("Session History…") { showsRecap = true }
+                }
             }
         }
         .padding(10)

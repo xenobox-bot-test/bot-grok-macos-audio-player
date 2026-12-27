@@ -10,6 +10,34 @@ struct BookmarkTourNoteDraft: Identifiable {
     var text: String
 }
 
+struct BookmarkTourRecapSource: Identifiable {
+    let id: UUID
+}
+
+struct BookmarkTourDeletedRecapsMenu: View {
+    @ObservedObject var tours: BookmarkTourModel
+    @ObservedObject var recaps: BookmarkTourRecapModel
+    let open: (UUID) -> Void
+
+    private var deleted: [BookmarkTourSessionRecap] {
+        var seen = Set<UUID>()
+        return recaps.allSessions.filter {
+            tours.saved.tour($0.tourID) == nil && seen.insert($0.tourID).inserted
+        }
+    }
+
+    var body: some View {
+        if !deleted.isEmpty {
+            Menu("Deleted Tour Recaps") {
+                ForEach(deleted) { session in
+                    Button(session.tourName) { open(session.tourID) }
+                }
+            }
+            .fixedSize()
+        }
+    }
+}
+
 struct BookmarkToursView: View {
     @ObservedObject var player: PlayerViewModel
     @ObservedObject var tours: BookmarkTourModel
@@ -25,6 +53,7 @@ struct BookmarkToursView: View {
     @State private var noteDraft: BookmarkTourNoteDraft?
     @State private var followUpSource: BookmarkTour?
     @State private var autoplaySource: BookmarkTour?
+    @State private var recapSource: BookmarkTourRecapSource?
     @State private var confirmsDelete = false
     @State private var confirmsRecover = false
 
@@ -69,6 +98,9 @@ struct BookmarkToursView: View {
                     }
                 }
                 Spacer()
+                BookmarkTourDeletedRecapsMenu(tours: tours, recaps: tours.recaps) { id in
+                    recapSource = BookmarkTourRecapSource(id: id)
+                }
                 Button(showsPicker ? "Close Bookmark Picker" : "Choose Bookmarks…") {
                     showsPicker.toggle()
                     chosen = []
@@ -99,6 +131,21 @@ struct BookmarkToursView: View {
         }
         .sheet(item: $autoplaySource) { source in
             BookmarkTourAutoplayView(player: player, tours: tours, tour: source)
+        }
+        .sheet(item: $recapSource) { source in
+            BookmarkTourSessionRecapView(
+                player: player,
+                tours: tours,
+                tourID: source.id,
+                onClose: { recapSource = nil },
+                onFollowUpCreated: {
+                    search = ""
+                    chosen = []
+                    showsPicker = false
+                    rename = tours.saved.selected?.name ?? ""
+                    recapSource = nil
+                }
+            )
         }
         .sheet(item: $followUpSource) { source in
             BookmarkTourFollowUpView(player: player, tours: tours, source: source) {
@@ -273,6 +320,9 @@ struct BookmarkToursView: View {
                     autoplaySource = tour
                 }
                 .disabled(tour.items.isEmpty)
+                Button("Session History…") {
+                    recapSource = BookmarkTourRecapSource(id: tour.id)
+                }
                 Button("Create Follow-up Tour…") {
                     tours.errorText = nil
                     followUpSource = tour
