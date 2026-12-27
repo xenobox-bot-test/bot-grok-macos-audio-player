@@ -51,6 +51,9 @@ public struct BookmarkTourRecapStop: Codable, Equatable, Identifiable, Sendable 
     public var listenAgain: Bool
     public var autoplayStatus: BookmarkTourItemStatus? = nil
     public var autoplaySeconds: Int?
+    public var pausedAtTime: TimeInterval? = nil
+    public var remainingSeconds: TimeInterval? = nil
+    public var playbackStartTime: TimeInterval? = nil
 
     public var noteChanged: Bool { initialNote != note }
     public var bookmarkNoteChanged: Bool { initialBookmarkNote != bookmarkNote }
@@ -135,6 +138,17 @@ public struct BookmarkTourSessionRecap: Codable, Equatable, Identifiable, Sendab
             }
         }
         lines.append("")
+        let partial = stops.filter { $0.hasSavedPosition }
+        if !partial.isEmpty {
+            lines.append("## Stopped positions")
+            lines.append("")
+            for stop in partial {
+                if let description = stop.savedPositionDescription {
+                    lines.append("- \(Self.location(stop)): \(description)")
+                }
+            }
+            lines.append("")
+        }
         appendStops("Listen again", listenAgainStops, to: &lines)
         appendStops("Reviewed", reviewedStops, to: &lines)
         appendStops("Skipped", skippedStops, to: &lines)
@@ -220,6 +234,10 @@ public struct BookmarkTourSessionRecap: Codable, Equatable, Identifiable, Sendab
               stops.allSatisfy({
                   $0.listeningSeconds.isFinite && $0.listeningSeconds >= 0
                       && $0.bookmarkTime.isFinite && $0.bookmarkTime >= 0
+                      && [$0.pausedAtTime, $0.remainingSeconds, $0.playbackStartTime].allSatisfy {
+                          guard let value = $0 else { return true }
+                          return value.isFinite && value >= 0
+                      }
               }),
               totalListeningSeconds.isFinite else {
             throw BookmarkTourError.invalid("The saved session recap contains invalid data")
@@ -278,6 +296,34 @@ public struct BookmarkTourSessionRecorder: Sendable {
         recap.resumedFromSessionID = sessionID
     }
 
+    public mutating func preserveResumePositions(_ stops: [BookmarkTourRecapStop]) {
+        for stop in stops where stop.hasSavedPosition {
+            guard let index = recap.stops.firstIndex(where: { $0.id == stop.id }),
+                  recap.stops[index].planned,
+                  let position = stop.pausedAtTime, position.isFinite, position >= 0,
+                  let remaining = stop.remainingSeconds, remaining.isFinite, remaining >= 0 else { continue }
+            recap.stops[index].playback = .interrupted
+            recap.stops[index].pausedAtTime = position
+            recap.stops[index].remainingSeconds = remaining
+            if let start = stop.playbackStartTime, start.isFinite, start >= 0 {
+                recap.stops[index].playbackStartTime = start
+            }
+        }
+    }
+
+    public mutating func setResumePosition(
+        _ id: UUID,
+        position: TimeInterval,
+        remaining: TimeInterval,
+        start: TimeInterval
+    ) {
+        guard let index = recap.stops.firstIndex(where: { $0.id == id }),
+              recap.stops[index].playback == .listening else { return }
+        recap.stops[index].pausedAtTime = position.isFinite ? max(0, position) : 0
+        recap.stops[index].remainingSeconds = remaining.isFinite ? max(0, remaining) : 0
+        recap.stops[index].playbackStartTime = start.isFinite ? max(0, start) : 0
+    }
+
     public func playback(of id: UUID) -> BookmarkTourRecapPlayback? {
         recap.stops.first { $0.id == id }?.playback
     }
@@ -285,6 +331,7 @@ public struct BookmarkTourSessionRecorder: Sendable {
     public mutating func begin(_ id: UUID, duration: TimeInterval) {
         guard let index = recap.stops.firstIndex(where: { $0.id == id }) else { return }
         recap.stops[index].playback = .listening
+        clearResumePosition(at: index)
         currentDuration = duration.isFinite ? max(0, duration) : 0
     }
 
@@ -298,12 +345,19 @@ public struct BookmarkTourSessionRecorder: Sendable {
     public mutating func finishStop(_ id: UUID, skipped: Bool, updatedStatus: Bool) {
         guard let index = recap.stops.firstIndex(where: { $0.id == id }) else { return }
         recap.stops[index].playback = .played
+        clearResumePosition(at: index)
         if skipped {
             recap.stops[index].playback = .skipped
         }
         if updatedStatus {
             recap.stops[index].autoplayStatus = skipped ? .skipped : .reviewed
         }
+    }
+
+    private mutating func clearResumePosition(at index: Int) {
+        recap.stops[index].pausedAtTime = nil
+        recap.stops[index].remainingSeconds = nil
+        recap.stops[index].playbackStartTime = nil
     }
 
     public mutating func observe(_ tour: BookmarkTour) {
