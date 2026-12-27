@@ -16,7 +16,7 @@ public final class ChapterPlaylistModel: ObservableObject {
     @Published public private(set) var isWaiting = false
     @Published public private(set) var warnings: [String] = []
     @Published public private(set) var errorText: String?
-    @Published public private(set) var statusText: String?
+    @Published public internal(set) var statusText: String?
     @Published public private(set) var loadFailed = false
     @Published public private(set) var isLoadingChapters = false
     @Published public private(set) var catalogRevision = 0
@@ -195,7 +195,7 @@ public final class ChapterPlaylistModel: ObservableObject {
     }
 
     @discardableResult
-    private func commit(_ next: ChapterPlaylistState, recordUndo: Bool = true) -> Bool {
+    func commit(_ next: ChapterPlaylistState, recordUndo: Bool = true) -> Bool {
         guard !loadFailed else {
             errorText = "Recover the saved chapter playlists before making changes"
             return false
@@ -244,7 +244,7 @@ public final class ChapterPlaylistModel: ObservableObject {
         return true
     }
 
-    private func validatedName(_ name: String, excluding id: UUID? = nil) throws -> String {
+    func validatedName(_ name: String, excluding id: UUID? = nil) throws -> String {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             throw ChapterPlaylistError.invalid("Enter a name for the chapter playlist")
@@ -258,7 +258,7 @@ public final class ChapterPlaylistModel: ObservableObject {
         return trimmed
     }
 
-    private func uniqueName(_ base: String) -> String {
+    func uniqueName(_ base: String) -> String {
         let root = String(base.prefix(100))
         var candidate = root
         var number = 2
@@ -668,7 +668,7 @@ public final class ChapterPlaylistModel: ObservableObject {
         }
     }
 
-    private func capturePosition() {
+    func capturePosition() {
         guard let player, let entry = activeEntry, let playlistID = activePlaylistID else { return }
         if player.currentTrack?.id == entry.trackID,
            player.controller.finishedPlaybackCount == expectedFinishedCount {
@@ -913,7 +913,7 @@ public final class ChapterPlaylistModel: ObservableObject {
         origin = nil
     }
 
-    private func reconcilePlayback(before: ChapterPlaylistState) {
+    func reconcilePlayback(before: ChapterPlaylistState) {
         guard isActive, let playlistID = activePlaylistID, let entryID = activeEntryID, let player else { return }
         let previousEntry = before.playlists.first(where: { $0.id == playlistID })?.entries.first(where: { $0.id == entryID })
         let wasPlaying = player.isPlaying
