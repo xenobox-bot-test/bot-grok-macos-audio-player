@@ -283,6 +283,70 @@ final class ShadowingDailyReviewModelTests: XCTestCase {
         XCTAssertTrue(shadowing.dailyReview.history.isEmpty)
     }
 
+    func testExcludingActiveDeckContinuesWithIncludedDeck() throws {
+        createTwoDecks()
+        XCTAssertTrue(shadowing.startDailyReview())
+        XCTAssertEqual(shadowing.activeReviewItem?.turn.id, turns[0].id)
+        let alice = shadowing.storage.saved.decks[0]
+        let bob = shadowing.storage.saved.decks[1]
+
+        XCTAssertTrue(shadowing.setReviewDeck(bob.id, included: false))
+        XCTAssertEqual(shadowing.activeReviewItem?.turn.id, turns[0].id)
+        XCTAssertEqual(shadowing.dailyReview.session?.skipped, 0)
+        XCTAssertTrue(shadowing.setReviewDeck(bob.id, included: true))
+
+        let before = shadowing.storage.saved
+        let savedData = try Data(contentsOf: store().fileURL)
+        try FileManager.default.removeItem(at: store().fileURL)
+        try FileManager.default.createDirectory(at: store().fileURL, withIntermediateDirectories: false)
+        XCTAssertFalse(shadowing.setReviewDeck(alice.id, included: false))
+        XCTAssertEqual(shadowing.storage.saved, before)
+        XCTAssertEqual(shadowing.activeReviewItem?.turn.id, turns[0].id)
+        try FileManager.default.removeItem(at: store().fileURL)
+        try savedData.write(to: store().fileURL)
+
+        XCTAssertTrue(shadowing.setReviewDeck(alice.id, included: false))
+        XCTAssertEqual(shadowing.activeReviewItem?.key, key(1, 1))
+        XCTAssertEqual(shadowing.dailyReview.session?.skipped, 3)
+        XCTAssertEqual(shadowing.storage.saved.decks[0], alice)
+        XCTAssertTrue(shadowing.dailyReview.history.isEmpty)
+
+        XCTAssertTrue(shadowing.setReviewDeck(bob.id, included: false))
+        XCTAssertNil(shadowing.activeReviewItem)
+        XCTAssertNil(shadowing.playback.active)
+        XCTAssertEqual(shadowing.dailyReview.session?.isFinished, true)
+        XCTAssertEqual(shadowing.dailyReview.session?.skipped, 4)
+        XCTAssertEqual(try store().load(), shadowing.storage.saved)
+
+        XCTAssertTrue(shadowing.setReviewDeck(alice.id, included: true))
+        XCTAssertEqual(shadowing.reviewPlan.items.map { $0.key.cardID }, [turns[0].id, turns[3].id, turns[4].id])
+    }
+
+    func testExcludedDeckCannotBeRatedAndPausedReviewStaysPaused() throws {
+        createTwoDecks()
+        XCTAssertTrue(shadowing.startDailyReview())
+        let aliceID = shadowing.storage.saved.decks[0].id
+        XCTAssertTrue(shadowing.storage.change(nil, recordUndo: false) { state in
+            state.review.settings.excludedDeckIDs = [aliceID]
+        })
+        let before = shadowing.storage.saved
+        XCTAssertFalse(shadowing.rateDailyReview(.good))
+        XCTAssertEqual(shadowing.storage.saved, before)
+        XCTAssertEqual(try store().load(), before)
+
+        shadowing.stop()
+        XCTAssertTrue(shadowing.setReviewDeck(aliceID, included: true))
+        XCTAssertTrue(shadowing.setReviewDeck(aliceID, included: false))
+        XCTAssertNil(shadowing.activeReviewItem)
+        XCTAssertNil(shadowing.playback.active)
+        XCTAssertEqual(shadowing.dailyReview.session?.position, 0)
+
+        XCTAssertTrue(shadowing.resumeDailyReview())
+        XCTAssertEqual(shadowing.activeReviewItem?.key, key(1, 1))
+        XCTAssertTrue(shadowing.rateDailyReview(.good))
+        XCTAssertEqual(shadowing.dailyReview.history.map { $0.key }, [key(1, 1)])
+    }
+
     func testFailedReviewSavePreservesCardAndSession() throws {
         createDeck()
         XCTAssertTrue(shadowing.startDailyReview())
