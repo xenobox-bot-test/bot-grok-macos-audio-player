@@ -125,7 +125,7 @@ public struct BookmarkTourSessionRecap: Codable, Equatable, Identifiable, Sendab
             ""
         ]
         if resumedFromSessionID != nil {
-            lines.insert(3, "- Continued from an earlier session")
+            lines.insert("- Continued from an earlier session", at: 4)
         }
         if listenedStops.isEmpty {
             lines.append("No audio was played in this session.")
