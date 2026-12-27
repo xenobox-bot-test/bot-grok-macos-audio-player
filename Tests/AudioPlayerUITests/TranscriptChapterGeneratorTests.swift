@@ -320,8 +320,11 @@ final class TranscriptChapterGeneratorTests: XCTestCase {
         XCTAssertEqual(merged.chapters[0].title, original.chapters[1].title)
         XCTAssertTrue(merged.chapters[0].isIncluded)
         XCTAssertFalse(merged.chapters[0].excludedForConflict)
-        XCTAssertTrue(merged.chapters[0].excerpt.contains("Ocean"))
-        XCTAssertTrue(merged.chapters[0].excerpt.contains("Bread"))
+        XCTAssertEqual(
+            merged.chapters[0].excerpt,
+            TranscriptChapterGenerator.excerpt([original.chapters[0].excerpt, original.chapters[1].excerpt])
+        )
+        XCTAssertTrue(merged.chapters[0].excerpt.hasPrefix("Ocean whales"))
         XCTAssertNil(editor.validationProblem)
 
         editor.undoEdit()
@@ -392,7 +395,7 @@ final class TranscriptChapterGeneratorTests: XCTestCase {
             draft.setIncluded(true, id: draft.chapters[1].id)
             draft.chapters[1].timeText = "2:30"
         }
-        editor.mergeWithNext(id: original.chapters[0].id)
+        editor.mergeWithNext(id: try XCTUnwrap(editor.draft).chapters[0].id)
         XCTAssertEqual(editor.draft?.chapters[0].startTime, 150)
         XCTAssertNil(editor.validationProblem)
     }
