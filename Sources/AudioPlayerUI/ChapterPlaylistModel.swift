@@ -49,6 +49,7 @@ public final class ChapterPlaylistModel: ObservableObject {
     public private(set) lazy var podcastErrata = PodcastErrataModel()
     public private(set) lazy var contentWarnings = ContentWarningsModel()
     public private(set) lazy var bilingualSubtitles = BilingualSubtitlesModel()
+    public private(set) lazy var listeningMoodMaps = ListeningMoodMapModel()
     public private(set) lazy var audacityLabels = AudacityLabelsModel()
     public private(set) lazy var audioCourses = AudioCourseModel()
     public private(set) lazy var audiobooks = MultipartAudiobookModel()
@@ -199,6 +200,10 @@ public final class ChapterPlaylistModel: ObservableObject {
             let bilingualSubtitlesName = store.fileURL.deletingPathExtension().lastPathComponent + "-bilingual-subtitles.json"
             bilingualSubtitles.attach(StudyFileStore<AudioProjectState<BilingualSubtitleProject>>(
                 fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(bilingualSubtitlesName)
+            ))
+            let listeningMoodMapsName = store.fileURL.deletingPathExtension().lastPathComponent + "-listening-mood-maps.json"
+            listeningMoodMaps.attach(StudyFileStore<AudioProjectState<ListeningMoodProject>>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(listeningMoodMapsName)
             ))
             let audacityLabelsName = store.fileURL.deletingPathExtension().lastPathComponent + "-audacity-labels.json"
             audacityLabels.attach(StudyFileStore<AudioProjectState<AudacityLabelProject>>(
@@ -712,6 +717,7 @@ public final class ChapterPlaylistModel: ObservableObject {
         podcastErrata.relinquish()
         contentWarnings.relinquish()
         bilingualSubtitles.relinquish()
+        listeningMoodMaps.relinquish()
         audacityLabels.relinquish()
         audioCourses.relinquish()
         audiobooks.relinquish()

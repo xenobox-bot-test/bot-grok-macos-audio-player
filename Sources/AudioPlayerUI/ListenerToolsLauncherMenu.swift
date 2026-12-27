@@ -1,0 +1,49 @@
+import SwiftUI
+
+private enum ListenerToolSelection: String, Identifiable {
+    case warnings
+    case subtitles
+    case moods
+
+    var id: String { rawValue }
+}
+
+struct ListenerToolsLauncherMenu: View {
+    @ObservedObject var player: PlayerViewModel
+    @State private var selection: ListenerToolSelection?
+
+    var body: some View {
+        Menu {
+            Button("Content Warnings") { open(.warnings) }
+            Button("Bilingual Subtitles") { open(.subtitles) }
+            Button("Listening Mood Map") { open(.moods) }
+        } label: {
+            Label("More Listening Tools", systemImage: "ellipsis.circle")
+        }
+        .fixedSize()
+        .help("More Listening Tools")
+        .accessibilityIdentifier("openMoreListeningTools")
+        .sheet(item: $selection) { selected in
+            switch selected {
+            case .warnings:
+                ContentWarningsView(player: player, model: player.contentWarnings,
+                                    close: { selection = nil })
+            case .subtitles:
+                BilingualSubtitlesView(player: player, model: player.bilingualSubtitles,
+                                       close: { selection = nil })
+            case .moods:
+                ListeningMoodMapView(player: player, model: player.listeningMoodMaps,
+                                     close: { selection = nil })
+            }
+        }
+    }
+
+    private func open(_ tool: ListenerToolSelection) {
+        switch tool {
+        case .warnings: player.contentWarnings.connect(player: player)
+        case .subtitles: player.bilingualSubtitles.connect(player: player)
+        case .moods: player.listeningMoodMaps.connect(player: player)
+        }
+        selection = tool
+    }
+}
