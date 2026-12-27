@@ -16,6 +16,7 @@ public struct AudioPlayerRootView: View {
     @State private var showsPodcastMusicDiscoveries = false
     @State private var showsPodcastPredictions = false
     @State private var showsPodcastQuizzes = false
+    @State private var showsPodcastDebates = false
     @State private var showsPodcastTravelPlanner = false
     @State private var showsPodcastCookbook = false
     @State private var showsPodcastRecommendations = false
@@ -343,6 +344,15 @@ public struct AudioPlayerRootView: View {
                     PodcastQuizView(model: model) { showsPodcastQuizzes = false }
                 }
                 Button {
+                    showsPodcastDebates = true
+                } label: {
+                    Label("Podcast Debate Board", systemImage: "scale.3d")
+                }
+                .accessibilityIdentifier("showsPodcastDebatesButton")
+                .sheet(isPresented: $showsPodcastDebates) {
+                    PodcastDebateView(model: model) { showsPodcastDebates = false }
+                }
+                Button {
                     showsPodcastGlossary = true
                 } label: {
                     Label("Pronunciation & Glossary", systemImage: "character.book.closed")
@@ -589,6 +599,7 @@ public struct AudioPlayerRootView: View {
         case .travelPlanner: showsPodcastTravelPlanner = true
         case .predictions: showsPodcastPredictions = true
         case .podcastQuizzes: showsPodcastQuizzes = true
+        case .podcastDebates: showsPodcastDebates = true
         case .statistics: isShowingListeningStatistics = true
         default:
             _ = model.openPlayerTool(tool)
