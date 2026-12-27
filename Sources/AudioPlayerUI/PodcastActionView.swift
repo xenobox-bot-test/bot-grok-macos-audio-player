@@ -21,6 +21,7 @@ public struct PodcastActionView: View {
     @State private var confirmsBulkDelete = false
     @State private var chosenSuggestions: Set<UUID> = []
     @State private var transcriptSearch = ""
+    @State private var showsWeeklyReview = false
 
     public init(model: PlayerViewModel, onClose: @escaping () -> Void) {
         self.model = model
@@ -157,6 +158,14 @@ public struct PodcastActionView: View {
                 .disabled(captureTrack == nil || !actions.canEdit)
 
                 Divider()
+                Button {
+                    showsWeeklyReview = true
+                } label: {
+                    Label("Weekly Action Review", systemImage: "calendar.badge.checkmark")
+                }
+                .sheet(isPresented: $showsWeeklyReview) {
+                    WeeklyActionReviewView(model: model) { showsWeeklyReview = false }
+                }
                 Text("Filters").font(.headline)
                 TextField("Search actions, notes and episodes", text: $actions.filter.search)
                     .accessibilityIdentifier("podcastActionSearch")

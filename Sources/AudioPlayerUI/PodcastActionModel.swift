@@ -500,6 +500,35 @@ public final class PodcastActionModel: ObservableObject {
         }
     }
 
+    public var protectedStorageURLs: Set<URL> {
+        var result = Set<URL>()
+        if let store {
+            result.insert(store.fileURL.standardizedFileURL.resolvingSymlinksInPath())
+            result.insert(store.backupURL.standardizedFileURL.resolvingSymlinksInPath())
+        }
+        if let backup = previousBackup {
+            result.insert(backup.fileURL.standardizedFileURL.resolvingSymlinksInPath())
+            result.insert(backup.backupURL.standardizedFileURL.resolvingSymlinksInPath())
+        }
+        return result
+    }
+
+    @discardableResult
+    public func scheduleCarryOver(_ ids: Set<UUID>, from week: ReviewWeek) -> Bool {
+        let date = now
+        return change("Scheduled carried-over actions") { state in
+            try state.scheduleCarryOver(ids, from: week, now: date)
+        }
+    }
+
+    @discardableResult
+    public func addWeeklyFollowUp(_ item: PodcastActionItem) -> Bool {
+        let date = now
+        return change("Added follow-up action from weekly review") { state in
+            try state.put(item, now: date)
+        }
+    }
+
     public func dismissError() {
         if !loadFailed { errorText = nil }
     }
