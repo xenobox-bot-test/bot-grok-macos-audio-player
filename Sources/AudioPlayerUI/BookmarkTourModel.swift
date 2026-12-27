@@ -173,6 +173,10 @@ public final class BookmarkTourModel: ObservableObject {
 
     @discardableResult
     public func play(_ bookmarkID: UUID, in id: UUID, player: PlayerViewModel) -> Bool {
+        play(bookmarkID, in: id, player: player, position: nil)
+    }
+
+    func play(_ bookmarkID: UUID, in id: UUID, player: PlayerViewModel, position: TimeInterval?) -> Bool {
         autoplayStorage?.manualPlaybackWillStart()
         guard !loadFailed else {
             errorText = "Recover saved bookmark tours before playing a tour"
@@ -195,7 +199,7 @@ public final class BookmarkTourModel: ObservableObject {
         if player.currentTrack?.id != trackID {
             played = player.playFromLibrary(trackID: trackID) && player.currentTrack?.id == trackID
         }
-        let time = max(0, entry.bookmark.time - Double(tour.leadIn))
+        let time = position ?? max(0, entry.bookmark.time - Double(tour.leadIn))
         if played {
             played = player.seek(to: time)
         }

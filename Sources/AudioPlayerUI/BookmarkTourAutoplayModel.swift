@@ -56,6 +56,8 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
     @Published public private(set) var resumedFromSessionID: UUID?
     @Published public private(set) var continuationError: String?
     private var retainedRecapID: UUID?
+    private var pendingPositions: [UUID: BookmarkTourRecapStop] = [:]
+    private var segmentStartPosition: TimeInterval = 0
 
     private struct BreakReview: Equatable {
         var tourID: UUID
@@ -158,6 +160,7 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
     public func resumeRemainingStops(
         from recap: BookmarkTourSessionRecap,
         startingAt startID: UUID? = nil,
+        restartFromBeginning: Bool = false,
         player: PlayerViewModel
     ) -> Bool {
         guard let tours else { return false }
@@ -175,7 +178,20 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
             }
             ids = Array(ids.dropFirst(position))
         }
-        return prepareRemaining(recap.tourID, stopIDs: ids, player: player, sourceSessionID: recap.id)
+        var positions: [UUID: BookmarkTourRecapStop] = [:]
+        for stop in plan.stops where ids.contains(stop.id) && stop.hasSavedPosition {
+            positions[stop.id] = stop
+        }
+        if restartFromBeginning, let first = ids.first {
+            positions.removeValue(forKey: first)
+        }
+        return prepareRemaining(
+            recap.tourID,
+            stopIDs: ids,
+            player: player,
+            sourceSessionID: recap.id,
+            positions: positions
+        )
     }
 
     private func rejectContinuation(_ reason: String) -> Bool {
@@ -187,7 +203,8 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
         _ id: UUID,
         stopIDs requested: [UUID],
         player: PlayerViewModel,
-        sourceSessionID: UUID?
+        sourceSessionID: UUID?,
+        positions: [UUID: BookmarkTourRecapStop] = [:]
     ) -> Bool {
         guard let tours else { return false }
         continuationError = nil
@@ -231,7 +248,8 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
             fromBeginning: false,
             player: player,
             remainingStopIDs: requested,
-            sourceSessionID: sourceSessionID
+            sourceSessionID: sourceSessionID,
+            positions: positions
         )
         if !started {
             continuationError = message ?? tours.errorText ?? "Could not resume autoplay"
@@ -244,7 +262,8 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
         fromBeginning: Bool,
         player: PlayerViewModel,
         remainingStopIDs: [UUID]?,
-        sourceSessionID: UUID?
+        sourceSessionID: UUID?,
+        positions: [UUID: BookmarkTourRecapStop] = [:]
     ) -> Bool {
         guard let tours else { return false }
         if isActive {
@@ -318,13 +337,17 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
         if let sourceSessionID {
             sessionRecorder?.markResumed(from: sourceSessionID)
         }
+        pendingPositions = positions
+        sessionRecorder?.preserveResumePositions(Array(positions.values))
         resumedFromSessionID = sourceSessionID
         continuationError = nil
         retainedRecapID = nil
         lastRecap = nil
         phase = .playing
         guard playCurrent() else { return false }
-        startTimer()
+        if isActive {
+            startTimer()
+        }
         return true
     }
 
@@ -420,6 +443,7 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
     public func stop() {
         guard isActive else { return }
         syncSessionListening()
+        captureResumePosition()
         pauseOwnedPlayback()
         endBreakForStopping()
         endTimer()
@@ -525,6 +549,7 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
     func manualPlaybackWillStart() {
         guard isActive, !transitioning else { return }
         syncSessionListening()
+        captureResumePosition()
         endBreakForStopping()
         endTimer()
         finishSessionRecap(.stopped, reason: "Another stop was played manually")
@@ -604,8 +629,23 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
             interrupt("Autoplay is no longer available")
             return false
         }
+        let saved = pendingPositions[stopID]
+        var restored: BookmarkTourPositionResume?
+        if let saved, let tour = tours.saved.tour(tourID), let location = expectedBookmarks[stopID] {
+            let track = (player.library + player.controller.queue).first { $0.id == location.trackID }
+            restored = saved.positionResume(
+                bookmarkTime: location.time,
+                leadIn: tour.leadIn,
+                duration: track?.duration ?? 0,
+                defaultSeconds: Double(tour.autoplaySeconds(for: stopID))
+            )
+        }
+        if let restored, restored.isFinished {
+            pendingPositions.removeValue(forKey: stopID)
+            return finishExhaustedStop(stopID)
+        }
         transitioning = true
-        let played = tours.play(stopID, in: tourID, player: player)
+        let played = tours.play(stopID, in: tourID, player: player, position: restored?.position)
         transitioning = false
         guard played, let tour = tours.saved.tour(tourID),
               let location = expectedBookmarks[stopID],
@@ -623,6 +663,33 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
         lastPosition = player.currentTime
         elapsed = 0
         limit = Double(tour.autoplaySeconds(for: stopID))
+        segmentStartPosition = startPosition
+        if let restored {
+            let adjusted = saved?.positionResume(
+                bookmarkTime: location.time,
+                leadIn: tour.leadIn,
+                duration: player.duration,
+                defaultSeconds: Double(tour.autoplaySeconds(for: stopID))
+            ) ?? restored
+            if adjusted.isFinished {
+                pendingPositions.removeValue(forKey: stopID)
+                captureCounters()
+                return finishExhaustedStop(stopID, pauseCurrent: true)
+            }
+            if abs(player.currentTime - adjusted.position) > 0.001 {
+                guard player.seek(to: adjusted.position) else {
+                    interrupt("Could not restore the saved playback position. Autoplay stopped")
+                    return false
+                }
+                startPosition = player.currentTime
+                lastPosition = player.currentTime
+            }
+            limit = adjusted.remainingSeconds
+            if let original = saved?.playbackStartTime, original.isFinite, original >= 0 {
+                segmentStartPosition = min(original, startPosition)
+            }
+        }
+        pendingPositions.removeValue(forKey: stopID)
         captureCounters()
         sessionRecorder?.begin(stopID, duration: player.duration)
 
@@ -632,6 +699,39 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
         }
         phase = .playing
         message = nil
+        return true
+    }
+
+    private func finishExhaustedStop(_ stopID: UUID, pauseCurrent: Bool = false) -> Bool {
+        guard let tours, let player, let tourID else { return false }
+        sessionRecorder?.finishStop(stopID, skipped: false, updatedStatus: false)
+        if let nextID = nextStopID {
+            if sleepTimerPreventsContinuing(to: nextID, episodeEnded: false) {
+                pauseOwnedPlayback()
+                endTimer()
+                finishSessionRecap(
+                    .interrupted,
+                    reason: "The sleep timer stopped playback at the end of the episode. Autoplay stopped"
+                )
+                phase = .interrupted
+                message = "The sleep timer stopped playback at the end of the episode. Autoplay stopped"
+                return true
+            }
+            index += 1
+            return playCurrent()
+        }
+        if pauseCurrent || trackID != nil {
+            pauseOwnedPlayback()
+        }
+        transitioning = true
+        _ = tours.update(tourID) { $0.currentBookmarkID = stopID }
+        transitioning = false
+        endTimer()
+        let finished = "Autoplay finished. There was no remaining audio in the saved position"
+        finishSessionRecap(.completed, reason: finished)
+        phase = .completed
+        message = finished
+        player.refresh()
         return true
     }
 
@@ -787,6 +887,7 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
         recapOutcome: BookmarkTourRecapOutcome = .interrupted
     ) {
         syncSessionListening()
+        captureResumePosition()
         if pause {
             pauseOwnedPlayback()
         }
@@ -828,6 +929,46 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
         sessionRecorder?.setListening(id, seconds: min(max(0, seconds), limit))
     }
 
+    private func captureResumePosition() {
+        guard let recorder = sessionRecorder, let id = currentStopID,
+              recorder.playback(of: id) == .listening else { return }
+        var position = lastPosition
+        var seconds = elapsed
+        if phase == .playing, let player {
+            let controller = player.controller
+            if controller.userSeekCount == seekCount,
+               controller.playbackStopCount == stopCount,
+               controller.finishedPlaybackCount == finishedCount,
+               player.currentTrack?.id == trackID {
+                let current = player.currentTime
+                let delta = current - lastPosition
+                if current.isFinite && delta.isFinite && delta > 0 {
+                    position = current
+                    seconds += delta
+                }
+            }
+        }
+        if !position.isFinite || position < 0 {
+            position = startPosition.isFinite ? max(0, startPosition) : 0
+        }
+        var left = max(0, limit - max(0, seconds))
+        var duration = recorder.currentDuration
+        if let player, player.currentTrack?.id == trackID,
+           player.duration.isFinite, player.duration > 0 {
+            duration = player.duration
+        }
+        if duration.isFinite && duration > 0 {
+            position = min(position, duration)
+            left = min(left, max(0, duration - position))
+        }
+        sessionRecorder?.setResumePosition(
+            id,
+            position: position,
+            remaining: left,
+            start: max(segmentStartPosition, position + left - 600)
+        )
+    }
+
     private func finishSessionRecap(_ outcome: BookmarkTourRecapOutcome, reason: String) {
         guard sessionRecorder != nil, let tours else { return }
         observeSessionChanges()
@@ -850,6 +991,7 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
             unsavedNote: unsaved
         )
         sessionRecorder = nil
+        pendingPositions = [:]
         lastRecap = recap
         retainedRecapID = hasUnsavedBreakReview ? recap.id : nil
         tours.recaps.record(recap)

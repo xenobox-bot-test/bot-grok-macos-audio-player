@@ -216,9 +216,9 @@ final class BookmarkTourResumeRemainingTests: XCTestCase {
         XCTAssertEqual(autoplay.currentStopID, second.id)
         XCTAssertEqual(autoplay.resumedFromSessionID, original.id)
         XCTAssertEqual(player.currentTrack?.id, tech.id)
-        XCTAssertEqual(player.currentTime, 40, accuracy: 0.001)
+        XCTAssertEqual(player.currentTime, 44, accuracy: 0.001)
 
-        listen(10)
+        listen(6)
         XCTAssertEqual(autoplay.currentStopID, ending.id)
         listen(5)
         autoplay.skip()
@@ -234,7 +234,7 @@ final class BookmarkTourResumeRemainingTests: XCTestCase {
         XCTAssertEqual(resumed.stops.first { $0.id == second.id }?.playback, .played)
         XCTAssertEqual(resumed.stops.first { $0.id == ending.id }?.playback, .skipped)
         XCTAssertEqual(resumed.stops.first { $0.id == first.id }?.playback, .notPlayed)
-        XCTAssertEqual(resumed.totalListeningSeconds, 15, accuracy: 0.001)
+        XCTAssertEqual(resumed.totalListeningSeconds, 11, accuracy: 0.001)
         XCTAssertTrue(resumed.markdown().contains("Continued from an earlier session"))
         XCTAssertEqual(history.last, original)
 

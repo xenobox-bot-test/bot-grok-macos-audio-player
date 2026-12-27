@@ -40,9 +40,22 @@ struct BookmarkTourResumeRemainingView: View {
     var body: some View {
         let remaining = plan
         let tour = tours.saved.tour(recap.tourID)
-        let seconds = remaining.stops.reduce(0) { total, stop in
-            total + (tour?.autoplaySeconds(for: stop.id) ?? 0)
+        let seconds = remaining.stops.reduce(0.0) { total, stop in
+            let full = Double(tour?.autoplaySeconds(for: stop.id) ?? 0)
+            guard let tour,
+                  let entry = player.allBookmarksEntries.first(where: { $0.id == stop.id }) else {
+                return total + full
+            }
+            let track = (player.library + player.controller.queue).first { $0.id == entry.trackID }
+            let restored = stop.positionResume(
+                bookmarkTime: entry.bookmark.time,
+                leadIn: tour.leadIn,
+                duration: track?.duration ?? 0,
+                defaultSeconds: full
+            )
+            return total + (restored?.remainingSeconds ?? full)
         }
+        let hasSavedPosition = remaining.stops.contains { $0.hasSavedPosition }
         let audioProblem = remaining.stops.compactMap { stop -> String? in
             guard let problem = tours.recapPlaybackProblem(stop.id, player: player) else { return nil }
             return "\(title(stop)): \(problem)"
@@ -66,7 +79,11 @@ struct BookmarkTourResumeRemainingView: View {
                     Text("\(remaining.stops.count) remaining \(remaining.stops.count == 1 ? "stop" : "stops")")
                         .font(.headline)
                     if remaining.canResume {
-                        Text("Up to \(AllBookmarksLog.clock(Double(seconds))) of audio. An unfinished stop starts again from its bookmark.")
+                        Text("Up to \(AllBookmarksLog.clock(seconds.rounded(.up))) of audio. " + (
+                            hasSavedPosition
+                                ? "An unfinished stop continues from where it stopped."
+                                : "An unfinished stop starts again from its bookmark."
+                        ))
                             .font(.caption)
                             .foregroundColor(.secondary)
                     }
@@ -101,21 +118,42 @@ struct BookmarkTourResumeRemainingView: View {
             }
             if showsStops && remaining.canResume {
                 ForEach(Array(remaining.stops.enumerated()), id: \.element.id) { position, stop in
-                    HStack {
-                        Text("\(position + 1). \(title(stop))")
-                            .lineLimit(1)
-                        Spacer()
-                        Text(stop.playback.title)
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                        if position > 0 {
-                            Button("Resume from Here") {
-                                resume(from: stop.id)
+                    let unavailable = blocked != nil || remaining.stops.dropFirst(position).contains {
+                        tours.recapPlaybackProblem($0.id, player: player) != nil
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text("\(position + 1). \(title(stop))")
+                                .lineLimit(1)
+                            Spacer()
+                            Text(stop.playback.title)
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                            if position > 0 && !stop.hasSavedPosition {
+                                Button("Resume from Here") {
+                                    resume(from: stop.id)
+                                }
+                                .disabled(unavailable)
+                                .accessibilityLabel("Resume from \(title(stop))")
                             }
-                            .disabled(blocked != nil || remaining.stops.dropFirst(position).contains {
-                                tours.recapPlaybackProblem($0.id, player: player) != nil
-                            })
-                            .accessibilityLabel("Resume from \(title(stop))")
+                        }
+                        if let description = stop.savedPositionDescription, let paused = stop.pausedAtTime {
+                            HStack {
+                                Text(description)
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                                Spacer()
+                                Button("Continue from \(AllBookmarksLog.clock(paused))") {
+                                    resume(from: stop.id)
+                                }
+                                .disabled(unavailable)
+                                .accessibilityLabel("Continue \(title(stop)) from \(AllBookmarksLog.clock(paused))")
+                                Button("Restart Stop from Beginning") {
+                                    resume(from: stop.id, restartFromBeginning: true)
+                                }
+                                .disabled(unavailable)
+                                .accessibilityLabel("Restart \(title(stop)) from beginning")
+                            }
                         }
                     }
                 }
@@ -133,9 +171,14 @@ struct BookmarkTourResumeRemainingView: View {
         .onChange(of: recap.id) { _ in error = nil }
     }
 
-    private func resume(from startID: UUID?) {
+    private func resume(from startID: UUID?, restartFromBeginning: Bool = false) {
         error = nil
-        if autoplay.resumeRemainingStops(from: recap, startingAt: startID, player: player) {
+        if autoplay.resumeRemainingStops(
+            from: recap,
+            startingAt: startID,
+            restartFromBeginning: restartFromBeginning,
+            player: player
+        ) {
             onResumed()
         } else {
             error = autoplay.continuationError ?? "Could not resume autoplay"

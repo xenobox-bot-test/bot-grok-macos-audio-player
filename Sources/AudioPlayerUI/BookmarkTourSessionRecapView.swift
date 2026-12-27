@@ -326,6 +326,10 @@ struct BookmarkTourSessionRecapView: View {
             if showListening {
                 Text("\(AllBookmarksLog.clock(stop.listeningSeconds)) listened, \(stop.playback.title.lowercased())")
                     .font(.caption).foregroundColor(.secondary)
+                if let description = stop.savedPositionDescription {
+                    Text(description)
+                        .font(.caption).foregroundColor(.secondary)
+                }
             }
             if let problem = tours.recapPlaybackProblem(stop.id, player: player) {
                 Text(problem).font(.caption).foregroundColor(.red)
