@@ -37,10 +37,9 @@ extension SpeakerShadowingModel {
         return success
     }
 
-
     private func updateCoachingNoteUndoHistory(for key: ShadowingReviewKey) {
         let note = storage.saved.reviewCard(key)?.coachingNote
-        storage.updateCoachingNoteUndoHistory { previous in
+        storage.updateUndoHistory { previous in
             previous.replaceCoachingNote(for: key, with: note)
         }
     }
