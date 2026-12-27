@@ -92,3 +92,27 @@ public struct BookmarkTourBookmarkRecreation: Equatable, Sendable {
         return total.isFinite && total <= 1_000_000_000 ? total : nil
     }
 }
+
+public extension BookmarkTourRecoveredSession {
+    mutating func applyRestoredBookmark(from updated: BookmarkTourSessionRecap, tour: BookmarkTour?) {
+        let previous = currentStop
+        recap = updated
+        noteDraft = nil
+        guard let restored = updated.restoredBookmark,
+              currentStopID == restored.originalBookmarkID,
+              let stop = updated.stops.first(where: { $0.id == restored.bookmarkID }) else { return }
+        currentStopID = restored.bookmarkID
+        if !wasOnBreak, let previous,
+           previous.pausedAtTime != nil, stop.pausedAtTime == nil,
+           previous.bookmarkTime != stop.bookmarkTime || previous.episode != stop.episode {
+            let leadIn = tour?.leadIn ?? updated.leadIn
+            audioPosition = max(0, stop.bookmarkTime - Double(leadIn))
+            remainingSeconds = Double(
+                tour?.autoplaySeconds(for: stop.id)
+                    ?? stop.autoplaySeconds
+                    ?? updated.autoplay?.defaultSeconds
+                    ?? 30
+            )
+        }
+    }
+}
