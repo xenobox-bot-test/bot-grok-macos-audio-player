@@ -9,6 +9,7 @@ public struct AudioPlayerRootView: View {
     private let onRequestImportFolder: (() -> Void)?
     private let onRequestImportFiles: (() -> Void)?
     @State private var isShowingListeningStatistics = false
+    @State private var showsContentIntegrity = false
     @State private var showsPortableBundle = false
 
     public init(
@@ -270,6 +271,15 @@ public struct AudioPlayerRootView: View {
                 .accessibilityIdentifier("showsPortableBundleButton")
                 .sheet(isPresented: $showsPortableBundle) {
                     PortableBundleView(model: model) { showsPortableBundle = false }
+                }
+                Button {
+                    showsContentIntegrity = true
+                } label: {
+                    Label("Content Integrity", systemImage: "checkmark.shield")
+                }
+                .accessibilityIdentifier("showsContentIntegrityButton")
+                .sheet(isPresented: $showsContentIntegrity) {
+                    ContentIntegrityView(model: model) { showsContentIntegrity = false }
                 }
                 Button { isShowingListeningStatistics = true } label: { Label("Statistics", systemImage: "chart.bar.xaxis") }
                 Button { model.isDuplicateTracksPresented = true } label: { Label(model.duplicateTracksButtonTitle, systemImage: "doc.on.doc") }

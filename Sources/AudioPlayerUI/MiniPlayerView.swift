@@ -25,6 +25,7 @@ public struct MiniPlayerView: View {
     @State private var showsTranscript = false
     @State private var showsFlashcards = false
     @State private var showsLibraryTranscriptSearch = false
+    @State private var showsContentIntegrity = false
     @State private var showsPortableBundle = false
 
     public init(model: PlayerViewModel) {
@@ -636,6 +637,10 @@ public struct MiniPlayerView: View {
                 MiniPlayerLibraryTranscriptSearchView(model: model)
             }
             Menu {
+                Button("Content Integrity") {
+                    showsContentIntegrity = true
+                }
+                .accessibilityIdentifier("miniPlayerContentIntegrityViewButton")
                 Button("Portable Audio Bundle") {
                     showsPortableBundle = true
                 }
@@ -650,6 +655,9 @@ public struct MiniPlayerView: View {
             .accessibilityIdentifier("miniPlayerListeningToolsMenu")
             .popover(isPresented: $showsPortableBundle, arrowEdge: .bottom) {
                 PortableBundleView(model: model) { showsPortableBundle = false }
+            }
+            .popover(isPresented: $showsContentIntegrity, arrowEdge: .bottom) {
+                ContentIntegrityView(model: model) { showsContentIntegrity = false }
             }
             Button {
                 showsSleepChoices.toggle()

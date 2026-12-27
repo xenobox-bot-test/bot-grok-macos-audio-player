@@ -442,6 +442,7 @@ public final class PlayerViewModel: ObservableObject {
     var miniPlayerLibraryTranscriptTask: Task<Void, Never>?
     var miniPlayerLibraryTranscriptWorkerCancel: (() -> Void)?
     public private(set) lazy var portableBundles = PortableBundleModel()
+    public private(set) lazy var contentIntegrity = ContentIntegrityModel()
     @Published public var isListeningCalendarPresented = false
     @Published public internal(set) var listeningCalendarPreferences = ListeningCalendarPreferences.standard
     @Published public internal(set) var listeningCalendarViewedMonth: ListeningCalendarMonth?
