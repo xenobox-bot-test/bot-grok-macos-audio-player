@@ -153,6 +153,9 @@ struct AudioPlayerApp: App {
         viewModel.podcastDebates.attach(
             StudyFileStore<PodcastDebateState>(fileURL: directory.appendingPathComponent("podcast-debates.json"))
         )
+        viewModel.podcastTimelines.attach(
+            StudyFileStore<PodcastTimelineState>(fileURL: directory.appendingPathComponent("podcast-timelines.json"))
+        )
         viewModel.toolLauncher.attach(
             StudyFileStore<ToolLauncherState>(fileURL: directory.appendingPathComponent("tool-launcher.json"))
         )
