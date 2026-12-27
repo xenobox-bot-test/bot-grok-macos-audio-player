@@ -77,7 +77,7 @@ public final class ReviewDuplicateClipsModel: ObservableObject {
         var outcome: ReviewDuplicateResolutionResult?
         let mergeOpts = mergeOptions(for: cluster)
         let now = replay.now
-        let success = replay.changeNotesLibrary("Merged duplicate review clips") { state in
+        let success = replay.changeNotesLibraryStructure("Merged duplicate review clips") { state in
             outcome = try state.applyDuplicateMerge(cluster: cluster, options: mergeOpts, at: now)
         }
         guard success, let result = outcome else {
@@ -101,7 +101,7 @@ public final class ReviewDuplicateClipsModel: ObservableObject {
         }
         var outcome: ReviewDuplicateResolutionResult?
         let primary = selectedPrimary(for: cluster)
-        let success = replay.changeNotesLibrary("Removed duplicate review clips") { state in
+        let success = replay.changeNotesLibraryStructure("Removed duplicate review clips") { state in
             outcome = try state.keepPrimaryOnly(cluster: cluster, primaryLocation: primary)
         }
         guard success, let result = outcome else {

@@ -38,12 +38,13 @@ public final class ReviewStudySessionPlannerModel: ObservableObject {
         do {
             try preferences.validate()
             let updated = preferences
-            replay.updateNotesMetadata { state in
+            try replay.saveNotesMetadata { state in
                 state.studySessionPreferences = updated
             }
             errorText = nil
             statusText = "Saved study session preferences"
         } catch {
+            statusText = nil
             errorText = error.localizedDescription
         }
     }
@@ -63,7 +64,7 @@ public final class ReviewStudySessionPlannerModel: ObservableObject {
         let now = replay.now
         var createdID: UUID?
 
-        let success = replay.changeNotesLibrary("Created study session playlist") { state in
+        let success = replay.changeNotesLibraryStructure("Created study session playlist") { state in
             let planned = try state.planStudySession(
                 preferences: prefs,
                 filteredEntries: filtered,

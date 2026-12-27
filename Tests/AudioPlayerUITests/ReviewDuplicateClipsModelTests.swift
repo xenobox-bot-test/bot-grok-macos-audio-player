@@ -83,4 +83,40 @@ final class ReviewDuplicateClipsModelTests: XCTestCase {
         let view = ReviewDuplicateClipsView(replay: replay, library: library, onClose: {})
         _ = view.body
     }
+
+    func testResolvingDuplicatesStopsPlaybackAndUndoRestoresClips() throws {
+        let playingClip = replay.saved.playlists[1].clips[0]
+        XCTAssertTrue(replay.play(clipID: playingClip.id))
+        XCTAssertTrue(replay.isPlaying)
+        let cluster = try XCTUnwrap(model.visibleClusters.first)
+        let primary = try XCTUnwrap(replay.saved.notesLibraryEntries().first(where: {
+            $0.location.playlistID == replay.saved.playlists[0].id
+        })).location
+        model.selectPrimary(primary, for: cluster)
+        XCTAssertTrue(model.applyMerge(for: cluster))
+        XCTAssertFalse(replay.isPlaying)
+        XCTAssertEqual(try store().load(), replay.saved)
+
+        XCTAssertTrue(replay.undo())
+        XCTAssertEqual(replay.saved.notesLibraryEntries().count, 2)
+        XCTAssertTrue(replay.select(replay.saved.playlists[1].id))
+        XCTAssertTrue(replay.play(clipID: playingClip.id))
+        let refreshed = try XCTUnwrap(model.visibleClusters.first)
+        model.selectPrimary(primary, for: refreshed)
+        XCTAssertTrue(model.keepPrimaryOnly(for: refreshed))
+        XCTAssertFalse(replay.isPlaying)
+        XCTAssertEqual(replay.saved.notesLibraryEntries().map { $0.clip.id }, [primary.clipID])
+
+        XCTAssertTrue(replay.undo())
+        let stale = try XCTUnwrap(model.visibleClusters.first)
+        XCTAssertTrue(replay.changeNotesLibrary("Edit notes") { state in
+            state.playlists[1].clips[0].notes = "Updated after scanning"
+        })
+        XCTAssertTrue(replay.select(replay.saved.playlists[1].id))
+        XCTAssertTrue(replay.play(clipID: playingClip.id))
+        XCTAssertFalse(model.applyMerge(for: stale))
+        XCTAssertNotNil(model.errorText)
+        XCTAssertTrue(replay.isPlaying)
+        XCTAssertEqual(replay.saved.playlists[1].clips[0].notes, "Updated after scanning")
+    }
 }

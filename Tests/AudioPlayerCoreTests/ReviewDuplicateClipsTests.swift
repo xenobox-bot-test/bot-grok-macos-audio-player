@@ -61,7 +61,12 @@ final class ReviewDuplicateClipsTests: XCTestCase {
         let samePlaylistOnly = try state.scanDuplicateClips(
             options: ReviewDuplicateScanOptions(gapTolerance: 5, scope: .samePlaylist, includeExact: true, includeOverlapping: true, includeNearby: true)
         )
-        XCTAssertEqual(samePlaylistOnly.map(\.trackID), [trackB])
+        XCTAssertEqual(samePlaylistOnly.map(\.trackID), [trackA, trackB])
+        XCTAssertEqual(samePlaylistOnly.first?.entries.map { $0.clip.title }, ["Exact A", "Overlap A"])
+        XCTAssertTrue(samePlaylistOnly.allSatisfy { !$0.spansMultiplePlaylists })
+        let crossPlaylistOnly = try state.scanDuplicateClips(options: ReviewDuplicateScanOptions(scope: .crossPlaylist))
+        XCTAssertEqual(crossPlaylistOnly.count, 1)
+        XCTAssertEqual(crossPlaylistOnly.first?.clipCount, 3)
 
         XCTAssertThrowsError(try state.scanDuplicateClips(
             options: ReviewDuplicateScanOptions(gapTolerance: -1)
@@ -131,5 +136,113 @@ final class ReviewDuplicateClipsTests: XCTestCase {
         XCTAssertEqual(state.playlists[0].clips.count, 1)
         XCTAssertEqual(state.playlists[0].clips[0].notes, "Keep this")
         XCTAssertNoThrow(try state.validate())
+    }
+
+    func testExpandedMergeTransfersRecallAndDoesNotInheritOrphanedCue() throws {
+        let trackID = UUID()
+        let primary = makeClip("Primary", trackID: trackID, start: 20, end: 50)
+        let duplicate = makeClip("Duplicate", trackID: trackID, start: 10, end: 40)
+        let combined = makeClip("Combined", trackID: trackID, start: 10, end: 50)
+        var state = ReviewReplayState()
+        let playlist = ReviewReplayPlaylist(title: "Main", clips: [primary, duplicate], createdAt: now)
+        state.playlists = [playlist]
+        state.selectedID = playlist.id
+        let schedule = try ReviewRecallSchedule().rated(.good, at: now)
+        let stale = try ReviewRecallSchedule().rated(.again, at: now)
+        state.recallRecords = [
+            ReviewRecallRecord(key: ReviewRecallKey(duplicate), schedule: schedule),
+            ReviewRecallRecord(key: ReviewRecallKey(combined), schedule: stale)
+        ]
+        var cues = ReviewMemoryCueState()
+        cues.cues = [ReviewMemoryCue(key: ReviewRecallKey(combined), text: "Old cue", updatedAt: now)]
+        state.memoryCues = cues
+
+        let cluster = try XCTUnwrap(state.scanDuplicateClips().first)
+        let location = ReviewAnnotationLocation(playlistID: playlist.id, clipID: primary.id)
+        try state.applyDuplicateMerge(cluster: cluster, options: ReviewDuplicateMergeOptions(primaryLocation: location), at: now)
+
+        let merged = try XCTUnwrap(state.playlists[0].clips.first)
+        XCTAssertEqual(ReviewRecallKey(merged), ReviewRecallKey(combined))
+        XCTAssertEqual(state.recallSchedule(for: merged), schedule)
+        XCTAssertNil(state.memoryCue(for: ReviewRecallKey(merged)))
+        let restored = try JSONDecoder().decode(ReviewReplayState.self, from: JSONEncoder().encode(state))
+        XCTAssertEqual(restored, state)
+        XCTAssertNoThrow(try restored.validate())
+    }
+
+    func testExpandedMergePreservesAnnotationsOfAnotherClipAtDestination() throws {
+        let trackID = UUID()
+        let primary = makeClip("Primary", trackID: trackID, start: 20, end: 50)
+        let duplicate = makeClip("Duplicate", trackID: trackID, start: 10, end: 40)
+        let other = makeClip("Other", trackID: trackID, start: 10, end: 50)
+        var state = ReviewReplayState()
+        let first = ReviewReplayPlaylist(title: "Main", clips: [primary, duplicate], createdAt: now)
+        let second = ReviewReplayPlaylist(title: "Other", clips: [other], createdAt: now)
+        state.playlists = [first, second]
+        state.selectedID = first.id
+        let primarySchedule = try ReviewRecallSchedule().rated(.good, at: now)
+        let otherSchedule = try ReviewRecallSchedule().rated(.easy, at: now)
+        state.recallRecords = [
+            ReviewRecallRecord(key: ReviewRecallKey(primary), schedule: primarySchedule),
+            ReviewRecallRecord(key: ReviewRecallKey(other), schedule: otherSchedule)
+        ]
+        var cues = ReviewMemoryCueState()
+        cues.cues = [
+            ReviewMemoryCue(key: ReviewRecallKey(primary), text: "Primary cue", updatedAt: now),
+            ReviewMemoryCue(key: ReviewRecallKey(other), text: "Other cue", updatedAt: now)
+        ]
+        state.memoryCues = cues
+
+        let cluster = try XCTUnwrap(state.scanDuplicateClips(options: ReviewDuplicateScanOptions(scope: .samePlaylist)).first)
+        let location = ReviewAnnotationLocation(playlistID: first.id, clipID: primary.id)
+        try state.applyDuplicateMerge(cluster: cluster, options: ReviewDuplicateMergeOptions(primaryLocation: location), at: now)
+
+        XCTAssertEqual(state.recallSchedule(for: other), otherSchedule)
+        XCTAssertEqual(state.recallSchedule(for: state.playlists[0].clips[0]), otherSchedule)
+        XCTAssertEqual(state.memoryCue(for: ReviewRecallKey(other))?.text, "Other cue")
+        XCTAssertEqual(state.playlists[1].clips, [other])
+    }
+
+    func testStaleDuplicateGroupsAreRejectedWithoutLosingEdits() throws {
+        let trackID = UUID()
+        var state = ReviewReplayState()
+        let clips = [
+            makeClip("First", trackID: trackID, start: 10, end: 40),
+            makeClip("Second", trackID: trackID, start: 10, end: 40),
+            makeClip("Third", trackID: trackID, start: 10, end: 40)
+        ]
+        let playlist = ReviewReplayPlaylist(title: "Main", clips: clips, createdAt: now)
+        state.playlists = [playlist]
+        state.selectedID = playlist.id
+        let cluster = try XCTUnwrap(state.scanDuplicateClips().first)
+        let location = ReviewAnnotationLocation(playlistID: playlist.id, clipID: clips[0].id)
+        let options = ReviewDuplicateMergeOptions(primaryLocation: location)
+
+        var edited = state
+        edited.playlists[0].clips[1].notes = "New notes written after scanning"
+        let editedBefore = edited
+        XCTAssertThrowsError(try edited.previewDuplicateMerge(cluster: cluster, options: options))
+        XCTAssertThrowsError(try edited.applyDuplicateMerge(cluster: cluster, options: options, at: now))
+        XCTAssertThrowsError(try edited.keepPrimaryOnly(cluster: cluster, primaryLocation: location))
+        XCTAssertEqual(edited, editedBefore)
+
+        var deleted = state
+        deleted.playlists[0].clips.remove(at: 2)
+        let deletedBefore = deleted
+        XCTAssertThrowsError(try deleted.applyDuplicateMerge(cluster: cluster, options: options, at: now))
+        XCTAssertThrowsError(try deleted.keepPrimaryOnly(cluster: cluster, primaryLocation: location))
+        XCTAssertEqual(deleted, deletedBefore)
+
+        var cueChanged = state
+        var cues = ReviewMemoryCueState()
+        cues.cues = [ReviewMemoryCue(key: ReviewRecallKey(clips[0]), text: "Changed cue", updatedAt: now)]
+        cueChanged.memoryCues = cues
+        XCTAssertThrowsError(try cueChanged.applyDuplicateMerge(cluster: cluster, options: options, at: now))
+
+        var progressed = state
+        progressed.playlists[0].clips[0].position = 25
+        progressed.playlists[0].clips[0].playCount = 1
+        XCTAssertNoThrow(try progressed.applyDuplicateMerge(cluster: cluster, options: options, at: now))
+        XCTAssertEqual(progressed.playlists[0].clips[0].position, 25)
     }
 }

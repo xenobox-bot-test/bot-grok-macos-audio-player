@@ -110,28 +110,18 @@ public extension ReviewReplayState {
             baseEntries = notesLibraryEntries().filter { Self.isEntryMissingAnnotations($0) }
         }
 
-        var deduplicated: [ReviewNotesLibraryEntry] = []
+        var eligible: [ReviewNotesLibraryEntry] = []
         var seenKeys = Set<ReviewRecallKey>()
         for entry in baseEntries {
+            if preferences.skipCompleted && entry.clip.status == .completed { continue }
             if seenKeys.insert(entry.key).inserted {
-                deduplicated.append(entry)
+                eligible.append(entry)
             }
         }
-
         var excludedCompleted = 0
-        let eligible: [ReviewNotesLibraryEntry]
         if preferences.skipCompleted {
-            var kept: [ReviewNotesLibraryEntry] = []
-            for entry in deduplicated {
-                if entry.clip.status == .completed {
-                    excludedCompleted += 1
-                } else {
-                    kept.append(entry)
-                }
-            }
-            eligible = kept
-        } else {
-            eligible = deduplicated
+            let completedKeys = Set(baseEntries.filter { $0.clip.status == .completed }.map(\.key))
+            excludedCompleted = completedKeys.subtracting(seenKeys).count
         }
 
         let ordered = Self.orderStudyCandidates(eligible, strategy: preferences.strategy, at: date)
@@ -204,20 +194,35 @@ public extension ReviewReplayState {
             ? "Study Session (\(preferences.budgetMinutes)m - \(preferences.strategy.rawValue))"
             : String(cleaned.prefix(200))
 
-        let clips: [ReviewReplayClip] = plan.selected.map { entry in
+        let live = Dictionary(uniqueKeysWithValues: notesLibraryEntries().map { ($0.location, $0) })
+        let speed = preferences.playbackSpeed ?? plan.effectiveSpeed
+        var listeningDuration: TimeInterval = 0
+        var clips: [ReviewReplayClip] = []
+        for entry in plan.selected {
+            guard let current = live[entry.location],
+                  current.clip.source == entry.clip.source,
+                  current.clip.start == entry.clip.start,
+                  current.clip.end == entry.clip.end,
+                  !(preferences.skipCompleted && current.clip.status == .completed) else {
+                throw ReviewReplayError.invalid("The clips in this study session have changed. Create a new plan before saving the playlist.")
+            }
             var copy = ReviewReplayClip(
                 id: UUID(),
-                title: entry.clip.title,
-                source: entry.clip.source,
-                notes: entry.clip.notes,
-                origin: entry.clip.origin,
-                impact: entry.clip.impact,
-                start: entry.clip.start,
-                end: entry.clip.end
+                title: current.clip.title,
+                source: current.clip.source,
+                notes: current.clip.notes,
+                origin: current.clip.origin,
+                impact: current.clip.impact,
+                start: current.clip.start,
+                end: current.clip.end
             )
-            copy.tags = entry.clip.tags
-            copy.speed = entry.clip.speed
-            return copy
+            copy.tags = current.clip.tags
+            copy.speed = nil
+            clips.append(copy)
+            listeningDuration += (copy.duration * Double(preferences.repetitions)) / speed
+        }
+        guard listeningDuration <= Double(preferences.budgetMinutes * 60) + 0.0001 else {
+            throw ReviewReplayError.invalid("This study session no longer fits within the selected time budget")
         }
 
         var playlist = ReviewReplayPlaylist(title: resolvedTitle, clips: clips, createdAt: date)

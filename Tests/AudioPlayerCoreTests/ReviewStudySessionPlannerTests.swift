@@ -102,4 +102,69 @@ final class ReviewStudySessionPlannerTests: XCTestCase {
         XCTAssertTrue(emptyPlan.selected.isEmpty)
         XCTAssertThrowsError(try state.createStudySessionPlaylist(title: "Empty", plan: emptyPlan, preferences: prefs, at: now))
     }
+
+    func testSkippingCompletedClipsKeepsPendingDuplicateAndUsesPlannedSpeed() throws {
+        let track = UUID()
+        var completed = makeClip("Completed", trackID: track, episode: "Episode", start: 0, end: 60, status: .completed)
+        completed.speed = 0.5
+        var pending = makeClip("Pending", trackID: track, episode: "Episode", start: 0, end: 60)
+        pending.speed = 0.5
+        let finished = makeClip("Finished", trackID: track, episode: "Episode", start: 100, end: 130, status: .completed)
+        var finishedCopy = makeClip("Finished Copy", trackID: track, episode: "Episode", start: 100, end: 130, status: .completed)
+        finishedCopy.notes = "Another note"
+        let first = ReviewReplayPlaylist(title: "First", clips: [completed, finished], createdAt: now)
+        let second = ReviewReplayPlaylist(title: "Second", clips: [pending, finishedCopy], createdAt: now)
+        var state = ReviewReplayState()
+        state.playlists = [first, second]
+        state.selectedID = first.id
+
+        let prefs = ReviewStudySessionPreferences(budgetMinutes: 1, playbackSpeed: 2, repetitions: 2, skipCompleted: true)
+        let plan = try state.planStudySession(preferences: prefs, at: now)
+        XCTAssertEqual(plan.selected.map { $0.clip.id }, [pending.id])
+        XCTAssertEqual(plan.excludedCompleted, 1)
+        XCTAssertEqual(plan.listeningDuration, 60, accuracy: 0.001)
+
+        state.playlists[1].clips[0].notes = "Updated note"
+        let id = try state.createStudySessionPlaylist(title: "Session", plan: plan, preferences: prefs, at: now)
+        let created = try XCTUnwrap(state.playlists.first { $0.id == id })
+        XCTAssertNil(created.clips[0].speed)
+        XCTAssertEqual(created.effectiveSpeed(for: created.clips[0], defaultSpeed: 1), 2)
+        XCTAssertEqual(created.remainingListeningTime(defaultSpeed: 1), 60, accuracy: 0.001)
+        XCTAssertEqual(created.clips[0].notes, "Updated note")
+        XCTAssertEqual(state.playlists[1].clips[0].speed, 0.5)
+
+        let defaultPrefs = ReviewStudySessionPreferences(budgetMinutes: 5, skipCompleted: true)
+        var original = state
+        original.playlists = [first, second]
+        let defaultPlan = try original.planStudySession(preferences: defaultPrefs, defaultSpeed: 1.5, at: now)
+        _ = try original.createStudySessionPlaylist(title: "Default", plan: defaultPlan, preferences: defaultPrefs, at: now)
+        XCTAssertEqual(original.playlists[0].effectiveSpeed(for: original.playlists[0].clips[0], defaultSpeed: 1.5), 1.5)
+    }
+
+    func testCreatingStudySessionRejectsChangedOrDeletedClipsAndExceededBudget() throws {
+        let clip = makeClip("Clip", trackID: UUID(), episode: "Episode", start: 0, end: 60)
+        let playlist = ReviewReplayPlaylist(title: "Library", clips: [clip], createdAt: now)
+        var state = ReviewReplayState()
+        state.playlists = [playlist]
+        state.selectedID = playlist.id
+        let prefs = ReviewStudySessionPreferences(budgetMinutes: 1, playbackSpeed: 1)
+        let plan = try state.planStudySession(preferences: prefs, at: now)
+
+        var repeated = prefs
+        repeated.repetitions = 2
+        XCTAssertThrowsError(try state.createStudySessionPlaylist(title: nil, plan: plan, preferences: repeated, at: now))
+
+        var changed = state
+        changed.playlists[0].clips[0].end = 90
+        let changedBefore = changed
+        XCTAssertThrowsError(try changed.createStudySessionPlaylist(title: nil, plan: plan, preferences: prefs, at: now))
+        XCTAssertEqual(changed, changedBefore)
+
+        var deleted = state
+        deleted.playlists[0].clips = []
+        deleted.playlists[0].currentClipID = nil
+        let deletedBefore = deleted
+        XCTAssertThrowsError(try deleted.createStudySessionPlaylist(title: nil, plan: plan, preferences: prefs, at: now))
+        XCTAssertEqual(deleted, deletedBefore)
+    }
 }

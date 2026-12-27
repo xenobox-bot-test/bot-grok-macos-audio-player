@@ -120,11 +120,21 @@ public extension ReviewReplayState {
     ) throws -> [ReviewDuplicateCluster] {
         try options.validate()
         let entries = notesLibraryEntries()
-        let grouped = Dictionary(grouping: entries, by: { $0.clip.source.trackID })
+        struct GroupKey: Hashable {
+            let trackID: UUID
+            let playlistID: UUID?
+        }
+        let grouped = Dictionary(grouping: entries, by: {
+            GroupKey(
+                trackID: $0.clip.source.trackID,
+                playlistID: options.scope == .samePlaylist ? $0.location.playlistID : nil
+            )
+        })
         let effectiveGap: TimeInterval = options.includeNearby ? options.gapTolerance : 0
 
         var clusters: [ReviewDuplicateCluster] = []
-        for (trackID, trackEntries) in grouped {
+        for (groupKey, trackEntries) in grouped {
+            let trackID = groupKey.trackID
             guard trackEntries.count >= 2 else { continue }
             let sorted = trackEntries.sorted { lhs, rhs in
                 if lhs.clip.start != rhs.clip.start { return lhs.clip.start < rhs.clip.start }
@@ -275,6 +285,8 @@ public extension ReviewReplayState {
         }
 
         var updatedClip = next.playlists[primaryPlaylistIndex].clips[primaryClipIndex]
+        let originalKey = ReviewRecallKey(updatedClip)
+        let liveEntries = try resolvedClusterEntries(cluster)
         updatedClip.start = preview.mergedStart
         updatedClip.end = preview.mergedEnd
         updatedClip.position = min(updatedClip.end, max(updatedClip.start, updatedClip.position))
@@ -287,11 +299,39 @@ public extension ReviewReplayState {
         }
         next.playlists[primaryPlaylistIndex].clips[primaryClipIndex] = updatedClip
 
+        let updatedKey = ReviewRecallKey(updatedClip)
+        let removedLocations = Set(preview.removedLocations)
+        let destinationShared = playlists.contains { playlist in
+            playlist.clips.contains { clip in
+                let location = ReviewAnnotationLocation(playlistID: playlist.id, clipID: clip.id)
+                return location != preview.primaryLocation && !removedLocations.contains(location)
+                    && ReviewRecallKey(clip) == updatedKey
+            }
+        }
+        let orderedEntries = liveEntries.filter { $0.location == preview.primaryLocation }
+            + liveEntries.filter { $0.location != preview.primaryLocation }
+
+        if originalKey != updatedKey && !destinationShared {
+            let schedule = orderedEntries.compactMap { recallSchedule(for: $0.clip) }.first
+            if next.recallRecords != nil || schedule != nil {
+                var records = next.recallRecords ?? []
+                records.removeAll { $0.key == updatedKey }
+                if let schedule {
+                    records.append(ReviewRecallRecord(key: updatedKey, schedule: schedule))
+                }
+                next.recallRecords = records
+            }
+            if preview.mergedCue.isEmpty {
+                next.memoryCues?.cues.removeAll { $0.key == updatedKey }
+            }
+        }
+
         if !preview.mergedCue.isEmpty {
             let normalizedCue = try ReviewAnnotationText.cue(preview.mergedCue)
-            if !normalizedCue.isEmpty {
+            let preserveSharedCue = originalKey != updatedKey && destinationShared
+                && memoryCue(for: updatedKey) != nil
+            if !normalizedCue.isEmpty && !preserveSharedCue {
                 var cueState = next.memoryCues ?? ReviewMemoryCueState()
-                let updatedKey = ReviewRecallKey(updatedClip)
                 cueState.cues.removeAll { $0.key == updatedKey }
                 cueState.cues.append(ReviewMemoryCue(key: updatedKey, text: normalizedCue, updatedAt: date))
                 next.memoryCues = cueState
@@ -367,7 +407,23 @@ public extension ReviewReplayState {
 
     private func resolvedClusterEntries(_ cluster: ReviewDuplicateCluster) throws -> [ReviewNotesLibraryEntry] {
         let lookup = Dictionary(uniqueKeysWithValues: notesLibraryEntries().map { ($0.location, $0) })
-        let live = cluster.entries.compactMap { lookup[$0.location] }
+        var live: [ReviewNotesLibraryEntry] = []
+        var seen = Set<ReviewAnnotationLocation>()
+        for original in cluster.entries {
+            guard seen.insert(original.location).inserted, let current = lookup[original.location] else {
+                throw ReviewReplayError.invalid("This duplicate group has changed. Scan for duplicates again before resolving it.")
+            }
+            let before = original.clip
+            let after = current.clip
+            guard before.title == after.title, before.source == after.source,
+                  before.notes == after.notes, before.origin == after.origin,
+                  before.impact == after.impact, before.start == after.start,
+                  before.end == after.end, before.speed == after.speed,
+                  before.tags == after.tags, original.cue == current.cue else {
+                throw ReviewReplayError.invalid("This duplicate group has changed. Scan for duplicates again before resolving it.")
+            }
+            live.append(current)
+        }
         guard live.count >= 2 else {
             throw ReviewReplayError.invalid("This duplicate group has changed and no longer has multiple clips")
         }

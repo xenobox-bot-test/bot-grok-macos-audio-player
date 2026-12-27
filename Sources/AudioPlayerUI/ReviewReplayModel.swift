@@ -1484,16 +1484,21 @@ public final class ReviewReplayModel: ObservableObject {
     }
 
     func updateNotesMetadata(_ body: (inout ReviewReplayState) throws -> Void) {
-        guard !loadFailed, annotationDraft == nil, draft == nil else { return }
-        var next = saved
-        do {
-            try body(&next)
-            guard next != saved else { return }
-            try persist(next)
-            saved = next
-        } catch {
-            return
+        try? saveNotesMetadata(body)
+    }
+
+    func saveNotesMetadata(_ body: (inout ReviewReplayState) throws -> Void) throws {
+        guard !loadFailed else {
+            throw ReviewReplayError.invalid("Recover the saved review playlists before saving changes")
         }
+        guard annotationDraft == nil, draft == nil else {
+            throw ReviewReplayError.invalid("Save or cancel your current edits before saving changes")
+        }
+        var next = saved
+        try body(&next)
+        guard next != saved else { return }
+        try persist(next)
+        saved = next
     }
 
     @discardableResult
@@ -1521,7 +1526,18 @@ public final class ReviewReplayModel: ObservableObject {
             errorText = "Save or cancel the notes and memory cue you are editing first"
             return false
         }
-        return change(message, interrupt: true, body)
+        let before = saved.memoryCues?.cues ?? []
+        let success = change(message, interrupt: true, body)
+        if success {
+            let after = saved.memoryCues?.cues ?? []
+            let keys = Set(before.map(\.key)).union(after.map(\.key))
+            for key in keys {
+                let old = before.first(where: { $0.key == key })?.text
+                let new = after.first(where: { $0.key == key })?.text
+                if old != new { hintOverrides[key] = nil }
+            }
+        }
+        return success
     }
 
     func playNotesLibraryPlaylist(_ id: UUID) -> Bool {
