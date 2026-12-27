@@ -188,9 +188,12 @@ struct BookmarkTourRemainingLinksView: View {
 
     var body: some View {
         let candidates = tours.remainingRestoredBookmarkLinks(for: recap, player: player)
-        if let restored = recap.restoredBookmark,
-           let bookmark = player.bookmarkStore.bookmark(id: restored.bookmarkID),
-           !candidates.isEmpty || !selection.values.isEmpty || statusText != nil || errorText != nil {
+        let hasCandidates: Bool = !candidates.isEmpty || !selection.values.isEmpty
+        let hasMessage: Bool = statusText != nil || errorText != nil
+        let restoredBookmark: Bookmark? = recap.restoredBookmark.flatMap {
+            player.bookmarkStore.bookmark(id: $0.bookmarkID)
+        }
+        if let bookmark = restoredBookmark, hasCandidates || hasMessage {
             VStack(alignment: .leading, spacing: 8) {
                 if !candidates.isEmpty || !selection.values.isEmpty {
                     HStack {
