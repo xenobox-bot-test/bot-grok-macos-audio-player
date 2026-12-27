@@ -125,6 +125,7 @@ struct TranscriptHeader: View {
                         .accessibilityIdentifier("transcriptSourceText")
                     Spacer(minLength: 4)
                     TranscriptChapterGeneratorButton(model: model)
+                    BatchTranscriptChapterButton(model: model, showsTitle: false)
                 }
             }
             TranscriptTimingControls(model: model)

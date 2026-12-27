@@ -58,6 +58,22 @@ public struct ChaptersAndBookmarksView: View {
                     }
                     .font(.caption)
                 }
+                if !model.batchTranscriptChapterTracks.isEmpty {
+                    HStack {
+                        BatchTranscriptChapterButton(model: model)
+                        Spacer()
+                        if let saved = model.batchTranscriptChapterSaves.last(where: { record in
+                            record.changes.contains { model.canUndoBatchTranscriptChapterSave($0) }
+                        }) {
+                            Button("Undo Batch Chapters") {
+                                model.undoBatchTranscriptChapterSave(id: saved.id)
+                            }
+                            .buttonStyle(.borderless)
+                            .accessibilityIdentifier("undoBatchTranscriptChapters")
+                        }
+                    }
+                    .font(.caption)
+                }
                 ForEach(model.visibleCurrentTrackChapters) { chapter in
                   HStack(spacing: 6) {
                     Button {
