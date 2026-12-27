@@ -247,7 +247,7 @@ final class MonthlyActionReviewModelTests: XCTestCase {
 
         XCTAssertTrue(monthly.addEpisodeFocus(first.id))
         XCTAssertEqual(monthly.review.focus.first?.title, "Repeat the experiment")
-        XCTAssertEqual(monthly.review.focus.first?.source.timestamp, 240)
+        XCTAssertEqual(monthly.review.focus.first?.source?.timestamp, 240)
         XCTAssertFalse(monthly.addEpisodeFocus(first.id))
         XCTAssertFalse(monthly.addEpisodeFocus(UUID()))
     }
