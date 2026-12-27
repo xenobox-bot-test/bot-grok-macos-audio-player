@@ -554,6 +554,7 @@ public struct ReviewReplayState: StudyPersistedState {
     public var studySessionPreferences: ReviewStudySessionPreferences?
     public var noteTemplates: [ReviewNoteTemplate]?
     public var auditPreferences: ReviewAuditPreferences?
+    public var digestProfiles: [ReviewDigestProfile]?
 
     public init() {}
 
@@ -576,6 +577,7 @@ public struct ReviewReplayState: StudyPersistedState {
         try studySessionPreferences?.validate()
         try validateNoteTemplates()
         try auditPreferences?.validate()
+        try validateDigestProfiles()
         guard playlists.count <= 100, Set(playlists.map(\.id)).count == playlists.count else {
             throw ReviewReplayError.invalid("You can save up to 100 different review playlists")
         }
