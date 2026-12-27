@@ -401,8 +401,8 @@ final class BookmarkTourBookmarkRecreationTests: XCTestCase {
         XCTAssertTrue(editor.changedElsewhere)
         XCTAssertFalse(model.recreateRecoveredBookmark(plan, player: player))
 
-        let other = try create([second, third], name: "Other tour")
-        XCTAssertTrue(model.autoplay.start(other, fromBeginning: true, player: player))
+        let other = try XCTUnwrap(model.create(name: "Other tour", bookmarkIDs: [second.id, third.id], player: player), model.errorText ?? "")
+        XCTAssertTrue(model.autoplay.start(other, fromBeginning: true, player: player), model.autoplay.message ?? "")
         let recovered = try XCTUnwrap(model.recoveredSession)
         let draft = try XCTUnwrap(recovered.noteDraft)
         let latest = try XCTUnwrap(model.bookmarkRecreation(for: recovered.recap, draft: draft, player: player))
