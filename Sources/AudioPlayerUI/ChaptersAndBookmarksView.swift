@@ -44,6 +44,20 @@ public struct ChaptersAndBookmarksView: View {
                         .foregroundStyle(.secondary)
                         .accessibilityIdentifier("chaptersEmptyText")
                 }
+                if model.hasTranscriptForCurrentTrack {
+                    HStack {
+                        TranscriptChapterGeneratorButton(model: model, showsTitle: true)
+                        Spacer()
+                        if model.canUndoTranscriptChapterSave {
+                            Button("Undo Generated Chapters") {
+                                model.undoTranscriptChapterSave()
+                            }
+                            .buttonStyle(.borderless)
+                            .accessibilityIdentifier("undoGeneratedTranscriptChapters")
+                        }
+                    }
+                    .font(.caption)
+                }
                 ForEach(model.visibleCurrentTrackChapters) { chapter in
                   HStack(spacing: 6) {
                     Button {

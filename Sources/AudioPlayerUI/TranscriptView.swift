@@ -117,11 +117,15 @@ struct TranscriptHeader: View {
                     .accessibilityIdentifier("hideTranscriptButton")
             }
             if let source = model.transcriptSourceText {
-                Text(source)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .accessibilityIdentifier("transcriptSourceText")
+                HStack(spacing: 6) {
+                    Text(source)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .accessibilityIdentifier("transcriptSourceText")
+                    Spacer(minLength: 4)
+                    TranscriptChapterGeneratorButton(model: model)
+                }
             }
             TranscriptTimingControls(model: model)
             HStack(spacing: 6) {
