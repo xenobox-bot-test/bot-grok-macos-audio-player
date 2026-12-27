@@ -243,6 +243,7 @@ extension PlayerViewModel {
         case .podcastTimelines: return false
         case .podcastPlaceAtlas: return false
         case .podcastReadingList: return false
+        case .podcastActions: return false
         case .statistics: return false
         case .duplicates: isDuplicateTracksPresented = true
         case .journal: isListeningJournalPresented = true

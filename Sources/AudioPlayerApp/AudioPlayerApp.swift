@@ -162,6 +162,9 @@ struct AudioPlayerApp: App {
         viewModel.podcastReadingList.attach(
             StudyFileStore<ReadingListState>(fileURL: directory.appendingPathComponent("podcast-reading-list.json"))
         )
+        viewModel.podcastActions.attach(
+            StudyFileStore<PodcastActionState>(fileURL: directory.appendingPathComponent("podcast-action-items.json"))
+        )
         viewModel.toolLauncher.attach(
             StudyFileStore<ToolLauncherState>(fileURL: directory.appendingPathComponent("tool-launcher.json"))
         )
