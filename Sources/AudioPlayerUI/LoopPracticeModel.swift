@@ -448,6 +448,7 @@ extension LoopPracticeModel {
         player.chapterPlaylists.pendingAlerts.quickChoices.stopPreview(resume: false)
         if isActive { stop() }
         if player.chapterPlaylists.isActive { player.chapterPlaylists.stop() }
+        player.chapterPlaylists.cueAlbums.relinquish()
         let controller = player.controller
         originalRate = controller.rate.value
         controller.clearChapterRepeat()

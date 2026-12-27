@@ -340,6 +340,7 @@ struct ToolLauncherQuickAccessBar: View {
                     LibraryBackupLauncherButton(player: player)
                     AudioSnippetStudioLauncherButton(player: player)
                     PodcastKnowledgeSearchLauncherButton(player: player)
+                    CueAlbumLauncherButton(player: player)
                 }
             }
             .controlSize(.small)
