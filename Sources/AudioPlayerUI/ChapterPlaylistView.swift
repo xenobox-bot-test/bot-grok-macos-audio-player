@@ -174,6 +174,7 @@ struct ChapterPlaylistView: View {
                     }
                 }
             }
+            PendingChapterPlaylistBanner(player: player, playlists: playlists)
             if isNaming || isRenaming {
                 namingBar
             }

@@ -66,9 +66,12 @@ extension ChapterPlaylistModel {
         destination: SharedChapterImportDestination,
         name: String,
         skipDuplicates: Bool,
-        restorePosition: Bool
+        restorePosition: Bool,
+        deferred: Set<Int> = [],
+        matches: [Int: SharedEpisodeMatch] = [:]
     ) throws -> UUID {
-        guard plan.canImport else {
+        let deferredOnly = !deferred.isEmpty && plan.unresolvedCount == 0 && plan.entries.isEmpty
+        guard plan.canImport || deferredOnly else {
             throw ChapterPlaylistError.invalid("Match or skip every unavailable chapter and include at least one chapter")
         }
         var next = saved
@@ -109,12 +112,53 @@ extension ChapterPlaylistModel {
                     additions.append(entry)
                 }
             }
-            guard !additions.isEmpty else {
+            guard !additions.isEmpty || !deferred.isEmpty else {
                 throw ChapterPlaylistError.invalid("All of these chapters are already in the destination playlist")
             }
             next.playlists[index].entries.append(contentsOf: additions)
             resultID = id
             importedCount = additions.count
+        }
+
+        if !deferred.isEmpty, let destinationPlaylist = next.playlists.first(where: { $0.id == resultID }) {
+            var anchors: [PendingChapterAnchor] = []
+            for resolution in plan.resolutions {
+                guard let entry = resolution.entry else { continue }
+                if destinationPlaylist.entries.contains(where: { $0.id == entry.id }) {
+                    anchors.append(PendingChapterAnchor(chapter: resolution.id, entryID: entry.id))
+                } else if let duplicate = destinationPlaylist.entries.first(where: {
+                    $0.trackID == entry.trackID
+                        && abs($0.startTime - entry.startTime) < 0.01
+                        && abs($0.endTime - entry.endTime) < 0.01
+                }) {
+                    anchors.append(PendingChapterAnchor(chapter: resolution.id, entryID: duplicate.id))
+                }
+            }
+            let links = matches.keys.sorted().compactMap { episode -> PendingEpisodeLink? in
+                guard let match = matches[episode], let trackID = match.trackID,
+                      match.kind != .skipped else { return nil }
+                return PendingEpisodeLink(episode: episode, trackID: trackID, offset: match.offset)
+            }
+            var pending = next.pendingImports ?? []
+            if pending.contains(where: {
+                $0.playlistID == resultID && $0.shared == shared
+                    && !Set($0.pendingChapters).isDisjoint(with: deferred)
+            }) {
+                throw ChapterPlaylistError.invalid("These chapters are already waiting in Pending Imports for this playlist")
+            }
+            let checkpointDeferred = shared.checkpoint.map { deferred.contains($0.chapter) } ?? false
+            pending.append(PendingChapterPlaylistImport(
+                playlistID: resultID,
+                playlistName: destinationPlaylist.name,
+                shared: shared,
+                pendingChapters: Array(deferred),
+                anchors: anchors,
+                episodeLinks: links,
+                skipDuplicates: skipDuplicates,
+                restorePosition: destination == .newPlaylist && restorePosition && checkpointDeferred,
+                initialCheckpoint: destinationPlaylist.checkpoint
+            ))
+            next.pendingImports = pending
         }
 
         next.selectedID = resultID
@@ -128,8 +172,12 @@ extension ChapterPlaylistModel {
         if duplicateCount > 0 {
             status += ". Skipped \(duplicateCount) \(duplicateCount == 1 ? "duplicate" : "duplicates")"
         }
-        if plan.skippedCount > 0 {
-            status += ". Skipped \(plan.skippedCount) \(plan.skippedCount == 1 ? "chapter" : "chapters")"
+        let discardedCount = plan.skippedCount - deferred.count
+        if !deferred.isEmpty {
+            status += ". Saved \(deferred.count) \(deferred.count == 1 ? "chapter" : "chapters") for later"
+        }
+        if discardedCount > 0 {
+            status += ". Skipped \(discardedCount) \(discardedCount == 1 ? "chapter" : "chapters")"
         }
         statusText = status
         return resultID
@@ -179,8 +227,18 @@ public final class ChapterPlaylistImportModel: ObservableObject {
         }
     }
 
+    public var deferredChapters: Set<Int> {
+        guard let shared, let plan else { return [] }
+        let skipped = Set(plan.resolutions.filter { $0.skipped }.map { $0.id })
+        return Set(shared.chapters.filter {
+            choices[$0.id]?.deferred == true && skipped.contains($0.id)
+        }.map { $0.id })
+    }
+
     public var canImport: Bool {
-        guard importedPlaylistID == nil, shared != nil, plan?.canImport == true,
+        guard let plan else { return false }
+        let deferredOnly = plan.unresolvedCount == 0 && plan.entries.isEmpty && !deferredChapters.isEmpty
+        guard importedPlaylistID == nil, shared != nil, plan.canImport || deferredOnly,
               !invalidOffsets, let playlists, !playlists.loadFailed else { return false }
         if case .newPlaylist = destination {
             let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -332,6 +390,7 @@ public final class ChapterPlaylistImportModel: ObservableObject {
         guard importedPlaylistID == nil, let shared, shared.chapters.indices.contains(chapter) else { return }
         var choice = choices[chapter] ?? SharedChapterChoice()
         choice.skipped = skipped
+        choice.deferred = false
         choices[chapter] = choice
         errorText = nil
         rebuild()
@@ -342,6 +401,52 @@ public final class ChapterPlaylistImportModel: ObservableObject {
         var choice = choices[chapter] ?? SharedChapterChoice()
         choice.timing = timing
         choices[chapter] = choice
+        errorText = nil
+        rebuild()
+    }
+
+    public func setDeferred(_ deferred: Bool, chapter: Int) {
+        guard importedPlaylistID == nil, let shared, shared.chapters.indices.contains(chapter) else { return }
+        var choice = choices[chapter] ?? SharedChapterChoice()
+        choice.skipped = deferred
+        choice.deferred = deferred
+        choices[chapter] = choice
+        errorText = nil
+        rebuild()
+    }
+
+    public func deferEpisode(_ episode: Int) {
+        guard importedPlaylistID == nil, let shared, shared.episodes.indices.contains(episode) else { return }
+        for chapter in shared.chapters where chapter.episode == episode {
+            var choice = choices[chapter.id] ?? SharedChapterChoice()
+            choice.skipped = true
+            choice.deferred = true
+            choices[chapter.id] = choice
+        }
+        errorText = nil
+        rebuild()
+    }
+
+    public func deferUnresolved() {
+        guard importedPlaylistID == nil, let plan else { return }
+        for resolution in plan.resolutions where !resolution.skipped && resolution.entry == nil {
+            var choice = choices[resolution.id] ?? SharedChapterChoice()
+            choice.skipped = true
+            choice.deferred = true
+            choices[resolution.id] = choice
+        }
+        errorText = nil
+        rebuild()
+    }
+
+    public func deferSkipped() {
+        guard importedPlaylistID == nil, let plan else { return }
+        for resolution in plan.resolutions where resolution.skipped {
+            var choice = choices[resolution.id] ?? SharedChapterChoice()
+            choice.skipped = true
+            choice.deferred = true
+            choices[resolution.id] = choice
+        }
         errorText = nil
         rebuild()
     }
@@ -362,6 +467,7 @@ public final class ChapterPlaylistImportModel: ObservableObject {
         for chapter in shared.chapters {
             if var choice = choices[chapter.id] {
                 choice.skipped = false
+                choice.deferred = false
                 choices[chapter.id] = choice
             }
         }
@@ -401,12 +507,14 @@ public final class ChapterPlaylistImportModel: ObservableObject {
                 destination: destination,
                 name: name,
                 skipDuplicates: skipDuplicates,
-                restorePosition: restorePosition
+                restorePosition: restorePosition,
+                deferred: deferredChapters,
+                matches: matches
             )
             importedPlaylistID = id
             errorText = nil
             statusText = playlists.statusText
-            if play {
+            if play && !current.entries.isEmpty {
                 if destination == .newPlaylist {
                     _ = playlists.start(player: player, playlistID: id, resume: restorePosition && current.checkpoint != nil)
                 } else {
