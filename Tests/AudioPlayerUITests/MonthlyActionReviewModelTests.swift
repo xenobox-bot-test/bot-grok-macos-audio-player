@@ -218,6 +218,82 @@ final class MonthlyActionReviewModelTests: XCTestCase {
         XCTAssertEqual(monthly.snapshot.weeks.filter(\.finalized).count, 1)
     }
 
+    func testMonthlyReviewIncludesActionsCompletedAfterWeeklyFinalization() throws {
+        let earlier = try seed("Finished before weekly review", created: date(2027, 1, 4), completed: date(2027, 1, 5))
+        let later = try seed("Finish later", created: date(2027, 1, 5))
+        try saveWeek(date(2027, 1, 6), wins: "Started early", finalized: true)
+        let savedWeek = reviews.saved
+
+        clock = date(2027, 1, 8)
+        XCTAssertTrue(actions.setStatus(.completed, for: [later]))
+        let createdLater = try seed("Created and finished later", track: second, created: date(2027, 1, 8), completed: date(2027, 1, 9))
+        XCTAssertTrue(actions.delete([earlier]))
+
+        let data = monthly.snapshot
+        XCTAssertEqual(data.completed.map(\.id), [earlier, later, createdLater])
+        XCTAssertTrue(data.carriedOver.isEmpty)
+        XCTAssertEqual(data.dailyCompletions[4], 1)
+        XCTAssertEqual(data.dailyCompletions[7], 1)
+        XCTAssertEqual(data.dailyCompletions[8], 1)
+        XCTAssertEqual(data.completionRate, 1, accuracy: 0.001)
+        let week = try XCTUnwrap(data.weeks.first { $0.week == ReviewWeek(date(2027, 1, 6)) })
+        XCTAssertEqual(week.completed, 3)
+        XCTAssertEqual(week.weeklyCompleted, 3)
+        XCTAssertEqual(monthly.trends.last?.completed, 3)
+        XCTAssertEqual(reviews.saved, savedWeek)
+
+        writeSummary()
+        XCTAssertTrue(monthly.finalize(), monthly.errorText ?? "")
+        let frozen = monthly.snapshot
+        clock = date(2027, 1, 10)
+        try seed("Finished after monthly review", created: clock, completed: clock)
+        XCTAssertEqual(monthly.snapshot, frozen)
+        XCTAssertTrue(monthly.hasChangedSinceFinalizing)
+        XCTAssertTrue(monthly.reopen())
+        XCTAssertEqual(monthly.snapshot.completed.count, 4)
+    }
+
+    func testLaterCompletionsAcrossBoundaryWeekBelongToTheirOwnMonth() throws {
+        clock = date(2026, 12, 30)
+        try saveWeek(clock, wins: "Year-end review", finalized: true)
+        let december = try seed("December completion", created: date(2026, 12, 30), completed: date(2026, 12, 31))
+        let january = try seed("January completion", created: date(2026, 12, 30), completed: date(2027, 1, 2))
+
+        clock = date(2027, 1, 6)
+        XCTAssertTrue(monthly.select(ReviewMonth(year: 2026, month: 12)))
+        XCTAssertEqual(monthly.snapshot.completed.map(\.id), [december])
+        XCTAssertEqual(monthly.snapshot.carriedOver.map(\.id), [january])
+        XCTAssertEqual(monthly.snapshot.weeks.last?.weeklyCompleted, 2)
+
+        XCTAssertTrue(monthly.select(ReviewMonth(year: 2027, month: 1)))
+        XCTAssertEqual(monthly.snapshot.completed.map(\.id), [january])
+        XCTAssertTrue(monthly.snapshot.carriedOver.isEmpty)
+        XCTAssertEqual(monthly.snapshot.weeks.first?.weeklyCompleted, 2)
+    }
+
+    func testMonthEndCarryOverIncludesChangesAfterEarlyWeeklyFinalization() throws {
+        clock = date(2027, 2, 23)
+        let dismissed = try seed("Dismiss before month end", created: clock)
+        let deleted = try seed("Delete after weekly review", created: clock)
+        let retained = try seed("Finish in March", created: clock)
+        try saveWeek(clock, wins: "February review", finalized: true)
+
+        clock = date(2027, 2, 25)
+        XCTAssertTrue(actions.setStatus(.dismissed, for: [dismissed]))
+        XCTAssertTrue(actions.delete([deleted]))
+        let added = try seed("Created after weekly review", created: clock)
+        let finished = try seed("Created and finished after weekly review", created: clock, completed: date(2027, 2, 26))
+        let march = try seed("March action", created: date(2027, 3, 1))
+
+        clock = date(2027, 3, 2)
+        XCTAssertTrue(actions.setStatus(.completed, for: [retained]))
+        XCTAssertTrue(monthly.select(ReviewMonth(year: 2027, month: 2)))
+        let data = monthly.snapshot
+        XCTAssertEqual(Set(data.carriedOver.map(\.id)), Set([deleted, retained, added]))
+        XCTAssertEqual(data.completed.map(\.id), [finished])
+        XCTAssertFalse(data.carriedOver.contains { $0.id == dismissed || $0.id == march })
+    }
+
     func testEpisodesRankByAverageImpactAndSupportSearchAndFilters() throws {
         try saveWeek(date(2026, 12, 30), reflections: [
             try reflection(text: "Morning practice", impact: 3, time: 100),
