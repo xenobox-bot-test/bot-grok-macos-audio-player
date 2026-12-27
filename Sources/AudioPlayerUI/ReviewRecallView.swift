@@ -4,6 +4,7 @@ import AudioPlayerCore
 struct ReviewRecallView: View {
     @ObservedObject var replay: ReviewReplayModel
     let onClose: () -> Void
+    var onInsights: (() -> Void)? = nil
 
     private enum Filter: String, CaseIterable, Identifiable {
         case due = "Due"
@@ -26,10 +27,12 @@ struct ReviewRecallView: View {
         initialMinutes: Int = 0,
         initialPlaylistOnly: Bool = false,
         excludeNewClips: Bool = false,
+        onInsights: (() -> Void)? = nil,
         onClose: @escaping () -> Void
     ) {
         self.replay = replay
         self.onClose = onClose
+        self.onInsights = onInsights
         _minutes = State(initialValue: initialMinutes)
         _selectedPlaylistOnly = State(initialValue: initialPlaylistOnly)
         _excludeNewClips = State(initialValue: excludeNewClips)
@@ -67,6 +70,13 @@ struct ReviewRecallView: View {
                             .font(.caption).foregroundColor(.secondary)
                     }
                     Spacer()
+                    if let onInsights {
+                        Button("Weekly Insights") {
+                            replay.endRecallPlayback()
+                            onInsights()
+                        }
+                        .accessibilityIdentifier("reviewRecallInsightsButton")
+                    }
                     Button("Back to Playlist") {
                         replay.endRecallPlayback()
                         onClose()

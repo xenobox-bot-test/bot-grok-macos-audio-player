@@ -12,6 +12,7 @@ public struct ReviewReplayView: View {
     @State private var showsBuilder = false
     @State private var showsRecall = false
     @State private var showsReminders = false
+    @State private var showsInsights = false
     @State private var recallFromReminder = false
     @State private var source: ReviewReplaySource = .month(ReviewMonth(Date()))
     @State private var options = ReviewReplayOptions()
@@ -56,11 +57,12 @@ public struct ReviewReplayView: View {
                     }
                 }
             }
-            if !showsRecall && !showsReminders {
+            if !showsRecall && !showsReminders && !showsInsights {
                 ReviewReminderBanner(
                     replay: replay,
                     onStart: { startReminderReview() },
                     onSettings: {
+                        showsInsights = false
                         showsBuilder = false
                         showsRecall = false
                         showsReminders = true
@@ -75,7 +77,11 @@ public struct ReviewReplayView: View {
                     sidebar.frame(width: 225)
                     Divider()
                     VStack(alignment: .leading, spacing: 12) {
-                        if showsReminders {
+                        if showsInsights {
+                            ReviewInsightsView(replay: replay) {
+                                showsInsights = false
+                            }
+                        } else if showsReminders {
                             ReviewReminderSettingsView(
                                 replay: replay,
                                 onClose: { showsReminders = false },
@@ -86,7 +92,12 @@ public struct ReviewReplayView: View {
                                 replay: replay,
                                 initialMinutes: recallFromReminder ? replay.reminders.state.preferences.listeningMinutes : 0,
                                 initialPlaylistOnly: recallFromReminder && replay.reminders.state.preferences.playlistID != nil,
-                                excludeNewClips: recallFromReminder && !replay.reminders.state.preferences.includeNewClips
+                                excludeNewClips: recallFromReminder && !replay.reminders.state.preferences.includeNewClips,
+                                onInsights: {
+                                    showsRecall = false
+                                    recallFromReminder = false
+                                    showsInsights = true
+                                }
                             ) {
                                 showsRecall = false
                                 recallFromReminder = false
@@ -164,6 +175,7 @@ public struct ReviewReplayView: View {
                 showsBuilder = false
                 showsRecall = false
                 showsReminders = false
+                showsInsights = false
             } label: {
                 Label("Capture Current Moment", systemImage: "plus.circle")
             }
@@ -185,6 +197,7 @@ public struct ReviewReplayView: View {
         guard replay.reminders.openReview() else { return }
         showsBuilder = false
         showsReminders = false
+        showsInsights = false
         recallFromReminder = true
         showsRecall = true
     }
@@ -194,6 +207,7 @@ public struct ReviewReplayView: View {
             VStack(alignment: .leading, spacing: 10) {
                 Button {
                     showsReminders = false
+                    showsInsights = false
                     openBuilder()
                 } label: {
                     Label("Build from a Review", systemImage: "wand.and.stars")
@@ -204,6 +218,7 @@ public struct ReviewReplayView: View {
                     replay.pause()
                     showsBuilder = false
                     showsReminders = false
+                    showsInsights = false
                     recallFromReminder = false
                     showsRecall = true
                 } label: {
@@ -220,6 +235,16 @@ public struct ReviewReplayView: View {
                     Label("Review Reminders", systemImage: "bell")
                 }
                 .accessibilityIdentifier("reviewRemindersOpenButton")
+                Button {
+                    replay.endRecallPlayback()
+                    showsBuilder = false
+                    showsRecall = false
+                    showsReminders = false
+                    showsInsights = true
+                } label: {
+                    Label("Weekly Review Insights", systemImage: "chart.bar.xaxis")
+                }
+                .accessibilityIdentifier("reviewInsightsOpenButton")
                 Divider()
                 Text("New Playlist").font(.headline)
                 TextField("Playlist name", text: $newTitle)
@@ -238,6 +263,7 @@ public struct ReviewReplayView: View {
                             showsBuilder = false
                             showsRecall = false
                             showsReminders = false
+                            showsInsights = false
                         }
                     } label: {
                         VStack(alignment: .leading, spacing: 3) {
@@ -273,6 +299,7 @@ public struct ReviewReplayView: View {
             showsBuilder = false
             showsRecall = false
             showsReminders = false
+            showsInsights = false
         }
     }
 

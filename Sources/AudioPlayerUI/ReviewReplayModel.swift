@@ -799,12 +799,18 @@ public final class ReviewReplayModel: ObservableObject {
     @discardableResult
     public func rateRecall(_ key: ReviewRecallKey, rating: ReviewRecallRating) -> Bool {
         let date = now
-        return changeRecall(key, message: "Saved recall rating") { schedule in
-            guard !schedule.suspended else {
-                throw ReviewReplayError.invalid("Resume this clip before rating it")
-            }
-            return try schedule.rated(rating, at: date)
+        var updated: ReviewRecallSchedule?
+        let success = change("Saved recall rating") { state in
+            try state.recordInsightRating(key, rating: rating, at: date)
+            updated = state.recallRecords?.first(where: { $0.key == key })?.schedule
         }
+        if success {
+            recallPlaybackKey = nil
+            if let due = updated?.dueAt, updated?.suspended != true {
+                statusText = "Saved recall rating. Next review: " + due.formatted(date: .abbreviated, time: .shortened)
+            }
+        }
+        return success
     }
 
     @discardableResult
@@ -837,6 +843,7 @@ public final class ReviewReplayModel: ObservableObject {
     ) -> Bool {
         var updated: ReviewRecallSchedule?
         let success = change(message) { state in
+            state.preserveLegacyInsights()
             try state.updateRecall(key) { schedule in
                 let value = try transform(schedule)
                 updated = value
@@ -1158,5 +1165,117 @@ public final class ReviewReplayModel: ObservableObject {
 
     public func dismissError() {
         if !loadFailed { errorText = nil }
+    }
+    func insightItems(playlistID: UUID?) -> [ReviewRecallItem] {
+        saved.insightItems(playlistID: playlistID, defaultSpeed: defaultSpeed)
+    }
+
+    public func insightReport(
+        playlistID: UUID? = nil,
+        weeksAgo: Int = 0,
+        calendar: Calendar = .current
+    ) -> ReviewInsightReport {
+        saved.insightReport(
+            at: now,
+            playlistID: playlistID,
+            weeksAgo: weeksAgo,
+            defaultSpeed: defaultSpeed,
+            calendar: calendar
+        )
+    }
+
+    public func focusedDrillPlan(playlistID: UUID? = nil) -> ReviewDrillPlan {
+        saved.drillPlan(at: now, playlistID: playlistID, defaultSpeed: defaultSpeed) {
+            isAvailable($0)
+        }
+    }
+
+    @discardableResult
+    public func updateInsightPreferences(_ preferences: ReviewInsightPreferences) -> Bool {
+        change("Saved review insight settings", interrupt: false) { state in
+            try preferences.validate()
+            state.preserveLegacyInsights()
+            state.insights?.preferences = preferences
+        }
+    }
+
+    @discardableResult
+    public func startFocusedDrill(playlistID: UUID? = nil, only: ReviewRecallKey? = nil) -> Bool {
+        let date = now
+        let speed = defaultSpeed
+        let success = change("Started focused drill") { state in
+            try state.startFocusedDrill(
+                at: date,
+                playlistID: playlistID,
+                only: only,
+                defaultSpeed: speed,
+                available: { isAvailable($0) }
+            )
+        }
+        if success { recallPlaybackKey = nil }
+        return success
+    }
+
+    @discardableResult
+    public func toggleFocusedDrillPlayback(_ key: ReviewRecallKey) -> Bool {
+        guard canEdit else {
+            if !loadFailed { errorText = "Save or cancel your current clip edits first" }
+            return false
+        }
+        guard saved.currentDrillItem(defaultSpeed: defaultSpeed)?.id == key else {
+            errorText = "This clip is not the current clip in your focused drill"
+            return false
+        }
+        if let playlistID = saved.insights?.drill?.playlistID,
+           let playlist = saved.playlists.first(where: { $0.id == playlistID }),
+           playlist.clips.contains(where: { ReviewRecallKey($0) == key }),
+           saved.selectedID != playlistID {
+            guard select(playlistID) else { return false }
+        }
+        return toggleRecallPlayback(key)
+    }
+
+    @discardableResult
+    public func rateFocusedDrill(_ key: ReviewRecallKey, rating: ReviewRecallRating) -> Bool {
+        let date = now
+        let success = change("Saved focused drill rating") { state in
+            try state.rateFocusedDrill(key, rating: rating, at: date)
+        }
+        if success { recallPlaybackKey = nil }
+        return success
+    }
+
+    @discardableResult
+    public func skipFocusedDrill(_ key: ReviewRecallKey, remove: Bool = false, suspend: Bool = false) -> Bool {
+        let message = suspend ? "Suspended difficult clip" : (remove ? "Removed clip from focused drill" : "Moved clip to the end of the focused drill")
+        let success = change(message) { state in
+            try state.skipFocusedDrill(key, remove: remove, suspend: suspend)
+        }
+        if success { recallPlaybackKey = nil }
+        return success
+    }
+
+    @discardableResult
+    public func undoFocusedDrill() -> Bool {
+        let success = change("Undid the last focused drill rating") { state in
+            try state.undoFocusedDrill()
+        }
+        if success { recallPlaybackKey = nil }
+        return success
+    }
+
+    @discardableResult
+    public func endFocusedDrill() -> Bool {
+        guard saved.insights?.drill != nil else { return false }
+        let success = change("Ended focused drill") { state in
+            state.insights?.drill = nil
+        }
+        if success { recallPlaybackKey = nil }
+        return success
+    }
+
+    @discardableResult
+    public func resumeDifficultClip(_ key: ReviewRecallKey) -> Bool {
+        setRecallSuspended(key, suspended: false)
     }
 }
