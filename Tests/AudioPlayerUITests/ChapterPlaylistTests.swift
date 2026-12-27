@@ -245,6 +245,12 @@ final class ChapterPlaylistTests: XCTestCase {
         XCTAssertFalse(player.isPlaying)
         playlists.undo()
         XCTAssertEqual(playlists.saved.playlists.count, 1)
+
+        let last = try XCTUnwrap(entries.last)
+        XCTAssertTrue(playlists.start(player: player, entryID: last.id))
+        playlists.remove(last.id)
+        XCTAssertFalse(playlists.isActive)
+        XCTAssertFalse(player.isPlaying)
     }
 
     func testUnavailableAndUnreadableEpisodesAreSkipped() throws {

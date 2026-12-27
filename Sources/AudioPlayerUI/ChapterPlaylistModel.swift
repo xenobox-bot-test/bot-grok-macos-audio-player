@@ -915,8 +915,15 @@ public final class ChapterPlaylistModel: ObservableObject {
 
     private func reconcilePlayback(before: ChapterPlaylistState) {
         guard isActive, let playlistID = activePlaylistID, let entryID = activeEntryID, let player else { return }
+        let previousEntry = before.playlists.first(where: { $0.id == playlistID })?.entries.first(where: { $0.id == entryID })
+        let wasPlaying = player.isPlaying
+        func pausePreviousEntry() {
+            guard let previousEntry, player.currentTrack?.id == previousEntry.trackID, player.isPlaying else { return }
+            _ = player.controller.pause()
+            player.refresh()
+        }
         guard let playlist = activePlaylist else {
-            pauseOwnedPlayback()
+            pausePreviousEntry()
             endSession()
             statusText = "Chapter playlist stopped because the playlist was removed"
             return
@@ -935,17 +942,17 @@ public final class ChapterPlaylistModel: ObservableObject {
         }
         let oldEntries = before.playlists.first(where: { $0.id == playlistID })?.entries ?? []
         guard let oldIndex = oldEntries.firstIndex(where: { $0.id == entryID }) else {
-            pauseOwnedPlayback()
+            pausePreviousEntry()
             endSession()
             return
         }
         let following = oldEntries.dropFirst(oldIndex + 1)
         if let successor = following.first(where: { old in playlist.entries.contains(where: { $0.id == old.id }) }),
            let index = playlist.entries.firstIndex(where: { $0.id == successor.id }) {
-            pauseOwnedPlayback()
-            _ = load(from: index, hold: !player.isPlaying, wrapping: playlist.repeats)
+            pausePreviousEntry()
+            _ = load(from: index, hold: !wasPlaying, wrapping: playlist.repeats)
         } else {
-            pauseOwnedPlayback()
+            pausePreviousEntry()
             finish()
         }
     }
