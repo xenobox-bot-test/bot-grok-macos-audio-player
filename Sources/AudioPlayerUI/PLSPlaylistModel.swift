@@ -550,6 +550,7 @@ public final class PLSPlaylistModel: ObservableObject {
         tools.recordingComparisons.relinquish()
         tools.listeningTournaments.relinquish()
         tools.listeningClubs.relinquish()
+        tools.audacityLabels.relinquish()
         tools.audioCourses.relinquish()
         tools.audiobooks.relinquish()
         tools.soundboards.relinquish()

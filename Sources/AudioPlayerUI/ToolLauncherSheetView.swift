@@ -352,6 +352,9 @@ struct ToolLauncherQuickAccessBar: View {
                     AudioCourseLauncherButton(player: player)
                     MultipartAudiobookLauncherButton(player: player)
                 }
+                Group {
+                    AudacityLabelsLauncherButton(player: player)
+                }
             }
             .controlSize(.small)
             .padding(.horizontal, 12)
