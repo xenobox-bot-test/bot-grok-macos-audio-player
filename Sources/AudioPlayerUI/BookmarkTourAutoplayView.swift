@@ -50,7 +50,14 @@ struct BookmarkTourAutoplayView: View {
                 tours: tours,
                 tourID: original.id,
                 onClose: { showsRecap = false },
-                onFollowUpCreated: { dismiss() }
+                onFollowUpCreated: { dismiss() },
+                onResumed: {
+                    error = nil
+                    showsRecap = false
+                },
+                resumeBlockedReason: hasChanges
+                    ? "Save or discard your changes before starting autoplay."
+                    : nil
             )
         } else {
             autoplayContent
@@ -230,6 +237,11 @@ struct BookmarkTourAutoplayView: View {
 
     private var playbackControls: some View {
         VStack(alignment: .leading, spacing: 8) {
+            if autoplay.isActive && autoplay.resumedFromSessionID != nil {
+                Text("Resumed remaining stops from a previous session")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
             if autoplay.isOnBreak {
                 breakControls
             } else if autoplay.isActive {
@@ -278,18 +290,34 @@ struct BookmarkTourAutoplayView: View {
             }
             if !autoplay.isActive {
                 if let recap = autoplay.lastRecap, recap.tourID == original.id {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("Session recap: \(recap.outcome.title)").font(.headline)
-                            Text("\(AllBookmarksLog.clock(recap.totalListeningSeconds)) listened. Notes changed: \(recap.noteChanges.count). Listen again: \(recap.listenAgainStops.count).")
-                                .font(.caption).foregroundColor(.secondary)
-                            if tours.recaps.unsaved.contains(where: { $0.id == recap.id }) {
-                                Text("This recap could not be saved. Open it to retry or export it.")
-                                    .font(.caption).foregroundColor(.red)
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("Session recap: \(recap.outcome.title)").font(.headline)
+                                Text("\(AllBookmarksLog.clock(recap.totalListeningSeconds)) listened. Notes changed: \(recap.noteChanges.count). Listen again: \(recap.listenAgainStops.count).")
+                                    .font(.caption).foregroundColor(.secondary)
+                                if tours.recaps.unsaved.contains(where: { $0.id == recap.id }) {
+                                    Text("This recap could not be saved. Open it to retry or export it.")
+                                        .font(.caption).foregroundColor(.red)
+                                }
                             }
+                            Spacer()
+                            Button("View Session Recap") { showsRecap = true }
                         }
-                        Spacer()
-                        Button("View Session Recap") { showsRecap = true }
+                        BookmarkTourResumeRemainingView(
+                            player: player,
+                            tours: tours,
+                            recap: recap,
+                            showsStops: false,
+                            blockedReason: hasChanges
+                                ? "Save or discard your changes before starting autoplay."
+                                : nil,
+                            onResumed: {
+                                error = nil
+                                showsRecap = false
+                            }
+                        )
+                        .id(recap.id)
                     }
                 } else {
                     Button("Session History…") { showsRecap = true }

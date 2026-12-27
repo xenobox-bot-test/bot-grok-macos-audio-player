@@ -8,6 +8,8 @@ struct BookmarkTourSessionRecapView: View {
     let tourID: UUID
     let onClose: () -> Void
     let onFollowUpCreated: () -> Void
+    let onResumed: () -> Void
+    let resumeBlockedReason: String?
 
     @State private var selectedID: UUID?
     @State private var includeNotes = true
@@ -25,7 +27,9 @@ struct BookmarkTourSessionRecapView: View {
         tours: BookmarkTourModel,
         tourID: UUID,
         onClose: @escaping () -> Void,
-        onFollowUpCreated: @escaping () -> Void
+        onFollowUpCreated: @escaping () -> Void,
+        onResumed: @escaping () -> Void = {},
+        resumeBlockedReason: String? = nil
     ) {
         self.player = player
         self.tours = tours
@@ -33,6 +37,8 @@ struct BookmarkTourSessionRecapView: View {
         self.tourID = tourID
         self.onClose = onClose
         self.onFollowUpCreated = onFollowUpCreated
+        self.onResumed = onResumed
+        self.resumeBlockedReason = resumeBlockedReason
     }
 
     private var history: [BookmarkTourSessionRecap] {
@@ -82,6 +88,15 @@ struct BookmarkTourSessionRecapView: View {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 16) {
                             overview(recap)
+                            BookmarkTourResumeRemainingView(
+                                player: player,
+                                tours: tours,
+                                recap: recap,
+                                showsStops: true,
+                                blockedReason: resumeBlockedReason,
+                                onResumed: onResumed
+                            )
+                            .id(recap.id)
                             notes(recap)
                             listenAgain(recap)
                             stopSection("Listened stops", stops: recap.listenedStops, recap: recap, showListening: true)
@@ -186,6 +201,11 @@ struct BookmarkTourSessionRecapView: View {
                 .font(.headline)
                 .foregroundColor(recap.outcome == .interrupted ? .orange : .primary)
             Text(recap.reason)
+            if recap.resumedFromSessionID != nil {
+                Text("Continued from an earlier session")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
             Text("Listened for \(AllBookmarksLog.clock(recap.totalListeningSeconds)) across \(recap.listenedStops.count) \(recap.listenedStops.count == 1 ? "stop" : "stops"). Reviewed: \(recap.reviewedStops.count). Skipped: \(recap.skippedStops.count). Listen again: \(recap.listenAgainStops.count).")
                 .foregroundColor(.secondary)
             if recaps.unsaved.contains(where: { $0.id == recap.id }) {

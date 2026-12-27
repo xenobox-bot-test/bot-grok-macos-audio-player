@@ -133,7 +133,7 @@ struct BookmarkToursView: View {
             BookmarkTourAutoplayView(player: player, tours: tours, tour: source)
         }
         .sheet(item: $recapSource) { source in
-            BookmarkTourSessionRecapView(
+            BookmarkTourRecapSheet(
                 player: player,
                 tours: tours,
                 tourID: source.id,
