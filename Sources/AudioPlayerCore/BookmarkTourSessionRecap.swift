@@ -84,6 +84,8 @@ public struct BookmarkTourSessionRecap: Codable, Equatable, Identifiable, Sendab
     public var autoplay: BookmarkTourAutoplaySettings?
     public var resumedFromSessionID: UUID? = nil
     public var recoveredFromCheckpoint: Bool? = nil
+    public var recoveredNoteDraft: BookmarkTourCheckpointNoteDraft? = nil
+    public var recoveredDraftContext: BookmarkTourRecoveredDraftContext? = nil
 
     public var listenedStops: [BookmarkTourRecapStop] {
         stops.filter { $0.listeningSeconds > 0 }

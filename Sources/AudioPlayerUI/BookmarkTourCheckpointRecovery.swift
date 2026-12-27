@@ -65,6 +65,7 @@ extension BookmarkTourModel {
         guard checkpointURL != nil, !hasActiveCheckpointSession else { return }
         guard hasCheckpointFile else {
             setCheckpointError(nil)
+            restorePendingRecoveredDraft()
             return
         }
         let checkpoint: BookmarkTourCheckpoint
@@ -87,7 +88,18 @@ extension BookmarkTourModel {
                     setRecoveredSession(BookmarkTourRecoveredSession(checkpoint: checkpoint, recap: existing))
                 }
             } else {
-                history.record(checkpoint.recap)
+                var recap = checkpoint.recap
+                recap.recoveredNoteDraft = checkpoint.noteDraft
+                recap.recoveredDraftContext = checkpoint.noteDraft.map { _ in
+                    BookmarkTourRecoveredDraftContext(checkpoint: checkpoint)
+                }
+                if let draft = checkpoint.noteDraft {
+                    recap.unsavedNote = BookmarkTourUnsavedNote(
+                        bookmarkID: draft.bookmarkID,
+                        text: draft.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                    )
+                }
+                history.record(recap)
                 guard let stored = try history.persistedSession(checkpoint.recap.id) else {
                     throw BookmarkTourError.invalid(history.errorText ?? "The recovered session could not be saved")
                 }
@@ -190,6 +202,7 @@ extension BookmarkTourModel {
     }
 
     public func dismissRecoveredSession() {
+        guard retainRecoveredDraftInRecap() else { return }
         setRecoveredSession(nil)
     }
 
@@ -200,7 +213,27 @@ extension BookmarkTourModel {
             setCheckpointError("The recovered session recap no longer exists", canClear: hasCheckpointFile)
             return false
         }
+        if recovered.noteDraft != nil {
+            guard retainRecoveredDraftInRecap() else { return false }
+        }
         guard autoplay.resumeRemainingStops(from: recap, player: player) else {
+            if let draft = recovered.noteDraft {
+                do {
+                    _ = try recaps.updateRecoveredDraftRecap(recovered.id) { value in
+                        value.recoveredNoteDraft = draft
+                        value.recoveredDraftContext = recovered.recap.recoveredDraftContext
+                            ?? BookmarkTourRecoveredDraftContext(session: recovered)
+                        value.unsavedNote = BookmarkTourUnsavedNote(
+                            bookmarkID: draft.bookmarkID,
+                            text: draft.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                        )
+                    }
+                } catch {
+                    setRecoveredNoteError(
+                        "Could not keep the recovered draft: \(error.localizedDescription). Save or discard the draft before closing."
+                    )
+                }
+            }
             return false
         }
         setRecoveredSession(nil)
