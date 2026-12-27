@@ -180,11 +180,15 @@ public struct ReviewReminderState: StudyPersistedState {
     }
 
     public func scopedItems(_ replay: ReviewReplayState, defaultSpeed: Double = 1) -> [ReviewRecallItem] {
-        var items = replay.recallItems(defaultSpeed: defaultSpeed)
+        var items: [ReviewRecallItem]
         if let id = preferences.playlistID {
             guard let playlist = replay.playlists.first(where: { $0.id == id }) else { return [] }
-            let keys = Set(playlist.clips.map { ReviewRecallKey($0) })
-            items = items.filter { keys.contains($0.id) }
+            var scoped = replay
+            scoped.playlists = [playlist]
+            scoped.selectedID = id
+            items = scoped.recallItems(defaultSpeed: defaultSpeed)
+        } else {
+            items = replay.recallItems(defaultSpeed: defaultSpeed)
         }
         if !preferences.includeNewClips {
             items = items.filter { !$0.isNew }
