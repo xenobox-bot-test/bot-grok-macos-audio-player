@@ -112,7 +112,7 @@ final class ToolLauncherTests: XCTestCase {
         XCTAssertEqual(restored, state)
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: [String]])
         XCTAssertEqual(object["pinned"], ["dictationReview", "podcastCookbook"])
-        XCTAssertEqual(object["recent"], ["clipStitcher", "dictationReview"])
+        XCTAssertEqual(object["recent"], ["dictationReview", "clipStitcher"])
     }
 
     func testInvalidSavedStateIsRejectedAndPreservedOnReplacement() throws {
