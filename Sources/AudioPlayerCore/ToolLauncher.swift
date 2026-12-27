@@ -40,6 +40,7 @@ public enum ToolLauncherTool: String, CaseIterable, Codable, Identifiable, Senda
     case podcastTimelines
     case podcastPlaceAtlas
     case podcastReadingList
+    case podcastActions
     case statistics
     case duplicates
     case journal
@@ -202,6 +203,7 @@ public enum ToolLauncher {
         ToolLauncherEntry(tool: .podcastTimelines, title: "Podcast Timeline", category: .learning, systemImage: "clock.arrow.circlepath", keywords: "timeline history chronology events people dates eras conflicts"),
         ToolLauncherEntry(tool: .podcastPlaceAtlas, title: "Podcast Place Atlas", category: .notebooks, systemImage: "globe.asia.australia", keywords: "places atlas map cities countries regions travel visited wishlist"),
         ToolLauncherEntry(tool: .podcastReadingList, title: "Podcast Reading List", category: .notebooks, systemImage: "books.vertical", keywords: "reading list books papers articles authors quotes recommendations progress rating takeaways"),
+        ToolLauncherEntry(tool: .podcastActions, title: "Podcast Action Items", category: .notebooks, systemImage: "checklist", keywords: "action items tasks todo follow up due dates priority deadlines recurring"),
         ToolLauncherEntry(tool: .statistics, title: "Listening Statistics", category: .listening, systemImage: "chart.bar.xaxis", keywords: "stats time history"),
         ToolLauncherEntry(tool: .duplicates, title: "Duplicate Tracks", category: .library, systemImage: "doc.on.doc", keywords: "copies cleanup"),
         ToolLauncherEntry(tool: .journal, title: "Listening Journal", category: .notebooks, systemImage: "book", keywords: "diary notes quotes"),
