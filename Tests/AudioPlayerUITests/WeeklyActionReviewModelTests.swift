@@ -289,7 +289,7 @@ final class WeeklyActionReviewModelTests: XCTestCase {
     }
 
     func testFollowUpCreatesOneActionLinkedToReflection() throws {
-        try reflect(nextStep: "Share the routine", impact: 5)
+        try reflect(impact: 5, nextStep: "Share the routine")
         XCTAssertTrue(reviews.createFollowUp(for: first.id), reviews.errorText ?? "")
         let item = try XCTUnwrap(actions.saved.items.first)
         XCTAssertEqual(item.title, "Share the routine")
@@ -300,7 +300,7 @@ final class WeeklyActionReviewModelTests: XCTestCase {
         XCTAssertEqual(reviews.review.reflections.first?.followUpActionID, item.id)
         XCTAssertFalse(reviews.createFollowUp(for: first.id))
 
-        try reflect(text: "Updated reflection", nextStep: "Share the routine", impact: 5)
+        try reflect(text: "Updated reflection", impact: 5, nextStep: "Share the routine")
         XCTAssertEqual(reviews.review.reflections.first?.followUpActionID, item.id)
         XCTAssertEqual(actions.saved.items.count, 1)
 
