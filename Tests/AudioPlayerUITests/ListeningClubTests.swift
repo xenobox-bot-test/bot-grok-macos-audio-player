@@ -276,7 +276,10 @@ final class ListeningClubTests: XCTestCase {
         let initial = try club()
         let episode = initial.episodes[0].id
         let alex = initial.members[0].id
+        let sam = initial.members[1].id
+        XCTAssertTrue(model.switchMember(sam, in: id))
         XCTAssertTrue(model.edit(id) { try $0.addComment(episode, time: 70, text: "Spoiler") })
+        XCTAssertTrue(model.switchMember(alex, in: id))
         XCTAssertTrue(model.play(episode, in: id))
         engine.currentTime = 10
         model.check()

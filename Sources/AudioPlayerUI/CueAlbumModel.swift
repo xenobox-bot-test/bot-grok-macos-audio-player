@@ -524,6 +524,7 @@ public final class CueAlbumModel: ObservableObject {
         if !controller.queue.contains(where: { $0.id == track.id }) {
             _ = controller.enqueue(track)
         }
+        player.relinquishRegisteredAudioTools(except: self)
         guard controller.load(trackID: track.id) else {
             errorText = "Could not open the audio for \(entry.title)"
             player.refresh()
@@ -552,6 +553,7 @@ public final class CueAlbumModel: ObservableObject {
         player.refresh()
         recordCounters()
         player.cueAlbumMonitoringEnabled = true
+        player.registerAudioTool(self)
         errorText = nil
         statusText = "Playing \(entry.title)"
         saveCheckpoint(position: start)

@@ -705,6 +705,7 @@ public final class ChapterPlaylistModel: ObservableObject {
         audiobooks.relinquish()
         soundboards.relinquish()
         branchingStories.relinquish()
+        player.relinquishRegisteredAudioTools()
         let preservedOrigin: ChapterPlaylistOrigin?
         if isActive {
             capturePosition()

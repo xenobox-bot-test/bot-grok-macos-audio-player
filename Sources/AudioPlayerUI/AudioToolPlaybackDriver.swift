@@ -82,6 +82,7 @@ final class AudioToolPlaybackDriver {
         if !controller.queue.contains(where: { $0.id == track.id }) {
             _ = controller.enqueue(track)
         }
+        player.relinquishRegisteredAudioTools()
         guard controller.load(trackID: track.id) else {
             throw AudioToolError.invalid("Could not open \(track.title)")
         }

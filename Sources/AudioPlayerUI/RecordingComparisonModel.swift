@@ -422,6 +422,7 @@ public final class RecordingComparisonModel: ObservableObject {
         if !controller.queue.contains(where: { $0.id == track.id }) {
             _ = controller.enqueue(track)
         }
+        player.relinquishRegisteredAudioTools(except: self)
         guard controller.load(trackID: track.id) else {
             errorText = "Could not open \(track.title)"
             player.refresh()
@@ -452,6 +453,7 @@ public final class RecordingComparisonModel: ObservableObject {
             self.check()
         }
         player.recordingComparisonMonitoringEnabled = true
+        player.registerAudioTool(self)
         player.refresh()
         errorText = nil
         statusText = "\(autoplay ? "Playing" : "Paused") recording \(side.title)"

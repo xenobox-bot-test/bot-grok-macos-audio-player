@@ -460,6 +460,7 @@ extension LoopPracticeModel {
         player.chapterPlaylists.audiobooks.relinquish()
         player.chapterPlaylists.soundboards.relinquish()
         player.chapterPlaylists.branchingStories.relinquish()
+        player.relinquishRegisteredAudioTools()
         let controller = player.controller
         originalRate = controller.rate.value
         controller.clearChapterRepeat()

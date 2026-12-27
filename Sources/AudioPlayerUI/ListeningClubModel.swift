@@ -104,7 +104,12 @@ public final class ListeningClubModel: ObservableObject {
     @discardableResult
     public func edit(_ id: UUID, stopping: Bool = false, undo: Bool = true,
                      _ body: (inout ListeningClub) throws -> Void) -> Bool {
-        capture()
+        applyEdit(id, stopping: stopping, undo: undo, capturing: true, body)
+    }
+
+    private func applyEdit(_ id: UUID, stopping: Bool, undo: Bool, capturing: Bool,
+                           _ body: (inout ListeningClub) throws -> Void) -> Bool {
+        if capturing { capture() }
         guard let i = state.clubs.firstIndex(where: { $0.id == id }) else {
             errorText = "This listening club no longer exists"
             return false
@@ -274,7 +279,7 @@ public final class ListeningClubModel: ObservableObject {
             if activeID == id && activeEpisodeID == episodeID {
                 try driver.seek(to: time)
             }
-            return edit(id, undo: false) {
+            return applyEdit(id, stopping: false, undo: false, capturing: false) {
                 try $0.updateProgress(member: member, episode: episodeID, time: time, advanceFurthest: false)
             }
         } catch {

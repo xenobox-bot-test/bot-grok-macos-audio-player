@@ -577,6 +577,7 @@ public final class PLSPlaylistModel: ObservableObject {
         if !controller.queue.contains(where: { $0.id == track.id }) {
             _ = controller.enqueue(track)
         }
+        player.relinquishRegisteredAudioTools(except: self)
         guard controller.load(trackID: track.id) else {
             errorText = "Could not open \(entry.title)"
             player.refresh()
@@ -605,6 +606,7 @@ public final class PLSPlaylistModel: ObservableObject {
         }
         recordCounters()
         player.plsPlaylistMonitoringEnabled = true
+        player.registerAudioTool(self)
         player.refresh()
         errorText = nil
         statusText = skipped == 0 ? "Playing \(entry.title)" : "Playing \(entry.title). Skipped \(skipped) unavailable entries"
