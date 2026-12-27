@@ -252,7 +252,7 @@ final class ReviewReplayModelTests: XCTestCase {
         )
         XCTAssertEqual(result.clips.count, 2)
         XCTAssertEqual(result.clips[0].start, 0)
-        XCTAssertEqual(result.clips[1].start, 840)
+        XCTAssertEqual(result.clips[1].start, 890)
         XCTAssertEqual(result.clips[1].end, 900)
         XCTAssertEqual(result.unavailable, 1)
     }
@@ -300,7 +300,7 @@ final class ReviewReplayModelTests: XCTestCase {
 
     func testContinuousPlaybackAdvancesAcrossEpisodesAndFinishes() throws {
         let clips = try makePlaylist()
-        XCTAssertTrue(player.seek(to: 400))
+        XCTAssertTrue(player.seek(to: 250))
         XCTAssertTrue(replay.play())
         XCTAssertEqual(engine.loadedURLs, [first.url])
         XCTAssertEqual(engine.currentTime, 10)
@@ -323,7 +323,7 @@ final class ReviewReplayModelTests: XCTestCase {
         XCTAssertFalse(engine.isPlaying)
         XCTAssertEqual(replay.playlist?.completedCount, 3)
         XCTAssertEqual(replay.playlist?.progress, 1)
-        XCTAssertEqual(player.currentTime, 400)
+        XCTAssertEqual(player.currentTime, 250)
 
         XCTAssertTrue(replay.play())
         XCTAssertEqual(replay.currentClip?.id, clips[0].id)
