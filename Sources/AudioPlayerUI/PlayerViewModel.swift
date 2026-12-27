@@ -481,6 +481,7 @@ public final class PlayerViewModel: ObservableObject {
     public var listeningCoverage: ListeningCoverageModel { chapterPlaylists.listeningCoverage }
     public var guidedBreathing: GuidedBreathingModel { chapterPlaylists.guidedBreathing }
     public var episodePreviewSampler: EpisodePreviewSamplerModel { chapterPlaylists.episodePreviewSampler }
+    public var rhythmMaps: RhythmMapModel { chapterPlaylists.rhythmMaps }
     public var audioIntervals: AudioIntervalModel { chapterPlaylists.audioIntervals }
     public var audacityLabels: AudacityLabelsModel { chapterPlaylists.audacityLabels }
     public private(set) lazy var podcastTravelPlanner = PodcastTravelPlannerModel()

@@ -7,6 +7,7 @@ private enum ListenerToolSelection: String, Identifiable {
     case coverage
     case breathing
     case preview
+    case rhythm
 
     var id: String { rawValue }
 }
@@ -23,6 +24,7 @@ struct ListenerToolsLauncherMenu: View {
             Button("Listening Coverage") { open(.coverage) }
             Button("Guided Breathing") { open(.breathing) }
             Button("Episode Preview Sampler") { open(.preview) }
+            Button("Rhythm Map") { open(.rhythm) }
         } label: {
             Label("More Listening Tools", systemImage: "ellipsis.circle")
         }
@@ -37,6 +39,9 @@ struct ListenerToolsLauncherMenu: View {
             case .subtitles:
                 BilingualSubtitlesView(player: player, model: player.bilingualSubtitles,
                                        close: { selection = nil })
+            case .rhythm:
+                RhythmMapView(player: player, model: player.rhythmMaps,
+                       close: { selection = nil })
             case .preview:
                 EpisodePreviewSamplerView(player: player, model: player.episodePreviewSampler,
                        close: { selection = nil })
@@ -61,6 +66,7 @@ struct ListenerToolsLauncherMenu: View {
         case .coverage: player.listeningCoverage.connect(player: player)
         case .breathing: player.guidedBreathing.connect(player: player)
         case .preview: player.episodePreviewSampler.connect(player: player)
+        case .rhythm: player.rhythmMaps.connect(player: player)
         }
         selection = tool
     }
