@@ -172,7 +172,11 @@ public struct SpeakerShadowingView: View {
             HStack {
                 Picker("Practice deck", selection: Binding(
                     get: { shadowing.storage.saved.selectedDeckID },
-                    set: { _ = shadowing.selectDeck($0) }
+                    set: {
+                        if shadowing.selectDeck($0) {
+                            shadowing.coachingSearch = ""
+                        }
+                    }
                 )) {
                     ForEach(shadowing.storage.saved.decks) { item in
                         Text(item.name).tag(Optional(item.id))
@@ -205,6 +209,11 @@ public struct SpeakerShadowingView: View {
                     }
                 }
                 .frame(width: 260)
+                TextField("Search cards with coaching notes", text: $shadowing.coachingSearch)
+                    .textFieldStyle(.roundedBorder)
+                if !shadowing.coachingSearch.isEmpty {
+                    Button("Clear") { shadowing.coachingSearch = "" }
+                }
                 Spacer()
                 Button("Start Practice") { _ = shadowing.start() }
                     .disabled(shadowing.storage.loadFailed || shadowing.sourceFailed
@@ -248,6 +257,14 @@ public struct SpeakerShadowingView: View {
             }
             if !card.note.isEmpty {
                 Text(card.note).font(.callout).foregroundColor(.secondary)
+            }
+            if let deckID = shadowing.sessionDeckID {
+                ShadowingCoachingNoteView(
+                    shadowing: shadowing,
+                    key: ShadowingReviewKey(deckID: deckID, cardID: card.id),
+                    turn: card.turn
+                )
+                .id(ShadowingReviewKey(deckID: deckID, cardID: card.id))
             }
             HStack {
                 Button("Listen Again") { shadowing.listenAgain() }
@@ -298,6 +315,15 @@ public struct SpeakerShadowingView: View {
                         }
                         if !card.note.isEmpty {
                             Text("Note: " + card.note).font(.caption).foregroundColor(.secondary)
+                        }
+                        if let deckID = shadowing.deck?.id,
+                           !(shadowing.activeCard?.id == card.id),
+                           card.coachingNote != nil || card.lastRating == .again || card.lastRating == .hard {
+                            ShadowingCoachingNoteView(
+                                shadowing: shadowing,
+                                key: ShadowingReviewKey(deckID: deckID, cardID: card.id),
+                                turn: card.turn
+                            )
                         }
                         if !shadowing.sourceFailed && shadowing.sourceChanged(card) {
                             Text("This turn changed in Speaker Map. Update the deck to practice it.")

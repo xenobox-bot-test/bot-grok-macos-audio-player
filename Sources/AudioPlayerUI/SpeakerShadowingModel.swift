@@ -7,6 +7,7 @@ public enum ShadowingFilter: String, CaseIterable, Identifiable {
     case due
     case difficult
     case suspended
+    case coaching
 
     public var id: String { rawValue }
 
@@ -16,6 +17,7 @@ public enum ShadowingFilter: String, CaseIterable, Identifiable {
         case .due: return "Due for practice"
         case .difficult: return "Needs more practice"
         case .suspended: return "Suspended"
+        case .coaching: return "With coaching notes"
         }
     }
 }
@@ -25,6 +27,7 @@ public final class SpeakerShadowingModel: ObservableObject {
     public let storage = SpeakerToolStorage<SpeakerShadowingState>()
     public let playback = SpeakerSequencePlayer()
     @Published public var filter: ShadowingFilter = .all
+    @Published public var coachingSearch = ""
     @Published public private(set) var repetition = 1
     @Published public private(set) var remainingSpeakingTime: TimeInterval = 0
     @Published public private(set) var speaking = false
@@ -80,12 +83,24 @@ public final class SpeakerShadowingModel: ObservableObject {
     public var visibleCards: [ShadowingCard] {
         guard let deck else { return [] }
         let date = now()
+        let search = ShadowingCoachingQuery(filter: .withNotes, text: coachingSearch)
+        let searching = !coachingSearch.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         return deck.cards.filter { card in
+            if searching && !search.matches(
+                turn: card.turn,
+                note: card.coachingNote,
+                difficult: card.lastRating == .again || card.lastRating == .hard,
+                episode: title(for: card.turn.trackID),
+                includeTranscript: false
+            ) {
+                return false
+            }
             switch filter {
             case .all: return true
             case .due: return card.isDue(at: date)
             case .difficult: return !card.suspended && (card.lastRating == .again || card.lastRating == .hard)
             case .suspended: return card.suspended
+            case .coaching: return card.coachingNote != nil
             }
         }
     }
@@ -153,6 +168,7 @@ public final class SpeakerShadowingModel: ObservableObject {
         if success {
             stop()
             filter = .all
+            coachingSearch = ""
         }
         return success
     }
@@ -466,6 +482,7 @@ public final class SpeakerShadowingModel: ObservableObject {
     public func undo() -> Bool {
         stop()
         return storage.undo { previous, current in
+            previous.preserveCoachingNotes(from: current)
             for deckIndex in previous.decks.indices {
                 guard let latest = current.decks.first(where: { $0.id == previous.decks[deckIndex].id }),
                       latest.progressGeneration == previous.decks[deckIndex].progressGeneration else { continue }

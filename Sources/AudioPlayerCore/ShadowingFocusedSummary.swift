@@ -39,6 +39,7 @@ public struct ShadowingFocusedCardSummary: Identifiable, Equatable, Sendable {
     public var problem: String?
     public var changedSinceSession: Bool
     public var followUpBlocked: String?
+    public var coachingNote: ShadowingCoachingNote? = nil
 
     public var canPracticeAgain: Bool {
         outcome != .improved && problem == nil && followUpBlocked == nil && current != nil
@@ -110,7 +111,11 @@ public struct ShadowingFocusedSummary: Equatable, Sendable {
         return card.current?.lastRating == .again ? 0 : 1
     }
 
-    public func markdown(tracks: [AudioTrack]) -> String {
+    public func markdown(
+        tracks: [AudioTrack],
+        filter: ShadowingCoachingQuery? = nil,
+        includeTranscriptInSearch: Bool = false
+    ) -> String {
         var lines = [
             "# Focused Practice Summary",
             "",
@@ -122,8 +127,23 @@ public struct ShadowingFocusedSummary: Equatable, Sendable {
         if reconstructed {
             lines.append("This summary was reconstructed from the available review history.")
         }
+        var exported = cards
+        if let filter, filter.isActive {
+            exported = filteredCards(filter, tracks: tracks, includeTranscript: includeTranscriptInSearch)
+            lines.append("Filtered cards: \(exported.count) of \(cards.count)")
+            if filter.filter != .all {
+                lines.append("Coaching filter: \(filter.filter.title)")
+            }
+            if let focus = filter.focus {
+                lines.append("Coaching focus: \(focus.title)")
+            }
+            let search = SpeakerToolText.clean(filter.text)
+            if !search.isEmpty {
+                lines.append("Search: \(search)")
+            }
+        }
         for outcome in ShadowingFocusedOutcome.allCases {
-            let group = cards(outcome)
+            let group = exported.filter { $0.outcome == outcome }
             lines.append(contentsOf: ["", "## \(outcome.title) (\(group.count))", ""])
             if group.isEmpty { lines.append("None") }
             for card in group {
@@ -131,6 +151,12 @@ public struct ShadowingFocusedSummary: Equatable, Sendable {
                 let text = card.turn.text.isEmpty ? "(No transcript)" : SpeakerToolText.clean(card.turn.text)
                 lines.append("- \(SpeakerToolText.clean(card.turn.speaker)), \(SpeakerToolText.clean(episode)) \(SpeakerMapTime.format(card.turn.start)): \(text)")
                 lines.append("  - \(card.ratingDescription)")
+                if let coaching = card.coachingNote {
+                    lines.append(contentsOf: coaching.markdownLines)
+                    if let current = card.current, coaching.turn != current.turn {
+                        lines.append("  - Coaching note was written before this speaker turn changed")
+                    }
+                }
                 if let problem = card.problem ?? card.followUpBlocked {
                     lines.append("  - \(SpeakerToolText.clean(problem))")
                 } else if card.changedSinceSession {
@@ -285,7 +311,8 @@ public extension SpeakerShadowingState {
                 current: card,
                 problem: problem,
                 changedSinceSession: changed,
-                followUpBlocked: blocked
+                followUpBlocked: blocked,
+                coachingNote: card?.coachingNote
             ))
         }
         let round = session.focusedRound ?? 1
