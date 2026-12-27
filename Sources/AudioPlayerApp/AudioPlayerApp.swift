@@ -117,6 +117,9 @@ struct AudioPlayerApp: App {
         viewModel.contentIntegrity.attach(
             MiniPlayerJSONFileStore<ContentIntegritySavedState>(fileURL: directory.appendingPathComponent("content-integrity.json"))
         )
+        viewModel.dictationPractice.attach(
+            MiniPlayerJSONFileStore<DictationPracticeSavedState>(fileURL: directory.appendingPathComponent("dictation-practice.json"))
+        )
         _model = StateObject(wrappedValue: viewModel)
     }
 
