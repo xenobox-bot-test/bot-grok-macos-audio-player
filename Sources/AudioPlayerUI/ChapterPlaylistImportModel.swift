@@ -273,7 +273,7 @@ public final class ChapterPlaylistImportModel: ObservableObject {
         rebuild()
     }
 
-    public func chooseEpisode(_ trackID: UUID, for episode: Int) {
+    public func chooseEpisode(_ trackID: UUID?, for episode: Int) {
         guard importedPlaylistID == nil, let shared, shared.episodes.indices.contains(episode) else { return }
         let previous = matches[episode]
         if let trackID {
