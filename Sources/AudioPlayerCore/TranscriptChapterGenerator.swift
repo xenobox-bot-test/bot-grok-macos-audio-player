@@ -181,15 +181,22 @@ public struct TranscriptChapterDraft: Equatable, Sendable {
         return ChapterIndex.chapters(result, for: trackID)
     }
 
-    public mutating func mergeWithNext(id: UUID) -> Bool {
+    public mutating func mergeWithNext(id: UUID, retained: [Chapter] = []) -> Bool {
         guard let index = chapters.firstIndex(where: { $0.id == id }),
               index + 1 < chapters.count else { return false }
         let next = chapters[index + 1]
         var current = chapters[index]
-        if !current.isIncluded && next.isIncluded {
-            current.title = next.title
+        if conflict(for: current, retained: retained) != nil,
+           next.isIncluded,
+           next.startTime != nil,
+           conflict(for: next, retained: retained) == nil {
+            current = next
+        } else {
+            if !current.isIncluded && next.isIncluded {
+                current.title = next.title
+            }
+            current.isIncluded = current.isIncluded || next.isIncluded
         }
-        current.isIncluded = current.isIncluded || next.isIncluded
         current.excludedForConflict = false
         current.excerpt = TranscriptChapterGenerator.excerpt([current.excerpt, next.excerpt])
         chapters[index] = current

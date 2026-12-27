@@ -248,9 +248,7 @@ struct TranscriptChapterGeneratorView: View {
                     Button("Split in Half") { editor.split(id: chapter.id) }
                         .disabled(editor.draft?.splitTime(for: chapter.id) == nil)
                     Button("Merge with Next Chapter") {
-                        editor.edit { draft in
-                            _ = draft.mergeWithNext(id: chapter.id)
-                        }
+                        editor.mergeWithNext(id: chapter.id)
                     }
                     .disabled(index + 1 >= count)
                     Button("Use Current Playback Position") {

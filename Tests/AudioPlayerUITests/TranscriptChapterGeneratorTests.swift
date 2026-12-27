@@ -302,4 +302,98 @@ final class TranscriptChapterGeneratorTests: XCTestCase {
         )
         XCTAssertEqual(TranscriptChapterGenerator.formatTime(3661.25), "1:01:01.250")
     }
+
+    func testMergingChapterExcludedForExistingChapterKeepsNextSelectedStart() throws {
+        let embedded = Chapter(trackID: episode.id, title: "Opening", startTime: 0)
+        model.embeddedChaptersByTrackID[episode.id] = [embedded]
+        let editor = TranscriptChapterEditor()
+        editor.load(player: model)
+        let original = try XCTUnwrap(editor.draft)
+        XCTAssertFalse(original.chapters[0].isIncluded)
+        XCTAssertTrue(original.chapters[0].excludedForConflict)
+
+        editor.mergeWithNext(id: original.chapters[0].id)
+
+        let merged = try XCTUnwrap(editor.draft)
+        XCTAssertEqual(merged.chapters.count, original.chapters.count - 1)
+        XCTAssertEqual(merged.chapters[0].startTime, 120)
+        XCTAssertEqual(merged.chapters[0].title, original.chapters[1].title)
+        XCTAssertTrue(merged.chapters[0].isIncluded)
+        XCTAssertFalse(merged.chapters[0].excludedForConflict)
+        XCTAssertTrue(merged.chapters[0].excerpt.contains("Ocean"))
+        XCTAssertTrue(merged.chapters[0].excerpt.contains("Bread"))
+        XCTAssertNil(editor.validationProblem)
+
+        editor.undoEdit()
+        XCTAssertEqual(editor.draft, original)
+        editor.mergeWithNext(id: original.chapters[0].id)
+
+        XCTAssertTrue(editor.save(player: model))
+        XCTAssertEqual(model.currentTrackChapters.map { $0.startTime }, [0, 120, 240, 360, 480, 600])
+        XCTAssertEqual(model.currentTrackChapters[0], embedded)
+        XCTAssertEqual(model.currentTrackChapters[1].title, original.chapters[1].title)
+        XCTAssertEqual(Set(store.loadUserChapters()), Set(model.userChapters))
+
+        editor.undoSave(player: model)
+        XCTAssertEqual(model.currentTrackChapters, [embedded])
+        XCTAssertTrue(store.loadUserChapters().isEmpty)
+    }
+
+    func testMergingUsesSaveModeToDecideWhetherExistingUserChapterIsRetained() throws {
+        let manual = Chapter(trackID: episode.id, title: "My baking chapter", startTime: 120)
+        model.userChapters = [manual]
+        store.saveUserChapters([manual])
+        let editor = TranscriptChapterEditor()
+        editor.load(player: model)
+        let original = try XCTUnwrap(editor.draft)
+        XCTAssertFalse(original.chapters[1].isIncluded)
+
+        editor.mergeWithNext(id: original.chapters[1].id)
+        XCTAssertEqual(editor.draft?.chapters[1].startTime, 240)
+        XCTAssertNil(editor.validationProblem)
+
+        editor.setMode(.replaceUserChapters)
+        XCTAssertEqual(editor.draft?.chapters[1].startTime, 240)
+        editor.load(player: model)
+        XCTAssertTrue(try XCTUnwrap(editor.draft).chapters[1].isIncluded)
+        editor.mergeWithNext(id: try XCTUnwrap(editor.draft).chapters[1].id)
+        XCTAssertEqual(editor.draft?.chapters[1].startTime, 120)
+        XCTAssertEqual(editor.draft?.chapters[1].title, original.chapters[1].title)
+        XCTAssertTrue(editor.save(player: model))
+        XCTAssertFalse(model.userChapters.contains(manual))
+    }
+
+    func testMergingConflictingChaptersRespectsEditedTimesAndUnselectedNextChapter() throws {
+        model.embeddedChaptersByTrackID[episode.id] = [
+            Chapter(trackID: episode.id, title: "Opening", startTime: 0),
+            Chapter(trackID: episode.id, title: "Baking", startTime: 120)
+        ]
+        let editor = TranscriptChapterEditor()
+        editor.load(player: model)
+        let original = try XCTUnwrap(editor.draft)
+
+        editor.mergeWithNext(id: original.chapters[0].id)
+        XCTAssertEqual(editor.draft?.chapters[0].startTime, 0)
+        XCTAssertFalse(try XCTUnwrap(editor.draft).chapters[0].isIncluded)
+
+        editor.undoEdit()
+        editor.edit { draft in
+            draft.chapters[0].timeText = "0:30"
+            draft.setIncluded(true, id: draft.chapters[0].id)
+        }
+        editor.mergeWithNext(id: original.chapters[0].id)
+        XCTAssertEqual(editor.draft?.chapters[0].startTime, 30)
+        XCTAssertEqual(editor.draft?.chapters[0].title, original.chapters[0].title)
+        XCTAssertTrue(try XCTUnwrap(editor.draft).chapters[0].isIncluded)
+        XCTAssertNil(editor.validationProblem)
+
+        editor.load(player: model)
+        editor.edit { draft in
+            draft.setIncluded(true, id: draft.chapters[1].id)
+            draft.chapters[1].timeText = "2:30"
+        }
+        editor.mergeWithNext(id: original.chapters[0].id)
+        XCTAssertEqual(editor.draft?.chapters[0].startTime, 150)
+        XCTAssertNil(editor.validationProblem)
+    }
 }
