@@ -159,6 +159,9 @@ struct AudioPlayerApp: App {
         viewModel.podcastPlaceAtlas.attach(
             StudyFileStore<PodcastAtlasState>(fileURL: directory.appendingPathComponent("podcast-place-atlas.json"))
         )
+        viewModel.speakerMap.attach(
+            StudyFileStore<SpeakerMapState>(fileURL: directory.appendingPathComponent("speaker-map.json"))
+        )
         viewModel.podcastReadingList.attach(
             StudyFileStore<ReadingListState>(fileURL: directory.appendingPathComponent("podcast-reading-list.json"))
         )
