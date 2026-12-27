@@ -84,11 +84,62 @@ struct BookmarkTourRecoveryBanner: View {
             } else {
                 Text("\(title): stopped at \(AllBookmarksLog.clock(recovered.audioPosition)), \(AllBookmarksLog.clock(max(0, recovered.remainingSeconds).rounded(.up))) remaining")
             }
-            if let note = recap.unsavedNote {
+            if let draft = recovered.noteDraft {
+                VStack(alignment: .leading, spacing: 6) {
+                    let stopTitle = recap.stops.first(where: { $0.id == draft.stopID })?.title ?? "Bookmark"
+                    Text("Unsaved note for \(stopTitle)")
+                        .font(.subheadline.weight(.semibold))
+                    TextEditor(text: Binding(
+                        get: { tours.recoveredSession?.noteDraft?.text ?? "" },
+                        set: { tours.editRecoveredNoteDraft($0) }
+                    ))
+                    .frame(height: 70)
+                    .border(Color.secondary.opacity(0.3))
+                    .accessibilityLabel("Recovered note draft")
+                    HStack {
+                        Text("Saving updates this bookmark's note.")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                        Spacer()
+                        Text("\(draft.text.trimmingCharacters(in: .whitespacesAndNewlines).count) / 1,000")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+                    if player.bookmarkStore.bookmark(id: draft.bookmarkID) == nil && tours.recoveredNoteError == nil {
+                        Text("This bookmark was deleted, so the note cannot be saved. Copy the text if you need it, or choose Discard Draft.")
+                            .font(.caption)
+                            .foregroundColor(.red)
+                    }
+                    HStack {
+                        Button("Save Note") {
+                            resumeError = nil
+                            tours.saveRecoveredNoteDraft(player: player)
+                        }
+                        Button("Save & Resume") {
+                            resumeError = nil
+                            if tours.saveRecoveredNoteDraftAndResume(player: player) {
+                                onResumed(recap.tourID)
+                            }
+                        }
+                        .disabled(blocked != nil)
+                        Button("Discard Draft", role: .destructive) {
+                            resumeError = nil
+                            tours.discardRecoveredNoteDraft()
+                        }
+                    }
+                }
+                .padding(.vertical, 4)
+            } else if let note = recap.unsavedNote {
                 Text("Unsaved note: \(note.text)")
                     .font(.caption)
                     .lineLimit(2)
                     .foregroundColor(.secondary)
+            }
+            if let noteError = tours.recoveredNoteError {
+                Text(noteError)
+                    .font(.caption)
+                    .foregroundColor(.red)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if let missing = plan.missingDescription {
                 Text(missing).font(.caption).foregroundColor(.secondary)
@@ -108,13 +159,14 @@ struct BookmarkTourRecoveryBanner: View {
                         resumeError = autoplay.continuationError ?? tours.checkpointError ?? "Could not resume autoplay"
                     }
                 }
-                .disabled(blocked != nil)
+                .disabled(blocked != nil || recovered.noteDraft != nil)
                 Button("Open Recap") { openRecap(recap) }
                 Spacer()
                 Button("Dismiss") {
                     resumeError = nil
                     tours.dismissRecoveredSession()
                 }
+                .help(recovered.noteDraft != nil ? "Keep this unsaved note in the session recap and close the banner" : "Close the recovered session banner")
             }
         }
     }

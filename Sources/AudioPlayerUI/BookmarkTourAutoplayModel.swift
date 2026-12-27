@@ -24,7 +24,10 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
     @Published public private(set) var breakElapsed: TimeInterval = 0
     @Published public private(set) var breakLimit: TimeInterval = 0
     @Published public var breakNote = "" {
-        didSet { saveCheckpointAfterChange() }
+        didSet {
+            if isOnBreak { editorDraftIsLatest = false }
+            saveCheckpointAfterChange()
+        }
     }
     @Published public var breakStatus: BookmarkTourItemStatus = .pending {
         didSet { saveCheckpointAfterChange() }
@@ -67,6 +70,8 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
     private var lastCheckpoint: BookmarkTourCheckpoint?
     private var checkpointReady = false
     private var checkpointWriteURL: URL?
+    private var editorNoteDraft: BookmarkTourCheckpointNoteDraft?
+    private var editorDraftIsLatest = false
 
     private struct BreakReview: Equatable {
         var tourID: UUID
@@ -331,6 +336,8 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
         guard tours.prepareCheckpointForNewSession() else {
             return failStart(tours.checkpointError ?? "Clear the previous autoplay checkpoint before starting autoplay")
         }
+        editorNoteDraft = nil
+        editorDraftIsLatest = false
         self.player = player
         tourID = id
         stopIDs = ids
@@ -641,6 +648,8 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
     }
 
     private func playCurrent() -> Bool {
+        editorNoteDraft = nil
+        editorDraftIsLatest = false
         guard let tours, let player, let tourID, let stopID = currentStopID else {
             interrupt("Autoplay is no longer available")
             return false
@@ -1002,6 +1011,21 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
                 text: breakNote.trimmingCharacters(in: .whitespacesAndNewlines)
             )
         }
+        if unsaved == nil, let draft = editorNoteDraft,
+           tours.saved.tour(recorder.tourID)?.items.first(where: { $0.id == draft.stopID })?.reflection
+            != draft.text.trimmingCharacters(in: .whitespacesAndNewlines) {
+            unsaved = BookmarkTourUnsavedNote(
+                bookmarkID: draft.bookmarkID,
+                text: draft.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            )
+        }
+        if unsaved == nil, let draft = editorNoteDraft {
+            let text = draft.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            let savedNote = tours.saved.tour(recorder.tourID)?.items.first(where: { $0.id == draft.stopID })?.reflection
+            if savedNote != text {
+                unsaved = BookmarkTourUnsavedNote(bookmarkID: draft.bookmarkID, text: text)
+            }
+        }
         let recap = recorder.finish(
             outcome: outcome,
             reason: reason,
@@ -1010,6 +1034,8 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
         )
         sessionRecorder = nil
         pendingPositions = [:]
+        editorNoteDraft = nil
+        editorDraftIsLatest = false
         checkpointReady = false
         lastCheckpoint = nil
         lastRecap = recap
@@ -1236,6 +1262,10 @@ private extension BookmarkTourAutoplayModel {
             }
             return false
         }
+        if editorNoteDraft?.stopID == saved.stopID {
+            editorNoteDraft = nil
+            editorDraftIsLatest = false
+        }
         if activeBreak {
             breakNote = note
             savedBreakReview = BreakReview(
@@ -1405,7 +1435,14 @@ extension BookmarkTourAutoplayModel {
         let position = isOnBreak ? safe(lastPosition) : (current?.pausedAtTime ?? safe(lastPosition))
         let left = isOnBreak ? safe(breakLimit - breakElapsed) : (current?.remainingSeconds ?? 0)
         let settings = expectedTour?.autoplaySettings ?? recap.autoplay ?? BookmarkTourAutoplaySettings()
-        let checkpoint = BookmarkTourCheckpoint(
+        let draft = currentCheckpointNoteDraft()
+        if let draft {
+            recap.unsavedNote = BookmarkTourUnsavedNote(
+                bookmarkID: draft.bookmarkID,
+                text: draft.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            )
+        }
+        var checkpoint = BookmarkTourCheckpoint(
             savedAt: recap.endedAt,
             phase: checkpointPhase,
             stopIDs: stopIDs,
@@ -1423,6 +1460,7 @@ extension BookmarkTourAutoplayModel {
             settings: settings,
             recap: recap
         )
+        checkpoint.noteDraft = draft
         if checkpointWriteURL == url, let previous = lastCheckpoint,
            previous.hasSameProgress(as: checkpoint), tours.hasCheckpointFile {
             return
@@ -1440,5 +1478,56 @@ extension BookmarkTourAutoplayModel {
                 "Could not save the autoplay checkpoint: \(error.localizedDescription). Playback continues, but recent progress may not be recovered if the app closes unexpectedly."
             )
         }
+    }
+}
+
+@MainActor
+extension BookmarkTourAutoplayModel {
+    func currentCheckpointNoteDraft() -> BookmarkTourCheckpointNoteDraft? {
+        guard isActive else { return nil }
+        var breakDraft: BookmarkTourCheckpointNoteDraft?
+        if isOnBreak, let saved = savedBreakReview, saved.stopID == currentStopID,
+           breakNote.trimmingCharacters(in: .whitespacesAndNewlines)
+            != saved.note.trimmingCharacters(in: .whitespacesAndNewlines) {
+            breakDraft = BookmarkTourCheckpointNoteDraft(
+                stopID: saved.stopID,
+                bookmarkID: saved.stopID,
+                text: breakNote,
+                originalTourNote: saved.note
+            )
+        }
+        if let editorNoteDraft {
+            if editorDraftIsLatest || breakDraft == nil {
+                return editorNoteDraft
+            }
+        }
+        return breakDraft
+    }
+
+    func updateEditorNoteDraft(tourID editedTourID: UUID, stopID: UUID, original: String, text: String) {
+        guard isActive, tourID == editedTourID,
+              let tours,
+              let item = tours.saved.tour(editedTourID)?.items.first(where: { $0.id == stopID }),
+              sessionRecorder != nil else { return }
+        if text.trimmingCharacters(in: .whitespacesAndNewlines)
+            == original.trimmingCharacters(in: .whitespacesAndNewlines) {
+            clearEditorNoteDraft(stopID: stopID)
+            return
+        }
+        editorNoteDraft = BookmarkTourCheckpointNoteDraft(
+            stopID: item.id,
+            bookmarkID: item.bookmarkID,
+            text: text,
+            originalTourNote: original
+        )
+        editorDraftIsLatest = true
+        saveCheckpointAfterChange()
+    }
+
+    func clearEditorNoteDraft(stopID: UUID) {
+        guard editorNoteDraft?.stopID == stopID else { return }
+        editorNoteDraft = nil
+        editorDraftIsLatest = false
+        saveCheckpointAfterChange()
     }
 }

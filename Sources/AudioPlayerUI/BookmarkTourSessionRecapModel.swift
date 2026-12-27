@@ -53,6 +53,22 @@ public final class BookmarkTourRecapModel: ObservableObject {
         return history
     }
 
+    func readDiskForRecoveredDraft() throws -> BookmarkTourRecapHistory {
+        try readDisk()
+    }
+
+    func writeRecoveredDraftHistory(_ history: BookmarkTourRecapHistory) throws {
+        try write(history)
+    }
+
+    func readDiskForRecoveredDraft() throws -> BookmarkTourRecapHistory {
+        try readDisk()
+    }
+
+    func writeRecoveredDraftHistory(_ history: BookmarkTourRecapHistory) throws {
+        try write(history)
+    }
+
     func persistedSession(_ id: UUID) throws -> BookmarkTourSessionRecap? {
         try readDisk().sessions.first { $0.id == id }
     }

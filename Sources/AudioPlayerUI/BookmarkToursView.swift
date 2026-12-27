@@ -469,7 +469,18 @@ struct BookmarkTourNoteEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(draft.title).font(.headline)
-            TextEditor(text: $draft.text)
+            TextEditor(text: Binding(
+                get: { draft.text },
+                set: { value in
+                    draft.text = value
+                    tours.autoplay.updateEditorNoteDraft(
+                        tourID: draft.tourID,
+                        stopID: draft.bookmarkID,
+                        original: draft.original,
+                        text: value
+                    )
+                }
+            ))
                 .frame(minHeight: 140)
             Text("\(draft.text.count) / 1,000 characters")
                 .font(.caption).foregroundColor(.secondary)
@@ -478,12 +489,16 @@ struct BookmarkTourNoteEditor: View {
             }
             HStack {
                 Spacer()
-                Button("Cancel") { dismiss() }
+                Button("Cancel") {
+                    tours.autoplay.clearEditorNoteDraft(stopID: draft.bookmarkID)
+                    dismiss()
+                }
                 Button("Save Note") {
                     let value = draft
                     if tours.update(value.tourID, status: "Saved tour note", {
                         try $0.setReflection(value.text, for: value.bookmarkID, expected: value.original)
                     }) {
+                        tours.autoplay.clearEditorNoteDraft(stopID: value.bookmarkID)
                         dismiss()
                     } else {
                         error = tours.errorText ?? "Could not save this tour note"
@@ -494,5 +509,8 @@ struct BookmarkTourNoteEditor: View {
         }
         .padding(20)
         .frame(minWidth: 440)
+        .onDisappear {
+            tours.autoplay.clearEditorNoteDraft(stopID: draft.bookmarkID)
+        }
     }
 }

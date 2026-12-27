@@ -10,6 +10,7 @@ public final class BookmarkTourModel: ObservableObject {
     @Published public private(set) var statusText: String?
     @Published public private(set) var recoveredSession: BookmarkTourRecoveredSession?
     @Published public private(set) var checkpointError: String?
+    @Published public private(set) var recoveredNoteError: String?
     @Published public private(set) var canClearCheckpoint = false
     private var store: MiniPlayerJSONFileStore<BookmarkTourState>?
     public var now: () -> Date = { Date() }
@@ -44,8 +45,17 @@ public final class BookmarkTourModel: ObservableObject {
     }
 
     func setRecoveredSession(_ value: BookmarkTourRecoveredSession?) {
+        if recoveredSession?.id != value?.id {
+            setRecoveredNoteError(nil)
+        }
         if recoveredSession != value {
             recoveredSession = value
+        }
+    }
+
+    func setRecoveredNoteError(_ value: String?) {
+        if recoveredNoteError != value {
+            recoveredNoteError = value
         }
     }
 

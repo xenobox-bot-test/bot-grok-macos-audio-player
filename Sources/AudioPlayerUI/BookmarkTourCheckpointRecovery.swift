@@ -65,6 +65,7 @@ extension BookmarkTourModel {
         guard checkpointURL != nil, !hasActiveCheckpointSession else { return }
         guard hasCheckpointFile else {
             setCheckpointError(nil)
+            restorePendingRecoveredDraft()
             return
         }
         let checkpoint: BookmarkTourCheckpoint
@@ -87,7 +88,18 @@ extension BookmarkTourModel {
                     setRecoveredSession(BookmarkTourRecoveredSession(checkpoint: checkpoint, recap: existing))
                 }
             } else {
-                history.record(checkpoint.recap)
+                var recap = checkpoint.recap
+                recap.recoveredNoteDraft = checkpoint.noteDraft
+                recap.recoveredDraftContext = checkpoint.noteDraft.map { _ in
+                    BookmarkTourRecoveredDraftContext(checkpoint: checkpoint)
+                }
+                if let draft = checkpoint.noteDraft {
+                    recap.unsavedNote = BookmarkTourUnsavedNote(
+                        bookmarkID: draft.bookmarkID,
+                        text: draft.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                    )
+                }
+                history.record(recap)
                 guard let stored = try history.persistedSession(checkpoint.recap.id) else {
                     throw BookmarkTourError.invalid(history.errorText ?? "The recovered session could not be saved")
                 }
@@ -190,6 +202,7 @@ extension BookmarkTourModel {
     }
 
     public func dismissRecoveredSession() {
+        guard retainRecoveredDraftInRecap() else { return }
         setRecoveredSession(nil)
     }
 
@@ -198,6 +211,10 @@ extension BookmarkTourModel {
         guard let recovered = recoveredSession else { return false }
         guard let recap = recaps.allSessions.first(where: { $0.id == recovered.id }) else {
             setCheckpointError("The recovered session recap no longer exists", canClear: hasCheckpointFile)
+            return false
+        }
+        if recovered.noteDraft != nil {
+            setRecoveredNoteError("Save or discard the recovered note draft before resuming autoplay")
             return false
         }
         guard autoplay.resumeRemainingStops(from: recap, player: player) else {

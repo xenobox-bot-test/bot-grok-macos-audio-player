@@ -7,6 +7,36 @@ public enum BookmarkTourCheckpointPhase: String, Codable, Sendable {
     case restPaused
 }
 
+public struct BookmarkTourCheckpointNoteDraft: Codable, Equatable, Sendable {
+    public var stopID: UUID
+    public var bookmarkID: UUID
+    public var text: String
+    public var originalTourNote: String
+
+    public init(stopID: UUID, bookmarkID: UUID, text: String, originalTourNote: String) {
+        self.stopID = stopID
+        self.bookmarkID = bookmarkID
+        self.text = text
+        self.originalTourNote = originalTourNote
+    }
+}
+
+public struct BookmarkTourRecoveredDraftContext: Codable, Equatable, Sendable {
+    public var currentStopID: UUID
+    public var audioPosition: TimeInterval
+    public var remainingSeconds: TimeInterval
+    public var wasOnBreak: Bool
+    public var breakRemaining: TimeInterval
+
+    public init(checkpoint: BookmarkTourCheckpoint) {
+        currentStopID = checkpoint.currentStopID
+        audioPosition = checkpoint.audioPosition
+        remainingSeconds = checkpoint.remainingSeconds
+        wasOnBreak = checkpoint.isOnBreak
+        breakRemaining = max(0, checkpoint.breakLimit - checkpoint.breakElapsed)
+    }
+}
+
 public struct BookmarkTourCheckpoint: Codable, Equatable, Sendable {
     public var version: Int = 1
     public var tourID: UUID
@@ -29,6 +59,7 @@ public struct BookmarkTourCheckpoint: Codable, Equatable, Sendable {
     public var settings: BookmarkTourAutoplaySettings
     public var noteChanges: [BookmarkTourRecapStop]
     public var recap: BookmarkTourSessionRecap
+    public var noteDraft: BookmarkTourCheckpointNoteDraft? = nil
 
     public init(
         savedAt: Date,
@@ -116,6 +147,12 @@ public struct BookmarkTourCheckpoint: Codable, Equatable, Sendable {
         if let note = recap.unsavedNote, !recorded.contains(note.bookmarkID) {
             throw BookmarkTourError.invalid("The saved autoplay checkpoint contains a note for an unknown stop")
         }
+        if let draft = noteDraft {
+            guard let stop = recap.stops.first(where: { $0.id == draft.stopID }),
+                  stop.bookmarkID == draft.bookmarkID else {
+                throw BookmarkTourError.invalid("The saved autoplay checkpoint contains a note draft for an unknown stop")
+            }
+        }
         if !isOnBreak {
             guard let stop = recap.stops.first(where: { $0.id == currentStopID }),
                   stop.playback == .interrupted,
@@ -135,6 +172,7 @@ public struct BookmarkTourRecoveredSession: Equatable, Identifiable, Sendable {
     public var remainingSeconds: TimeInterval
     public var wasOnBreak: Bool
     public var breakRemaining: TimeInterval
+    public var noteDraft: BookmarkTourCheckpointNoteDraft?
 
     public init(checkpoint: BookmarkTourCheckpoint, recap: BookmarkTourSessionRecap) {
         self.recap = recap
@@ -143,6 +181,19 @@ public struct BookmarkTourRecoveredSession: Equatable, Identifiable, Sendable {
         remainingSeconds = checkpoint.remainingSeconds
         wasOnBreak = checkpoint.isOnBreak
         breakRemaining = max(0, checkpoint.breakLimit - checkpoint.breakElapsed)
+        noteDraft = recap.recoveredNoteDraft
+    }
+
+    public init?(pendingRecap recap: BookmarkTourSessionRecap) {
+        guard let draft = recap.recoveredNoteDraft,
+              let context = recap.recoveredDraftContext else { return nil }
+        self.recap = recap
+        currentStopID = context.currentStopID
+        audioPosition = context.audioPosition
+        remainingSeconds = context.remainingSeconds
+        wasOnBreak = context.wasOnBreak
+        breakRemaining = context.breakRemaining
+        noteDraft = draft
     }
 
     public var currentStop: BookmarkTourRecapStop? {
