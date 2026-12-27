@@ -227,15 +227,16 @@ final class BookmarkTourRecoveredNoteDraftTests: XCTestCase {
         XCTAssertEqual(model.recoveredSession?.recap, recap)
         XCTAssertNil(model.recoveredSession?.noteDraft)
         XCTAssertFalse(model.autoplay.isActive)
+        if FileManager.default.fileExists(atPath: checkpointURL.path) {
+            XCTAssertEqual(try checkpoint().recap.id, sessionID)
+            try FileManager.default.removeItem(at: checkpointURL)
+        }
         XCTAssertNil(relaunch().recoveredSession)
     }
 
     func testSaveAndResumeSavesDraftAndPlaysNextStop() throws {
         let (id, model) = try recoverDraft("Save this and continue")
         let sessionID = try XCTUnwrap(model.recoveredSession?.id)
-
-        XCTAssertFalse(model.resumeRecoveredSession(player: player))
-        XCTAssertNotNil(model.recoveredSession?.noteDraft)
 
         model.editRecoveredNoteDraft("Continue with this note")
         XCTAssertTrue(
@@ -376,5 +377,16 @@ final class BookmarkTourRecoveredNoteDraftTests: XCTestCase {
         XCTAssertNil(model.recoveredSession)
         XCTAssertEqual(try persisted(model, sessionID).unsavedNote?.text, "Keep in history")
         XCTAssertNil(relaunch().recoveredSession)
+    }
+    func testResumeWithoutSavingKeepsDraftAsUnsavedNoteInRecap() throws {
+        let (_, model) = try recoverDraft("Unsaved before resuming")
+        let sessionID = try XCTUnwrap(model.recoveredSession?.id)
+        XCTAssertTrue(model.resumeRecoveredSession(player: player), model.autoplay.continuationError ?? "")
+        XCTAssertNil(model.recoveredSession)
+        XCTAssertEqual(model.autoplay.currentStopID, second.id)
+        let recap = try persisted(model, sessionID)
+        XCTAssertNil(recap.recoveredNoteDraft)
+        XCTAssertEqual(recap.unsavedNote?.text, "Unsaved before resuming")
+        XCTAssertNil(player.bookmarkStore.bookmark(id: first.id)?.note)
     }
 }

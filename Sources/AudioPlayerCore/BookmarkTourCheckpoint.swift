@@ -35,6 +35,14 @@ public struct BookmarkTourRecoveredDraftContext: Codable, Equatable, Sendable {
         wasOnBreak = checkpoint.isOnBreak
         breakRemaining = max(0, checkpoint.breakLimit - checkpoint.breakElapsed)
     }
+
+    public init(session: BookmarkTourRecoveredSession) {
+        currentStopID = session.currentStopID
+        audioPosition = session.audioPosition
+        remainingSeconds = session.remainingSeconds
+        wasOnBreak = session.wasOnBreak
+        breakRemaining = session.breakRemaining
+    }
 }
 
 public struct BookmarkTourCheckpoint: Codable, Equatable, Sendable {

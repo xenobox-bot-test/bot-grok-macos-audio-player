@@ -159,7 +159,7 @@ struct BookmarkTourRecoveryBanner: View {
                         resumeError = autoplay.continuationError ?? tours.checkpointError ?? "Could not resume autoplay"
                     }
                 }
-                .disabled(blocked != nil || recovered.noteDraft != nil)
+                .disabled(blocked != nil)
                 Button("Open Recap") { openRecap(recap) }
                 Spacer()
                 Button("Dismiss") {

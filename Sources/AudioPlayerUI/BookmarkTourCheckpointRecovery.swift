@@ -214,10 +214,26 @@ extension BookmarkTourModel {
             return false
         }
         if recovered.noteDraft != nil {
-            setRecoveredNoteError("Save or discard the recovered note draft before resuming autoplay")
-            return false
+            guard retainRecoveredDraftInRecap() else { return false }
         }
         guard autoplay.resumeRemainingStops(from: recap, player: player) else {
+            if let draft = recovered.noteDraft {
+                do {
+                    _ = try recaps.updateRecoveredDraftRecap(recovered.id) { value in
+                        value.recoveredNoteDraft = draft
+                        value.recoveredDraftContext = recovered.recap.recoveredDraftContext
+                            ?? BookmarkTourRecoveredDraftContext(session: recovered)
+                        value.unsavedNote = BookmarkTourUnsavedNote(
+                            bookmarkID: draft.bookmarkID,
+                            text: draft.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                        )
+                    }
+                } catch {
+                    setRecoveredNoteError(
+                        "Could not keep the recovered draft: \(error.localizedDescription). Save or discard the draft before closing."
+                    )
+                }
+            }
             return false
         }
         setRecoveredSession(nil)
