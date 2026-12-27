@@ -108,28 +108,33 @@ public struct ReviewSmartCollectionsBackup: Codable, Equatable, Sendable {
         return try decode(data)
     }
 
+    public static func filesOverlap(_ url: URL, _ other: URL) -> Bool {
+        let destination = url.standardizedFileURL.resolvingSymlinksInPath()
+        let resolved = other.standardizedFileURL.resolvingSymlinksInPath()
+        if resolved == destination || resolved.path == url.standardizedFileURL.path {
+            return true
+        }
+        let manager = FileManager.default
+        if let destinationAttributes = try? manager.attributesOfItem(atPath: destination.path),
+           let otherAttributes = try? manager.attributesOfItem(atPath: resolved.path),
+           let file = destinationAttributes[.systemFileNumber] as? NSNumber,
+           let otherFile = otherAttributes[.systemFileNumber] as? NSNumber,
+           let system = destinationAttributes[.systemNumber] as? NSNumber,
+           let otherSystem = otherAttributes[.systemNumber] as? NSNumber,
+           file == otherFile, system == otherSystem {
+            return true
+        }
+        return false
+    }
+
     public func write(to url: URL, protectedURLs: Set<URL>) throws {
         guard url.isFileURL, url.pathExtension.lowercased() == "json" else {
             throw ReviewReplayError.invalid("Save this smart collections backup as a .json file")
         }
-        let destination = url.standardizedFileURL.resolvingSymlinksInPath()
-        let manager = FileManager.default
-        let destinationAttributes = try? manager.attributesOfItem(atPath: destination.path)
-        for protected in protectedURLs {
-            let resolved = protected.standardizedFileURL.resolvingSymlinksInPath()
-            if resolved == destination || resolved.path == url.standardizedFileURL.path {
-                throw ReviewReplayError.invalid("Choose another file to avoid overwriting audio or saved review data")
-            }
-            if let destinationAttributes,
-               let protectedAttributes = try? manager.attributesOfItem(atPath: resolved.path),
-               let file = destinationAttributes[.systemFileNumber] as? NSNumber,
-               let other = protectedAttributes[.systemFileNumber] as? NSNumber,
-               let system = destinationAttributes[.systemNumber] as? NSNumber,
-               let otherSystem = protectedAttributes[.systemNumber] as? NSNumber,
-               file == other, system == otherSystem {
-                throw ReviewReplayError.invalid("Choose another file to avoid overwriting audio or saved review data")
-            }
+        for protected in protectedURLs where Self.filesOverlap(url, protected) {
+            throw ReviewReplayError.invalid("Choose another file to avoid overwriting audio or saved review data")
         }
+        let manager = FileManager.default
         if let attributes = try? manager.attributesOfItem(atPath: url.path),
            let type = attributes[.type] as? FileAttributeType {
             guard type != .typeSymbolicLink else {

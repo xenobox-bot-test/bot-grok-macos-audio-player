@@ -285,7 +285,7 @@ struct ReviewSmartCollectionsBackupView: View {
     private func exportFile() {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.json]
-        panel.nameFieldStringValue = "Smart Collections Backup.json"
+        panel.nameFieldStringValue = library.suggestedSmartCollectionsExportName
         panel.canCreateDirectories = true
         if panel.runModal() == .OK, let url = panel.url {
             _ = library.exportSmartCollections(to: url)
