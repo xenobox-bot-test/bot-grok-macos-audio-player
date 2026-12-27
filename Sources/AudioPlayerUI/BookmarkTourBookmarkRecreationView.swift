@@ -8,14 +8,15 @@ struct BookmarkTourBookmarkRecreationView: View {
     let recap: BookmarkTourSessionRecap
     let draft: BookmarkTourCheckpointNoteDraft
     let disabled: Bool
-    let onSave: (BookmarkTourBookmarkRecreation, BookmarkTourRecreationAction, String?, Bool) -> Bool
-    let onSaveAndResume: ((BookmarkTourBookmarkRecreation, String?, Bool) -> Void)?
+    let onSave: (BookmarkTourBookmarkRecreation, BookmarkTourRecreationAction, String?, Bool, [BookmarkTourLinkCandidate]) -> Bool
+    let onSaveAndResume: ((BookmarkTourBookmarkRecreation, String?, Bool, [BookmarkTourLinkCandidate]) -> Void)?
     let resumeDisabled: Bool
 
     @State private var title: String?
     @State private var restoreChoice: Bool?
     @State private var selectedTrackID: UUID?
     @State private var timeText: String?
+    @State private var linkSelection = BookmarkTourLinkSelection()
 
     init(
         player: PlayerViewModel,
@@ -23,8 +24,8 @@ struct BookmarkTourBookmarkRecreationView: View {
         recap: BookmarkTourSessionRecap,
         draft: BookmarkTourCheckpointNoteDraft,
         disabled: Bool = false,
-        onSave: @escaping (BookmarkTourBookmarkRecreation, BookmarkTourRecreationAction, String?, Bool) -> Bool,
-        onSaveAndResume: ((BookmarkTourBookmarkRecreation, String?, Bool) -> Void)? = nil,
+        onSave: @escaping (BookmarkTourBookmarkRecreation, BookmarkTourRecreationAction, String?, Bool, [BookmarkTourLinkCandidate]) -> Bool,
+        onSaveAndResume: ((BookmarkTourBookmarkRecreation, String?, Bool, [BookmarkTourLinkCandidate]) -> Void)? = nil,
         resumeDisabled: Bool = false
     ) {
         self.player = player
@@ -86,7 +87,10 @@ struct BookmarkTourBookmarkRecreationView: View {
         let trimmedTitle = chosenTitle.trimmingCharacters(in: .whitespacesAndNewlines)
         let restore = plan.tourName != nil && (restoreChoice ?? plan.tourContainsOriginalStop)
         let invalidTime = plan.requiresEpisodeSelection && legacyTime == nil
+        let candidates = tours.otherTourLinks(for: recap, plan: plan)
+        let links = linkSelection.ordered(candidates)
         let blocked = disabled || autoplay.isActive || plan.problem != nil || invalidTime
+            || linkSelection.blocksSaving(candidates)
 
         if plan.requiresEpisodeSelection {
             Text("This older recap did not record the original episode. Choose where to save your note.")
@@ -168,18 +172,41 @@ struct BookmarkTourBookmarkRecreationView: View {
                 .foregroundColor(.secondary)
         }
 
+        if !candidates.isEmpty || !linkSelection.values.isEmpty {
+            Divider()
+            VStack(alignment: .leading, spacing: 6) {
+                Label("Other saved tours use this deleted bookmark", systemImage: "link")
+                    .font(.subheadline.weight(.semibold))
+                Text("Select any other tours to link to this bookmark. You can also link them later from the session recap.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if plan.requiresEpisodeSelection && plan.problem == nil {
+                    Text("Selected tours will play the chosen location: \(plan.location).")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+                BookmarkTourLinkSelectionView(
+                    candidates: candidates,
+                    selection: $linkSelection,
+                    targetTitle: plan.existingBookmark?.title
+                )
+                .disabled(disabled || autoplay.isActive)
+            }
+        }
+
         if let existing = plan.existingBookmark {
             HStack {
                 Button("Combine with Existing Bookmark") {
-                    _ = onSave(plan, .combineWithExisting, nil, restore)
+                    _ = onSave(plan, .combineWithExisting, nil, restore, links)
                 }
                 .disabled(!plan.canCombine)
                 Button("Replace Existing Note", role: .destructive) {
-                    _ = onSave(plan, .replaceExistingNote, nil, restore)
+                    _ = onSave(plan, .replaceExistingNote, nil, restore, links)
                 }
                 .disabled(plan.trimmedDraft.count > 1000)
                 Button("Use Existing Bookmark") {
-                    _ = onSave(plan, .keepExisting, nil, restore)
+                    _ = onSave(plan, .keepExisting, nil, restore, links)
                 }
                 .help("Keep the note in \(existing.title) and finish this draft")
             }
@@ -192,12 +219,12 @@ struct BookmarkTourBookmarkRecreationView: View {
         } else {
             HStack {
                 Button("Create New Bookmark") {
-                    _ = onSave(plan, .createNew, chosenTitle, restore)
+                    _ = onSave(plan, .createNew, chosenTitle, restore, links)
                 }
                 .buttonStyle(.borderedProminent)
                 if let onSaveAndResume {
                     Button("Create Bookmark & Resume") {
-                        onSaveAndResume(plan, chosenTitle, restore)
+                        onSaveAndResume(plan, chosenTitle, restore, links)
                     }
                     .disabled(!restore || resumeDisabled)
                     .help("Create the bookmark, restore this stop to the tour, and resume autoplay")

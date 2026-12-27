@@ -103,6 +103,12 @@ struct BookmarkTourSessionRecapView: View {
                                 recap: recap
                             )
                             .id(recap.id)
+                            BookmarkTourRemainingLinksView(
+                                player: player,
+                                tours: tours,
+                                recap: recap
+                            )
+                            .id(recap.id)
                             BookmarkTourResumeRemainingView(
                                 player: player,
                                 tours: tours,

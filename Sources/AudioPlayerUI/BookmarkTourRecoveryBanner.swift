@@ -176,23 +176,25 @@ struct BookmarkTourRecoveryBanner: View {
                             tours: tours,
                             recap: recap,
                             draft: draft,
-                            onSave: { plan, action, title, restore in
+                            onSave: { plan, action, title, restore, links in
                                 resumeError = nil
                                 return tours.recreateRecoveredBookmark(
                                     plan,
                                     action: action,
                                     title: title,
                                     restoreToTour: restore,
+                                    otherTours: links,
                                     player: player
                                 )
                             },
-                            onSaveAndResume: { plan, title, restore in
+                            onSaveAndResume: { plan, title, restore, links in
                                 resumeError = nil
                                 guard tours.recreateRecoveredBookmark(
                                     plan,
                                     action: .createNew,
                                     title: title,
                                     restoreToTour: restore,
+                                    otherTours: links,
                                     player: player
                                 ) else { return }
                                 if tours.resumeRecoveredSession(player: player) {
