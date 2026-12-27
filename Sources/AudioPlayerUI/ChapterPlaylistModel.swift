@@ -90,6 +90,10 @@ public final class ChapterPlaylistModel: ObservableObject {
             pendingAlerts.attach(StudyFileStore<PendingChapterAlertPreferences>(
                 fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(name)
             ))
+            let choicesName = store.fileURL.deletingPathExtension().lastPathComponent + "-banner-choices.json"
+            pendingAlerts.quickChoices.attach(StudyFileStore<SharedChapterBannerState>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(choicesName)
+            ))
         }
         do {
             saved = try store.load() ?? ChapterPlaylistState()

@@ -85,6 +85,11 @@ public final class PendingChapterAlertsModel: ObservableObject {
         }
     }
 
+    public private(set) lazy var quickChoices: SharedChapterBannerModel = SharedChapterBannerModel(alerts: self)
+
+    var connectedPlaylists: ChapterPlaylistModel? { playlists }
+    var connectedPlayer: PlayerViewModel? { player }
+
     func connect(playlists: ChapterPlaylistModel) {
         self.playlists = playlists
     }
@@ -183,6 +188,7 @@ public final class PendingChapterAlertsModel: ObservableObject {
 
     @discardableResult
     public func openReview(_ id: UUID) -> Bool {
+        quickChoices.stopPreview()
         refresh()
         guard let playlists, !playlists.loadFailed,
               playlists.pendingChapterImports.contains(where: { $0.id == id }) else {
@@ -226,6 +232,17 @@ public final class PendingChapterAlertsModel: ObservableObject {
             next.suppressions = []
         }
         next.enabled = true
+        guard save(next) else { return false }
+        refresh()
+        return true
+    }
+
+    @discardableResult
+    public func restoreHiddenNotifications() -> Bool {
+        var next = preferences
+        next.suppressions = []
+        next.enabled = true
+        next.onlyCompletePlaylists = false
         guard save(next) else { return false }
         refresh()
         return true
