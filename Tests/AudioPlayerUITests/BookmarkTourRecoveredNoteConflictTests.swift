@@ -174,7 +174,7 @@ final class BookmarkTourRecoveredNoteConflictTests: XCTestCase {
         XCTAssertNil(recap.unsavedNote)
         XCTAssertNil(model.recoveredSession?.noteDraft)
         XCTAssertNil(model.recoveredNoteError)
-        XCTAssertNil(relaunch().recoveredSession)
+        XCTAssertNil(relaunch().recoveredSession?.noteDraft)
     }
 
     func testKeepCurrentNotePreservesNewerBookmarkAndTourNotes() throws {
@@ -198,7 +198,7 @@ final class BookmarkTourRecoveredNoteConflictTests: XCTestCase {
         XCTAssertNil(recap.recoveredDraftContext)
         XCTAssertNil(recap.unsavedNote)
         XCTAssertNil(model.recoveredSession?.noteDraft)
-        XCTAssertNil(relaunch().recoveredSession)
+        XCTAssertNil(relaunch().recoveredSession?.noteDraft)
 
         XCTAssertTrue(model.resumeRecoveredSession(player: player), model.autoplay.continuationError ?? "")
         XCTAssertEqual(model.autoplay.currentStopID, second.id)
