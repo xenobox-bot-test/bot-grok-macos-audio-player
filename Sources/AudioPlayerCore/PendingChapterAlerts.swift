@@ -20,6 +20,26 @@ public struct PendingChapterAlert: Identifiable, Equatable, Sendable {
     public let pendingCount: Int
     public let items: [PendingChapterAlertItem]
 
+    public init(
+        id: UUID,
+        playlistName: String,
+        destinationName: String?,
+        readyChapters: [Int],
+        reviewEpisodes: [String],
+        episodeTitles: [String],
+        pendingCount: Int,
+        items: [PendingChapterAlertItem]
+    ) {
+        self.id = id
+        self.playlistName = playlistName
+        self.destinationName = destinationName
+        self.readyChapters = readyChapters
+        self.reviewEpisodes = reviewEpisodes
+        self.episodeTitles = episodeTitles
+        self.pendingCount = pendingCount
+        self.items = items
+    }
+
     public var isComplete: Bool {
         readyChapters.count == pendingCount && destinationName != nil
     }
