@@ -183,7 +183,7 @@ final class ChapterTimelineEditorTests: XCTestCase {
         XCTAssertFalse(model.shift(by: -1))
         XCTAssertEqual(model.chapters, [intro, middle, ending])
 
-        let broken = [
+        let broken: [Chapter] = [
             intro,
             Chapter(trackID: episode.id, title: "Duplicate", startTime: 0.1),
             middle,
