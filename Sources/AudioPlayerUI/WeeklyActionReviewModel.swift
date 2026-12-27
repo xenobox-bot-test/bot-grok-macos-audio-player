@@ -87,6 +87,15 @@ public final class WeeklyActionReviewModel: ObservableObject {
         return snapshot.carriedOver.filter { open.contains($0.id) }
     }
 
+    public var protectedStorageURLs: Set<URL> {
+        var result = Set<URL>()
+        for value in [store, previousBackup].compactMap({ $0 }) {
+            result.insert(value.fileURL.standardizedFileURL.resolvingSymlinksInPath())
+            result.insert(value.backupURL.standardizedFileURL.resolvingSymlinksInPath())
+        }
+        return result
+    }
+
     private var previousBackup: StudyFileStore<WeeklyReviewState>? {
         guard let store else { return nil }
         return StudyFileStore(fileURL: store.fileURL.appendingPathExtension("previous"))

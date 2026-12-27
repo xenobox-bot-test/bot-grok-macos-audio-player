@@ -20,6 +20,7 @@ public struct WeeklyActionReviewView: View {
     @State private var chosenTrack: UUID?
     @State private var confirmsRecovery = false
     @State private var confirmsFinalize = false
+    @State private var monthlyDestination: ReviewMonth?
 
     public init(model: PlayerViewModel, onClose: @escaping () -> Void) {
         self.model = model
@@ -120,6 +121,19 @@ public struct WeeklyActionReviewView: View {
                 } label: {
                     Label(model.isPlaying ? "Pause Audio" : "Play Audio", systemImage: model.isPlaying ? "pause.fill" : "play.fill")
                 }
+            }
+            Button {
+                let today = PodcastActionDay(reviews.now)
+                let week = reviews.selectedWeek
+                let day = week.contains(today) ? today : week.end
+                monthlyDestination = ReviewMonth(day)
+            } label: {
+                Label("Monthly Review", systemImage: "calendar")
+            }
+            .disabled(reviews.draft != nil)
+            .accessibilityIdentifier("weeklyOpenMonthlyReviewButton")
+            .sheet(item: $monthlyDestination) { month in
+                MonthlyActionReviewView(model: model, initialMonth: month) { monthlyDestination = nil }
             }
             Button("Undo") { _ = reviews.undo() }
                 .disabled(reviews.undoStack.isEmpty || !reviews.canEdit)

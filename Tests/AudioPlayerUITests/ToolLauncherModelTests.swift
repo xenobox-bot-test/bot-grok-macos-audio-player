@@ -258,6 +258,7 @@ final class ToolLauncherModelTests: XCTestCase {
             .podcastReadingList,
             .podcastActions,
             .weeklyActionReview,
+            .monthlyActionReview,
             .statistics
         ]
         let covered = Set(destinations.map { $0.0 }).union(local).union([.audioInfo, .episodeNote])

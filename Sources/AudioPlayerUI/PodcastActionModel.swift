@@ -529,6 +529,14 @@ public final class PodcastActionModel: ObservableObject {
         }
     }
 
+    @discardableResult
+    public func scheduleMonthlyCarryOver(_ ids: Set<UUID>, from month: ReviewMonth) -> Bool {
+        let date = now
+        return change("Scheduled actions for next month") { state in
+            try state.scheduleMonthlyCarryOver(ids, from: month, now: date)
+        }
+    }
+
     public func dismissError() {
         if !loadFailed { errorText = nil }
     }

@@ -168,6 +168,9 @@ struct AudioPlayerApp: App {
         viewModel.weeklyActionReview.attach(
             StudyFileStore<WeeklyReviewState>(fileURL: directory.appendingPathComponent("weekly-action-review.json"))
         )
+        viewModel.monthlyActionReview.attach(
+            StudyFileStore<MonthlyReviewState>(fileURL: directory.appendingPathComponent("monthly-action-review.json"))
+        )
         viewModel.toolLauncher.attach(
             StudyFileStore<ToolLauncherState>(fileURL: directory.appendingPathComponent("tool-launcher.json"))
         )
