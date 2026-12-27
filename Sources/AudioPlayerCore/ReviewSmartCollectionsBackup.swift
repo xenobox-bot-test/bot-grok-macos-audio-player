@@ -134,6 +134,7 @@ public struct ReviewSmartCollectionsBackup: Codable, Equatable, Sendable {
         for protected in protectedURLs where Self.filesOverlap(url, protected) {
             throw ReviewReplayError.invalid("Choose another file to avoid overwriting audio or saved review data")
         }
+        let manager = FileManager.default
         if let attributes = try? manager.attributesOfItem(atPath: url.path),
            let type = attributes[.type] as? FileAttributeType {
             guard type != .typeSymbolicLink else {
