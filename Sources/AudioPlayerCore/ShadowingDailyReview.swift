@@ -177,6 +177,7 @@ public struct ShadowingDailyReviewState: Codable, Equatable, Sendable {
     public var lastUndo: ShadowingReviewUndo?
     public var focusedArchive: [ShadowingReviewSession]?
     public var coachingImpact: ShadowingCoachingImpactPreferences? = nil
+    public var coachingRecoveryDismissals: [ShadowingCoachingRecoveryDismissal]? = nil
 
     public init() {}
 
