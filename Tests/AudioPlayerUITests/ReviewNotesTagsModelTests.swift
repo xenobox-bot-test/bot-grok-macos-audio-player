@@ -75,13 +75,13 @@ final class ReviewNotesTagsModelTests: XCTestCase {
         library.toggleSelection(stars.id)
         let undoCount = replay.undoStack.count
         XCTAssertTrue(library.addTags("#Science, Deep Work, science"))
-        XCTAssertEqual(allTags(), [["science", "deep work"], ["science", "deep work"], []])
+        XCTAssertEqual(allTags(), [[], ["science", "deep work"], ["science", "deep work"]])
         XCTAssertEqual(replay.undoStack.count, undoCount + 1)
         XCTAssertEqual(try store().load(), replay.saved)
         XCTAssertEqual(library.selectedTags, ["deep work", "science"])
 
         XCTAssertTrue(library.changeSelectedTags(.remove(["science"])))
-        XCTAssertEqual(allTags(), [["deep work"], ["deep work"], []])
+        XCTAssertEqual(allTags(), [[], ["deep work"], ["deep work"]])
         XCTAssertTrue(library.replaceTags("Later, later", for: stars.id))
         XCTAssertEqual(try entry("Stars").clip.clipTags, ["later"])
         XCTAssertTrue(library.replaceTags("", for: stars.id))
