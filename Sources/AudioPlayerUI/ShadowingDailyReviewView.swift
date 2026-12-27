@@ -25,7 +25,7 @@ struct ShadowingDailyReviewView: View {
                         }
                     }
                     .pickerStyle(.segmented)
-                    .frame(maxWidth: 420)
+                    .frame(maxWidth: 520)
                     Spacer()
                     Button("Undo Last Review Change") { _ = shadowing.undoDailyReview() }
                         .disabled(shadowing.storage.loadFailed || shadowing.dailyReview.lastUndo == nil)
@@ -57,6 +57,8 @@ struct ShadowingDailyReviewView: View {
                         schedule
                     case .history:
                         history
+                    case .learning:
+                        ShadowingLearningView(shadowing: shadowing)
                     }
                 }
             }
@@ -109,6 +111,9 @@ struct ShadowingDailyReviewView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(session.isFinished ? "Review session finished" : "Review session paused")
                         .font(.headline)
+                    if let title = session.focusedTitle {
+                        Text("Focused practice: \(title)").font(.caption)
+                    }
                     Text("\(session.reviewed) reviewed, \(session.skipped) skipped, \(session.postponed) rescheduled, \(session.remaining) remaining")
                         .font(.caption).foregroundColor(.secondary)
                     ProgressView(value: Double(session.position), total: Double(max(1, session.items.count)))
@@ -253,6 +258,9 @@ struct ShadowingDailyReviewView: View {
                             Text(record.deckName).font(.headline)
                             Text(record.rating.title)
                                 .foregroundColor(record.rating == .again ? .orange : .accentColor)
+                            if record.focused == true {
+                                Text("Focused practice").font(.caption).foregroundColor(.secondary)
+                            }
                             if record.retry {
                                 Text("Retry").font(.caption).foregroundColor(.secondary)
                             } else if record.isNew {
@@ -283,6 +291,9 @@ struct ShadowingDailyReviewView: View {
             VStack(alignment: .leading, spacing: 16) {
                 HStack {
                     Text(deckName(item.key.deckID)).font(.headline)
+                    if let title = session?.focusedTitle {
+                        Text("Focused practice: \(title)").foregroundColor(.accentColor)
+                    }
                     if item.retry {
                         Text("Retry").foregroundColor(.orange)
                     } else if item.isNew {

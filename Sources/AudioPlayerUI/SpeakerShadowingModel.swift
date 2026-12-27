@@ -419,7 +419,7 @@ public final class SpeakerShadowingModel: ObservableObject {
                 deck.cards[index].rate(rating, at: date)
             }
             let key = ShadowingReviewKey(deckID: deckID, cardID: card.id)
-            state.review.append(ShadowingReviewRecord(
+            var record = ShadowingReviewRecord(
                 id: UUID(),
                 key: key,
                 deckName: state.decks.first(where: { $0.id == deckID })?.name ?? "Practice deck",
@@ -430,7 +430,9 @@ public final class SpeakerShadowingModel: ObservableObject {
                 nextDue: state.reviewCard(key)?.dueAt,
                 isNew: card.lastRating == nil && card.scheduledBeforePractice != true,
                 retry: false
-            ))
+            )
+            record.turn = card.turn
+            state.review.append(record)
             state.review.lastUndo = nil
         }
         if success {

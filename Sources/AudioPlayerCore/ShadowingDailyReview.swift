@@ -77,6 +77,7 @@ public struct ShadowingReviewItem: Codable, Equatable, Identifiable, Sendable {
     public var turn: SpeakerTurn
     public var isNew: Bool
     public var retry: Bool
+    public var expectedProgress: ShadowingProgress?
 
     public init(id: UUID = UUID(), key: ShadowingReviewKey, turn: SpeakerTurn, isNew: Bool, retry: Bool = false) {
         self.id = id
@@ -95,6 +96,7 @@ public struct ShadowingReviewSession: Codable, Equatable, Sendable {
     public var skipped = 0
     public var postponed = 0
     public var settings: ShadowingReviewSettings
+    public var focusedTitle: String?
 
     public init(items: [ShadowingReviewItem], startedAt: Date, settings: ShadowingReviewSettings) {
         self.items = items
@@ -121,6 +123,8 @@ public struct ShadowingReviewRecord: Codable, Equatable, Identifiable, Sendable 
     public var nextDue: Date?
     public var isNew: Bool
     public var retry: Bool
+    public var turn: SpeakerTurn?
+    public var focused: Bool?
     public init(id: UUID, key: ShadowingReviewKey, deckName: String, text: String, date: Date, rating: ShadowingRating, previousDue: Date?, nextDue: Date?, isNew: Bool, retry: Bool) {
         self.id = id
         self.key = key
@@ -202,12 +206,12 @@ public struct ShadowingDailyReviewState: Codable, Equatable, Sendable {
     }
 
     public func remainingReviews(at date: Date, calendar: Calendar) -> Int {
-        let used = records(on: date, calendar: calendar).filter { !$0.isNew && !$0.retry }.count
+        let used = records(on: date, calendar: calendar).filter { !$0.isNew && !$0.retry && $0.focused != true }.count
         return max(0, settings.dailyReviews - used)
     }
 
     public func remainingNewCards(at date: Date, calendar: Calendar) -> Int {
-        let used = records(on: date, calendar: calendar).filter { $0.isNew && !$0.retry }.count
+        let used = records(on: date, calendar: calendar).filter { $0.isNew && !$0.retry && $0.focused != true }.count
         return max(0, settings.dailyNewCards - used)
     }
 
