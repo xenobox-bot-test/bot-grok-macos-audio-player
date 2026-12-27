@@ -50,8 +50,71 @@ public extension BookmarkTourModel {
         setRecoveredSession(recovered)
     }
 
+    func recoveredNoteConflict(player: PlayerViewModel) -> BookmarkTourNoteConflict? {
+        guard let recovered = recoveredSession, let draft = recovered.noteDraft else { return nil }
+        return recovered.noteConflict(with: player.bookmarkStore.bookmark(id: draft.bookmarkID))
+    }
+
+    @discardableResult
+    func resolveRecoveredNoteConflict(
+        _ shown: BookmarkTourNoteConflict,
+        with resolution: BookmarkTourNoteConflictResolution,
+        player: PlayerViewModel
+    ) -> Bool {
+        guard var recovered = recoveredSession, let draft = recovered.noteDraft else {
+            setRecoveredNoteError("There is no recovered note draft to save")
+            return false
+        }
+        setRecoveredNoteError(nil)
+        guard let current = recoveredNoteConflict(player: player), current == shown else {
+            setRecoveredNoteError(
+                "The bookmark note or recovered draft changed again. Review the latest notes before saving. The draft was kept."
+            )
+            return false
+        }
+        guard resolution == .keepCurrentNote else {
+            return commitRecoveredNoteDraft(player: player, resolution: resolution, approved: shown)
+        }
+        guard !autoplay.isActive else {
+            setRecoveredNoteError("Stop the current autoplay before saving this recovered note")
+            return false
+        }
+        do {
+            let updated = try recaps.updateRecoveredDraftRecap(recovered.id) { recap in
+                guard let index = recap.stops.firstIndex(where: {
+                    $0.id == draft.stopID && $0.bookmarkID == draft.bookmarkID
+                }) else {
+                    throw BookmarkTourError.invalid("This stop is no longer in the recovered session recap")
+                }
+                recap.stops[index].bookmarkNote = current.currentNote
+                recap.recoveredNoteDraft = nil
+                recap.recoveredDraftContext = nil
+                if recap.unsavedNote?.bookmarkID == draft.bookmarkID {
+                    recap.unsavedNote = nil
+                }
+            }
+            recovered.recap = updated
+            recovered.noteDraft = nil
+            setRecoveredSession(recovered)
+            return true
+        } catch {
+            setRecoveredNoteError(
+                "Could not update the session recap: \(error.localizedDescription). The draft was kept; try saving again."
+            )
+            return false
+        }
+    }
+
     @discardableResult
     func saveRecoveredNoteDraft(player: PlayerViewModel) -> Bool {
+        commitRecoveredNoteDraft(player: player, resolution: nil, approved: nil)
+    }
+
+    private func commitRecoveredNoteDraft(
+        player: PlayerViewModel,
+        resolution: BookmarkTourNoteConflictResolution?,
+        approved: BookmarkTourNoteConflict?
+    ) -> Bool {
         guard var recovered = recoveredSession, let draft = recovered.noteDraft else {
             setRecoveredNoteError("There is no recovered note draft to save")
             return false
@@ -64,7 +127,27 @@ public extension BookmarkTourModel {
             )
             return false
         }
-        let note = draft.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        var note = draft.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let conflict = recovered.noteConflict(with: previousBookmark) {
+            guard approved == conflict, let resolution else {
+                setRecoveredNoteError(BookmarkTourModel.recoveredNoteConflictMessage)
+                return false
+            }
+            switch resolution {
+            case .overwriteWithDraft:
+                break
+            case .combineNotes:
+                guard conflict.canCombine else {
+                    setRecoveredNoteError(
+                        "Combining these notes would exceed 1,000 characters. Shorten the draft, overwrite the bookmark note, or keep the current note."
+                    )
+                    return false
+                }
+                note = conflict.combinedNote
+            case .keepCurrentNote:
+                return false
+            }
+        }
         guard note.count <= 1000 else {
             setRecoveredNoteError("A note can contain up to 1,000 characters. Shorten the draft before saving.")
             return false
@@ -204,6 +287,9 @@ public extension BookmarkTourModel {
 
 @MainActor
 extension BookmarkTourModel {
+    static let recoveredNoteConflictMessage =
+        "This bookmark's note changed while the draft was unsaved. Choose which note to keep."
+
     func restorePendingRecoveredDraft() {
         guard recoveredSession == nil, !hasActiveCheckpointSession else { return }
         let pending = recaps.allSessions

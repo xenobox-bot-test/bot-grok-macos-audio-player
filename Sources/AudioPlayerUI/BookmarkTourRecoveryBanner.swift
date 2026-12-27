@@ -65,6 +65,68 @@ struct BookmarkTourRecoveryBanner: View {
         }
     }
 
+    private func conflictContent(_ conflict: BookmarkTourNoteConflict) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label("Bookmark note conflict", systemImage: "exclamationmark.triangle.fill")
+                .font(.subheadline.weight(.semibold))
+                .foregroundColor(.orange)
+            Text(BookmarkTourModel.recoveredNoteConflictMessage)
+                .font(.caption)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(alignment: .top, spacing: 12) {
+                conflictNote("When drafting started", conflict.originalNote)
+                conflictNote("Current bookmark note", conflict.currentNote)
+                conflictNote("Recovered draft", conflict.draftNote)
+            }
+            HStack {
+                Button("Overwrite with Draft", role: .destructive) {
+                    resolve(conflict, .overwriteWithDraft)
+                }
+                .help("Replace the current bookmark note with the recovered draft")
+                Button("Keep Current Note") {
+                    resolve(conflict, .keepCurrentNote)
+                }
+                .help("Keep the current bookmark and tour notes and discard the recovered draft")
+                Button("Combine Both Notes") {
+                    resolve(conflict, .combineNotes)
+                }
+                .disabled(!conflict.canCombine)
+                .help("Save the current bookmark note followed by the recovered draft")
+            }
+            .disabled(autoplay.isActive)
+            if !conflict.canCombine {
+                Text("Combining both notes would exceed 1,000 characters. Shorten the draft to combine them.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+        }
+        .padding(8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.orange.opacity(0.1))
+        .cornerRadius(6)
+    }
+
+    private func conflictNote(_ title: String, _ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title)
+                .font(.caption.weight(.semibold))
+            ScrollView {
+                Text(text.isEmpty ? "No note" : text)
+                    .font(.caption)
+                    .foregroundColor(text.isEmpty ? .secondary : .primary)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(height: 54)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func resolve(_ conflict: BookmarkTourNoteConflict, _ resolution: BookmarkTourNoteConflictResolution) {
+        resumeError = nil
+        tours.resolveRecoveredNoteConflict(conflict, with: resolution, player: player)
+    }
+
     private func recoveredContent(_ recovered: BookmarkTourRecoveredSession) -> some View {
         let recap = tours.recaps.allSessions.first(where: { $0.id == recovered.id }) ?? recovered.recap
         let plan = recap.remainingStops(in: tours.saved.tour(recap.tourID))
@@ -86,6 +148,7 @@ struct BookmarkTourRecoveryBanner: View {
             }
             if let draft = recovered.noteDraft {
                 VStack(alignment: .leading, spacing: 6) {
+                    let conflict = recovered.noteConflict(with: player.bookmarkStore.bookmark(id: draft.bookmarkID))
                     let stopTitle = recap.stops.first(where: { $0.id == draft.stopID })?.title ?? "Bookmark"
                     Text("Unsaved note for \(stopTitle)")
                         .font(.subheadline.weight(.semibold))
@@ -97,7 +160,7 @@ struct BookmarkTourRecoveryBanner: View {
                     .border(Color.secondary.opacity(0.3))
                     .accessibilityLabel("Recovered note draft")
                     HStack {
-                        Text("Saving updates this bookmark's note.")
+                        Text(conflict == nil ? "Saving updates this bookmark's note." : "Choose how to resolve the conflicting notes below.")
                             .font(.caption)
                             .foregroundColor(.secondary)
                         Spacer()
@@ -110,18 +173,23 @@ struct BookmarkTourRecoveryBanner: View {
                             .font(.caption)
                             .foregroundColor(.red)
                     }
+                    if let conflict {
+                        conflictContent(conflict)
+                    }
                     HStack {
-                        Button("Save Note") {
-                            resumeError = nil
-                            tours.saveRecoveredNoteDraft(player: player)
-                        }
-                        Button("Save & Resume") {
-                            resumeError = nil
-                            if tours.saveRecoveredNoteDraftAndResume(player: player) {
-                                onResumed(recap.tourID)
+                        if conflict == nil {
+                            Button("Save Note") {
+                                resumeError = nil
+                                tours.saveRecoveredNoteDraft(player: player)
                             }
+                            Button("Save & Resume") {
+                                resumeError = nil
+                                if tours.saveRecoveredNoteDraftAndResume(player: player) {
+                                    onResumed(recap.tourID)
+                                }
+                            }
+                            .disabled(blocked != nil)
                         }
-                        .disabled(blocked != nil)
                         Button("Discard Draft", role: .destructive) {
                             resumeError = nil
                             tours.discardRecoveredNoteDraft()
@@ -135,7 +203,9 @@ struct BookmarkTourRecoveryBanner: View {
                     .lineLimit(2)
                     .foregroundColor(.secondary)
             }
-            if let noteError = tours.recoveredNoteError {
+            if let noteError = tours.recoveredNoteError,
+               !(noteError == BookmarkTourModel.recoveredNoteConflictMessage
+                 && recovered.noteDraft != nil) {
                 Text(noteError)
                     .font(.caption)
                     .foregroundColor(.red)
