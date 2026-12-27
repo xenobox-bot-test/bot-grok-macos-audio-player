@@ -263,6 +263,7 @@ struct ChapterPlaylistView: View {
             .disabled(playlists.loadFailed)
             .accessibilityIdentifier("newChapterPlaylist")
             Spacer()
+            ChapterPlaylistSharingButton(player: player, playlists: playlists)
             ChapterPlaylistAudioExportButton(player: player, playlists: playlists)
             Button("Undo") {
                 playlists.undo()
