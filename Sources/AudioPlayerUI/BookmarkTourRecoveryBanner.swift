@@ -160,7 +160,9 @@ struct BookmarkTourRecoveryBanner: View {
                     .border(Color.secondary.opacity(0.3))
                     .accessibilityLabel("Recovered note draft")
                     HStack {
-                        Text(conflict == nil ? "Saving updates this bookmark's note." : "Choose how to resolve the conflicting notes below.")
+                        Text(player.bookmarkStore.bookmark(id: draft.bookmarkID) == nil
+                             ? "Save this draft to a new bookmark or to the bookmark at the original time."
+                             : (conflict == nil ? "Saving updates this bookmark's note." : "Choose how to resolve the conflicting notes below."))
                             .font(.caption)
                             .foregroundColor(.secondary)
                         Spacer()
@@ -168,16 +170,47 @@ struct BookmarkTourRecoveryBanner: View {
                             .font(.caption)
                             .foregroundColor(.secondary)
                     }
-                    if player.bookmarkStore.bookmark(id: draft.bookmarkID) == nil && tours.recoveredNoteError == nil {
-                        Text("This bookmark was deleted, so the note cannot be saved. Copy the text if you need it, or choose Discard Draft.")
-                            .font(.caption)
-                            .foregroundColor(.red)
+                    if player.bookmarkStore.bookmark(id: draft.bookmarkID) == nil {
+                        BookmarkTourBookmarkRecreationView(
+                            player: player,
+                            tours: tours,
+                            recap: recap,
+                            draft: draft,
+                            onSave: { plan, action, title, restore in
+                                resumeError = nil
+                                return tours.recreateRecoveredBookmark(
+                                    plan,
+                                    action: action,
+                                    title: title,
+                                    restoreToTour: restore,
+                                    player: player
+                                )
+                            },
+                            onSaveAndResume: { plan, title, restore in
+                                resumeError = nil
+                                guard tours.recreateRecoveredBookmark(
+                                    plan,
+                                    action: .createNew,
+                                    title: title,
+                                    restoreToTour: restore,
+                                    player: player
+                                ) else { return }
+                                if tours.resumeRecoveredSession(player: player) {
+                                    onResumed(recap.tourID)
+                                } else {
+                                    resumeError = "The bookmark was created, but autoplay could not resume: "
+                                        + (autoplay.continuationError ?? tours.checkpointError ?? "Unknown error")
+                                }
+                            },
+                            resumeDisabled: blocked != nil
+                        )
+                        .id(draft.bookmarkID)
                     }
                     if let conflict {
                         conflictContent(conflict)
                     }
                     HStack {
-                        if conflict == nil {
+                        if conflict == nil && player.bookmarkStore.bookmark(id: draft.bookmarkID) != nil {
                             Button("Save Note") {
                                 resumeError = nil
                                 tours.saveRecoveredNoteDraft(player: player)
@@ -197,6 +230,19 @@ struct BookmarkTourRecoveryBanner: View {
                     }
                 }
                 .padding(.vertical, 4)
+            } else if let restored = recap.restoredBookmark,
+                      let bookmark = player.bookmarkStore.bookmark(id: restored.bookmarkID) {
+                HStack {
+                    Label("Saved to bookmark \(bookmark.title)", systemImage: "checkmark.circle")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                    Button("Play Restored Bookmark") {
+                        if !tours.playRecapStop(bookmark.id, from: recap, player: player) {
+                            resumeError = tours.recaps.errorText ?? "Could not play the restored bookmark"
+                        }
+                    }
+                    .disabled(autoplay.isActive || tours.recapPlaybackProblem(bookmark.id, player: player) != nil)
+                }
             } else if let note = recap.unsavedNote {
                 Text("Unsaved note: \(note.text)")
                     .font(.caption)

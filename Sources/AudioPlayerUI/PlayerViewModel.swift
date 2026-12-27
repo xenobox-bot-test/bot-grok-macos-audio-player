@@ -2406,6 +2406,14 @@ public final class PlayerViewModel: ObservableObject {
         return updated
     }
 
+    func addRecreatedTourBookmark(_ bookmark: Bookmark) -> Bool {
+        guard bookmarkStore.bookmark(for: bookmark.trackID, at: bookmark.time) == nil,
+              bookmarkStore.add(bookmark) else { return false }
+        bookmarkCopyStatus = nil
+        touch()
+        return true
+    }
+
     @discardableResult
     public func updateBookmarkNote(id: UUID, note: String?) -> Bookmark? {
         guard let updated = bookmarkStore.updateNote(id: id, note: note) else { return nil }
