@@ -120,13 +120,7 @@ public extension BookmarkTourModel {
                     }
                 }
             )
-            recovered.recap = updated
-            recovered.noteDraft = nil
-            if let restored = updated.restoredBookmark,
-               recovered.currentStopID == restored.originalBookmarkID,
-               updated.stops.contains(where: { $0.id == restored.bookmarkID }) {
-                recovered.currentStopID = restored.bookmarkID
-            }
+            recovered.applyRestoredBookmark(from: updated, tour: saved.tour(updated.tourID))
             setRecoveredSession(recovered)
             autoplay.synchronizeRecapNote(updated, bookmarkID: draft.bookmarkID, resolved: true)
             return true
@@ -351,6 +345,10 @@ extension BookmarkTourModel {
                 }
                 let alreadyRecorded = value.stops.contains { $0.bookmarkID == bookmark.id }
                 if !alreadyRecorded {
+                    let previous = value.stops[index]
+                    let relocated = current.requiresEpisodeSelection && (
+                        previous.bookmarkTime != bookmark.time || previous.episode != current.episode
+                    )
                     value.stops[index].bookmarkID = bookmark.id
                     value.stops[index].title = bookmark.title
                     value.stops[index].episode = current.episode
@@ -359,6 +357,11 @@ extension BookmarkTourModel {
                     value.stops[index].bookmarkNote = bookmark.note ?? ""
                     if let savedTourNote {
                         value.stops[index].note = savedTourNote
+                    }
+                    if relocated {
+                        value.stops[index].pausedAtTime = nil
+                        value.stops[index].remainingSeconds = nil
+                        value.stops[index].playbackStartTime = nil
                     }
                 }
                 value.restoredBookmark = BookmarkTourRestoredBookmark(

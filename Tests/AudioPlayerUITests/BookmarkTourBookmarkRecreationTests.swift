@@ -415,6 +415,137 @@ final class BookmarkTourBookmarkRecreationTests: XCTestCase {
         XCTAssertEqual(player.bookmarkStore.bookmark(for: daily.id, at: 20)?.note, "Changed in banner")
     }
 
+    private func legacyInterruptedDraft() throws -> (UUID, UUID, BookmarkTourModel) {
+        let id = try create()
+        try configure(id)
+        XCTAssertTrue(autoplay.start(id, player: player))
+        listen(3)
+        autoplay.updateEditorNoteDraft(tourID: id, stopID: first.id, original: "", text: "Move this note")
+        let model = relaunch()
+        let recovered = try XCTUnwrap(model.recoveredSession)
+        XCTAssertEqual(recovered.noteDraft?.bookmarkID, first.id)
+        XCTAssertTrue(player.removeBookmark(id: first.id))
+        let legacy = try model.recaps.updateRecoveredDraftRecap(recovered.id) { recap in
+            for index in recap.stops.indices {
+                recap.stops[index].trackID = nil
+            }
+        }
+        var updated = try XCTUnwrap(model.recoveredSession)
+        updated.recap = legacy
+        model.setRecoveredSession(updated)
+        let stop = try XCTUnwrap(legacy.stops.first)
+        XCTAssertTrue(stop.hasSavedPosition)
+        XCTAssertEqual(stop.pausedAtTime ?? -1, 23, accuracy: 0.01)
+        return (id, recovered.id, model)
+    }
+
+    func testRelocatingLegacyBookmarkResumesAtChosenTime() throws {
+        let (id, sessionID, model) = try legacyInterruptedDraft()
+        let recovered = try XCTUnwrap(model.recoveredSession)
+        let draft = try XCTUnwrap(recovered.noteDraft)
+        let plan = try XCTUnwrap(model.bookmarkRecreation(
+            for: recovered.recap,
+            draft: draft,
+            player: player,
+            selectedTrackID: daily.id,
+            selectedTime: 10
+        ))
+        XCTAssertTrue(plan.requiresEpisodeSelection)
+        XCTAssertTrue(model.recreateRecoveredBookmark(plan, player: player), model.recoveredNoteError ?? "")
+
+        let created = try XCTUnwrap(player.bookmarkStore.bookmark(for: daily.id, at: 10))
+        let saved = try persisted(model, sessionID)
+        XCTAssertEqual(saved.stops[0].bookmarkID, created.id)
+        XCTAssertEqual(saved.stops[0].playback, .interrupted)
+        XCTAssertFalse(saved.stops[0].hasSavedPosition)
+        XCTAssertNil(saved.stops[0].pausedAtTime)
+        XCTAssertNil(saved.stops[0].remainingSeconds)
+        XCTAssertNil(saved.stops[0].playbackStartTime)
+        XCTAssertEqual(saved.stops[0].listeningSeconds, recovered.recap.stops[0].listeningSeconds)
+        XCTAssertEqual(model.recoveredSession?.audioPosition, 10)
+        XCTAssertEqual(model.recoveredSession?.remainingSeconds, 10)
+        XCTAssertEqual(saved.remainingStops(in: model.saved.tour(id)).stopIDs, [created.id, second.id, third.id])
+
+        XCTAssertTrue(model.resumeRecoveredSession(player: player), model.autoplay.continuationError ?? "")
+        XCTAssertEqual(model.autoplay.currentStopID, created.id)
+        XCTAssertEqual(player.currentTrack?.id, daily.id)
+        XCTAssertEqual(player.currentTime, 10, accuracy: 0.01)
+    }
+
+    func testRelocatingLegacyBookmarkToShorterEpisodeDoesNotSkipIt() throws {
+        let (_, sessionID, model) = try legacyInterruptedDraft()
+        let short = AudioTrack(
+            url: directory.appendingPathComponent("short.mp3"),
+            title: "Short episode",
+            duration: 21,
+            kind: .podcast
+        )
+        player.appendTracksToLibrary([short])
+        let editor = openEditor(sessionID, model)
+        let plan = try XCTUnwrap(editor.bookmarkRecreation(player: player, selectedTrackID: short.id))
+        XCTAssertEqual(plan.time, 20)
+        XCTAssertNil(plan.problem)
+        XCTAssertTrue(editor.recreateBookmark(plan, player: player), editor.errorText ?? "")
+
+        let created = try XCTUnwrap(player.bookmarkStore.bookmark(for: short.id, at: 20))
+        let saved = try persisted(model, sessionID)
+        XCTAssertFalse(saved.stops[0].hasSavedPosition)
+        XCTAssertEqual(model.recoveredSession?.audioPosition, 20)
+        XCTAssertEqual(model.recoveredSession?.remainingSeconds, 10)
+        XCTAssertTrue(model.resumeRecoveredSession(player: player), model.autoplay.continuationError ?? "")
+        XCTAssertEqual(model.autoplay.currentStopID, created.id)
+        XCTAssertEqual(player.currentTrack?.id, short.id)
+        XCTAssertEqual(player.currentTime, 20, accuracy: 0.01)
+    }
+
+    func testRestoringLegacyBookmarkAtSameLocationPreservesPlaybackPosition() throws {
+        let (_, sessionID, model) = try legacyInterruptedDraft()
+        let recovered = try XCTUnwrap(model.recoveredSession)
+        let draft = try XCTUnwrap(recovered.noteDraft)
+        let before = try XCTUnwrap(recovered.recap.stops.first)
+        let plan = try XCTUnwrap(model.bookmarkRecreation(
+            for: recovered.recap,
+            draft: draft,
+            player: player,
+            selectedTrackID: daily.id,
+            selectedTime: 20
+        ))
+        XCTAssertTrue(model.recreateRecoveredBookmark(plan, player: player), model.recoveredNoteError ?? "")
+        let saved = try persisted(model, sessionID)
+        XCTAssertEqual(saved.stops[0].pausedAtTime, before.pausedAtTime)
+        XCTAssertEqual(saved.stops[0].remainingSeconds, before.remainingSeconds)
+        XCTAssertEqual(saved.stops[0].playbackStartTime, before.playbackStartTime)
+        XCTAssertEqual(model.recoveredSession?.audioPosition, recovered.audioPosition)
+
+        XCTAssertTrue(model.resumeRecoveredSession(player: player), model.autoplay.continuationError ?? "")
+        XCTAssertEqual(player.currentTrack?.id, daily.id)
+        XCTAssertEqual(player.currentTime, 23, accuracy: 0.01)
+    }
+
+    func testRelocatingLegacyBookmarkIntoExistingBookmarkClearsPreviousPosition() throws {
+        let (_, sessionID, model) = try legacyInterruptedDraft()
+        let existing = Bookmark(trackID: tech.id, title: "Existing", time: 5, note: "Existing note")
+        XCTAssertTrue(player.addRecreatedTourBookmark(existing))
+        let editor = openEditor(sessionID, model)
+        let plan = try XCTUnwrap(editor.bookmarkRecreation(
+            player: player,
+            selectedTrackID: tech.id,
+            selectedTime: 5
+        ))
+        XCTAssertEqual(plan.existingBookmark, existing)
+        XCTAssertTrue(
+            editor.recreateBookmark(plan, action: .combineWithExisting, player: player),
+            editor.errorText ?? ""
+        )
+        let saved = try persisted(model, sessionID)
+        XCTAssertEqual(saved.stops[0].bookmarkID, existing.id)
+        XCTAssertFalse(saved.stops[0].hasSavedPosition)
+        XCTAssertEqual(player.bookmarkStore.bookmark(id: existing.id)?.note, "Existing note Move this note")
+        XCTAssertTrue(model.resumeRecoveredSession(player: player), model.autoplay.continuationError ?? "")
+        XCTAssertEqual(player.currentTrack?.id, tech.id)
+        XCTAssertEqual(player.currentTime, 5, accuracy: 0.01)
+    }
+
     private func tourFrom(_ model: BookmarkTourModel, _ id: UUID) throws -> BookmarkTour {
         try XCTUnwrap(model.saved.tour(id))
     }

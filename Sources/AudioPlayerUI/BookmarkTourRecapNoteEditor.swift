@@ -394,13 +394,7 @@ public final class BookmarkTourRecapNoteEditor: ObservableObject {
         status: String
     ) {
         if var recovered = tours.recoveredSession, recovered.id == updated.id {
-            recovered.recap = updated
-            recovered.noteDraft = nil
-            if let restored = updated.restoredBookmark,
-               recovered.currentStopID == restored.originalBookmarkID,
-               updated.stops.contains(where: { $0.id == restored.bookmarkID }) {
-                recovered.currentStopID = restored.bookmarkID
-            }
+            recovered.applyRestoredBookmark(from: updated, tour: tours.saved.tour(updated.tourID))
             tours.setRecoveredSession(recovered)
             tours.setRecoveredNoteError(nil)
         }
