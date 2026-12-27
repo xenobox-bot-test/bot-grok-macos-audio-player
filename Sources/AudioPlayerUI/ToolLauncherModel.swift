@@ -238,6 +238,7 @@ extension PlayerViewModel {
         case .podcastCookbook: return false
         case .travelPlanner: return false
         case .predictions: return false
+        case .podcastQuizzes: return false
         case .statistics: return false
         case .duplicates: isDuplicateTracksPresented = true
         case .journal: isListeningJournalPresented = true
