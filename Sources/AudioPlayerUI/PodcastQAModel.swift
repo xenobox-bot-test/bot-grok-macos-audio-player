@@ -40,6 +40,7 @@ public final class PodcastQAModel: ObservableObject {
         playback.onChange = { [weak self] in self?.awaitingAnswer = false }
         playback.onFinished = { [weak self] in self?.awaitingAnswer = false }
         playback.onInterrupted = { [weak self] in self?.awaitingAnswer = false }
+        playback.onStopped = { [weak self] in self?.awaitingAnswer = false }
     }
 
     public var tracks: [AudioTrack] { player?.portableToolTracks ?? [] }

@@ -161,6 +161,7 @@ public final class SpeakerSequencePlayer: ObservableObject {
     public var onTick: (() -> Void)?
     public var onFinished: (() -> Void)?
     public var onInterrupted: (() -> Void)?
+    public var onStopped: (() -> Void)?
 
     public init() {}
 
@@ -398,6 +399,7 @@ public final class SpeakerSequencePlayer: ObservableObject {
         onChange?()
         clear()
         statusText = "Stopped speaker playback"
+        onStopped?()
     }
 
     private func interrupt(_ message: String) {
