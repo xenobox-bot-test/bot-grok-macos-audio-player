@@ -412,6 +412,7 @@ final class ReviewReminderTests: XCTestCase {
         XCTAssertEqual(inherited.items.first?.speed, 1.6)
         XCTAssertEqual(inherited.listeningTime, 250)
 
+        data.playlists[1].speed = 2
         data.selectedID = slow.id
         check(&reminder, data, date(15, 9, 3))
         XCTAssertEqual(reminder.active, delivery)
