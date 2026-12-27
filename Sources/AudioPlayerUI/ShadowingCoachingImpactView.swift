@@ -163,6 +163,10 @@ struct ShadowingCoachingImpactView: View {
                 .disabled(blocked)
             }
             ShadowingCoachingRecoveryView(shadowing: shadowing, impact: impact, preferences: preferences)
+            Group {
+                ShadowingRestorationResultsView(shadowing: shadowing, impact: impact)
+                ShadowingCoachingGoalsView(shadowing: shadowing)
+            }
             if impact.cards.isEmpty {
                 Text(impact.excludedCards > 0
                      ? "Coaching notes are only on suspended cards or in excluded decks."

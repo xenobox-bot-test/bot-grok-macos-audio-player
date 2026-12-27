@@ -114,6 +114,9 @@ struct AudioPlayerApp: App {
         viewModel.portableBundles.attach(
             MiniPlayerJSONFileStore<PortableBundleSavedState>(fileURL: directory.appendingPathComponent("portable-audio-bundles.json"))
         )
+        viewModel.bookmarkTours.attach(
+            MiniPlayerJSONFileStore<BookmarkTourState>(fileURL: directory.appendingPathComponent("bookmark-tours.json"))
+        )
         viewModel.contentIntegrity.attach(
             MiniPlayerJSONFileStore<ContentIntegritySavedState>(fileURL: directory.appendingPathComponent("content-integrity.json"))
         )

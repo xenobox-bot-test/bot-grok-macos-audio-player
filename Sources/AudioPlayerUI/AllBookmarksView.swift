@@ -4,6 +4,7 @@ import AudioPlayerCore
 struct AllBookmarksView: View {
     @ObservedObject var model: PlayerViewModel
     let onClose: () -> Void
+    @State private var showsBookmarkTours = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -50,6 +51,8 @@ struct AllBookmarksView: View {
                 Button("Clear Filters") { model.clearAllBookmarksFilters() }
                     .disabled(!model.isAllBookmarksFilterActive)
                     .accessibilityIdentifier("allBookmarksClearFiltersButton")
+                Button("Bookmark Tours…") { showsBookmarkTours = true }
+                    .accessibilityIdentifier("allBookmarksToursButton")
                 Button("Copy as Markdown") { model.copyVisibleAllBookmarksAsMarkdown() }
                     .disabled(!model.canCopyVisibleAllBookmarks)
                     .accessibilityIdentifier("allBookmarksCopyMarkdownButton")
@@ -112,6 +115,11 @@ struct AllBookmarksView: View {
             }
         }
         .frame(minWidth: 680, minHeight: 460)
+        .sheet(isPresented: $showsBookmarkTours) {
+            BookmarkToursView(player: model, tours: model.bookmarkTours) {
+                showsBookmarkTours = false
+            }
+        }
         .confirmationDialog(
             model.deleteVisibleAllBookmarksTitle + "?",
             isPresented: $model.isAllBookmarksDeleteConfirmationPresented

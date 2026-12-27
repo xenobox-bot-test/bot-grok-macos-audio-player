@@ -165,6 +165,7 @@ public struct ShadowingCoachingVersionResult: Identifiable, Equatable, Sendable 
 public struct ShadowingCoachingRevisionComparison: Equatable, Sendable {
     public var versions: [ShadowingCoachingVersionResult] = []
     public var withoutNote = ShadowingCoachingScore()
+    public var deletedPeriods: [Int: ShadowingCoachingScore] = [:]
 
     public init() {}
 
@@ -294,6 +295,10 @@ public enum ShadowingCoachingRevisionAnalyzer {
                 let sameTurn = record.turn.map { $0 == card.turn } ?? (record.text == card.turn.text)
                 if sameTurn {
                     result.withoutNote.add(record.rating)
+                    let latest = versions.reversed().compactMap { $0.revision }.first { $0.endedAt <= record.date }
+                    if let latest, latest.end == .deleted {
+                        result.deletedPeriods[latest.number, default: ShadowingCoachingScore()].add(record.rating)
+                    }
                 }
             }
         }
