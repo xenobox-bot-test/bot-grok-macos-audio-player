@@ -465,4 +465,84 @@ final class ShadowingCoachingRecoveryTests: XCTestCase {
         view.frame = NSRect(x: 0, y: 0, width: 900, height: 900)
         view.layoutSubtreeIfNeeded()
     }
+
+    private func prepareSearchableVersions() {
+        createTwoDecks()
+        scenario(
+            turn: 0,
+            previous: "Clear vowels.",
+            current: "Connect neighboring words.",
+            previousRatings: [.good, .good],
+            currentRatings: [.good, .hard]
+        )
+        advance()
+        XCTAssertTrue(save("Raise your pitch.", turn: 0, focus: .intonation))
+        advance()
+        practice(0, 0, .again)
+        scenario(
+            deck: 1,
+            turn: 1,
+            previous: "Bob keeps this cue.",
+            current: "Bob current cue.",
+            previousRatings: [.good, .good],
+            currentRatings: [.again]
+        )
+    }
+
+    func testSearchDefaultsToMatchingPreviousVersionForExportAndRestore() throws {
+        prepareSearchableVersions()
+        let original = try XCTUnwrap(try shadowing.coachingRecovery().suggestions.first { $0.id == key(0, 0) })
+        XCTAssertEqual(original.candidates.map { $0.note.text }, ["Clear vowels.", "Connect neighboring words."])
+
+        let found = try XCTUnwrap(try shadowing.coachingRecovery(search: "ALICE neighboring").suggestions.first)
+        XCTAssertEqual(found.id, key(0, 0))
+        XCTAssertEqual(found.candidates.map { $0.note.text }, ["Connect neighboring words.", "Clear vowels."])
+        XCTAssertEqual(found.request()?.previous.number, 2)
+
+        let rhythm = try XCTUnwrap(try shadowing.coachingRecovery(search: "Alice Rhythm and pauses").suggestions.first)
+        XCTAssertEqual(rhythm.request()?.previous.number, 2)
+
+        let broad = try XCTUnwrap(try shadowing.coachingRecovery(search: "Alice").suggestions.first)
+        XCTAssertEqual(broad.candidates, original.candidates)
+        let current = try XCTUnwrap(try shadowing.coachingRecovery(search: "pitch").suggestions.first)
+        XCTAssertEqual(current.candidates, original.candidates)
+        let split = try XCTUnwrap(try shadowing.coachingRecovery(search: "neighboring words vowels").suggestions.first)
+        XCTAssertEqual(split.request()?.previous.number, 2)
+
+        let output = directory.appendingPathComponent("search.md")
+        XCTAssertTrue(shadowing.exportCoachingRecovery(to: output, search: "neighboring"))
+        var markdown = try String(contentsOf: output, encoding: .utf8)
+        XCTAssertTrue(markdown.contains("Suggested version 2"))
+        XCTAssertTrue(markdown.contains("Other previous version 1"))
+
+        let firstVersion = try XCTUnwrap(original.candidates.first?.revision)
+        XCTAssertTrue(shadowing.exportCoachingRecovery(
+            to: output,
+            search: "neighboring",
+            choices: [key(0, 0): firstVersion.id]
+        ))
+        markdown = try String(contentsOf: output, encoding: .utf8)
+        XCTAssertTrue(markdown.contains("Suggested version 1"))
+
+        advance()
+        XCTAssertTrue(shadowing.restoreCoachingRecovery([try XCTUnwrap(found.request())]), shadowing.storage.errorText ?? "")
+        XCTAssertEqual(card(0, 0)?.coachingNote?.text, "Connect neighboring words.")
+        XCTAssertEqual(card(0, 0)?.coachingRevisions?.last?.note.text, "Raise your pitch.")
+    }
+
+    func testSearchSpecificVersionCanBeDismissedAndStaleSearchRestoreFails() throws {
+        prepareSearchableVersions()
+        let found = try XCTUnwrap(try shadowing.coachingRecovery(search: "neighboring").suggestions.first)
+        XCTAssertEqual(found.request()?.previous.number, 2)
+        advance()
+        practice(0, 0, .hard)
+        let before = shadowing.storage.saved
+        XCTAssertFalse(shadowing.restoreCoachingRecovery([try XCTUnwrap(found.request())]))
+        XCTAssertEqual(shadowing.storage.saved, before)
+
+        let fresh = try XCTUnwrap(try shadowing.coachingRecovery(search: "neighboring").suggestions.first)
+        XCTAssertTrue(shadowing.dismissCoachingRecovery(fresh), shadowing.storage.errorText ?? "")
+        XCTAssertTrue(try shadowing.coachingRecovery(search: "neighboring").suggestions.isEmpty)
+        XCTAssertEqual(try shadowing.coachingRecovery().dismissed.map { $0.id }, [key(0, 0)])
+    }
 }

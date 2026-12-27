@@ -104,7 +104,8 @@ public struct ShadowingCoachingRecoverySuggestion: Identifiable, Equatable, Send
             && entry.card.coachingRevisions == other.entry.card.coachingRevisions
             && currentScore == other.currentScore
             && changedAt == other.changedAt
-            && candidates == other.candidates
+            && candidates.count == other.candidates.count
+            && candidates.allSatisfy { other.candidates.contains($0) }
     }
 
     public func request(_ revisionID: UUID? = nil) -> ShadowingCoachingRecoveryRequest? {
@@ -257,6 +258,29 @@ public extension ShadowingCoachingImpactReport {
                 if !duplicate { unique.append(version) }
             }
             guard !unique.isEmpty, matchesSearch(unique) else { return }
+            if !tokens.isEmpty && !matchesSearch([]) {
+                let matching = unique.filter { matchesSearch([$0]) }
+                if !matching.isEmpty {
+                    unique = matching + unique.filter { !matchesSearch([$0]) }
+                } else {
+                    var common = [speaker, episode, entry.deckName]
+                    if includeTranscript { common.append(card.turn.text) }
+                    if let note = card.coachingNote {
+                        common.append(note.text)
+                        common.append(note.focus.title)
+                    }
+                    let counts = unique.map { version in
+                        let haystack = SpeakerMapTime.key(
+                            (common + [version.note.text, version.note.focus.title]).joined(separator: "\n")
+                        )
+                        return tokens.filter { haystack.contains($0) }.count
+                    }
+                    if let best = counts.max(), let index = counts.firstIndex(of: best), index > 0 {
+                        let preferred = unique.remove(at: index)
+                        unique.insert(preferred, at: 0)
+                    }
+                }
+            }
             let suggestion = ShadowingCoachingRecoverySuggestion(
                 entry: entry,
                 speaker: speaker,
