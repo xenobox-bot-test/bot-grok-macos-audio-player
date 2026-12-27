@@ -270,7 +270,7 @@ extension ReviewReplayState {
         smartCollections = items
     }
 
-    mutating func reconcileSmartCollectionTags(previous: ReviewReplayState) {
+    public mutating func reconcileSmartCollectionTags(previous: ReviewReplayState) {
         guard var items = smartCollections, !items.isEmpty else { return }
         let before = Set(previous.playlists.flatMap { $0.clips.flatMap(\.clipTags) })
         let after = Set(playlists.flatMap { $0.clips.flatMap(\.clipTags) })
