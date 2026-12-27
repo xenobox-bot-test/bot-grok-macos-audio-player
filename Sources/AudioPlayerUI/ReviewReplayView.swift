@@ -10,6 +10,7 @@ public struct ReviewReplayView: View {
     private let onClose: () -> Void
 
     @State private var showsBuilder = false
+    @State private var showsRecall = false
     @State private var source: ReviewReplaySource = .month(ReviewMonth(Date()))
     @State private var options = ReviewReplayOptions()
     @State private var newTitle = ""
@@ -52,7 +53,9 @@ public struct ReviewReplayView: View {
                     sidebar.frame(width: 225)
                     Divider()
                     VStack(alignment: .leading, spacing: 12) {
-                        if showsBuilder {
+                        if showsRecall {
+                            ReviewRecallView(replay: replay) { showsRecall = false }
+                        } else if showsBuilder {
                             builder
                         } else if let playlist = replay.playlist {
                             playlistContent(playlist)
@@ -123,6 +126,7 @@ public struct ReviewReplayView: View {
             Button {
                 _ = replay.captureCurrentPlayback(options: showsBuilder ? options : replay.saved.options)
                 showsBuilder = false
+                showsRecall = false
             } label: {
                 Label("Capture Current Moment", systemImage: "plus.circle")
             }
@@ -150,6 +154,15 @@ public struct ReviewReplayView: View {
                 }
                 .disabled(!replay.canEdit)
                 .accessibilityIdentifier("reviewReplayBuildButton")
+                Button {
+                    replay.pause()
+                    showsBuilder = false
+                    showsRecall = true
+                } label: {
+                    Label("Spaced Repetition (\(dueRecallCount) due)", systemImage: "brain")
+                }
+                .disabled(!replay.canEdit || replay.saved.playlists.allSatisfy { $0.clips.isEmpty })
+                .accessibilityIdentifier("reviewRecallOpenButton")
                 Divider()
                 Text("New Playlist").font(.headline)
                 TextField("Playlist name", text: $newTitle)
@@ -164,7 +177,10 @@ public struct ReviewReplayView: View {
                 }
                 ForEach(replay.saved.playlists) { playlist in
                     Button {
-                        if replay.select(playlist.id) { showsBuilder = false }
+                        if replay.select(playlist.id) {
+                            showsBuilder = false
+                            showsRecall = false
+                        }
                     } label: {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(playlist.title)
@@ -187,15 +203,23 @@ public struct ReviewReplayView: View {
         }
     }
 
+    private var dueRecallCount: Int {
+        let date = replay.now
+        return replay.recallItems().filter { $0.isDue(at: date) }.count
+    }
+
     private func create() {
         guard replay.canEdit else { return }
         if replay.createPlaylist(title: newTitle) {
             newTitle = ""
             showsBuilder = false
+            showsRecall = false
         }
     }
 
     private func openBuilder() {
+        replay.endRecallPlayback()
+        showsRecall = false
         options = replay.saved.options
         if !showsBuilder {
             source = initialSource ?? .month(replay.currentMonth)
@@ -529,6 +553,13 @@ public struct ReviewReplayView: View {
                     if let speed = clip.speed { Text(ReviewReplayTime.speed(speed)) }
                     if !replay.isAvailable(clip) {
                         Text("Unavailable").foregroundColor(.orange)
+                    }
+                    if let recall = replay.saved.recallSchedule(for: clip) {
+                        if recall.suspended {
+                            Text("Recall suspended")
+                        } else if let due = recall.dueAt {
+                            Text(due <= replay.now ? "Recall due now" : "Next recall " + due.formatted(date: .abbreviated, time: .shortened))
+                        }
                     }
                 }
                 .font(.caption2).foregroundColor(.secondary)
