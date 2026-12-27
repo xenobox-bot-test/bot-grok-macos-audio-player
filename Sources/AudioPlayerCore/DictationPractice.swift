@@ -91,6 +91,26 @@ public struct DictationProgress: Codable, Equatable, Sendable {
     public var passed: Bool
     public var revealed: Bool
     public var updatedAt: Date
+
+    public init(
+        lineID: String,
+        attempts: Int,
+        bestAccuracy: Int,
+        lastAccuracy: Int,
+        lastAnswer: String,
+        passed: Bool,
+        revealed: Bool,
+        updatedAt: Date
+    ) {
+        self.lineID = lineID
+        self.attempts = attempts
+        self.bestAccuracy = bestAccuracy
+        self.lastAccuracy = lastAccuracy
+        self.lastAnswer = lastAnswer
+        self.passed = passed
+        self.revealed = revealed
+        self.updatedAt = updatedAt
+    }
 }
 
 public struct DictationEpisodeProgress: Codable, Equatable, Sendable, Identifiable {
