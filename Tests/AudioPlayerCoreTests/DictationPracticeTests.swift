@@ -93,7 +93,8 @@ final class DictationPracticeTests: XCTestCase {
             TranscriptCue(id: 5, startTime: 13, endTime: 14, text: "Third line")
         ]
         let lines = DictationPractice.lines(from: cues)
-        XCTAssertEqual(lines.map(\.text), ["First line", "music", "Second line", "Third line"])
+        XCTAssertEqual(lines.map(\.text), ["First line", "[music]", "Second line", "Third line"])
+        XCTAssertEqual(DictationPractice.words(lines[1].text), ["music"])
 
         var episode = DictationEpisodeProgress(trackID: UUID(), title: "Episode")
         let now = Date(timeIntervalSince1970: 1_800_000_000)

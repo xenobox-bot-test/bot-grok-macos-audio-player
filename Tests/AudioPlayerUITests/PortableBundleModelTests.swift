@@ -61,9 +61,10 @@ final class PortableBundleModelTests: XCTestCase {
         bundle.select([second, first])
         XCTAssertTrue(bundle.prepare(tracks: model.portableToolTracks, title: { "Custom " + $0.title }))
         XCTAssertEqual(bundle.plan?.items.first?.audioPath, "001 Custom Second.mp3")
-        XCTAssertTrue(bundle.exportNow(tracks: model.portableToolTracks, to: destination))
+        XCTAssertTrue(bundle.exportNow(tracks: model.portableToolTracks, to: destination, title: { "Custom " + $0.title }))
         XCTAssertNil(bundle.plan)
         let record = try XCTUnwrap(bundle.saved.history.first)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: record.folder.appendingPathComponent("001 Custom Second.mp3").path))
 
         let restored = PortableBundleModel()
         restored.attach(storage)
