@@ -13,6 +13,7 @@ struct ReviewNotesLibraryView: View {
     @State private var playlistTitle = ""
     @State private var showingCoverage = false
     @State private var showingDuplicates = false
+    @State private var showingStudyPlanner = false
 
     init(replay: ReviewReplayModel, onClose: @escaping () -> Void) {
         self.replay = replay
@@ -44,6 +45,13 @@ struct ReviewNotesLibraryView: View {
                 }
                 .disabled(replay.loadFailed)
                 .accessibilityIdentifier("reviewNotesDuplicatesButton")
+                Button {
+                    showingStudyPlanner = true
+                } label: {
+                    Label("Plan Session", systemImage: "timer")
+                }
+                .disabled(replay.loadFailed)
+                .accessibilityIdentifier("reviewNotesStudyPlannerButton")
                 Button("Back to Playlist") {
                     replay.endRecallPlayback()
                     onClose()
@@ -118,6 +126,11 @@ struct ReviewNotesLibraryView: View {
         .sheet(isPresented: $showingDuplicates) {
             ReviewDuplicateClipsView(replay: replay, library: library) {
                 showingDuplicates = false
+            }
+        }
+        .sheet(isPresented: $showingStudyPlanner) {
+            ReviewStudySessionPlannerView(replay: replay, library: library) {
+                showingStudyPlanner = false
             }
         }
     }
