@@ -11,6 +11,7 @@ public final class BookmarkTourRecapModel: ObservableObject {
     @Published public var errorText: String?
     @Published public private(set) var statusText: String?
     public let fileURL: URL?
+    var didSaveSessions: (() -> Void)?
 
     init(fileURL: URL?) {
         self.fileURL = fileURL
@@ -50,6 +51,10 @@ public final class BookmarkTourRecapModel: ObservableObject {
         )
         try history.validate()
         return history
+    }
+
+    func persistedSession(_ id: UUID) throws -> BookmarkTourSessionRecap? {
+        try readDisk().sessions.first { $0.id == id }
     }
 
     private func write(_ history: BookmarkTourRecapHistory) throws {
@@ -132,6 +137,7 @@ public final class BookmarkTourRecapModel: ObservableObject {
             unsaved = []
             errorText = nil
             statusText = "Session recap saved"
+            didSaveSessions?()
             return true
         } catch {
             errorText = "Could not save the session recap: \(error.localizedDescription)"

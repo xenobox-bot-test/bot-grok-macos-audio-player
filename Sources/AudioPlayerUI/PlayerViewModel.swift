@@ -2410,6 +2410,7 @@ public final class PlayerViewModel: ObservableObject {
     public func updateBookmarkNote(id: UUID, note: String?) -> Bookmark? {
         guard let updated = bookmarkStore.updateNote(id: id, note: note) else { return nil }
         bookmarkCopyStatus = nil
+        bookmarkTours.saveCheckpointForBookmarkChange()
         touch()
         return updated
     }
@@ -2420,6 +2421,7 @@ public final class PlayerViewModel: ObservableObject {
         _ = bookmarkStore.rename(id: id, title: title)
         let updated = bookmarkStore.updateNote(id: id, note: note)
         bookmarkCopyStatus = nil
+        bookmarkTours.saveCheckpointForBookmarkChange()
         touch()
         return updated
     }

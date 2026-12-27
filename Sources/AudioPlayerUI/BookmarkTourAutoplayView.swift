@@ -12,6 +12,7 @@ struct BookmarkTourAutoplayView: View {
     @State private var durations: [UUID: Int]
     @State private var error: String?
     @State private var showsRecap = false
+    @State private var recoveredRecap: BookmarkTourSessionRecap?
 
     init(player: PlayerViewModel, tours: BookmarkTourModel, tour: BookmarkTour) {
         self.player = player
@@ -48,11 +49,20 @@ struct BookmarkTourAutoplayView: View {
             BookmarkTourSessionRecapView(
                 player: player,
                 tours: tours,
-                tourID: original.id,
-                onClose: { showsRecap = false },
+                tourID: recoveredRecap?.tourID ?? original.id,
+                onClose: {
+                    recoveredRecap = nil
+                    showsRecap = false
+                },
                 onFollowUpCreated: { dismiss() },
+                initialSessionID: recoveredRecap?.id,
                 onResumed: {
                     error = nil
+                    if let recoveredRecap, recoveredRecap.tourID != original.id,
+                       let resumed = tours.saved.tour(recoveredRecap.tourID) {
+                        load(resumed)
+                    }
+                    recoveredRecap = nil
                     showsRecap = false
                 },
                 resumeBlockedReason: hasChanges
@@ -82,6 +92,24 @@ struct BookmarkTourAutoplayView: View {
             if current == nil {
                 Text("This bookmark tour no longer exists").foregroundColor(.red)
             }
+
+            BookmarkTourRecoveryBanner(
+                player: player,
+                tours: tours,
+                resumeBlockedReason: hasChanges
+                    ? "Save or discard your changes before starting autoplay."
+                    : nil,
+                openRecap: { recap in
+                    recoveredRecap = recap
+                    showsRecap = true
+                },
+                onResumed: { id in
+                    error = nil
+                    if id != original.id, let resumed = tours.saved.tour(id) {
+                        load(resumed)
+                    }
+                }
+            )
 
             playbackControls
 

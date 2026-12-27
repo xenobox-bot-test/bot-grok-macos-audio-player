@@ -8,9 +8,12 @@ public final class BookmarkTourModel: ObservableObject {
     @Published public private(set) var loadFailed = false
     @Published public var errorText: String?
     @Published public private(set) var statusText: String?
+    @Published public private(set) var recoveredSession: BookmarkTourRecoveredSession?
+    @Published public private(set) var checkpointError: String?
+    @Published public private(set) var canClearCheckpoint = false
     private var store: MiniPlayerJSONFileStore<BookmarkTourState>?
     public var now: () -> Date = { Date() }
-    private var autoplayStorage: BookmarkTourAutoplayModel?
+    var autoplayStorage: BookmarkTourAutoplayModel?
     private var recapsStorage: BookmarkTourRecapModel?
 
     public var recaps: BookmarkTourRecapModel {
@@ -21,13 +24,39 @@ public final class BookmarkTourModel: ObservableObject {
             )
         }
         let value = BookmarkTourRecapModel(fileURL: url)
+        value.didSaveSessions = { [weak self] in
+            self?.cleanUpPersistedCheckpoint()
+        }
         recapsStorage = value
         return value
     }
 
     var savedDataURLs: [URL] {
         guard let store else { return [] }
-        return [store.fileURL, store.backupURL]
+        let checkpoint = store.fileURL.deletingLastPathComponent().appendingPathComponent(
+            store.fileURL.deletingPathExtension().lastPathComponent + "-autoplay-checkpoint.json"
+        )
+        return [store.fileURL, store.backupURL, checkpoint]
+    }
+
+    var hasActiveCheckpointSession: Bool {
+        autoplayStorage?.hasCheckpointSession ?? false
+    }
+
+    func setRecoveredSession(_ value: BookmarkTourRecoveredSession?) {
+        if recoveredSession != value {
+            recoveredSession = value
+        }
+    }
+
+    func setCheckpointError(_ value: String?, canClear: Bool = false) {
+        if checkpointError != value {
+            checkpointError = value
+        }
+        let clear = value != nil && canClear
+        if canClearCheckpoint != clear {
+            canClearCheckpoint = clear
+        }
     }
 
     public var autoplay: BookmarkTourAutoplayModel {
@@ -40,6 +69,13 @@ public final class BookmarkTourModel: ObservableObject {
     public init() {}
 
     public func attach(_ store: MiniPlayerJSONFileStore<BookmarkTourState>) {
+        if let current = self.store, current.fileURL != store.fileURL {
+            if autoplayStorage?.isActive == true {
+                autoplayStorage?.stop()
+            }
+            setRecoveredSession(nil)
+            setCheckpointError(nil)
+        }
         self.store = store
         recapsStorage = nil
         reload()
@@ -58,6 +94,7 @@ public final class BookmarkTourModel: ObservableObject {
             errorText = "Could not read saved bookmark tours: \(error.localizedDescription)"
         }
         autoplayStorage?.toursDidChange()
+        recoverCheckpoint()
     }
 
     @discardableResult
@@ -104,6 +141,7 @@ public final class BookmarkTourModel: ObservableObject {
                 saved = next
                 autoplayStorage?.observeSessionChanges()
                 autoplayStorage?.toursDidChange()
+                autoplayStorage?.saveCheckpointAfterChange()
             }
             errorText = nil
             statusText = status

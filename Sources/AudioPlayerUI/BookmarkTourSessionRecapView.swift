@@ -28,6 +28,7 @@ struct BookmarkTourSessionRecapView: View {
         tourID: UUID,
         onClose: @escaping () -> Void,
         onFollowUpCreated: @escaping () -> Void,
+        initialSessionID: UUID? = nil,
         onResumed: @escaping () -> Void = {},
         resumeBlockedReason: String? = nil
     ) {
@@ -39,6 +40,7 @@ struct BookmarkTourSessionRecapView: View {
         self.onFollowUpCreated = onFollowUpCreated
         self.onResumed = onResumed
         self.resumeBlockedReason = resumeBlockedReason
+        _selectedID = State(initialValue: initialSessionID)
     }
 
     private var history: [BookmarkTourSessionRecap] {
