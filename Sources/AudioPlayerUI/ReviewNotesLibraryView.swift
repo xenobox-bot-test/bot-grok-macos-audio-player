@@ -15,6 +15,7 @@ struct ReviewNotesLibraryView: View {
     @State private var showingDuplicates = false
     @State private var showingStudyPlanner = false
     @State private var showingTemplates = false
+    @State private var showingAudit = false
 
     init(replay: ReviewReplayModel, onClose: @escaping () -> Void) {
         self.replay = replay
@@ -60,6 +61,13 @@ struct ReviewNotesLibraryView: View {
                 }
                 .disabled(replay.loadFailed)
                 .accessibilityIdentifier("reviewNotesTemplatesButton")
+                Button {
+                    showingAudit = true
+                } label: {
+                    Label("Audit", systemImage: "checkmark.shield")
+                }
+                .disabled(replay.loadFailed)
+                .accessibilityIdentifier("reviewNotesAuditButton")
                 Button("Back to Playlist") {
                     replay.endRecallPlayback()
                     onClose()
@@ -144,6 +152,11 @@ struct ReviewNotesLibraryView: View {
         .sheet(isPresented: $showingTemplates) {
             ReviewNoteTemplatesView(replay: replay, library: library) {
                 showingTemplates = false
+            }
+        }
+        .sheet(isPresented: $showingAudit) {
+            ReviewNotesAuditView(replay: replay, library: library) {
+                showingAudit = false
             }
         }
     }
