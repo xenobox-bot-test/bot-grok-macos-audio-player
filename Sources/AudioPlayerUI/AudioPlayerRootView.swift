@@ -24,6 +24,7 @@ public struct AudioPlayerRootView: View {
     @State private var showsWeeklyActionReview = false
     @State private var showsMonthlyActionReview = false
     @State private var showsReviewReplay = false
+    @State private var reviewReminderDestination = ReviewReminderDestination.playlist
     @State private var showsPodcastTravelPlanner = false
     @State private var showsPodcastCookbook = false
     @State private var showsPodcastRecommendations = false
@@ -61,6 +62,19 @@ public struct AudioPlayerRootView: View {
         .safeAreaInset(edge: .top) {
             VStack(spacing: 0) {
                 ToolLauncherQuickAccessBar(player: model, launcher: model.toolLauncher, open: openLaunchedTool)
+                ReviewReminderBanner(
+                    replay: model.reviewReplay,
+                    onStart: {
+                        if model.reviewReplay.reminders.openReview() {
+                            reviewReminderDestination = .recall
+                            showsReviewReplay = true
+                        }
+                    },
+                    onSettings: {
+                        reviewReminderDestination = .settings
+                        showsReviewReplay = true
+                    }
+                )
                 if let warning = model.libraryRecoveryWarningText, !model.isLibraryRecoveryWarningDismissed {
                     LibraryRecoveryWarningBanner(model: model, warning: warning)
                 }
@@ -77,6 +91,7 @@ public struct AudioPlayerRootView: View {
                 }
             }
         }
+        .modifier(ReviewReminderMonitoring(player: model, replay: model.reviewReplay))
         .safeAreaInset(edge: .bottom) {
             PlayerControlBar(model: model)
         }
@@ -414,13 +429,20 @@ public struct AudioPlayerRootView: View {
                     MonthlyActionReviewView(model: model) { showsMonthlyActionReview = false }
                 }
                 Button {
+                    reviewReminderDestination = .playlist
                     showsReviewReplay = true
                 } label: {
                     Label("Review Replay Playlist", systemImage: "play.square.stack")
                 }
                 .accessibilityIdentifier("showsReviewReplayButton")
-                .sheet(isPresented: $showsReviewReplay) {
-                    ReviewReplayView(model: model) { showsReviewReplay = false }
+                .sheet(isPresented: $showsReviewReplay, onDismiss: {
+                    reviewReminderDestination = .playlist
+                }) {
+                    ReviewReplayView(
+                        model: model,
+                        startsInRecall: reviewReminderDestination == .recall,
+                        startsInReminders: reviewReminderDestination == .settings
+                    ) { showsReviewReplay = false }
                 }
                 Button {
                     showsPodcastGlossary = true
@@ -676,7 +698,9 @@ public struct AudioPlayerRootView: View {
         case .podcastActions: showsPodcastActions = true
         case .weeklyActionReview: showsWeeklyActionReview = true
         case .monthlyActionReview: showsMonthlyActionReview = true
-        case .reviewReplay: showsReviewReplay = true
+        case .reviewReplay:
+            reviewReminderDestination = .playlist
+            showsReviewReplay = true
         case .statistics: isShowingListeningStatistics = true
         default:
             _ = model.openPlayerTool(tool)
