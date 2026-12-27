@@ -448,6 +448,7 @@ public final class PlayerViewModel: ObservableObject {
     public private(set) lazy var weeklyStudyPlan = WeeklyStudyPlanModel()
     public private(set) lazy var clipStitcher = ClipStitcherModel()
     public private(set) lazy var podcastMusicDiscoveries = PodcastMusicDiscoveriesModel()
+    public private(set) lazy var podcastTravelPlanner = PodcastTravelPlannerModel()
     public private(set) lazy var podcastCookbook = PodcastCookbookModel()
     public private(set) lazy var podcastRecommendations = PodcastRecommendationsModel()
     public private(set) lazy var podcastGlossary = PodcastGlossaryModel()
