@@ -328,18 +328,38 @@ struct ToolLauncherQuickAccessBar: View {
                         }
                     }
                 }
-                ChapterNotebookLauncherButton(player: player)
-                ChapterInsightsLauncherButton(player: player)
-                ChapterArchiveLauncherButton(player: player)
-                ChapterAudioProfileLauncherButton(player: player)
-                SmartChapterPlaylistLauncherButton(player: player)
-                ListeningRoutineLauncherButton(player: player)
-                ChapterTimelineEditorLauncherButton(player: player)
-                LoopPracticeLauncherButton(player: player)
                 Group {
-                    LibraryBackupLauncherButton(player: player)
-                    AudioSnippetStudioLauncherButton(player: player)
-                    PodcastKnowledgeSearchLauncherButton(player: player)
+                    ChapterNotebookLauncherButton(player: player)
+                    ChapterInsightsLauncherButton(player: player)
+                    ChapterArchiveLauncherButton(player: player)
+                    ChapterAudioProfileLauncherButton(player: player)
+                    SmartChapterPlaylistLauncherButton(player: player)
+                    ListeningRoutineLauncherButton(player: player)
+                    ChapterTimelineEditorLauncherButton(player: player)
+                    LoopPracticeLauncherButton(player: player)
+                }
+                Group {
+                    Group {
+                        LibraryBackupLauncherButton(player: player)
+                        AudioSnippetStudioLauncherButton(player: player)
+                        PodcastKnowledgeSearchLauncherButton(player: player)
+                        CueAlbumLauncherButton(player: player)
+                        PLSPlaylistLauncherButton(player: player)
+                        RecordingComparisonLauncherButton(player: player)
+                    }
+                    Group {
+                        BranchingAudioStoryLauncherButton(player: player)
+                        SoundboardLauncherButton(player: player)
+                        ListeningTournamentLauncherButton(player: player)
+                        ListeningClubLauncherButton(player: player)
+                        AudioCourseLauncherButton(player: player)
+                        MultipartAudiobookLauncherButton(player: player)
+                    }
+                    Group {
+                        AudacityLabelsLauncherButton(player: player)
+                        PodcastErrataLauncherButton(player: player)
+                        AudioIntervalLauncherButton(player: player)
+                    }
                 }
             }
             .controlSize(.small)

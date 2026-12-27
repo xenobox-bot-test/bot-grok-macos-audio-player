@@ -469,6 +469,14 @@ public final class PlayerViewModel: ObservableObject {
     public private(set) lazy var reviewReplay = ReviewReplayModel()
     public private(set) lazy var chapterPlaylists = ChapterPlaylistModel()
     var chapterAudioProfileSyncEnabled = false
+    var cueAlbumMonitoringEnabled = false
+    var plsPlaylistMonitoringEnabled = false
+    var recordingComparisonMonitoringEnabled = false
+    weak var activeAudioToolDriver: AudioToolPlaybackDriver?
+    var registeredAudioTools: [WeakRegisteredAudioTool] = []
+    public var podcastErrata: PodcastErrataModel { chapterPlaylists.podcastErrata }
+    public var audioIntervals: AudioIntervalModel { chapterPlaylists.audioIntervals }
+    public var audacityLabels: AudacityLabelsModel { chapterPlaylists.audacityLabels }
     public private(set) lazy var podcastTravelPlanner = PodcastTravelPlannerModel()
     public private(set) lazy var podcastCookbook = PodcastCookbookModel()
     public private(set) lazy var podcastRecommendations = PodcastRecommendationsModel()
@@ -1765,6 +1773,12 @@ public final class PlayerViewModel: ObservableObject {
         }
         if !controller.queue.contains(where: { $0.id == track.id }) {
             controller.enqueue(track)
+        }
+        if chapterPlaylists.isActive { chapterPlaylists.stop() }
+        if chapterPlaylists.loopPractice.isActive { chapterPlaylists.loopPractice.stop() }
+        relinquishRegisteredAudioTools()
+        if let activeAudioToolDriver {
+            activeAudioToolDriver.interrupt("Playback ended because other audio was opened", pause: false, failed: false)
         }
         guard controller.load(trackID: track.id) else {
             touch()
@@ -4710,6 +4724,10 @@ public final class PlayerViewModel: ObservableObject {
     }
 
     func touch() {
+        releaseChangedRegisteredAudioTools()
+        if let activeAudioToolDriver {
+            activeAudioToolDriver.releaseIfPlayerChanged()
+        }
         reconcileMiniPlayerTranscriptEpisode()
         reconcileMiniPlayerBookmarkEdit()
         reconcileMiniPlayerTranscriptSave()

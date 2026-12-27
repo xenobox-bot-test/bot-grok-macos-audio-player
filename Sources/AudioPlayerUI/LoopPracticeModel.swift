@@ -448,6 +448,19 @@ extension LoopPracticeModel {
         player.chapterPlaylists.pendingAlerts.quickChoices.stopPreview(resume: false)
         if isActive { stop() }
         if player.chapterPlaylists.isActive { player.chapterPlaylists.stop() }
+        player.chapterPlaylists.cueAlbums.relinquish()
+        player.chapterPlaylists.plsPlaylists.relinquish()
+        player.chapterPlaylists.recordingComparisons.relinquish()
+        player.chapterPlaylists.listeningTournaments.relinquish()
+        player.chapterPlaylists.listeningClubs.relinquish()
+        player.chapterPlaylists.audioIntervals.relinquish()
+        player.chapterPlaylists.podcastErrata.relinquish()
+        player.chapterPlaylists.audacityLabels.relinquish()
+        player.chapterPlaylists.audioCourses.relinquish()
+        player.chapterPlaylists.audiobooks.relinquish()
+        player.chapterPlaylists.soundboards.relinquish()
+        player.chapterPlaylists.branchingStories.relinquish()
+        player.relinquishRegisteredAudioTools()
         let controller = player.controller
         originalRate = controller.rate.value
         controller.clearChapterRepeat()

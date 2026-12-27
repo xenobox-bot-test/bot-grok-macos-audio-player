@@ -40,6 +40,18 @@ public final class ChapterPlaylistModel: ObservableObject {
     public private(set) lazy var libraryBackup = LibraryBackupModel()
     public private(set) lazy var snippets = AudioSnippetStudioModel()
     public private(set) lazy var knowledgeSearch = PodcastKnowledgeSearchModel()
+    public private(set) lazy var cueAlbums = CueAlbumModel()
+    public private(set) lazy var plsPlaylists = PLSPlaylistModel()
+    public private(set) lazy var recordingComparisons = RecordingComparisonModel()
+    public private(set) lazy var listeningTournaments = ListeningTournamentModel()
+    public private(set) lazy var listeningClubs = ListeningClubModel()
+    public private(set) lazy var audioIntervals = AudioIntervalModel()
+    public private(set) lazy var podcastErrata = PodcastErrataModel()
+    public private(set) lazy var audacityLabels = AudacityLabelsModel()
+    public private(set) lazy var audioCourses = AudioCourseModel()
+    public private(set) lazy var audiobooks = MultipartAudiobookModel()
+    public private(set) lazy var soundboards = SoundboardModel()
+    public private(set) lazy var branchingStories = BranchingAudioStoryModel()
 
     public var automaticMonitoring = true
     private weak var player: PlayerViewModel?
@@ -141,6 +153,54 @@ public final class ChapterPlaylistModel: ObservableObject {
             let snippetsName = store.fileURL.deletingPathExtension().lastPathComponent + "-snippets.json"
             snippets.attach(StudyFileStore<AudioSnippetState>(
                 fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(snippetsName)
+            ))
+            let cueName = store.fileURL.deletingPathExtension().lastPathComponent + "-cue-albums.json"
+            cueAlbums.attach(StudyFileStore<CueAlbumState>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(cueName)
+            ))
+            let plsName = store.fileURL.deletingPathExtension().lastPathComponent + "-pls-playlists.json"
+            plsPlaylists.attach(StudyFileStore<PLSPlaylistState>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(plsName)
+            ))
+            let comparisonName = store.fileURL.deletingPathExtension().lastPathComponent + "-recording-comparisons.json"
+            recordingComparisons.attach(StudyFileStore<RecordingComparisonState>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(comparisonName)
+            ))
+            let listeningTournamentsName = store.fileURL.deletingPathExtension().lastPathComponent + "-listening-tournaments.json"
+            listeningTournaments.attach(StudyFileStore<ListeningTournamentState>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(listeningTournamentsName)
+            ))
+            let audiobooksName = store.fileURL.deletingPathExtension().lastPathComponent + "-audiobooks.json"
+            audiobooks.attach(StudyFileStore<MultipartAudiobookState>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(audiobooksName)
+            ))
+            let audioCoursesName = store.fileURL.deletingPathExtension().lastPathComponent + "-audio-courses.json"
+            audioCourses.attach(StudyFileStore<AudioCourseState>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(audioCoursesName)
+            ))
+            let listeningClubsName = store.fileURL.deletingPathExtension().lastPathComponent + "-listening-clubs.json"
+            listeningClubs.attach(StudyFileStore<ListeningClubState>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(listeningClubsName)
+            ))
+            let audioIntervalsName = store.fileURL.deletingPathExtension().lastPathComponent + "-audio-intervals.json"
+            audioIntervals.attach(StudyFileStore<AudioProjectState<AudioIntervalProgram>>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(audioIntervalsName)
+            ))
+            let podcastErrataName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-errata.json"
+            podcastErrata.attach(StudyFileStore<AudioProjectState<PodcastErrataProject>>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastErrataName)
+            ))
+            let audacityLabelsName = store.fileURL.deletingPathExtension().lastPathComponent + "-audacity-labels.json"
+            audacityLabels.attach(StudyFileStore<AudioProjectState<AudacityLabelProject>>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(audacityLabelsName)
+            ))
+            let soundboardsName = store.fileURL.deletingPathExtension().lastPathComponent + "-soundboards.json"
+            soundboards.attach(StudyFileStore<SoundboardState>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(soundboardsName)
+            ))
+            let branchingStoriesName = store.fileURL.deletingPathExtension().lastPathComponent + "-branching-stories.json"
+            branchingStories.attach(StudyFileStore<BranchingAudioStoryState>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(branchingStoriesName)
             ))
             let knowledgeName = store.fileURL.deletingPathExtension().lastPathComponent + "-knowledge-search.json"
             knowledgeSearch.attach(StudyFileStore<KnowledgeSearchState>(
@@ -633,6 +693,19 @@ public final class ChapterPlaylistModel: ObservableObject {
         }
 
         if loopPractice.isActive { loopPractice.stop() }
+        cueAlbums.relinquish()
+        plsPlaylists.relinquish()
+        recordingComparisons.relinquish()
+        listeningTournaments.relinquish()
+        listeningClubs.relinquish()
+        audioIntervals.relinquish()
+        podcastErrata.relinquish()
+        audacityLabels.relinquish()
+        audioCourses.relinquish()
+        audiobooks.relinquish()
+        soundboards.relinquish()
+        branchingStories.relinquish()
+        player.relinquishRegisteredAudioTools()
         let preservedOrigin: ChapterPlaylistOrigin?
         if isActive {
             capturePosition()
