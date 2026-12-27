@@ -57,7 +57,9 @@ final class ReviewSavedSmartCollectionsRepairModelTests: XCTestCase {
         try XCTUnwrap(replay.saved.notesLibraryEntries().first {
             $0.clip.title == title && (playlist == nil || $0.location.playlistID == playlist)
         })
-        private func prepare() throws -> (daily: UUID, eveningScope: UUID, healthy: UUID) {
+    }
+
+    private func prepare() throws -> (daily: UUID, eveningScope: UUID, healthy: UUID) {
         XCTAssertTrue(library.addTags("space", to: try entry("Stars").id))
         XCTAssertTrue(library.addTags("study", to: try entry("Recall", playlist: morning).id))
         XCTAssertTrue(library.addTags("old", to: try entry("Recall", playlist: evening).id))

@@ -32,7 +32,9 @@ final class ReviewSavedSmartCollectionsRepairTests: XCTestCase {
         var query = ReviewNotesQuery()
         configure(&query)
         return ReviewSmartCollection(name: name, query: query)
-    }    func testEmptyAndHealthyLibrariesReportNoIssues() throws {
+    }
+
+    func testEmptyAndHealthyLibrariesReportNoIssues() throws {
         var state = fixture()
         XCTAssertTrue(state.savedSmartCollectionsHealth.collections.isEmpty)
         let morning = state.playlists[0]
