@@ -451,6 +451,7 @@ extension LoopPracticeModel {
         player.chapterPlaylists.cueAlbums.relinquish()
         player.chapterPlaylists.plsPlaylists.relinquish()
         player.chapterPlaylists.recordingComparisons.relinquish()
+        player.chapterPlaylists.listeningTournaments.relinquish()
         player.chapterPlaylists.soundboards.relinquish()
         player.chapterPlaylists.branchingStories.relinquish()
         let controller = player.controller

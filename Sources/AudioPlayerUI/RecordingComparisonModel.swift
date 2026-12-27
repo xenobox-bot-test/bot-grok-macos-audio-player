@@ -403,6 +403,7 @@ public final class RecordingComparisonModel: ObservableObject {
         tools.plsPlaylists.relinquish()
         tools.branchingStories.relinquish()
         tools.soundboards.relinquish()
+        tools.listeningTournaments.relinquish()
         tools.pendingAlerts.quickChoices.stopPreview(resume: false)
 
         let controller = player.controller

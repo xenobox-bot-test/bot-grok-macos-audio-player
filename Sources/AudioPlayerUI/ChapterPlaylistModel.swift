@@ -43,6 +43,7 @@ public final class ChapterPlaylistModel: ObservableObject {
     public private(set) lazy var cueAlbums = CueAlbumModel()
     public private(set) lazy var plsPlaylists = PLSPlaylistModel()
     public private(set) lazy var recordingComparisons = RecordingComparisonModel()
+    public private(set) lazy var listeningTournaments = ListeningTournamentModel()
     public private(set) lazy var soundboards = SoundboardModel()
     public private(set) lazy var branchingStories = BranchingAudioStoryModel()
 
@@ -158,6 +159,10 @@ public final class ChapterPlaylistModel: ObservableObject {
             let comparisonName = store.fileURL.deletingPathExtension().lastPathComponent + "-recording-comparisons.json"
             recordingComparisons.attach(StudyFileStore<RecordingComparisonState>(
                 fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(comparisonName)
+            ))
+            let listeningTournamentsName = store.fileURL.deletingPathExtension().lastPathComponent + "-listening-tournaments.json"
+            listeningTournaments.attach(StudyFileStore<ListeningTournamentState>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(listeningTournamentsName)
             ))
             let soundboardsName = store.fileURL.deletingPathExtension().lastPathComponent + "-soundboards.json"
             soundboards.attach(StudyFileStore<SoundboardState>(
@@ -661,6 +666,7 @@ public final class ChapterPlaylistModel: ObservableObject {
         cueAlbums.relinquish()
         plsPlaylists.relinquish()
         recordingComparisons.relinquish()
+        listeningTournaments.relinquish()
         soundboards.relinquish()
         branchingStories.relinquish()
         let preservedOrigin: ChapterPlaylistOrigin?
