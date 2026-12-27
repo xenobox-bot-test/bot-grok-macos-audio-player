@@ -52,6 +52,7 @@ public struct BookmarkTourItem: Codable, Equatable, Identifiable, Sendable {
     public var savedTitle: String
     public var status: BookmarkTourItemStatus
     public var reflection: String
+    public var listenAgain: Bool? = nil
 
     public init(bookmark: Bookmark) {
         bookmarkID = bookmark.id
@@ -70,6 +71,7 @@ public struct BookmarkTour: Codable, Equatable, Identifiable, Sendable {
     public var filter: BookmarkTourFilter
     public var createdAt: Date
     public var updatedAt: Date
+    public var followUpOf: UUID? = nil
 
     public var reviewedCount: Int { items.filter { $0.status == .reviewed }.count }
     public var pendingCount: Int { items.filter { $0.status == .pending }.count }
@@ -97,6 +99,9 @@ public struct BookmarkTour: Codable, Equatable, Identifiable, Sendable {
         }
         if let currentBookmarkID, !items.contains(where: { $0.bookmarkID == currentBookmarkID }) {
             throw BookmarkTourError.invalid("The current stop is not in this bookmark tour")
+        }
+        guard followUpOf != id else {
+            throw BookmarkTourError.invalid("A bookmark tour cannot be a follow-up to itself")
         }
         guard createdAt.timeIntervalSinceReferenceDate.isFinite,
               updatedAt.timeIntervalSinceReferenceDate.isFinite else {
