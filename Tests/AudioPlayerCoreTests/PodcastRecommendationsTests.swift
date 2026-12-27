@@ -98,6 +98,7 @@ final class PodcastRecommendationsTests: XCTestCase {
             source: try PodcastGlossarySource(track: track("Ancient Rome", album: "History"), timestamp: 0),
             message: "History lesson",
             direction: .incoming,
+            message: "History lesson",
             followUp: date,
             createdAt: date.addingTimeInterval(-10)
         )
