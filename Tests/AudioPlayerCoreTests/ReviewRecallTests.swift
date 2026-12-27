@@ -197,7 +197,8 @@ final class ReviewRecallTests: XCTestCase {
         XCTAssertEqual(restored, changed)
         try restored.validate()
 
-        changed.recallRecords?.append(try XCTUnwrap(changed.recallRecords?.first))
+        let duplicateRecord = try XCTUnwrap(changed.recallRecords?.first)
+        changed.recallRecords?.append(duplicateRecord)
         XCTAssertThrowsError(try changed.validate())
 
         var json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(restored)) as? [String: Any])
