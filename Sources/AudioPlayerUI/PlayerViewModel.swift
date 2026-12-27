@@ -479,6 +479,7 @@ public final class PlayerViewModel: ObservableObject {
     public var bilingualSubtitles: BilingualSubtitlesModel { chapterPlaylists.bilingualSubtitles }
     public var listeningMoodMaps: ListeningMoodMapModel { chapterPlaylists.listeningMoodMaps }
     public var listeningCoverage: ListeningCoverageModel { chapterPlaylists.listeningCoverage }
+    public var guidedBreathing: GuidedBreathingModel { chapterPlaylists.guidedBreathing }
     public var audioIntervals: AudioIntervalModel { chapterPlaylists.audioIntervals }
     public var audacityLabels: AudacityLabelsModel { chapterPlaylists.audacityLabels }
     public private(set) lazy var podcastTravelPlanner = PodcastTravelPlannerModel()
