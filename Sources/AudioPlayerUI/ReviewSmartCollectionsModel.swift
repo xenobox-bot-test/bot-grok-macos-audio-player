@@ -239,7 +239,7 @@ public extension ReviewNotesLibraryModel {
 
     var smartCollectionsImportIsStale: Bool {
         guard let preview = smartCollectionsImportPreview else { return false }
-        return (try? replay.saved.previewSmartCollectionsImport(preview.backup)) != preview
+        return (try? replay.saved.currentSmartCollectionsImport(preview)) != preview
     }
 
     @discardableResult
@@ -311,8 +311,9 @@ public extension ReviewNotesLibraryModel {
             guard !replay.loadFailed else {
                 throw ReviewReplayError.invalid("Recover the saved review playlists before importing")
             }
-            smartCollectionsImportPreview = try replay.saved.previewSmartCollectionsImport(previous.backup)
-            smartCollectionsBackupError = nil
+            let refreshed = try replay.saved.refreshedSmartCollectionsImport(previous)
+            smartCollectionsImportPreview = refreshed.preview
+            smartCollectionsBackupError = discardedRepairMessage(refreshed.discardedRepairs)
             return true
         } catch {
             smartCollectionsBackupError = error.localizedDescription
@@ -339,10 +340,15 @@ public extension ReviewNotesLibraryModel {
             return false
         }
         do {
-            let current = try replay.saved.previewSmartCollectionsImport(preview.backup)
+            let refreshed = try replay.saved.refreshedSmartCollectionsImport(preview)
+            let current = refreshed.preview
             guard current == preview else {
                 smartCollectionsImportPreview = current
-                smartCollectionsBackupError = "Your smart collections or library changed after the preview. Review the updated preview before importing."
+                var message = "Your smart collections or library changed after the preview. Review the updated preview before importing."
+                if let discarded = discardedRepairMessage(refreshed.discardedRepairs) {
+                    message += " " + discarded
+                }
+                smartCollectionsBackupError = message
                 return false
             }
             guard !preview.exceedsLimit(for: mode) else {

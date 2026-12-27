@@ -181,6 +181,11 @@ public struct ReviewSmartCollectionImportEntry: Identifiable, Equatable, Sendabl
     public let missingTags: [String]
     public let missingPlaylist: Bool
     public let missingEpisode: Bool
+    public var episodeOutsidePlaylist: Bool = false
+
+    public var hasWarnings: Bool {
+        !missingTags.isEmpty || missingPlaylist || missingEpisode || episodeOutsidePlaylist
+    }
 
     public var kind: ReviewSmartCollectionImportKind {
         guard let existing else { return .added }
@@ -193,6 +198,13 @@ public struct ReviewSmartCollectionImportPreview: Equatable, Sendable {
     public let originalCollections: [ReviewSmartCollection]
     public let entries: [ReviewSmartCollectionImportEntry]
     public let removedByReplacement: [ReviewSmartCollection]
+    var originalBackup: ReviewSmartCollectionsBackup? = nil
+    public internal(set) var remapping = ReviewSmartCollectionRemapping()
+    var remappingContext: [ReviewSmartCollectionRemappingContext]? = nil
+
+    public var sourceBackup: ReviewSmartCollectionsBackup { originalBackup ?? backup }
+    public var withWarnings: [ReviewSmartCollectionImportEntry] { entries.filter(\.hasWarnings) }
+    public var withMismatchedScopes: [ReviewSmartCollectionImportEntry] { entries.filter(\.episodeOutsidePlaylist) }
 
     public var added: [ReviewSmartCollectionImportEntry] { entries.filter { $0.kind == .added } }
     public var conflicts: [ReviewSmartCollectionImportEntry] { entries.filter { $0.kind == .conflict } }
@@ -300,12 +312,20 @@ public extension ReviewReplayState {
             let missing = (incoming.query.tags + incoming.query.removedTags).filter {
                 (!availableTags.contains($0) || incoming.query.removedTags.contains($0)) && seen.insert($0).inserted
             }
+            var outside = false
+            if let playlistID = incoming.query.playlistID,
+               let trackID = incoming.query.trackID,
+               trackIDs.contains(trackID),
+               let playlist = playlists.first(where: { $0.id == playlistID }) {
+                outside = !playlist.clips.contains { $0.source.trackID == trackID }
+            }
             return ReviewSmartCollectionImportEntry(
                 incoming: incoming,
                 existing: existing,
                 missingTags: missing,
                 missingPlaylist: incoming.query.playlistID.map { !playlistIDs.contains($0) } ?? false,
-                missingEpisode: incoming.query.trackID.map { !trackIDs.contains($0) } ?? false
+                missingEpisode: incoming.query.trackID.map { !trackIDs.contains($0) } ?? false,
+                episodeOutsidePlaylist: outside
             )
         }
         return ReviewSmartCollectionImportPreview(
@@ -321,7 +341,7 @@ public extension ReviewReplayState {
         _ preview: ReviewSmartCollectionImportPreview,
         mode: ReviewSmartCollectionImportMode
     ) throws -> Bool {
-        let current = try previewSmartCollectionsImport(preview.backup)
+        let current = try currentSmartCollectionsImport(preview)
         guard current == preview else {
             throw ReviewReplayError.invalid("Your smart collections or library changed after the preview. Review the updated preview before importing.")
         }
