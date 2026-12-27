@@ -368,7 +368,7 @@ final class ShadowingCoachingGoalsTests: XCTestCase {
 
     func testGoalPracticePrioritizesDifficultCardsAndRespectsPause() throws {
         createTwoDecks()
-        let goal = ShadowingCoachingGoal(name: "Pronunciation", focus: .pronunciation, targetAttempts: 5)
+        let goal = ShadowingCoachingGoal(name: "Pronunciation", focus: .pronunciation, targetAttempts: 20, targetSuccesses: 5)
         createGoal(goal)
         XCTAssertFalse(shadowing.startCoachingGoalPractice(goal))
 
