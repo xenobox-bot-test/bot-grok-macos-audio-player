@@ -390,6 +390,59 @@ final class ChapterPlaylistAudioExportTests: XCTestCase {
         XCTAssertFalse(try makePlan(options).canExport)
     }
 
+    func testSourceShortenedAfterPreviewFailsWithoutReplacingExistingExport() throws {
+        playlist.entries = [
+            entry(first, "Opening", 0, 1),
+            entry(first, "Closing", 2, 4)
+        ]
+        for balance in [false, true] {
+            for layout in [ChapterPlaylistAudioLayout.combined, .separate] {
+                try writeWave(first.url, sampleRate: 44_100, channels: 2, duration: 4) { _, _ in 0.2 }
+                var options = ChapterPlaylistAudioOptions()
+                options.layout = layout
+                options.balanceVolume = balance
+                options.skipUnavailable = true
+                let plan = try makePlan(options)
+                XCTAssertTrue(plan.canExport)
+
+                let name = "shortened-\(balance)-\(layout.rawValue)"
+                let target = destination(layout == .combined ? name + ".wav" : name)
+                let original = Data("previous export".utf8)
+                if layout == .combined {
+                    try original.write(to: target)
+                }
+                try writeWave(first.url, sampleRate: 22_050, channels: 1, duration: 3) { _, _ in 0.4 }
+
+                XCTAssertThrowsError(try ChapterPlaylistAudioRenderer.render(plan: plan, to: target)) { error in
+                    XCTAssertTrue(error.localizedDescription.contains("Ocean Stories"))
+                    XCTAssertTrue(error.localizedDescription.contains("Check Files Again"))
+                }
+                if layout == .combined {
+                    XCTAssertEqual(try Data(contentsOf: target), original)
+                } else {
+                    XCTAssertFalse(FileManager.default.fileExists(atPath: target.path))
+                }
+                let leftovers = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+                    .filter { $0.hasPrefix(".chapter-export-") }
+                XCTAssertTrue(leftovers.isEmpty)
+
+                let refreshed = try makePlan(options)
+                XCTAssertEqual(refreshed.issues.map { $0.title }, ["Closing"])
+            }
+        }
+    }
+
+    func testExportSucceedsWhenShortenedSourceStillContainsSelectedChapter() throws {
+        playlist.entries = [entry(first, "Opening", 0, 2)]
+        let plan = try makePlan()
+        try writeWave(first.url, sampleRate: 22_050, channels: 1, duration: 2) { _, _ in 0.4 }
+
+        _ = try ChapterPlaylistAudioRenderer.render(plan: plan, to: destination())
+        let audio = try decode(destination())
+        XCTAssertEqual(audio.duration, 2, accuracy: 0.0001)
+        XCTAssertEqual(audio.left[audio.at(1.9)], 0.4, accuracy: 0.002)
+    }
+
     private func makePlayer() -> PlayerViewModel {
         let controller = PlaybackController(
             playlist: Playlist(tracks: [first, second], currentTrackID: first.id),
