@@ -23,6 +23,12 @@ public final class ChapterPlaylistModel: ObservableObject {
     @Published public private(set) var canReturnToOrigin = false
     @Published private var undoStack: [ChapterPlaylistState] = []
 
+    public private(set) lazy var pendingAlerts: PendingChapterAlertsModel = {
+        let alerts = PendingChapterAlertsModel()
+        alerts.connect(playlists: self)
+        return alerts
+    }()
+
     public var automaticMonitoring = true
     private weak var player: PlayerViewModel?
     private var store: StudyFileStore<ChapterPlaylistState>?
@@ -79,6 +85,12 @@ public final class ChapterPlaylistModel: ObservableObject {
 
     public func attach(_ store: StudyFileStore<ChapterPlaylistState>) {
         self.store = store
+        defer {
+            let name = store.fileURL.deletingPathExtension().lastPathComponent + "-alerts.json"
+            pendingAlerts.attach(StudyFileStore<PendingChapterAlertPreferences>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(name)
+            ))
+        }
         do {
             saved = try store.load() ?? ChapterPlaylistState()
             loadFailed = false

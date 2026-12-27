@@ -29,6 +29,7 @@ struct PendingChapterPlaylistBanner: View {
         let count = playlists.pendingChapterImports.reduce(0) { $0 + $1.pendingChapters.count }
         Group {
             if count > 0 {
+              VStack(spacing: 0) {
                 HStack(spacing: 10) {
                     Image(systemName: ready > 0 ? "checkmark.circle.fill" : "clock")
                         .foregroundStyle(ready > 0 ? Color.green : Color.orange)
@@ -49,6 +50,10 @@ struct PendingChapterPlaylistBanner: View {
                     .accessibilityIdentifier("openPendingChapterImports")
                 }
                 .padding(10)
+                PendingChapterAlertSettings(alerts: playlists.pendingAlerts)
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 10)
+              }
                 .background(Color.secondary.opacity(0.08))
                 .cornerRadius(8)
             }
@@ -70,6 +75,12 @@ struct PendingChapterPlaylistImportsView: View {
     @ObservedObject var playlists: ChapterPlaylistModel
     @Environment(\.dismiss) private var dismiss
     @State private var selectedID: UUID?
+
+    init(player: PlayerViewModel, playlists: ChapterPlaylistModel, initialSelection: UUID? = nil) {
+        _player = ObservedObject(wrappedValue: player)
+        _playlists = ObservedObject(wrappedValue: playlists)
+        _selectedID = State(initialValue: initialSelection)
+    }
 
     private var selected: PendingChapterPlaylistImport? {
         if let selectedID, let pending = playlists.pendingChapterImports.first(where: { $0.id == selectedID }) {
