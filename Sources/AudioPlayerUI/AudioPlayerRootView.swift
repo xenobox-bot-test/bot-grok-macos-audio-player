@@ -67,6 +67,7 @@ public struct AudioPlayerRootView: View {
             VStack(spacing: 0) {
                 ToolLauncherQuickAccessBar(player: model, launcher: model.toolLauncher, open: openLaunchedTool)
                 ChapterPlaylistBanner(player: model, playlists: model.chapterPlaylists)
+                PendingChapterMainBanner(alerts: model.chapterPlaylists.pendingAlerts)
                 ReviewReminderBanner(
                     replay: model.reviewReplay,
                     onStart: {
@@ -97,6 +98,7 @@ public struct AudioPlayerRootView: View {
             }
         }
         .modifier(ReviewReminderMonitoring(player: model, replay: model.reviewReplay))
+        .modifier(PendingChapterAlertMonitoring(player: model, alerts: model.chapterPlaylists.pendingAlerts))
         .safeAreaInset(edge: .bottom) {
             PlayerControlBar(model: model)
         }
