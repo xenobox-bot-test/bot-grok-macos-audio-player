@@ -291,7 +291,10 @@ struct ShadowingCoachingRecoveryView: View {
             } message: {
                 Text("\(confirmation.count) coaching notes will be restored together. Current notes will remain in each card's revision history.")
             }
-            .onChange(of: search) { _ in selected = [:] }
+            .onChange(of: search) { _ in
+                selected = [:]
+                choices = [:]
+            }
             .onChange(of: preferences) { _ in selected = [:] }
         }
     }
