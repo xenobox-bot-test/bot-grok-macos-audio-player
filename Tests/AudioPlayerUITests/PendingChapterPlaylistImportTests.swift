@@ -54,6 +54,7 @@ final class PendingChapterPlaylistImportTests: XCTestCase {
         shared.chapters[0].playbackRate = 1.5
         shared.chapters[0].startTime = 50
         shared.chapters[0].endTime = 100
+        shared.chapters[2].endTime = 280
     }
 
     override func tearDown() async throws {
