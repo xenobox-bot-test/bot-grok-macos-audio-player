@@ -2,11 +2,21 @@ import Combine
 import Foundation
 import AudioPlayerCore
 
+public struct ReadingAliasDraft: Identifiable, Equatable {
+    public let id: UUID
+    public var text: String
+
+    public init(id: UUID = UUID(), text: String = "") {
+        self.id = id
+        self.text = text
+    }
+}
+
 public struct ReadingDraft: Identifiable, Equatable {
     public var item: ReadingItem
     public var mentionID: UUID
     public var timeText: String
-    public var aliases: String
+    public var aliases: [ReadingAliasDraft]
     public var id: UUID { item.id }
 
     public init(item: ReadingItem, mentionID: UUID? = nil) {
@@ -14,7 +24,7 @@ public struct ReadingDraft: Identifiable, Equatable {
         let mention = item.mentions.first(where: { $0.id == mentionID }) ?? item.mentions.first
         self.mentionID = mention?.id ?? UUID()
         self.timeText = ReadingDraft.format(mention?.source.timestamp ?? 0)
-        self.aliases = item.aliases.joined(separator: ", ")
+        self.aliases = item.aliases.map { ReadingAliasDraft(text: $0) }
     }
 
     public static func format(_ seconds: TimeInterval) -> String {
@@ -259,7 +269,7 @@ public final class PodcastReadingListModel: ObservableObject {
                 try source.validate()
             }
             item.mentions[index].source = source
-            item.aliases = draft.aliases.components(separatedBy: ",")
+            item.aliases = draft.aliases.map(\.text)
             let value = try item.cleaned()
             let date = now
             let success = change("Saved reading item", savingDraft: true) { state in

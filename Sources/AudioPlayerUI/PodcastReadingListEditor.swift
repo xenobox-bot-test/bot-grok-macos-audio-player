@@ -261,7 +261,7 @@ struct PodcastReadingEditor: View {
                     }
                 }
             }
-            TextField("Alternative titles, separated by commas", text: $value.aliases)
+            aliasFields
             Divider()
             sourceFields
             Divider()
@@ -285,6 +285,30 @@ struct PodcastReadingEditor: View {
             }
         }
         .textFieldStyle(.roundedBorder)
+    }
+
+    private var aliasFields: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Alternative titles").font(.subheadline)
+            ForEach($value.aliases) { $alias in
+                HStack {
+                    TextField("Alternative title", text: $alias.text)
+                    Button {
+                        let id = alias.id
+                        value.aliases.removeAll { $0.id == id }
+                    } label: {
+                        Image(systemName: "minus.circle")
+                    }
+                    .buttonStyle(.plain)
+                    .help("Remove this alternative title")
+                    .accessibilityLabel("Remove this alternative title")
+                }
+            }
+            Button("Add Alternative Title") {
+                value.aliases.append(ReadingAliasDraft())
+            }
+            .disabled(value.aliases.count >= 50)
+        }
     }
 
     private var sourceFields: some View {

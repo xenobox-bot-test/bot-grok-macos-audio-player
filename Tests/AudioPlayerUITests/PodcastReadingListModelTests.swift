@@ -93,7 +93,7 @@ final class PodcastReadingListModelTests: XCTestCase {
         draft.item.title = "  Atomic Habits  "
         draft.item.author = " James Clear "
         draft.item.category = .personalGrowth
-        draft.aliases = "Atomic Habits, Tiny Habits, tiny habits"
+        draft.aliases = ["Atomic Habits", "Tiny Habits", "tiny habits"].map { ReadingAliasDraft(text: $0) }
         reading.draft = draft
         XCTAssertTrue(reading.saveDraft())
 
@@ -309,7 +309,7 @@ final class PodcastReadingListModelTests: XCTestCase {
     func testReviewAndDismissSuggestionsAndRecognizeSavedAliases() throws {
         let id = try add("Atomic Habits", author: "James Clear")
         XCTAssertTrue(reading.edit(id))
-        reading.draft?.aliases = "Tiny Changes"
+        reading.draft?.aliases = [ReadingAliasDraft(text: "Tiny Changes")]
         XCTAssertTrue(reading.saveDraft())
         try writeTranscript([
             ("00:02:00.000", "Bob: I still think about Tiny Changes."),
@@ -499,5 +499,62 @@ final class PodcastReadingListModelTests: XCTestCase {
         let matches = ToolLauncher.entries.filter { $0.tool == .podcastReadingList }
         XCTAssertEqual(matches.count, 1)
         XCTAssertEqual(matches.first?.title, "Podcast Reading List")
+    }
+
+    func testEditingMergedBookPreservesAlternativeTitlesContainingCommas() throws {
+        let target = try add("Elizabeth Gilbert Memoir")
+        let source = try add("Eat, Pray, Love", track: second, time: "2:00")
+        XCTAssertTrue(reading.edit(source))
+        reading.draft?.aliases = [ReadingAliasDraft(text: "Guns, Germs, and Steel")]
+        XCTAssertTrue(reading.saveDraft())
+        XCTAssertTrue(reading.merge(source, into: target))
+        let expected = ["Eat, Pray, Love", "Guns, Germs, and Steel"]
+        XCTAssertEqual(try item(target).aliases, expected)
+
+        XCTAssertTrue(reading.edit(target))
+        XCTAssertEqual(reading.draft?.aliases.map(\.text), expected)
+        reading.draft?.item.author = "Elizabeth Gilbert"
+        XCTAssertTrue(reading.saveDraft(), reading.errorText ?? "")
+        XCTAssertEqual(try item(target).aliases, expected)
+
+        let reopened = PodcastReadingListModel()
+        reopened.attach(store())
+        XCTAssertEqual(reopened.saved.items.first?.aliases, expected)
+
+        try writeTranscript([
+            ("00:04:00.000", "Bob: I still think about Eat, Pray, Love.")
+        ])
+        XCTAssertTrue(reading.scanTranscripts(trackID: first.id))
+        XCTAssertEqual(reading.suggestions.map { $0.item.title }, ["Elizabeth Gilbert Memoir"])
+        XCTAssertTrue(reading.importSuggestions(Set(reading.suggestions.map(\.id))))
+        XCTAssertEqual(reading.saved.items.count, 1)
+        XCTAssertEqual(try item(target).mentions.count, 3)
+    }
+
+    func testAlternativeTitlesCanBeAddedEditedAndRemovedIndividually() throws {
+        let id = try add("Dune")
+        XCTAssertTrue(reading.edit(id))
+        reading.draft?.aliases = [
+            ReadingAliasDraft(text: "  Dune, Book One  "),
+            ReadingAliasDraft(text: "Arrakis"),
+            ReadingAliasDraft(text: "   "),
+            ReadingAliasDraft(text: "dune, book one")
+        ]
+        XCTAssertTrue(reading.saveDraft(), reading.errorText ?? "")
+        XCTAssertEqual(try item(id).aliases, ["Dune, Book One", "Arrakis"])
+
+        XCTAssertTrue(reading.edit(id))
+        reading.draft?.aliases[0].text = "Dune, Volume One"
+        reading.draft?.aliases.removeLast()
+        XCTAssertTrue(reading.saveDraft(), reading.errorText ?? "")
+        XCTAssertEqual(try item(id).aliases, ["Dune, Volume One"])
+
+        XCTAssertTrue(reading.undo())
+        XCTAssertEqual(try item(id).aliases, ["Dune, Book One", "Arrakis"])
+
+        XCTAssertTrue(reading.edit(id))
+        reading.draft?.aliases.removeAll()
+        XCTAssertTrue(reading.saveDraft(), reading.errorText ?? "")
+        XCTAssertEqual(try item(id).aliases, [])
     }
 }
