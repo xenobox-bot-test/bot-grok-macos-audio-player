@@ -10,6 +10,14 @@ public final class BookmarkTourModel: ObservableObject {
     @Published public private(set) var statusText: String?
     private var store: MiniPlayerJSONFileStore<BookmarkTourState>?
     public var now: () -> Date = { Date() }
+    private var autoplayStorage: BookmarkTourAutoplayModel?
+
+    public var autoplay: BookmarkTourAutoplayModel {
+        if let autoplayStorage { return autoplayStorage }
+        let value = BookmarkTourAutoplayModel(tours: self)
+        autoplayStorage = value
+        return value
+    }
 
     public init() {}
 
@@ -30,6 +38,7 @@ public final class BookmarkTourModel: ObservableObject {
             loadFailed = true
             errorText = "Could not read saved bookmark tours: \(error.localizedDescription)"
         }
+        autoplayStorage?.toursDidChange()
     }
 
     @discardableResult
@@ -53,6 +62,7 @@ public final class BookmarkTourModel: ObservableObject {
             loadFailed = false
             errorText = nil
             statusText = "Bookmark tours recovered"
+            autoplayStorage?.toursDidChange()
             return true
         } catch {
             errorText = "Could not recover bookmark tours: \(error.localizedDescription)"
@@ -73,6 +83,7 @@ public final class BookmarkTourModel: ObservableObject {
             if next != saved {
                 try store?.save(next)
                 saved = next
+                autoplayStorage?.toursDidChange()
             }
             errorText = nil
             statusText = status
@@ -142,6 +153,7 @@ public final class BookmarkTourModel: ObservableObject {
 
     @discardableResult
     public func play(_ bookmarkID: UUID, in id: UUID, player: PlayerViewModel) -> Bool {
+        autoplayStorage?.manualPlaybackWillStart()
         guard !loadFailed else {
             errorText = "Recover saved bookmark tours before playing a tour"
             return false

@@ -1,0 +1,276 @@
+import SwiftUI
+import AudioPlayerCore
+
+struct BookmarkTourAutoplayView: View {
+    @ObservedObject var player: PlayerViewModel
+    @ObservedObject var tours: BookmarkTourModel
+    @ObservedObject var autoplay: BookmarkTourAutoplayModel
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var original: BookmarkTour
+    @State private var settings: BookmarkTourAutoplaySettings
+    @State private var durations: [UUID: Int]
+    @State private var error: String?
+
+    init(player: PlayerViewModel, tours: BookmarkTourModel, tour: BookmarkTour) {
+        self.player = player
+        self.tours = tours
+        self.autoplay = tours.autoplay
+        _original = State(initialValue: tour)
+        _settings = State(initialValue: tour.autoplaySettings)
+        _durations = State(initialValue: Self.customDurations(tour))
+    }
+
+    private static func customDurations(_ tour: BookmarkTour) -> [UUID: Int] {
+        var result: [UUID: Int] = [:]
+        for item in tour.items {
+            if let seconds = item.autoplaySeconds {
+                result[item.bookmarkID] = seconds
+            }
+        }
+        return result
+    }
+
+    private var current: BookmarkTour? { tours.saved.tour(original.id) }
+
+    private var hasChanges: Bool {
+        settings != original.autoplaySettings || durations != Self.customDurations(original)
+    }
+
+    private var isStale: Bool {
+        hasChanges && current != original
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("Autoplay: \(current?.name ?? original.name)").font(.title2)
+                Spacer()
+                Button("Close") {
+                    autoplay.stop()
+                    dismiss()
+                }
+                .keyboardShortcut(.cancelAction)
+            }
+            Text("Each stop plays for its saved amount of audio, including the lead-in, and then moves to the next stop. Closing this window stops autoplay.")
+                .font(.caption)
+                .foregroundColor(.secondary)
+
+            if current == nil {
+                Text("This bookmark tour no longer exists").foregroundColor(.red)
+            }
+
+            playbackControls
+
+            if let error {
+                Text(error).foregroundColor(.red)
+            }
+            if isStale {
+                HStack {
+                    Text("The tour changed while you were editing. Discard your changes to load the latest settings.")
+                        .foregroundColor(.red)
+                    Spacer()
+                    Button("Discard Changes") { resetDraft() }
+                }
+            }
+
+            generalSettings
+                .disabled(autoplay.isActive || current == nil || tours.loadFailed)
+
+            List {
+                if let current {
+                    ForEach(tours.stops(for: current, player: player)) { stop in
+                        stopRow(stop)
+                    }
+                }
+            }
+
+            HStack {
+                Text("Total saved audio time: \(AllBookmarksLog.clock(totalSeconds))")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                Spacer()
+                Button("Discard Changes") { resetDraft() }
+                    .disabled(!hasChanges || autoplay.isActive)
+                Button("Save Autoplay Settings") { save() }
+                    .disabled(!hasChanges || isStale || autoplay.isActive || current == nil || tours.loadFailed)
+            }
+        }
+        .padding(20)
+        .frame(minWidth: 680, minHeight: 540)
+        .onChange(of: current) { value in
+            if let value, !hasChanges {
+                load(value)
+            }
+        }
+        .onDisappear {
+            autoplay.stop()
+        }
+    }
+
+    private var totalSeconds: TimeInterval {
+        guard let current else { return 0 }
+        return current.items.reduce(0) { total, item in
+            if settings.onlyUnreviewed && item.status != .pending && item.listenAgain != true {
+                return total
+            }
+            return total + Double(durations[item.bookmarkID] ?? settings.defaultSeconds)
+        }
+    }
+
+    private var playbackControls: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if autoplay.isActive {
+                HStack {
+                    Text("Stop \(autoplay.index + 1) of \(autoplay.stopIDs.count)")
+                        .font(.headline)
+                    if let id = autoplay.currentStopID, let current,
+                       let stop = tours.stops(for: current, player: player).first(where: { $0.id == id }) {
+                        Text(stop.title).lineLimit(1)
+                    }
+                    Spacer()
+                    Text("\(Int(autoplay.remaining.rounded(.up))) seconds remaining")
+                        .monospacedDigit()
+                }
+                ProgressView(value: min(autoplay.elapsed, autoplay.limit), total: max(1, autoplay.limit))
+                HStack {
+                    if autoplay.phase == .paused {
+                        Button("Resume Autoplay") { autoplay.resume() }
+                    } else {
+                        Button("Pause Autoplay") { autoplay.pause() }
+                    }
+                    Button("Add 10 Seconds") { autoplay.extend(by: 10) }
+                        .disabled(!autoplay.canExtend)
+                    Button(autoplay.index + 1 == autoplay.stopIDs.count ? "Skip and Finish" : "Skip to Next Stop") {
+                        autoplay.skip()
+                    }
+                    Spacer()
+                    Button("Stop Autoplay") { autoplay.stop() }
+                }
+            } else {
+                HStack {
+                    Button("Autoplay from Current Stop") { start(fromBeginning: false) }
+                    Button("Autoplay from Beginning") { start(fromBeginning: true) }
+                    Spacer()
+                }
+                .disabled(hasChanges || current == nil || current?.items.isEmpty == true || tours.loadFailed)
+                if hasChanges {
+                    Text("Save or discard your changes before starting autoplay.")
+                        .font(.caption).foregroundColor(.secondary)
+                }
+            }
+            if let message = autoplay.message {
+                Text(message)
+                    .font(.caption)
+                    .foregroundColor(autoplay.phase == .interrupted ? .red : .secondary)
+            }
+        }
+        .padding(10)
+        .background(Color.secondary.opacity(0.06))
+        .cornerRadius(6)
+    }
+
+    private var generalSettings: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Stepper(
+                    "Default time: \(settings.defaultSeconds) seconds",
+                    value: $settings.defaultSeconds,
+                    in: BookmarkTourAutoplaySettings.allowedSeconds,
+                    step: 5
+                )
+                Spacer()
+                Button("Use Default for All Stops") { durations = [:] }
+                    .disabled(durations.isEmpty)
+            }
+            Toggle("Only play stops that are not reviewed or marked to listen again", isOn: $settings.onlyUnreviewed)
+                .toggleStyle(.checkbox)
+            Picker("When a stop ends", selection: $settings.completion) {
+                ForEach(BookmarkTourAutoplayCompletion.allCases) { option in
+                    Text(option.title).tag(option)
+                }
+            }
+            if settings.completion == .updateReviewStatus {
+                Text("Completing a stop also clears its Listen again mark. Stopping early leaves the unfinished stop unchanged.")
+                    .font(.caption).foregroundColor(.secondary)
+            }
+        }
+    }
+
+    private func stopRow(_ stop: BookmarkTourStop) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text("\(stop.position). \(stop.title)")
+                    .font(autoplay.isActive && autoplay.currentStopID == stop.id ? .body.bold() : .body)
+                    .lineLimit(1)
+                if autoplay.isActive && autoplay.currentStopID == stop.id {
+                    Text("Playing now").font(.caption).foregroundColor(.accentColor)
+                }
+                Spacer()
+                Text(stop.item.status.title).font(.caption).foregroundColor(.secondary)
+                Toggle("Custom time", isOn: Binding(
+                    get: { durations[stop.id] != nil },
+                    set: { enabled in
+                        if enabled {
+                            durations[stop.id] = settings.defaultSeconds
+                        } else {
+                            durations.removeValue(forKey: stop.id)
+                        }
+                    }
+                ))
+                .toggleStyle(.checkbox)
+                .disabled(autoplay.isActive || tours.loadFailed)
+
+                if durations[stop.id] != nil {
+                    Stepper(
+                        "\(durations[stop.id] ?? settings.defaultSeconds) seconds",
+                        value: Binding(
+                            get: { durations[stop.id] ?? settings.defaultSeconds },
+                            set: { durations[stop.id] = $0 }
+                        ),
+                        in: BookmarkTourAutoplaySettings.allowedSeconds,
+                        step: 5
+                    )
+                    .frame(width: 150)
+                    .disabled(autoplay.isActive || tours.loadFailed)
+                } else {
+                    Text("\(settings.defaultSeconds) seconds")
+                        .foregroundColor(.secondary)
+                        .frame(width: 150, alignment: .leading)
+                }
+            }
+            if let problem = stop.problem {
+                Text(problem).font(.caption).foregroundColor(.red)
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
+    private func load(_ tour: BookmarkTour) {
+        original = tour
+        settings = tour.autoplaySettings
+        durations = Self.customDurations(tour)
+    }
+
+    private func resetDraft() {
+        if let current {
+            load(current)
+        }
+        error = nil
+    }
+
+    private func save() {
+        if autoplay.save(settings, durations: durations, for: original) {
+            if let current { load(current) }
+            error = nil
+        } else {
+            error = tours.errorText ?? autoplay.message ?? "Could not save autoplay settings"
+        }
+    }
+
+    private func start(fromBeginning: Bool) {
+        guard !hasChanges, let current else { return }
+        error = nil
+        _ = autoplay.start(current.id, fromBeginning: fromBeginning, player: player)
+    }
+}
