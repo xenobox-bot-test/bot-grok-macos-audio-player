@@ -96,7 +96,6 @@ final class PodcastRecommendationsTests: XCTestCase {
         let incoming = PodcastRecommendation(
             contactID: contact.id,
             source: try PodcastGlossarySource(track: track("Ancient Rome", album: "History"), timestamp: 0),
-            message: "History lesson",
             direction: .incoming,
             message: "History lesson",
             followUp: date,
