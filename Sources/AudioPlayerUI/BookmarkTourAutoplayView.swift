@@ -74,8 +74,26 @@ struct BookmarkTourAutoplayView: View {
                 }
             }
 
-            generalSettings
-                .disabled(autoplay.isActive || current == nil || tours.loadFailed)
+            if autoplay.hasRetainedBreakReview {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Unsaved break note").font(.headline)
+                    TextEditor(text: $autoplay.breakNote)
+                        .frame(height: 55)
+                        .border(Color.secondary.opacity(0.3))
+                    if let reviewError = autoplay.breakReviewError {
+                        Text(reviewError).font(.caption).foregroundColor(.red)
+                    }
+                    HStack {
+                        Button("Save Unsaved Review") { autoplay.saveBreakReview() }
+                        Button("Discard Unsaved Review") { autoplay.discardRetainedBreakReview() }
+                    }
+                }
+            }
+
+            if !autoplay.isOnBreak {
+                generalSettings
+                    .disabled(autoplay.isActive || current == nil || tours.loadFailed)
+            }
 
             List {
                 if let current {
@@ -89,6 +107,11 @@ struct BookmarkTourAutoplayView: View {
                 Text("Total saved audio time: \(AllBookmarksLog.clock(totalSeconds))")
                     .font(.caption)
                     .foregroundColor(.secondary)
+                if settings.breakDuration > 0 {
+                    Text("Breaks: \(AllBookmarksLog.clock(totalBreakSeconds))")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
                 Spacer()
                 Button("Discard Changes") { resetDraft() }
                     .disabled(!hasChanges || autoplay.isActive)
@@ -97,7 +120,7 @@ struct BookmarkTourAutoplayView: View {
             }
         }
         .padding(20)
-        .frame(minWidth: 680, minHeight: 540)
+        .frame(minWidth: 680, minHeight: 600)
         .onChange(of: current) { value in
             if let value, !hasChanges {
                 load(value)
@@ -118,9 +141,82 @@ struct BookmarkTourAutoplayView: View {
         }
     }
 
+    private var totalBreakSeconds: TimeInterval {
+        guard let current else { return 0 }
+        let count = current.items.filter {
+            !settings.onlyUnreviewed || $0.status == .pending || $0.listenAgain == true
+        }.count
+        return Double(max(0, count - 1) * settings.breakDuration)
+    }
+
+    private var breakControls: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(autoplay.phase == .restPaused ? "Break paused" : "Break for notes")
+                    .font(.headline)
+                if let id = autoplay.currentStopID, let current,
+                   let stop = tours.stops(for: current, player: player).first(where: { $0.id == id }) {
+                    Text(stop.title).lineLimit(1)
+                }
+                Spacer()
+                Text("\(Int(autoplay.remaining.rounded(.up))) seconds remaining")
+                    .monospacedDigit()
+                    .accessibilityLabel("Break time remaining: \(Int(autoplay.remaining.rounded(.up))) seconds")
+            }
+            ProgressView(value: min(autoplay.breakElapsed, autoplay.breakLimit), total: max(1, autoplay.breakLimit))
+            if let next = autoplay.nextStopID, let current,
+               let stop = tours.stops(for: current, player: player).first(where: { $0.id == next }) {
+                Text("Next: \(stop.title)")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .lineLimit(1)
+            }
+            TextEditor(text: $autoplay.breakNote)
+                .frame(height: 70)
+                .border(Color.secondary.opacity(0.3))
+                .accessibilityLabel("Note for the finished stop")
+            HStack {
+                Picker("Review status", selection: $autoplay.breakStatus) {
+                    ForEach(BookmarkTourItemStatus.allCases) { status in
+                        Text(status.title).tag(status)
+                    }
+                }
+                .frame(width: 240)
+                Toggle("Listen again", isOn: $autoplay.breakListenAgain)
+                    .toggleStyle(.checkbox)
+                Spacer()
+                Text("\(autoplay.breakNote.trimmingCharacters(in: .whitespacesAndNewlines).count) / 1,000")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                Button("Save Review") { autoplay.saveBreakReview() }
+                    .disabled(!autoplay.hasUnsavedBreakReview)
+            }
+            if let reviewError = autoplay.breakReviewError {
+                Text(reviewError).font(.caption).foregroundColor(.red)
+            }
+            Text("Unsaved review changes are saved automatically when the break ends.")
+                .font(.caption)
+                .foregroundColor(.secondary)
+            HStack {
+                if autoplay.phase == .restPaused {
+                    Button("Resume Break") { autoplay.resumeBreak() }
+                } else {
+                    Button("Pause Break") { autoplay.pauseBreak() }
+                }
+                Button("Add 10 Seconds to Break") { autoplay.extendBreak(by: 10) }
+                    .disabled(!autoplay.canExtend)
+                Button("Play Next Stop Now") { autoplay.continueAfterBreak() }
+                Spacer()
+                Button("Stop Autoplay") { autoplay.stop() }
+            }
+        }
+    }
+
     private var playbackControls: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if autoplay.isActive {
+            if autoplay.isOnBreak {
+                breakControls
+            } else if autoplay.isActive {
                 HStack {
                     Text("Stop \(autoplay.index + 1) of \(autoplay.stopIDs.count)")
                         .font(.headline)
@@ -153,7 +249,7 @@ struct BookmarkTourAutoplayView: View {
                     Button("Autoplay from Beginning") { start(fromBeginning: true) }
                     Spacer()
                 }
-                .disabled(hasChanges || current == nil || current?.items.isEmpty == true || tours.loadFailed)
+                .disabled(hasChanges || current == nil || current?.items.isEmpty == true || tours.loadFailed || autoplay.hasRetainedBreakReview)
                 if hasChanges {
                     Text("Save or discard your changes before starting autoplay.")
                         .font(.caption).foregroundColor(.secondary)
@@ -183,6 +279,17 @@ struct BookmarkTourAutoplayView: View {
                 Button("Use Default for All Stops") { durations = [:] }
                     .disabled(durations.isEmpty)
             }
+            Stepper(
+                settings.breakDuration == 0
+                    ? "Break between stops: Off"
+                    : "Break between stops: \(settings.breakDuration) seconds",
+                value: $settings.breakDuration,
+                in: BookmarkTourAutoplaySettings.allowedBreakSeconds,
+                step: 5
+            )
+            Text("Audio pauses during each break so you can write notes. There is no break after the last stop, and skipping a stop goes directly to the next one.")
+                .font(.caption)
+                .foregroundColor(.secondary)
             Toggle("Only play stops that are not reviewed or marked to listen again", isOn: $settings.onlyUnreviewed)
                 .toggleStyle(.checkbox)
             Picker("When a stop ends", selection: $settings.completion) {
@@ -204,7 +311,7 @@ struct BookmarkTourAutoplayView: View {
                     .font(autoplay.isActive && autoplay.currentStopID == stop.id ? .body.bold() : .body)
                     .lineLimit(1)
                 if autoplay.isActive && autoplay.currentStopID == stop.id {
-                    Text("Playing now").font(.caption).foregroundColor(.accentColor)
+                    Text(autoplay.isOnBreak ? "On break" : "Playing now").font(.caption).foregroundColor(.accentColor)
                 }
                 Spacer()
                 Text(stop.item.status.title).font(.caption).foregroundColor(.secondary)

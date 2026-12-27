@@ -6,6 +6,8 @@ public enum BookmarkTourAutoplayPhase: Equatable, Sendable {
     case idle
     case playing
     case paused
+    case resting
+    case restPaused
     case completed
     case interrupted
 }
@@ -19,8 +21,16 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
     @Published public private(set) var elapsed: TimeInterval = 0
     @Published public private(set) var limit: TimeInterval = 0
     @Published public private(set) var message: String?
+    @Published public private(set) var breakElapsed: TimeInterval = 0
+    @Published public private(set) var breakLimit: TimeInterval = 0
+    @Published public var breakNote = ""
+    @Published public var breakStatus: BookmarkTourItemStatus = .pending
+    @Published public var breakListenAgain = false
+    @Published public private(set) var breakReviewError: String?
+    @Published private var savedBreakReview: BreakReview?
 
     public var automaticTimer = true
+    public var breakClock: () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
 
     private weak var tours: BookmarkTourModel?
     private weak var player: PlayerViewModel?
@@ -38,6 +48,17 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
     private var sleepPauseCount = 0
     private var errorCount = 0
     private var lastErrorID: UUID?
+    private var breakLastClock: TimeInterval = 0
+    private var breakEpisodeEnded = false
+    private var stage = 0
+
+    private struct BreakReview: Equatable {
+        var tourID: UUID
+        var stopID: UUID
+        var note: String
+        var status: BookmarkTourItemStatus
+        var listenAgain: Bool
+    }
 
     private struct BookmarkLocation: Equatable {
         var trackID: UUID
@@ -52,7 +73,25 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
         timer?.invalidate()
     }
 
-    public var isActive: Bool { phase == .playing || phase == .paused }
+    public var isActive: Bool { phase == .playing || phase == .paused || isOnBreak }
+
+    public var isOnBreak: Bool { phase == .resting || phase == .restPaused }
+
+    public var nextStopID: UUID? {
+        guard tourID != nil, stopIDs.indices.contains(index + 1) else { return nil }
+        return stopIDs[index + 1]
+    }
+
+    public var hasUnsavedBreakReview: Bool {
+        guard let saved = savedBreakReview else { return false }
+        return breakNote.trimmingCharacters(in: .whitespacesAndNewlines) != saved.note.trimmingCharacters(in: .whitespacesAndNewlines)
+            || breakStatus != saved.status
+            || breakListenAgain != saved.listenAgain
+    }
+
+    public var hasRetainedBreakReview: Bool {
+        !isOnBreak && hasUnsavedBreakReview
+    }
 
     public var currentStopID: UUID? {
         guard tourID != nil, stopIDs.indices.contains(index) else { return nil }
@@ -60,6 +99,7 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
     }
 
     public var remaining: TimeInterval {
+        if isOnBreak { return max(0, breakLimit - breakElapsed) }
         let left = max(0, limit - elapsed)
         guard isActive, let player, player.currentTrack?.id == trackID, player.duration > 0 else {
             return left
@@ -68,6 +108,7 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
     }
 
     public var canExtend: Bool {
+        if isOnBreak { return breakLimit < 600 }
         guard isActive, let player, player.currentTrack?.id == trackID else { return false }
         let maximum = Double(BookmarkTourAutoplaySettings.allowedSeconds.upperBound)
         let end = startPosition + elapsed + remaining
@@ -99,6 +140,10 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
         guard let tours else { return false }
         if isActive {
             stop()
+        }
+        guard !hasRetainedBreakReview else {
+            message = "Save or discard the unsaved break note before starting autoplay"
+            return false
         }
         guard !tours.loadFailed else {
             return failStart("Recover saved bookmark tours before starting autoplay")
@@ -153,6 +198,10 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
     }
 
     public func pause() {
+        if isOnBreak {
+            pauseBreak()
+            return
+        }
         guard phase == .playing, let player else { return }
         tick()
         guard phase == .playing else { return }
@@ -167,6 +216,10 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
     }
 
     public func resume() {
+        if phase == .restPaused {
+            resumeBreak()
+            return
+        }
         guard phase == .paused, let player else { return }
         guard verifyTourAndBookmarks() else { return }
         guard verifyPlaybackCounters(allowFinished: false) else { return }
@@ -196,10 +249,11 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
 
     @discardableResult
     public func extend(by seconds: Int = 10) -> Bool {
+        if isOnBreak { return extendBreak(by: seconds) }
         guard isActive else { return false }
         let previousIndex = index
         tick()
-        guard isActive, index == previousIndex, let player else { return false }
+        guard isActive, !isOnBreak, index == previousIndex, let player else { return false }
         guard (1...600).contains(seconds) else {
             message = "Choose an extension between 1 and 600 seconds"
             return false
@@ -221,19 +275,26 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
     }
 
     public func skip() {
+        if isOnBreak {
+            continueAfterBreak()
+            return
+        }
         guard isActive else { return }
         let previousIndex = index
         tick()
-        guard isActive, index == previousIndex else { return }
+        guard isActive, !isOnBreak, index == previousIndex else { return }
         advance(skipped: true)
     }
 
     public func stop() {
         guard isActive else { return }
         pauseOwnedPlayback()
+        endBreakForStopping()
         endTimer()
         phase = .idle
-        message = "Autoplay stopped"
+        message = hasRetainedBreakReview
+            ? "Autoplay stopped. The break note was not saved"
+            : "Autoplay stopped"
     }
 
     public func tick() {
@@ -251,6 +312,11 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
         }
         if controller.sleepStoppedFinishCount != sleepCount || controller.sleepPauseCount != sleepPauseCount {
             interrupt("The sleep timer stopped playback. Autoplay stopped")
+            return
+        }
+
+        if isOnBreak {
+            tickBreak()
             return
         }
 
@@ -325,6 +391,7 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
 
     func manualPlaybackWillStart() {
         guard isActive, !transitioning else { return }
+        endBreakForStopping()
         endTimer()
         phase = .idle
         message = "Autoplay stopped because another stop was played manually"
@@ -414,6 +481,7 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
             interrupt(reason + ". Autoplay stopped")
             return false
         }
+        stage += 1
         trackID = location.trackID
         expectedTour = tour
         startPosition = player.currentTime
@@ -439,6 +507,11 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
         guard verifyTourAndBookmarks() else { return }
         let nextIndex = index + 1
         let nextID = stopIDs.indices.contains(nextIndex) ? stopIDs[nextIndex] : nil
+        let atEpisodeEnd = episodeFinished || (player.duration > 0 && player.currentTime >= player.duration - 0.05)
+        if sleepTimerPreventsContinuing(to: nextID, episodeEnded: atEpisodeEnd) {
+            interrupt("The sleep timer stopped playback at the end of the episode. Autoplay stopped")
+            return
+        }
 
         transitioning = true
         let saved = tours.update(tourID) { tour in
@@ -464,6 +537,11 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
         }
 
         if nextID != nil {
+            let breakDuration = expectedTour?.autoplaySettings.breakDuration ?? 0
+            if breakDuration > 0 && !skipped {
+                beginBreak(seconds: breakDuration, episodeEnded: atEpisodeEnd)
+                return
+            }
             index = nextIndex
             _ = playCurrent()
             return
@@ -519,6 +597,9 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
         if pause {
             pauseOwnedPlayback()
         }
+        if !hasUnsavedBreakReview {
+            savedBreakReview = nil
+        }
         endTimer()
         phase = .interrupted
         message = reason
@@ -545,5 +626,284 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
     private func endTimer() {
         timer?.invalidate()
         timer = nil
+    }
+}
+
+@MainActor
+private extension BookmarkTourAutoplayModel {
+    func sleepTimerPreventsContinuing(to nextID: UUID?, episodeEnded: Bool) -> Bool {
+        guard let player else { return false }
+        let timer = player.controller.sleepTimer
+        guard timer.isActive else { return false }
+        let changesEpisode = nextID.flatMap { expectedBookmarks[$0] }.map { $0.trackID != trackID } ?? false
+        switch timer.mode {
+        case .endOfTrack:
+            return episodeEnded || changesEpisode
+        case .episodeCount:
+            return timer.remainingEpisodes <= 1 && (episodeEnded || changesEpisode)
+        case .endOfChapter, .endOfQueue:
+            return episodeEnded
+        case .countdown, .clockTime:
+            return false
+        }
+    }
+
+    func beginBreak(seconds: Int, episodeEnded: Bool) {
+        guard let player, let tours, let tourID, let stopID = currentStopID,
+              let item = tours.saved.tour(tourID)?.items.first(where: { $0.bookmarkID == stopID }) else {
+            interrupt("Autoplay is no longer available")
+            return
+        }
+        if episodeEnded {
+            pauseOwnedPlayback(includeChangedTrack: true)
+        }
+        guard player.currentTrack?.id == trackID else {
+            interrupt("The playing episode changed. Autoplay stopped")
+            return
+        }
+        guard pausePlayer(player) else {
+            interrupt("Could not pause audio for the break. Autoplay stopped")
+            return
+        }
+        if !episodeEnded {
+            let boundary = startPosition + limit
+            if player.currentTime > boundary && player.duration > 0 {
+                _ = player.seek(to: min(boundary, player.duration))
+            }
+        }
+        guard player.controller.errorHistory.count == errorCount,
+              player.controller.errorHistory.last?.id == lastErrorID else {
+            interrupt("A playback error occurred. Autoplay stopped")
+            return
+        }
+        captureCounters()
+        stage += 1
+        elapsed = min(elapsed, limit)
+        breakEpisodeEnded = episodeEnded
+        breakElapsed = 0
+        breakLimit = Double(seconds)
+        breakLastClock = breakClock()
+        breakNote = item.reflection
+        breakStatus = item.status
+        breakListenAgain = item.listenAgain == true
+        breakReviewError = nil
+        savedBreakReview = BreakReview(
+            tourID: tourID,
+            stopID: stopID,
+            note: item.reflection,
+            status: item.status,
+            listenAgain: item.listenAgain == true
+        )
+        phase = .resting
+        message = "Break started. Write a note or change the review status before the next stop"
+        player.refresh()
+    }
+
+    func verifyBreakPlayback() -> Bool {
+        guard let player else { return false }
+        guard verifyPlaybackCounters(allowFinished: false) else { return false }
+        guard player.currentTrack?.id == trackID else {
+            interrupt("The playing episode changed. Autoplay stopped")
+            return false
+        }
+        guard !player.isPlaying else {
+            interrupt("Playback was resumed outside autoplay. Autoplay stopped")
+            return false
+        }
+        if sleepTimerPreventsContinuing(to: nil, episodeEnded: breakEpisodeEnded) {
+            interrupt("The sleep timer stopped playback at the end of the episode. Autoplay stopped")
+            return false
+        }
+        return true
+    }
+
+    func tickBreak() {
+        guard verifyBreakPlayback() else { return }
+        let now = breakClock()
+        let delta = now - breakLastClock
+        breakLastClock = now
+        if phase == .resting && delta.isFinite && delta > 0 {
+            breakElapsed = min(breakLimit, breakElapsed + delta)
+        }
+        if phase == .resting && breakElapsed + 0.001 >= breakLimit {
+            finishBreak()
+        }
+    }
+
+    func finishBreak() {
+        guard isOnBreak else { return }
+        guard verifyTourAndBookmarks(), verifyBreakPlayback() else { return }
+        guard let nextID = nextStopID else {
+            interrupt("The next stop is no longer available. Autoplay stopped")
+            return
+        }
+        if sleepTimerPreventsContinuing(to: nextID, episodeEnded: breakEpisodeEnded) {
+            interrupt("The sleep timer is set to stop at the end of this episode. Autoplay stopped")
+            return
+        }
+        if hasUnsavedBreakReview {
+            guard breakNote.trimmingCharacters(in: .whitespacesAndNewlines).count <= 1000 else {
+                phase = .restPaused
+                breakReviewError = "A tour note can contain up to 1,000 characters"
+                message = "Break paused. Shorten the note before continuing"
+                return
+            }
+            guard persistBreakReview(interruptOnFailure: true) else { return }
+        }
+        clearBreakReview()
+        index += 1
+        _ = playCurrent()
+    }
+
+    @discardableResult
+    func persistBreakReview(interruptOnFailure: Bool) -> Bool {
+        guard let tours, let saved = savedBreakReview else { return false }
+        guard hasUnsavedBreakReview else {
+            breakReviewError = nil
+            return true
+        }
+        let note = breakNote.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard note.count <= 1000 else {
+            breakReviewError = "A tour note can contain up to 1,000 characters"
+            return false
+        }
+        let activeBreak = isOnBreak
+        if activeBreak {
+            guard verifyTourAndBookmarks() else { return false }
+        }
+        guard !tours.loadFailed else {
+            breakReviewError = "Recover saved bookmark tours before saving this note"
+            return false
+        }
+        let status = breakStatus
+        let listenAgain = breakListenAgain
+        let previousTransitioning = transitioning
+        transitioning = true
+        let success = tours.update(saved.tourID, status: "Saved bookmark tour break review") { tour in
+            guard let itemIndex = tour.items.firstIndex(where: { $0.bookmarkID == saved.stopID }) else {
+                throw BookmarkTourError.invalid("This stop is no longer in the bookmark tour")
+            }
+            let item = tour.items[itemIndex]
+            guard item.reflection == saved.note, item.status == saved.status,
+                  (item.listenAgain == true) == saved.listenAgain else {
+                throw BookmarkTourError.invalid("This stop's note or review status changed. The unsaved note was kept")
+            }
+            tour.items[itemIndex].reflection = note
+            tour.items[itemIndex].status = status
+            tour.items[itemIndex].listenAgain = listenAgain ? true : nil
+        }
+        if success && activeBreak {
+            expectedTour = tours.saved.tour(saved.tourID)
+        }
+        transitioning = previousTransitioning
+        guard success else {
+            let reason = "Could not save the break review: " + (tours.errorText ?? "Unknown error")
+            breakReviewError = reason
+            if interruptOnFailure {
+                interrupt(reason)
+            }
+            return false
+        }
+        if activeBreak {
+            breakNote = note
+            savedBreakReview = BreakReview(
+                tourID: saved.tourID,
+                stopID: saved.stopID,
+                note: note,
+                status: status,
+                listenAgain: listenAgain
+            )
+            breakReviewError = nil
+        } else {
+            clearBreakReview()
+        }
+        return true
+    }
+
+    func clearBreakReview() {
+        savedBreakReview = nil
+        breakNote = ""
+        breakStatus = .pending
+        breakListenAgain = false
+        breakReviewError = nil
+    }
+
+    func endBreakForStopping() {
+        guard isOnBreak else { return }
+        if hasUnsavedBreakReview {
+            _ = persistBreakReview(interruptOnFailure: false)
+        }
+        if !hasUnsavedBreakReview {
+            clearBreakReview()
+        }
+    }
+}
+
+@MainActor
+public extension BookmarkTourAutoplayModel {
+    func pauseBreak() {
+        guard phase == .resting else { return }
+        let previous = stage
+        tick()
+        guard phase == .resting, stage == previous else { return }
+        phase = .restPaused
+        message = "Break paused. Resume the break when you are ready"
+    }
+
+    func resumeBreak() {
+        guard phase == .restPaused else { return }
+        tick()
+        guard phase == .restPaused else { return }
+        guard breakNote.trimmingCharacters(in: .whitespacesAndNewlines).count <= 1000 else {
+            breakReviewError = "A tour note can contain up to 1,000 characters"
+            return
+        }
+        breakLastClock = breakClock()
+        phase = .resting
+        message = nil
+    }
+
+    @discardableResult
+    func extendBreak(by seconds: Int = 10) -> Bool {
+        guard isOnBreak else { return false }
+        let previous = stage
+        tick()
+        guard isOnBreak, stage == previous else { return false }
+        guard (1...600).contains(seconds) else {
+            message = "Choose an extension between 1 and 600 seconds"
+            return false
+        }
+        guard breakLimit < 600 else {
+            message = "This break cannot be extended further"
+            return false
+        }
+        let next = min(600, breakLimit + Double(seconds))
+        let added = next - breakLimit
+        breakLimit = next
+        message = "Extended this break by \(Int(added.rounded(.up))) seconds"
+        return true
+    }
+
+    func continueAfterBreak() {
+        guard isOnBreak else { return }
+        let previous = stage
+        tick()
+        guard isOnBreak, stage == previous else { return }
+        finishBreak()
+    }
+
+    @discardableResult
+    func saveBreakReview() -> Bool {
+        if isOnBreak {
+            guard verifyTourAndBookmarks(), verifyBreakPlayback() else { return false }
+            return persistBreakReview(interruptOnFailure: true)
+        }
+        guard hasRetainedBreakReview else { return false }
+        return persistBreakReview(interruptOnFailure: false)
+    }
+
+    func discardRetainedBreakReview() {
+        guard !isOnBreak else { return }
+        clearBreakReview()
     }
 }
