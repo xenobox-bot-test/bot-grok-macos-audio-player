@@ -202,7 +202,10 @@ final class ShadowingLearningModelTests: XCTestCase {
 
         XCTAssertTrue(shadowing.resumeDailyReview())
         XCTAssertEqual(shadowing.activeReviewItem?.key, key(0, 3))
+        shadowing.stop()
         XCTAssertTrue(shadowing.rescheduleReview(key(0, 3), inDays: 0))
+        XCTAssertTrue(shadowing.resumeDailyReview())
+        XCTAssertEqual(shadowing.activeReviewItem?.key, key(0, 3))
         XCTAssertTrue(shadowing.rateDailyReview(.good))
         XCTAssertEqual(shadowing.activeReviewItem?.key, key(0, 0))
         XCTAssertEqual(shadowing.activeReviewItem?.retry, true)
@@ -222,7 +225,7 @@ final class ShadowingLearningModelTests: XCTestCase {
     func testFocusedPracticeSaveFailureAndUnavailableAudio() throws {
         createTwoDecks()
         practice(0, 0, .again)
-        practice(1, 1, .hard)
+        practice(0, 3, .hard)
         let before = shadowing.storage.saved
         let savedData = try Data(contentsOf: store().fileURL)
         try FileManager.default.removeItem(at: store().fileURL)
@@ -236,7 +239,7 @@ final class ShadowingLearningModelTests: XCTestCase {
 
         engine.missingURLs = [first.url]
         XCTAssertTrue(shadowing.startFocusedPractice())
-        XCTAssertEqual(shadowing.activeReviewItem?.key, key(1, 1))
+        XCTAssertEqual(shadowing.activeReviewItem?.key, key(0, 3))
         XCTAssertEqual(shadowing.dailyReview.session?.skipped, 1)
 
         let active = shadowing.storage.saved
@@ -245,17 +248,17 @@ final class ShadowingLearningModelTests: XCTestCase {
         try FileManager.default.createDirectory(at: store().fileURL, withIntermediateDirectories: false)
         XCTAssertFalse(shadowing.rateDailyReview(.good))
         XCTAssertEqual(shadowing.storage.saved, active)
-        XCTAssertEqual(shadowing.activeReviewItem?.key, key(1, 1))
+        XCTAssertEqual(shadowing.activeReviewItem?.key, key(0, 3))
         try FileManager.default.removeItem(at: store().fileURL)
         try activeData.write(to: store().fileURL)
 
         XCTAssertTrue(shadowing.storage.change(nil, recordUndo: false) { state in
-            try state.modifyDeck(state.decks[1].id) { deck in
-                deck.cards[0].rate(.easy, at: self.clock)
+            _ = try state.changeReviewCard(self.key(0, 3)) { card in
+                card.rate(.easy, at: self.clock)
             }
         })
         XCTAssertFalse(shadowing.rateDailyReview(.again))
-        XCTAssertEqual(card(1, 1)?.lastRating, .easy)
+        XCTAssertEqual(card(0, 3)?.lastRating, .easy)
         XCTAssertTrue(shadowing.skipDailyReview())
     }
 
