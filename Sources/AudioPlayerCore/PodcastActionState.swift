@@ -90,7 +90,9 @@ public struct PodcastActionSuggestion: Identifiable, Equatable, Sendable {
 public struct PodcastActionState: StudyPersistedState {
     public var items: [PodcastActionItem] = []
 
-    public init(items: [PodcastActionItem] = []) {
+    public init() {}
+
+    public init(items: [PodcastActionItem]) {
         self.items = items
     }
 
