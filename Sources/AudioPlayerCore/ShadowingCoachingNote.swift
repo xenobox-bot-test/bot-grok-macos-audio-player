@@ -209,6 +209,12 @@ public extension SpeakerShadowingState {
         decks[deckIndex].cards[cardIndex].coachingNote = nil
     }
 
+    mutating func replaceCoachingNote(for key: ShadowingReviewKey, with note: ShadowingCoachingNote?) {
+        guard let deckIndex = decks.firstIndex(where: { $0.id == key.deckID }),
+              let cardIndex = decks[deckIndex].cards.firstIndex(where: { $0.id == key.cardID }) else { return }
+        decks[deckIndex].cards[cardIndex].coachingNote = note
+    }
+
     mutating func preserveCoachingNotes(from current: SpeakerShadowingState) {
         for deckIndex in decks.indices {
             guard let latest = current.decks.first(where: { $0.id == decks[deckIndex].id }) else { continue }

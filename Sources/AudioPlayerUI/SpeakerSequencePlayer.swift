@@ -104,6 +104,15 @@ public final class SpeakerToolStorage<Value: StudyPersistedState>: ObservableObj
         }
     }
 
+    func updateUndoHistory(_ body: (inout Value) -> Void) {
+        guard !undoStack.isEmpty else { return }
+        var history = undoStack
+        for index in history.indices {
+            body(&history[index])
+        }
+        undoStack = history
+    }
+
     public func dismissError() {
         if !loadFailed { errorText = nil }
     }

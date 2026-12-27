@@ -13,7 +13,7 @@ extension SpeakerShadowingModel {
     ) -> Bool {
         guard canUseDailyReview() else { return false }
         let date = now()
-        return storage.change("Saved coaching note", recordUndo: false) { state in
+        let success = storage.change("Saved coaching note", recordUndo: false) { state in
             try state.saveCoachingNote(
                 text,
                 focus: focus,
@@ -23,13 +23,25 @@ extension SpeakerShadowingModel {
                 at: date
             )
         }
+        if success { updateCoachingNoteUndoHistory(for: key) }
+        return success
     }
 
     @discardableResult
     func deleteCoachingNote(for key: ShadowingReviewKey, expectedNote: ShadowingCoachingNote?) -> Bool {
         guard canUseDailyReview() else { return false }
-        return storage.change("Deleted coaching note", recordUndo: false) { state in
+        let success = storage.change("Deleted coaching note", recordUndo: false) { state in
             try state.deleteCoachingNote(for: key, expectedNote: expectedNote)
+        }
+        if success { updateCoachingNoteUndoHistory(for: key) }
+        return success
+    }
+
+
+    private func updateCoachingNoteUndoHistory(for key: ShadowingReviewKey) {
+        let note = storage.saved.reviewCard(key)?.coachingNote
+        storage.updateCoachingNoteUndoHistory { previous in
+            previous.replaceCoachingNote(for: key, with: note)
         }
     }
 
