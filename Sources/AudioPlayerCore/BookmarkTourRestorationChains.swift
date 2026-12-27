@@ -384,8 +384,6 @@ public struct BookmarkTourChainRecap: Equatable, Identifiable, Sendable {
                     merged.playback = .played
                 } else if stops.contains(where: { $0.playback == .skipped }) {
                     merged.playback = .skipped
-                } else {
-                    merged.playback = merged.playback
                 }
             }
 
