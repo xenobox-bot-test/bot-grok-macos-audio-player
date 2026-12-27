@@ -70,6 +70,8 @@ final class ReviewSmartCollectionsRemappingModelTests: XCTestCase {
 
     private func writeBackup(_ collections: [ReviewSmartCollection]) throws {
         let backup = ReviewSmartCollectionsBackup(collections: collections, exportedAt: replay.now)
+        try backup.write(to: backupURL, protectedURLs: [])
+    }
 
     private func prepareTags() throws {
         XCTAssertTrue(library.addTags("space", to: try entry("Stars").id))
