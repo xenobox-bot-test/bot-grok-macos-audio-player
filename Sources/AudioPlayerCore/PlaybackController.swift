@@ -40,6 +40,7 @@ public final class PlaybackController {
     public private(set) var sleepTimer = SleepTimer()
     public private(set) var userSeekCount = 0
     public var sleepChapterEndTime: TimeInterval?
+    public var chapterPlaylistFinishHandler: (() -> Void)?
     public private(set) var isSleepFadeOutEnabled = false
     public private(set) var sleepFadeGain: Float = 1
     public private(set) var crossfade = TrackCrossfade()
@@ -1197,6 +1198,10 @@ public final class PlaybackController {
     }
 
     private func continueAfterFinish() {
+        if let chapterPlaylistFinishHandler {
+            chapterPlaylistFinishHandler()
+            return
+        }
         if repeatMode == .one {
             guard loadCurrentTrack() else { return }
             play()

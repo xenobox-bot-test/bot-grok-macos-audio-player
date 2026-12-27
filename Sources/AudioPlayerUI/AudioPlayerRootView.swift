@@ -66,6 +66,7 @@ public struct AudioPlayerRootView: View {
         .safeAreaInset(edge: .top) {
             VStack(spacing: 0) {
                 ToolLauncherQuickAccessBar(player: model, launcher: model.toolLauncher, open: openLaunchedTool)
+                ChapterPlaylistBanner(player: model, playlists: model.chapterPlaylists)
                 ReviewReminderBanner(
                     replay: model.reviewReplay,
                     onStart: {

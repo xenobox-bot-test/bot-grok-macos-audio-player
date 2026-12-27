@@ -1,0 +1,1008 @@
+import Combine
+import Foundation
+import AudioPlayerCore
+
+private struct ChapterPlaylistOrigin {
+    let track: AudioTrack
+    let position: TimeInterval
+    let rate: Float
+}
+
+@MainActor
+public final class ChapterPlaylistModel: ObservableObject {
+    @Published public private(set) var saved = ChapterPlaylistState()
+    @Published public private(set) var activePlaylistID: UUID?
+    @Published public private(set) var activeEntryID: UUID?
+    @Published public private(set) var isWaiting = false
+    @Published public private(set) var warnings: [String] = []
+    @Published public private(set) var errorText: String?
+    @Published public private(set) var statusText: String?
+    @Published public private(set) var loadFailed = false
+    @Published public private(set) var isLoadingChapters = false
+    @Published public private(set) var catalogRevision = 0
+    @Published public private(set) var canReturnToOrigin = false
+    @Published private var undoStack: [ChapterPlaylistState] = []
+
+    public var automaticMonitoring = true
+    private weak var player: PlayerViewModel?
+    private var store: StudyFileStore<ChapterPlaylistState>?
+    private var monitor: Task<Void, Never>?
+    private var loadingTask: Task<Void, Never>?
+    private var loadingToken = UUID()
+    private var transitioning = false
+    private var expectedSeekCount = 0
+    private var expectedStopCount = 0
+    private var expectedFinishedCount = 0
+    private var expectedSleepCount = 0
+    private var lastPosition: TimeInterval = 0
+    private var lastSavedPosition: TimeInterval = 0
+    private var origin: ChapterPlaylistOrigin?
+    private var changedRate = false
+
+    public init() {}
+
+    deinit {
+        monitor?.cancel()
+        loadingTask?.cancel()
+    }
+
+    public var isActive: Bool { activePlaylistID != nil && activeEntryID != nil }
+    public var canUndo: Bool { !undoStack.isEmpty && !loadFailed }
+
+    public var activePlaylist: ChapterPlaylist? {
+        guard let activePlaylistID else { return nil }
+        return saved.playlists.first { $0.id == activePlaylistID }
+    }
+
+    public var activeEntry: ChapterPlaylistEntry? {
+        guard let activeEntryID else { return nil }
+        return activePlaylist?.entries.first { $0.id == activeEntryID }
+    }
+
+    public var activeIndex: Int? {
+        guard let activeEntryID else { return nil }
+        return activePlaylist?.entries.firstIndex { $0.id == activeEntryID }
+    }
+
+    public var isPlaying: Bool {
+        guard let player, let entry = activeEntry else { return false }
+        return player.currentTrack?.id == entry.trackID && player.isPlaying
+    }
+
+    public var position: TimeInterval {
+        guard let entry = activeEntry else { return 0 }
+        guard let player, player.currentTrack?.id == entry.trackID else { return lastPosition }
+        let time = player.currentTime
+        guard time.isFinite else { return lastPosition }
+        return min(entry.endTime, max(entry.startTime, time))
+    }
+
+    public func attach(_ store: StudyFileStore<ChapterPlaylistState>) {
+        self.store = store
+        do {
+            saved = try store.load() ?? ChapterPlaylistState()
+            loadFailed = false
+            errorText = nil
+            undoStack = []
+        } catch {
+            loadFailed = true
+            errorText = "Could not read saved chapter playlists: \(error.localizedDescription)"
+        }
+    }
+
+    public func recoverUnreadablePlaylists() {
+        guard loadFailed, let store else { return }
+        do {
+            let empty = ChapterPlaylistState()
+            try store.save(empty)
+            saved = empty
+            loadFailed = false
+            errorText = nil
+            statusText = "Saved chapter playlists were reset and the unreadable file was backed up"
+        } catch {
+            errorText = "Could not recover chapter playlists: \(error.localizedDescription)"
+        }
+    }
+
+    public func candidates(player: PlayerViewModel) -> [ChapterPlaylistCandidate] {
+        player.batchTranscriptChapterTracks.flatMap { track in
+            candidates(for: track.id, player: player)
+        }
+    }
+
+    public func candidates(for trackID: UUID, player: PlayerViewModel) -> [ChapterPlaylistCandidate] {
+        guard let track = player.batchTranscriptChapterTrack(trackID) else { return [] }
+        var duration = track.duration
+        if duration <= 0, player.currentTrack?.id == trackID, player.controller.duration > 0 {
+            duration = player.controller.duration
+        }
+        let source = duration == track.duration ? track : AudioTrack(
+            id: track.id,
+            url: track.url,
+            title: track.title,
+            artist: track.artist,
+            album: track.album,
+            duration: duration,
+            kind: track.kind
+        )
+        return ChapterPlaylistState.candidates(
+            track: source,
+            episodeTitle: player.displayTitle(for: track),
+            chapters: player.batchTranscriptChapters(for: trackID)
+        )
+    }
+
+    public func sourceCandidate(for entry: ChapterPlaylistEntry, player: PlayerViewModel) -> ChapterPlaylistCandidate? {
+        let available = candidates(for: entry.trackID, player: player)
+        if let exact = available.first(where: { $0.chapter.id == entry.chapterID }) {
+            return exact
+        }
+        return available.first { abs($0.chapter.startTime - entry.chapterStart) < 0.01 }
+    }
+
+    public func unavailableReason(for entry: ChapterPlaylistEntry, player: PlayerViewModel) -> String? {
+        entry.unavailableReason(track: player.batchTranscriptChapterTrack(entry.trackID))
+    }
+
+    public func loadEmbeddedChapters(player: PlayerViewModel) async {
+        guard !isLoadingChapters else { return }
+        let token = UUID()
+        loadingToken = token
+        isLoadingChapters = true
+        let tracks = player.batchTranscriptChapterTracks
+        for track in tracks {
+            guard loadingToken == token, !Task.isCancelled else {
+                if loadingToken == token { isLoadingChapters = false }
+                return
+            }
+            if player.embeddedChaptersByTrackID[track.id] == nil,
+               ChapterIndex.chapters(player.chapters, for: track.id).isEmpty {
+                let loaded = await EmbeddedChapterReader.loadChapters(
+                    from: track.url,
+                    trackID: track.id,
+                    duration: track.duration
+                )
+                guard loadingToken == token else { return }
+                if let current = player.batchTranscriptChapterTrack(track.id),
+                   current.url == track.url,
+                   current.duration == track.duration,
+                   player.embeddedChaptersByTrackID[track.id] == nil {
+                    player.embeddedChaptersByTrackID[track.id] = loaded
+                    if !loaded.isEmpty { catalogRevision += 1 }
+                }
+            }
+            await Task.yield()
+        }
+        if loadingToken == token {
+            isLoadingChapters = false
+            catalogRevision += 1
+        }
+    }
+
+    public func startLoadingEmbeddedChapters(player: PlayerViewModel) {
+        guard !isLoadingChapters else { return }
+        loadingTask = Task { [weak self, weak player] in
+            guard let self, let player else { return }
+            await self.loadEmbeddedChapters(player: player)
+        }
+    }
+
+    public func cancelLoadingEmbeddedChapters() {
+        loadingToken = UUID()
+        loadingTask?.cancel()
+        loadingTask = nil
+        isLoadingChapters = false
+    }
+
+    @discardableResult
+    private func commit(_ next: ChapterPlaylistState, recordUndo: Bool = true) -> Bool {
+        guard !loadFailed else {
+            errorText = "Recover the saved chapter playlists before making changes"
+            return false
+        }
+        guard next != saved else {
+            errorText = nil
+            return true
+        }
+        do {
+            try next.validate()
+            try store?.save(next)
+            if recordUndo {
+                undoStack.append(saved)
+                if undoStack.count > 30 { undoStack.removeFirst() }
+            }
+            saved = next
+            errorText = nil
+            return true
+        } catch {
+            errorText = "Could not save chapter playlists: \(error.localizedDescription)"
+            return false
+        }
+    }
+
+    @discardableResult
+    private func editPlaylist(_ id: UUID? = nil, _ change: (inout ChapterPlaylist) throws -> Void) -> Bool {
+        guard let target = id ?? saved.selected?.id,
+              let index = saved.playlists.firstIndex(where: { $0.id == target }) else {
+            errorText = "Create or choose a chapter playlist first"
+            return false
+        }
+        if isActive && activePlaylistID == target {
+            capturePosition()
+        }
+        let before = saved
+        var next = saved
+        do {
+            try change(&next.playlists[index])
+            next.playlists[index].normalizeCheckpoint()
+        } catch {
+            errorText = error.localizedDescription
+            return false
+        }
+        guard commit(next) else { return false }
+        reconcilePlayback(before: before)
+        return true
+    }
+
+    private func validatedName(_ name: String, excluding id: UUID? = nil) throws -> String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            throw ChapterPlaylistError.invalid("Enter a name for the chapter playlist")
+        }
+        guard trimmed.count <= 120 else {
+            throw ChapterPlaylistError.invalid("Use a playlist name of 120 characters or fewer")
+        }
+        if saved.playlists.contains(where: { $0.id != id && $0.name.lowercased() == trimmed.lowercased() }) {
+            throw ChapterPlaylistError.invalid("A chapter playlist with this name already exists")
+        }
+        return trimmed
+    }
+
+    private func uniqueName(_ base: String) -> String {
+        let root = String(base.prefix(100))
+        var candidate = root
+        var number = 2
+        while saved.playlists.contains(where: { $0.name.lowercased() == candidate.lowercased() }) {
+            candidate = "\(root) \(number)"
+            number += 1
+        }
+        return candidate
+    }
+
+    @discardableResult
+    public func create(name: String, candidates: [ChapterPlaylistCandidate] = []) -> UUID? {
+        do {
+            let trimmed = try validatedName(name)
+            var playlist = ChapterPlaylist(name: trimmed)
+            playlist.add(candidates)
+            var next = saved
+            next.playlists.append(playlist)
+            next.selectedID = playlist.id
+            guard commit(next) else { return nil }
+            statusText = "Created \(trimmed)"
+            return playlist.id
+        } catch {
+            errorText = error.localizedDescription
+            return nil
+        }
+    }
+
+    public func select(_ id: UUID) {
+        guard saved.playlists.contains(where: { $0.id == id }), saved.selectedID != id else { return }
+        var next = saved
+        next.selectedID = id
+        _ = commit(next, recordUndo: false)
+    }
+
+    @discardableResult
+    public func rename(_ name: String) -> Bool {
+        guard let selected = saved.selected else { return false }
+        do {
+            let trimmed = try validatedName(name, excluding: selected.id)
+            return editPlaylist(selected.id) { $0.name = trimmed }
+        } catch {
+            errorText = error.localizedDescription
+            return false
+        }
+    }
+
+    @discardableResult
+    public func duplicateSelected() -> UUID? {
+        guard let selected = saved.selected else { return nil }
+        var copy = ChapterPlaylist(name: uniqueName(selected.name + " Copy"))
+        copy.entries = selected.entries.map { $0.duplicate() }
+        copy.repeats = selected.repeats
+        copy.pausesBetweenChapters = selected.pausesBetweenChapters
+        var next = saved
+        next.playlists.append(copy)
+        next.selectedID = copy.id
+        return commit(next) ? copy.id : nil
+    }
+
+    public func deleteSelected() {
+        guard let selected = saved.selected else { return }
+        var next = saved
+        next.playlists.removeAll { $0.id == selected.id }
+        next.selectedID = next.playlists.first?.id
+        let before = saved
+        if commit(next) {
+            reconcilePlayback(before: before)
+            statusText = "Deleted \(selected.name)"
+        }
+    }
+
+    @discardableResult
+    public func add(_ candidates: [ChapterPlaylistCandidate], to playlistID: UUID? = nil) -> Int {
+        var added = 0
+        let success = editPlaylist(playlistID) { playlist in
+            added = playlist.add(candidates)
+        }
+        guard success else { return 0 }
+        if added == 0 {
+            statusText = "No new playable chapters were added"
+        } else {
+            statusText = added == 1 ? "Added 1 chapter" : "Added \(added) chapters"
+        }
+        return added
+    }
+
+    @discardableResult
+    public func addChapter(_ chapter: Chapter, player: PlayerViewModel, to playlistID: UUID? = nil) -> Bool {
+        guard let candidate = candidates(for: chapter.trackID, player: player).first(where: {
+            $0.chapter.id == chapter.id
+        }), candidate.isPlayable else {
+            errorText = "This chapter cannot be added because its audio range is unavailable"
+            return false
+        }
+        if let playlistID {
+            return add([candidate], to: playlistID) > 0
+        }
+        if let selected = saved.selected {
+            return add([candidate], to: selected.id) > 0
+        }
+        return create(name: uniqueName("My Chapters"), candidates: [candidate]) != nil
+    }
+
+    public func move(_ entryID: UUID, to destination: Int) {
+        _ = editPlaylist { try $0.move(entryID: entryID, to: destination) }
+    }
+
+    public func move(_ entryID: UUID, by offset: Int) {
+        guard let entries = saved.selected?.entries,
+              let index = entries.firstIndex(where: { $0.id == entryID }) else { return }
+        move(entryID, to: index + offset)
+    }
+
+    public func move(fromOffsets source: IndexSet, toOffset destination: Int) {
+        _ = editPlaylist { playlist in
+            guard !source.isEmpty,
+                  source.allSatisfy({ playlist.entries.indices.contains($0) }),
+                  destination >= 0, destination <= playlist.entries.count else {
+                throw ChapterPlaylistError.invalid("These chapters cannot be moved there")
+            }
+            let moving = source.map { playlist.entries[$0] }
+            var remaining = playlist.entries.enumerated()
+                .filter { !source.contains($0.offset) }
+                .map { $0.element }
+            let insertion = destination - source.filter { $0 < destination }.count
+            remaining.insert(contentsOf: moving, at: insertion)
+            playlist.entries = remaining
+        }
+    }
+
+    public func remove(_ entryID: UUID) {
+        _ = editPlaylist { $0.remove(entryID: entryID) }
+    }
+
+    public func duplicateEntry(_ entryID: UUID) {
+        _ = editPlaylist { playlist in
+            guard let index = playlist.entries.firstIndex(where: { $0.id == entryID }) else { return }
+            playlist.entries.insert(playlist.entries[index].duplicate(), at: index + 1)
+        }
+    }
+
+    @discardableResult
+    public func updateEntry(
+        _ entryID: UUID,
+        title: String,
+        start: TimeInterval,
+        end: TimeInterval,
+        rate: Float?
+    ) -> Bool {
+        editPlaylist { playlist in
+            guard let index = playlist.entries.firstIndex(where: { $0.id == entryID }) else {
+                throw ChapterPlaylistError.invalid("This chapter is no longer in the playlist")
+            }
+            let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else {
+                throw ChapterPlaylistError.invalid("Enter a title for this chapter")
+            }
+            try playlist.entries[index].trim(start: start, end: end)
+            playlist.entries[index].title = trimmed
+            playlist.entries[index].playbackRate = rate
+        }
+    }
+
+    public func refreshEntry(_ entryID: UUID, player: PlayerViewModel) {
+        _ = editPlaylist { playlist in
+            guard let index = playlist.entries.firstIndex(where: { $0.id == entryID }),
+                  let source = sourceCandidate(for: playlist.entries[index], player: player),
+                  let updated = playlist.entries[index].updated(from: source) else {
+                throw ChapterPlaylistError.invalid("The original chapter is no longer available")
+            }
+            playlist.entries[index] = updated
+        }
+    }
+
+    public func sortByLibrary(player: PlayerViewModel) {
+        let tracks = player.batchTranscriptChapterTracks
+        var order: [UUID: Int] = [:]
+        for (index, track) in tracks.enumerated() { order[track.id] = index }
+        _ = editPlaylist { playlist in
+            playlist.entries = playlist.entries.enumerated().sorted { lhs, rhs in
+                let left = order[lhs.element.trackID] ?? Int.max
+                let right = order[rhs.element.trackID] ?? Int.max
+                if left != right { return left < right }
+                if lhs.element.startTime != rhs.element.startTime {
+                    return lhs.element.startTime < rhs.element.startTime
+                }
+                return lhs.offset < rhs.offset
+            }.map { $0.element }
+        }
+    }
+
+    public func setRepeats(_ value: Bool) {
+        _ = editPlaylist { $0.repeats = value }
+    }
+
+    public func setPausesBetweenChapters(_ value: Bool) {
+        _ = editPlaylist { $0.pausesBetweenChapters = value }
+    }
+
+    public func undo() {
+        guard canUndo, let previous = undoStack.last else { return }
+        if isActive { capturePosition() }
+        let before = saved
+        var restored = previous
+        for index in restored.playlists.indices {
+            let id = restored.playlists[index].id
+            if let current = saved.playlists.first(where: { $0.id == id }) {
+                restored.playlists[index].checkpoint = current.checkpoint
+            }
+            restored.playlists[index].normalizeCheckpoint()
+        }
+        if let selected = saved.selectedID, restored.playlists.contains(where: { $0.id == selected }) {
+            restored.selectedID = selected
+        } else {
+            restored.selectedID = restored.playlists.first?.id
+        }
+        if commit(restored, recordUndo: false) {
+            undoStack.removeLast()
+            reconcilePlayback(before: before)
+            statusText = "Undid the last chapter playlist change"
+        }
+    }
+
+    @discardableResult
+    public func start(player: PlayerViewModel, playlistID: UUID? = nil, entryID: UUID? = nil, resume: Bool = false) -> Bool {
+        guard !loadFailed else {
+            errorText = "Recover the saved chapter playlists before playing"
+            return false
+        }
+        let target = playlistID ?? saved.selected?.id
+        guard let playlist = saved.playlists.first(where: { $0.id == target }), !playlist.entries.isEmpty else {
+            errorText = "Add chapters to this playlist before playing"
+            return false
+        }
+        var index = 0
+        var startPosition: TimeInterval?
+        if let entryID {
+            guard let found = playlist.entries.firstIndex(where: { $0.id == entryID }) else {
+                errorText = "This chapter is no longer in the playlist"
+                return false
+            }
+            index = found
+        } else if resume, let checkpoint = playlist.checkpoint,
+                  let found = playlist.entries.firstIndex(where: { $0.id == checkpoint.entryID }) {
+            index = found
+            startPosition = checkpoint.position
+        }
+
+        guard playlist.entries.dropFirst(index).contains(where: { unavailableReason(for: $0, player: player) == nil })
+                || (playlist.repeats && playlist.entries.contains(where: { unavailableReason(for: $0, player: player) == nil })) else {
+            errorText = "None of these chapters can be played"
+            return false
+        }
+
+        let preservedOrigin: ChapterPlaylistOrigin?
+        if isActive {
+            capturePosition()
+            persistProgress()
+            pauseOwnedPlayback()
+            preservedOrigin = origin
+            endSession()
+        } else {
+            preservedOrigin = nil
+        }
+
+        self.player = player
+        if let preservedOrigin {
+            origin = preservedOrigin
+        } else if let track = player.currentTrack {
+            let time = player.currentTime
+            origin = ChapterPlaylistOrigin(
+                track: track,
+                position: time.isFinite ? max(0, time) : 0,
+                rate: player.controller.rate.value
+            )
+            changedRate = false
+        } else {
+            origin = nil
+            changedRate = false
+        }
+        canReturnToOrigin = false
+        warnings = []
+        errorText = nil
+        activePlaylistID = playlist.id
+        player.controller.clearChapterRepeat()
+        player.controller.clearSegmentLoop()
+        player.controller.chapterPlaylistFinishHandler = { [weak self] in
+            self?.trackFinished()
+        }
+        let started = load(from: index, position: startPosition, hold: false, wrapping: playlist.repeats)
+        if started && automaticMonitoring {
+            monitor?.cancel()
+            monitor = Task { [weak self] in
+                while !Task.isCancelled {
+                    do {
+                        try await Task.sleep(nanoseconds: 100_000_000)
+                    } catch {
+                        return
+                    }
+                    guard let self, !Task.isCancelled else { return }
+                    self.check()
+                    if !self.isActive { return }
+                }
+            }
+        }
+        return started
+    }
+
+    @discardableResult
+    private func load(from startIndex: Int, position requested: TimeInterval? = nil, hold: Bool, wrapping: Bool) -> Bool {
+        guard let player, let playlist = activePlaylist, !playlist.entries.isEmpty else {
+            endSession()
+            return false
+        }
+        transitioning = true
+        defer { transitioning = false }
+        var index = startIndex
+        var attempts = 0
+        while playlist.entries.indices.contains(index), attempts < playlist.entries.count {
+            attempts += 1
+            let entry = playlist.entries[index]
+            var failure = unavailableReason(for: entry, player: player)
+            if failure == nil, let track = player.batchTranscriptChapterTrack(entry.trackID) {
+                if !player.controller.queue.contains(where: { $0.id == track.id }) {
+                    _ = player.controller.enqueue(track)
+                }
+                if player.controller.load(trackID: track.id) {
+                    let time: TimeInterval
+                    if index == startIndex, let requested, entry.contains(requested) {
+                        time = requested
+                    } else {
+                        time = entry.startTime
+                    }
+                    let actualDuration = player.controller.duration
+                    if actualDuration > 0 && time >= actualDuration {
+                        failure = "This chapter starts beyond the end of the audio"
+                    } else if player.controller.play() {
+                        if player.controller.seek(to: time) {
+                            if hold { _ = player.controller.pause() }
+                            activeEntryID = entry.id
+                            isWaiting = hold
+                            lastPosition = time
+                            lastSavedPosition = time
+                            recordCounters()
+                            player.consumeChapterPlaylistFinishedTracks()
+                            player.refresh()
+                            applyRate(for: entry)
+                            recordCounters()
+                            setCheckpoint(ChapterPlaylistCheckpoint(entryID: entry.id, position: time), playlistID: playlist.id)
+                            persistProgress()
+                            statusText = hold ? "Paused before \(entry.title)" : "Playing \(entry.title)"
+                            return true
+                        } else {
+                            failure = "Could not move to this chapter"
+                        }
+                    } else {
+                        failure = "Could not play this episode"
+                    }
+                } else {
+                    failure = "Could not open this episode. Check that its audio file is available"
+                }
+            }
+            warnings.append("\(entry.title): \(failure ?? "Unavailable")")
+            if let next = playlist.nextIndex(after: index, wrapping: wrapping) {
+                index = next
+            } else {
+                break
+            }
+        }
+        if player.currentTrack != nil, player.isPlaying {
+            _ = player.controller.pause()
+        }
+        if activeEntryID == nil {
+            errorText = "None of these chapters could be played"
+            endSession()
+        } else {
+            finish()
+        }
+        player.refresh()
+        return false
+    }
+
+    private func applyRate(for entry: ChapterPlaylistEntry) {
+        guard let player else { return }
+        if let rate = entry.playbackRate {
+            player.controller.setRate(rate)
+            changedRate = true
+        } else if changedRate {
+            if let origin { player.controller.setRate(origin.rate) }
+            changedRate = false
+        }
+    }
+
+    private func recordCounters() {
+        guard let player else { return }
+        expectedSeekCount = player.controller.userSeekCount
+        expectedStopCount = player.controller.playbackStopCount
+        expectedFinishedCount = player.controller.finishedPlaybackCount
+        expectedSleepCount = player.controller.sleepPauseCount + player.controller.sleepStoppedFinishCount
+    }
+
+    private func setCheckpoint(_ checkpoint: ChapterPlaylistCheckpoint?, playlistID: UUID) {
+        guard let index = saved.playlists.firstIndex(where: { $0.id == playlistID }) else { return }
+        if saved.playlists[index].checkpoint != checkpoint {
+            saved.playlists[index].checkpoint = checkpoint
+        }
+    }
+
+    private func capturePosition() {
+        guard let player, let entry = activeEntry, let playlistID = activePlaylistID else { return }
+        if player.currentTrack?.id == entry.trackID,
+           player.controller.finishedPlaybackCount == expectedFinishedCount {
+            let time = player.currentTime
+            if entry.contains(time) {
+                lastPosition = time
+            }
+        }
+        let safe = entry.contains(lastPosition) ? lastPosition : entry.startTime
+        setCheckpoint(ChapterPlaylistCheckpoint(entryID: entry.id, position: safe), playlistID: playlistID)
+    }
+
+    private func persistProgress() {
+        guard !loadFailed else { return }
+        do {
+            try store?.save(saved)
+            lastSavedPosition = lastPosition
+        } catch {
+            errorText = "Could not save the chapter playlist position: \(error.localizedDescription)"
+        }
+    }
+
+    public func check() {
+        guard isActive, !transitioning else { return }
+        guard let player, let entry = activeEntry else {
+            endSession()
+            return
+        }
+        let controller = player.controller
+        let sleepCount = controller.sleepPauseCount + controller.sleepStoppedFinishCount
+        if sleepCount != expectedSleepCount {
+            if controller.finishedPlaybackCount != expectedFinishedCount
+                || (player.currentTrack?.id == entry.trackID && player.currentTime >= entry.endTime - 0.05) {
+                saveNextCheckpoint()
+            } else {
+                capturePosition()
+            }
+            persistProgress()
+            endSession()
+            statusText = "Chapter playlist paused by the sleep timer"
+            return
+        }
+        if controller.finishedPlaybackCount != expectedFinishedCount {
+            trackFinished()
+            return
+        }
+        guard player.currentTrack?.id == entry.trackID else {
+            interrupt("Chapter playlist ended because another episode was opened")
+            return
+        }
+        if case .failed = controller.state {
+            warnings.append("\(entry.title): The audio could not be played")
+            advance(automatic: true)
+            return
+        }
+        if controller.playbackStopCount != expectedStopCount || controller.state == .stopped || controller.state == .idle {
+            persistProgress()
+            endSession()
+            statusText = "Chapter playlist stopped"
+            return
+        }
+        if controller.userSeekCount != expectedSeekCount {
+            expectedSeekCount = controller.userSeekCount
+            let time = player.currentTime
+            guard time.isFinite, time >= entry.startTime - 0.05, time <= entry.endTime else {
+                interrupt("Chapter playlist ended because you moved outside the chapter")
+                return
+            }
+        }
+        let time = player.currentTime
+        guard time.isFinite else {
+            stop()
+            errorText = "The current playback time is unavailable"
+            return
+        }
+        if isWaiting { return }
+        if time >= entry.endTime {
+            if controller.isPlaying {
+                advance(automatic: true)
+            } else {
+                saveNextCheckpoint()
+                persistProgress()
+                endSession()
+                statusText = "Chapter playlist paused at the end of \(entry.title)"
+            }
+            return
+        }
+        if time < entry.startTime - 0.5 {
+            interrupt("Chapter playlist ended because you moved outside the chapter")
+            return
+        }
+        if entry.contains(time) {
+            lastPosition = time
+        }
+        if abs(lastPosition - lastSavedPosition) >= 5 {
+            capturePosition()
+            persistProgress()
+        }
+    }
+
+    private func trackFinished() {
+        guard isActive, !transitioning, let player else { return }
+        player.consumeChapterPlaylistFinishedTracks()
+        let sleepCount = player.controller.sleepPauseCount + player.controller.sleepStoppedFinishCount
+        if sleepCount != expectedSleepCount {
+            saveNextCheckpoint()
+            persistProgress()
+            endSession()
+            statusText = "Chapter playlist paused by the sleep timer"
+            return
+        }
+        advance(automatic: true)
+    }
+
+    private func saveNextCheckpoint() {
+        guard let playlist = activePlaylist, let index = activeIndex else { return }
+        if let next = playlist.nextIndex(after: index, wrapping: playlist.repeats) {
+            let entry = playlist.entries[next]
+            setCheckpoint(ChapterPlaylistCheckpoint(entryID: entry.id, position: entry.startTime), playlistID: playlist.id)
+        } else {
+            setCheckpoint(nil, playlistID: playlist.id)
+        }
+    }
+
+    private func advance(automatic: Bool) {
+        guard let playlist = activePlaylist, let index = activeIndex else { return }
+        pauseOwnedPlayback()
+        guard let next = playlist.nextIndex(after: index, wrapping: playlist.repeats) else {
+            finish()
+            return
+        }
+        _ = load(
+            from: next,
+            hold: automatic && playlist.pausesBetweenChapters,
+            wrapping: playlist.repeats
+        )
+    }
+
+    public func next() {
+        guard isActive else { return }
+        advance(automatic: false)
+    }
+
+    public func previous() {
+        guard let playlist = activePlaylist, let index = activeIndex else { return }
+        if position - playlist.entries[index].startTime > 3 || index == 0 {
+            _ = seek(to: playlist.entries[index].startTime)
+            return
+        }
+        pauseOwnedPlayback()
+        _ = load(from: index - 1, hold: false, wrapping: false)
+    }
+
+    public func playEntry(_ entryID: UUID, player: PlayerViewModel) {
+        guard let selected = saved.selected else { return }
+        if activePlaylistID == selected.id,
+           let index = selected.entries.firstIndex(where: { $0.id == entryID }) {
+            pauseOwnedPlayback()
+            _ = load(from: index, hold: false, wrapping: selected.repeats)
+        } else {
+            _ = start(player: player, playlistID: selected.id, entryID: entryID)
+        }
+    }
+
+    @discardableResult
+    public func seek(to time: TimeInterval) -> Bool {
+        guard let player, let entry = activeEntry, time.isFinite,
+              player.currentTrack?.id == entry.trackID else { return false }
+        let upper = max(entry.startTime, entry.endTime - 0.1)
+        let target = min(upper, max(entry.startTime, time))
+        guard player.seek(to: target) else {
+            errorText = "Could not move within this chapter"
+            return false
+        }
+        expectedSeekCount = player.controller.userSeekCount
+        lastPosition = target
+        capturePosition()
+        persistProgress()
+        return true
+    }
+
+    public func togglePause() {
+        guard let player, let entry = activeEntry, player.currentTrack?.id == entry.trackID else { return }
+        if player.isPlaying {
+            capturePosition()
+            pauseOwnedPlayback()
+            persistProgress()
+            statusText = "Paused \(entry.title)"
+        } else {
+            let before = lastPosition
+            transitioning = true
+            let started = player.controller.play()
+            if started {
+                if abs(player.currentTime - before) > 0.01 {
+                    _ = player.controller.seek(to: before)
+                }
+                isWaiting = false
+                statusText = "Playing \(entry.title)"
+            }
+            recordCounters()
+            transitioning = false
+            player.refresh()
+            if !started {
+                errorText = "Could not resume this chapter"
+            }
+        }
+    }
+
+    public func stop() {
+        guard isActive else { return }
+        capturePosition()
+        persistProgress()
+        pauseOwnedPlayback()
+        endSession()
+        statusText = "Chapter playlist stopped. Your place was saved"
+    }
+
+    public func stopAndReturn() {
+        if isActive { stop() }
+        guard let player, let origin else { return }
+        guard let track = player.batchTranscriptChapterTrack(origin.track.id) else {
+            errorText = "The previous episode is no longer available"
+            return
+        }
+        if !player.controller.queue.contains(where: { $0.id == track.id }) {
+            _ = player.controller.enqueue(track)
+        }
+        guard player.controller.load(trackID: track.id), player.controller.seek(to: origin.position) else {
+            errorText = "Could not return to the previous episode"
+            return
+        }
+        player.controller.setRate(origin.rate)
+        self.origin = nil
+        changedRate = false
+        canReturnToOrigin = false
+        statusText = "Returned to \(player.displayTitle(for: track))"
+        player.refresh()
+    }
+
+    public func dismissReturn() {
+        canReturnToOrigin = false
+        origin = nil
+    }
+
+    private func reconcilePlayback(before: ChapterPlaylistState) {
+        guard isActive, let playlistID = activePlaylistID, let entryID = activeEntryID, let player else { return }
+        guard let playlist = activePlaylist else {
+            pauseOwnedPlayback()
+            endSession()
+            statusText = "Chapter playlist stopped because the playlist was removed"
+            return
+        }
+        if let entry = playlist.entries.first(where: { $0.id == entryID }) {
+            let old = before.playlists.first(where: { $0.id == playlistID })?.entries.first(where: { $0.id == entryID })
+            if player.currentTrack?.id == entry.trackID {
+                if !entry.contains(player.currentTime) {
+                    _ = seek(to: entry.startTime)
+                }
+                if old?.playbackRate != entry.playbackRate {
+                    applyRate(for: entry)
+                }
+            }
+            return
+        }
+        let oldEntries = before.playlists.first(where: { $0.id == playlistID })?.entries ?? []
+        guard let oldIndex = oldEntries.firstIndex(where: { $0.id == entryID }) else {
+            pauseOwnedPlayback()
+            endSession()
+            return
+        }
+        let following = oldEntries.dropFirst(oldIndex + 1)
+        if let successor = following.first(where: { old in playlist.entries.contains(where: { $0.id == old.id }) }),
+           let index = playlist.entries.firstIndex(where: { $0.id == successor.id }) {
+            pauseOwnedPlayback()
+            _ = load(from: index, hold: !player.isPlaying, wrapping: playlist.repeats)
+        } else {
+            pauseOwnedPlayback()
+            finish()
+        }
+    }
+
+    private func pauseOwnedPlayback() {
+        guard let player, let entry = activeEntry,
+              player.currentTrack?.id == entry.trackID, player.isPlaying else { return }
+        _ = player.controller.pause()
+        player.refresh()
+    }
+
+    private func finish() {
+        pauseOwnedPlayback()
+        if let playlistID = activePlaylistID {
+            setCheckpoint(nil, playlistID: playlistID)
+            persistProgress()
+        }
+        endSession()
+        statusText = "Finished the chapter playlist"
+    }
+
+    private func interrupt(_ message: String) {
+        if let entry = activeEntry, let playlistID = activePlaylistID {
+            let safe = entry.contains(lastPosition) ? lastPosition : entry.startTime
+            setCheckpoint(ChapterPlaylistCheckpoint(entryID: entry.id, position: safe), playlistID: playlistID)
+            persistProgress()
+        }
+        endSession(restoreRate: false)
+        canReturnToOrigin = false
+        origin = nil
+        statusText = message
+    }
+
+    private func endSession(restoreRate: Bool = true) {
+        monitor?.cancel()
+        monitor = nil
+        if let player {
+            player.controller.chapterPlaylistFinishHandler = nil
+            if restoreRate && changedRate, let origin {
+                player.controller.setRate(origin.rate)
+            }
+        }
+        changedRate = false
+        activePlaylistID = nil
+        activeEntryID = nil
+        isWaiting = false
+        canReturnToOrigin = origin != nil
+    }
+}
+
+extension PlayerViewModel {
+    func consumeChapterPlaylistFinishedTracks() {
+        observedContinuousPlayFinishedCount = controller.finishedPlaybackCount
+        observedContinuousPlaySleepStopCount = controller.sleepStoppedFinishCount
+        observedShowAutoplayFinishedCount = controller.finishedPlaybackCount
+        observedShowAutoplaySleepStopCount = controller.sleepStoppedFinishCount
+        observedTrackGapFinishedCount = controller.finishedPlaybackCount
+        observedTrackGapSleepStopCount = controller.sleepStoppedFinishCount
+    }
+}

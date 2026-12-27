@@ -71,6 +71,7 @@ extension PlayerViewModel {
 
     @discardableResult
     func skipMarkedChapterIfNeeded() -> Bool {
+        if controller.chapterPlaylistFinishHandler != nil { return false }
         let seeked = controller.userSeekCount != observedChapterSkipSeekCount
         observedChapterSkipSeekCount = controller.userSeekCount
         guard let track = currentTrack else {
