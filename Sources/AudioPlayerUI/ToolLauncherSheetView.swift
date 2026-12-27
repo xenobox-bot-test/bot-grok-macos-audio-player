@@ -359,6 +359,7 @@ struct ToolLauncherQuickAccessBar: View {
                         AudacityLabelsLauncherButton(player: player)
                         PodcastErrataLauncherButton(player: player)
                         ContentWarningsLauncherButton(player: player)
+                        BilingualSubtitlesLauncherButton(player: player)
                         AudioIntervalLauncherButton(player: player)
                     }
                 }

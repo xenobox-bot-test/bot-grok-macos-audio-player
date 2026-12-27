@@ -409,6 +409,7 @@ public final class RecordingComparisonModel: ObservableObject {
         tools.audioIntervals.relinquish()
         tools.podcastErrata.relinquish()
         tools.contentWarnings.relinquish()
+        tools.bilingualSubtitles.relinquish()
         tools.audacityLabels.relinquish()
         tools.audioCourses.relinquish()
         tools.audiobooks.relinquish()

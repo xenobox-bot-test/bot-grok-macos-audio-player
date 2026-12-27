@@ -455,3 +455,25 @@ extension AudioProjectModel {
         }
     }
 }
+
+extension AudioProjectModel {
+    @discardableResult
+    public func updateDisplayPreference(_ body: (inout Project) throws -> Void) -> Bool {
+        capture()
+        guard let index = state.projects.firstIndex(where: { $0.id == state.selectedID }) else {
+            errorText = "Select a project first"
+            return false
+        }
+        do {
+            var next = state
+            try body(&next.projects[index])
+            guard next.projects[index].id == state.projects[index].id else {
+                throw AudioToolError.invalid("The project identifier cannot be changed")
+            }
+            return commit(next)
+        } catch {
+            errorText = error.localizedDescription
+            return false
+        }
+    }
+}
