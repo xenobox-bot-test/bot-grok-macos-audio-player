@@ -164,7 +164,9 @@ final class ShadowingFocusedSummaryTests: XCTestCase {
         XCTAssertFalse(shadowing.startFocusedFollowUp(final.identifier))
         XCTAssertEqual(card(0, 0), improved)
         XCTAssertEqual(shadowing.dailyReview.remainingReviews(at: clock, calendar: shadowing.reviewCalendar), remaining)
-        XCTAssertEqual(shadowing.dailyReview.focusedArchive?.count, 2)
+        XCTAssertEqual(shadowing.dailyReview.focusedArchive?.count, 1)
+        XCTAssertTrue(shadowing.endDailyReview())
+        XCTAssertEqual(shadowing.dailyReview.focusedArchive?.map { $0.focusedIdentifier }, [final.identifier, id])
     }
 
     private func completeMixedSessionWithoutPreparing() throws -> String {
@@ -301,14 +303,15 @@ final class ShadowingFocusedSummaryTests: XCTestCase {
         try FileManager.default.removeItem(at: store().fileURL)
         try data.write(to: store().fileURL)
 
-        engine.missingURLs = [first.url]
+        engine.missingURLs = [second.url]
         XCTAssertTrue(shadowing.startFocusedFollowUp(id))
-        XCTAssertEqual(shadowing.activeReviewItem?.key, key(0, 3))
+        XCTAssertEqual(shadowing.activeReviewItem?.key, key(1, 1))
         XCTAssertEqual(shadowing.dailyReview.session?.skipped, 1)
-        try finish([turns[3].id: .good, turns[4].id: .good])
+        try finish([turns[1].id: .good])
         let summary = try shadowing.focusedSummary(try summaryID())
-        XCTAssertEqual(summary.cards(.unpracticed).map { $0.key }, [key(1, 1)])
-        XCTAssertEqual(summary.cards(.improved).count, 2)
+        XCTAssertEqual(summary.cards(.unpracticed).map { $0.key }, [key(0, 3), key(0, 4)])
+        XCTAssertEqual(summary.cards(.improved).map { $0.key }, [key(1, 1)])
+        XCTAssertEqual(shadowing.dailyReview.session?.skipped, 2)
     }
 
     func testLegacySessionAndSummaryHistoryLimitAndTimeBudget() throws {
