@@ -256,6 +256,7 @@ final class ToolLauncherModelTests: XCTestCase {
             .podcastTimelines,
             .podcastPlaceAtlas,
             .speakerMap,
+            .speakerSearch,
             .podcastReadingList,
             .podcastActions,
             .weeklyActionReview,

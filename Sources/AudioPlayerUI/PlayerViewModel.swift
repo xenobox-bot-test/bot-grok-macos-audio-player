@@ -455,6 +455,7 @@ public final class PlayerViewModel: ObservableObject {
     public private(set) lazy var podcastTimelines = PodcastTimelineModel()
     public private(set) lazy var podcastPlaceAtlas = PodcastPlaceAtlasModel()
     public private(set) lazy var speakerMap = SpeakerMapModel()
+    public private(set) lazy var speakerSearch = SpeakerSearchModel()
     public private(set) lazy var podcastReadingList = PodcastReadingListModel()
     public private(set) lazy var podcastActions = PodcastActionModel()
     public private(set) lazy var weeklyActionReview = WeeklyActionReviewModel()
