@@ -278,6 +278,7 @@ public struct ChapterPlaylist: Identifiable, Codable, Equatable, Sendable {
 public struct ChapterPlaylistState: StudyPersistedState {
     public var playlists: [ChapterPlaylist] = []
     public var selectedID: UUID?
+    public var pendingImports: [PendingChapterPlaylistImport]? = nil
 
     public init() {}
 
@@ -289,6 +290,13 @@ public struct ChapterPlaylistState: StudyPersistedState {
     }
 
     public func validate() throws {
+        var pendingIDs = Set<UUID>()
+        for pending in pendingImports ?? [] {
+            guard pendingIDs.insert(pending.id).inserted else {
+                throw ChapterPlaylistError.invalid("The saved pending chapter imports contain duplicates")
+            }
+            try pending.validate()
+        }
         var playlistIDs = Set<UUID>()
         var names = Set<String>()
         for playlist in playlists {

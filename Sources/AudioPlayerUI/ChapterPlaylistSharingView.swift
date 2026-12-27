@@ -356,6 +356,14 @@ struct ChapterPlaylistImportView: View {
                         .textFieldStyle(.roundedBorder)
                 }
             }
+            if !importer.deferredChapters.isEmpty {
+                Label(
+                    "\(importer.deferredChapters.count) \(importer.deferredChapters.count == 1 ? "chapter" : "chapters") will wait in Pending Imports until you add the missing episodes",
+                    systemImage: "clock"
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
             if importer.destination == .newPlaylist {
                 let trimmed = importer.name.trimmingCharacters(in: .whitespacesAndNewlines)
                 if trimmed.isEmpty || trimmed.count > 120 {
@@ -378,12 +386,21 @@ struct ChapterPlaylistImportView: View {
         HStack {
             if let plan = importer.plan {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("\(plan.entries.count) ready, \(plan.unresolvedCount) need attention, \(plan.skippedCount) skipped")
+                    Text(importSummary(plan))
                         .font(.callout)
                     HStack {
                         if plan.unresolvedCount > 0 {
+                            Button("Save Unmatched for Later") {
+                                importer.deferUnresolved()
+                            }
+                            .accessibilityIdentifier("deferUnmatchedSharedChapters")
                             Button("Skip Unmatched Chapters") {
                                 importer.skipUnresolved()
+                            }
+                        }
+                        if plan.skippedCount > importer.deferredChapters.count {
+                            Button("Save Skipped for Later") {
+                                importer.deferSkipped()
                             }
                         }
                         if plan.skippedCount > 0 {
@@ -401,17 +418,32 @@ struct ChapterPlaylistImportView: View {
             Spacer()
             Button("Cancel") { dismiss() }
                 .keyboardShortcut(.cancelAction)
-            Button("Import") {
+            Button(deferredOnly ? "Save for Later" : "Import") {
                 if importer.save() != nil { dismiss() }
             }
             .disabled(!importer.canImport)
             .keyboardShortcut(.defaultAction)
             .accessibilityIdentifier("confirmSharedChapterPlaylistImport")
-            Button("Import and Play") {
-                if importer.save(play: true) != nil { dismiss() }
+            if !deferredOnly {
+                Button("Import and Play") {
+                    if importer.save(play: true) != nil { dismiss() }
+                }
+                .disabled(!importer.canImport)
             }
-            .disabled(!importer.canImport)
         }
+    }
+
+    private var deferredOnly: Bool {
+        importer.plan?.entries.isEmpty == true && !importer.deferredChapters.isEmpty
+    }
+
+    private func importSummary(_ plan: SharedChapterImportPlan) -> String {
+        let deferred = importer.deferredChapters.count
+        var text = "\(plan.entries.count) ready, \(plan.unresolvedCount) need attention, \(plan.skippedCount - deferred) skipped"
+        if deferred > 0 {
+            text += ", \(deferred) for later"
+        }
+        return text
     }
 
     private func openFile() {
@@ -461,6 +493,9 @@ private struct SharedEpisodeImportSection: View {
                 Menu {
                     Button("Match Automatically") {
                         importer.useAutomaticMatch(for: episode.id)
+                    }
+                    Button("Save This Episode for Later") {
+                        importer.deferEpisode(episode.id)
                     }
                     Button("Skip This Episode") {
                         importer.chooseEpisode(nil, for: episode.id)
@@ -541,6 +576,15 @@ private struct SharedEpisodeImportSection: View {
                         .multilineTextAlignment(.trailing)
                 }
             }
+            Button {
+                importer.setDeferred(!choice.deferred, chapter: chapter.id)
+            } label: {
+                Image(systemName: choice.deferred ? "clock.fill" : "clock")
+            }
+            .buttonStyle(.borderless)
+            .help(choice.deferred ? "Import this chapter now" : "Save this chapter for later")
+            .accessibilityLabel(choice.deferred ? "Import \(chapter.title) now" : "Save \(chapter.title) for later")
+
             if let local = importer.localEpisode(for: chapter.episode), match?.kind != .skipped {
                 Menu {
                     Button("Align with Matching Chapter") {

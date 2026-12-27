@@ -61,6 +61,7 @@ public enum SharedChapterTiming: Equatable, Sendable {
 
 public struct SharedChapterChoice: Equatable, Sendable {
     public var skipped = false
+    public var deferred = false
     public var timing: SharedChapterTiming = .alignWithChapter
 
     public init() {}
@@ -266,7 +267,8 @@ public enum SharedChapterPlaylistMatcher {
             let match = matches[chapter.episode]
             if choice.skipped || match?.kind == .skipped {
                 resolutions.append(SharedChapterResolution(
-                    id: chapter.id, entry: nil, skipped: true, message: "Skipped", positionOffset: 0
+                    id: chapter.id, entry: nil, skipped: true,
+                    message: choice.deferred ? "Saved for later" : "Skipped", positionOffset: 0
                 ))
                 continue
             }
