@@ -74,14 +74,55 @@ public struct ReviewSmartCollection: Codable, Equatable, Identifiable, Sendable 
     public static let maximumCollections = 100
     public static let maximumNameLength = 80
 
+    private enum CodingKeys: String, CodingKey {
+        case id, name, query, isPinned, openCount, lastOpenedAt
+    }
+
     public let id: UUID
     public var name: String
     public var query: ReviewNotesQuery
+    public var isPinned: Bool
+    public var openCount: Int
+    public var lastOpenedAt: Date?
 
-    public init(id: UUID = UUID(), name: String, query: ReviewNotesQuery) {
+    public init(
+        id: UUID = UUID(),
+        name: String,
+        query: ReviewNotesQuery,
+        isPinned: Bool = false,
+        openCount: Int = 0,
+        lastOpenedAt: Date? = nil
+    ) {
         self.id = id
         self.name = name
         self.query = query
+        self.isPinned = isPinned
+        self.openCount = openCount
+        self.lastOpenedAt = lastOpenedAt
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        name = try container.decode(String.self, forKey: .name)
+        query = try container.decode(ReviewNotesQuery.self, forKey: .query)
+        isPinned = try container.decodeIfPresent(Bool.self, forKey: .isPinned) ?? false
+        openCount = try container.decodeIfPresent(Int.self, forKey: .openCount) ?? 0
+        lastOpenedAt = try container.decodeIfPresent(Date.self, forKey: .lastOpenedAt)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(name, forKey: .name)
+        try container.encode(query, forKey: .query)
+        if isPinned {
+            try container.encode(isPinned, forKey: .isPinned)
+        }
+        if openCount != 0 {
+            try container.encode(openCount, forKey: .openCount)
+        }
+        try container.encodeIfPresent(lastOpenedAt, forKey: .lastOpenedAt)
     }
 
     public func matches(_ other: ReviewNotesQuery) -> Bool {
@@ -180,6 +221,7 @@ public extension ReviewReplayState {
         var items = savedSmartCollections
         items.remove(at: index)
         smartCollections = items.isEmpty ? nil : items
+        removeSmartCollectionSnapshotIfPresent(id)
     }
 
     mutating func moveSmartCollection(_ id: UUID, to destination: Int) throws {
@@ -231,14 +273,14 @@ public extension ReviewReplayState {
 }
 
 extension ReviewReplayState {
-    private func smartCollectionIndex(_ id: UUID) throws -> Int {
+    func smartCollectionIndex(_ id: UUID) throws -> Int {
         guard let index = savedSmartCollections.firstIndex(where: { $0.id == id }) else {
             throw ReviewReplayError.invalid("This smart collection no longer exists")
         }
         return index
     }
 
-    private func requireUniqueSmartCollectionName(_ name: String, excluding id: UUID?) throws {
+    func requireUniqueSmartCollectionName(_ name: String, excluding id: UUID?) throws {
         let folded = ReviewNotesText.fold(name)
         guard !savedSmartCollections.contains(where: { $0.id != id && ReviewNotesText.fold($0.name) == folded }) else {
             throw ReviewReplayError.invalid("A smart collection named \"\(name)\" already exists")
@@ -255,7 +297,9 @@ extension ReviewReplayState {
         for item in items {
             let name = try ReviewSmartCollection.normalizedName(item.name)
             let query = try ReviewSmartCollection.normalizedQuery(item.query)
+            let validOpenDate = item.lastOpenedAt.map { $0.timeIntervalSince1970.isFinite } ?? true
             guard name == item.name, query == item.query,
+                  item.openCount >= 0, validOpenDate,
                   names.insert(ReviewNotesText.fold(name)).inserted else {
                 throw ReviewReplayError.invalid("The saved smart collection \"\(item.name)\" is invalid")
             }
@@ -272,8 +316,8 @@ extension ReviewReplayState {
 
     public mutating func reconcileSmartCollectionTags(previous: ReviewReplayState) {
         guard var items = smartCollections, !items.isEmpty else { return }
-        let before = Set(previous.playlists.flatMap { $0.clips.flatMap(\.clipTags) })
-        let after = Set(playlists.flatMap { $0.clips.flatMap(\.clipTags) })
+        let before = Set(previous.playlists.flatMap { $0.clips.flatMap(\.clipTags) } + (previous.clipArchive?.clips.flatMap { $0.clip.clipTags } ?? []))
+        let after = Set(playlists.flatMap { $0.clips.flatMap(\.clipTags) } + (clipArchive?.clips.flatMap { $0.clip.clipTags } ?? []))
         let removed = before.subtracting(after)
         guard !removed.isEmpty else { return }
         for index in items.indices {

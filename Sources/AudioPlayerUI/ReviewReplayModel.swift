@@ -1483,6 +1483,24 @@ public final class ReviewReplayModel: ObservableObject {
         return true
     }
 
+    func updateNotesMetadata(_ body: (inout ReviewReplayState) throws -> Void) {
+        try? saveNotesMetadata(body)
+    }
+
+    func saveNotesMetadata(_ body: (inout ReviewReplayState) throws -> Void) throws {
+        guard !loadFailed else {
+            throw ReviewReplayError.invalid("Recover the saved review playlists before saving changes")
+        }
+        guard annotationDraft == nil, draft == nil else {
+            throw ReviewReplayError.invalid("Save or cancel your current edits before saving changes")
+        }
+        var next = saved
+        try body(&next)
+        guard next != saved else { return }
+        try persist(next)
+        saved = next
+    }
+
     @discardableResult
     func changeNotesLibrary(_ message: String, _ body: (inout ReviewReplayState) throws -> Void) -> Bool {
         guard annotationDraft == nil else {
@@ -1491,6 +1509,25 @@ public final class ReviewReplayModel: ObservableObject {
         }
         let before = saved.memoryCues?.cues ?? []
         let success = change(message, interrupt: false, body)
+        if success {
+            let after = saved.memoryCues?.cues ?? []
+            let keys = Set(before.map(\.key)).union(after.map(\.key))
+            for key in keys {
+                let old = before.first(where: { $0.key == key })?.text
+                let new = after.first(where: { $0.key == key })?.text
+                if old != new { hintOverrides[key] = nil }
+            }
+        }
+        return success
+    }
+
+    func changeNotesLibraryStructure(_ message: String, _ body: (inout ReviewReplayState) throws -> Void) -> Bool {
+        guard annotationDraft == nil else {
+            errorText = "Save or cancel the notes and memory cue you are editing first"
+            return false
+        }
+        let before = saved.memoryCues?.cues ?? []
+        let success = change(message, interrupt: true, body)
         if success {
             let after = saved.memoryCues?.cues ?? []
             let keys = Set(before.map(\.key)).union(after.map(\.key))

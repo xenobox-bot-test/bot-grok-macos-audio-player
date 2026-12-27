@@ -73,14 +73,19 @@ public extension ReviewNotesLibraryModel {
         }
         query = collection.query
         activeSmartCollectionID = id
+        showingNewOnlyForSmartCollection = false
         selection.removeAll()
         selectionAnchor = nil
+        if canChange {
+            replay.updateNotesMetadata { try $0.recordSmartCollectionOpen(id, at: replay.now) }
+        }
         reportSmartCollection("Opened smart collection \"\(collection.name)\"")
         return true
     }
 
     func closeSmartCollection() {
         activeSmartCollectionID = nil
+        showingNewOnlyForSmartCollection = false
     }
 
     @discardableResult
@@ -204,7 +209,7 @@ public extension ReviewNotesLibraryModel {
         pruneSelection()
     }
 
-    private func changeSmartCollections(
+    func changeSmartCollections(
         _ message: String,
         _ body: (inout ReviewReplayState) throws -> Void
     ) -> Bool {

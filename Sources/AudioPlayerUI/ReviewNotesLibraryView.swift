@@ -11,6 +11,16 @@ struct ReviewNotesLibraryView: View {
     @State private var exportFormat: ReviewNotesFormat = .markdown
     @State private var showsCreate = false
     @State private var playlistTitle = ""
+    @State private var showingCoverage = false
+    @State private var showingDuplicates = false
+    @State private var showingStudyPlanner = false
+    @State private var showingTemplates = false
+    @State private var showingAudit = false
+    @State private var showingDigest = false
+    @State private var showingAutoTag = false
+    @State private var showingRelinking = false
+    @State private var showingClipArchive = false
+    @State private var showingSegments = false
 
     init(replay: ReviewReplayModel, onClose: @escaping () -> Void) {
         self.replay = replay
@@ -28,6 +38,75 @@ struct ReviewNotesLibraryView: View {
                         .font(.caption).foregroundColor(.secondary)
                 }
                 Spacer()
+                Button {
+                    showingCoverage = true
+                } label: {
+                    Label("Coverage", systemImage: "chart.bar.doc.horizontal")
+                }
+                .disabled(replay.loadFailed)
+                .accessibilityIdentifier("reviewNotesCoverageButton")
+                Button {
+                    showingDuplicates = true
+                } label: {
+                    Label("Duplicates", systemImage: "square.on.square.intersection.dashed")
+                }
+                .disabled(replay.loadFailed)
+                .accessibilityIdentifier("reviewNotesDuplicatesButton")
+                Button {
+                    showingStudyPlanner = true
+                } label: {
+                    Label("Plan Session", systemImage: "timer")
+                }
+                .disabled(replay.loadFailed)
+                .accessibilityIdentifier("reviewNotesStudyPlannerButton")
+                Button {
+                    showingTemplates = true
+                } label: {
+                    Label("Templates", systemImage: "doc.text.below.ecg")
+                }
+                .disabled(replay.loadFailed)
+                .accessibilityIdentifier("reviewNotesTemplatesButton")
+                Button {
+                    showingAudit = true
+                } label: {
+                    Label("Audit", systemImage: "checkmark.shield")
+                }
+                .disabled(replay.loadFailed)
+                .accessibilityIdentifier("reviewNotesAuditButton")
+                Button {
+                    showingDigest = true
+                } label: {
+                    Label("Digest", systemImage: "doc.richtext")
+                }
+                .disabled(replay.loadFailed)
+                .accessibilityIdentifier("reviewNotesDigestButton")
+                Button {
+                    showingAutoTag = true
+                } label: {
+                    Label("Auto-Tag", systemImage: "wand.and.stars")
+                }
+                .disabled(replay.loadFailed)
+                .accessibilityIdentifier("reviewNotesAutoTagButton")
+                Menu("More Tools") {
+                    Button {
+                        showingRelinking = true
+                    } label: {
+                        Label("Relink Episodes", systemImage: "link")
+                    }
+                    Button {
+                        showingClipArchive = true
+                    } label: {
+                        Label("Clip Archive", systemImage: "archivebox")
+                    }
+                    Button {
+                        showingSegments = true
+                    } label: {
+                        Label("Edit and Split Clips", systemImage: "scissors")
+                    }
+                }
+                .fixedSize()
+                .disabled(replay.loadFailed)
+                .accessibilityIdentifier("reviewNotesMoreToolsMenu")
                 Button("Back to Playlist") {
                     replay.endRecallPlayback()
                     onClose()
@@ -65,11 +144,17 @@ struct ReviewNotesLibraryView: View {
                     if results.isEmpty {
                         VStack(spacing: 8) {
                             Image(systemName: "magnifyingglass").font(.title2).foregroundColor(.secondary)
-                            Text(replay.saved.playlists.allSatisfy { $0.clips.isEmpty }
-                                 ? "Add clips to a review playlist to collect notes here."
-                                 : "No clips match your search and filters.")
+                            Text(library.showingNewOnlyForSmartCollection
+                                 ? "No new clips in this smart collection since the last check."
+                                 : (replay.saved.playlists.allSatisfy { $0.clips.isEmpty }
+                                    ? "Add clips to a review playlist to collect notes here."
+                                    : "No clips match your search and filters."))
                                 .foregroundColor(.secondary)
-                            if library.query.isFiltered {
+                            if library.showingNewOnlyForSmartCollection {
+                                Button("Show All Matching Clips") {
+                                    _ = library.toggleShowNewOnlyForActiveCollection()
+                                }
+                            } else if library.query.isFiltered {
                                 Button("Clear Search and Filters") { library.resetFilters() }
                             }
                         }
@@ -87,6 +172,56 @@ struct ReviewNotesLibraryView: View {
         .onChange(of: library.query) { _ in
             let visible = Set(library.results.map(\.id))
             library.selection.formIntersection(visible)
+        }
+        .sheet(isPresented: $showingCoverage) {
+            ReviewNotesCoverageView(replay: replay, library: library) {
+                showingCoverage = false
+            }
+        }
+        .sheet(isPresented: $showingDuplicates) {
+            ReviewDuplicateClipsView(replay: replay, library: library) {
+                showingDuplicates = false
+            }
+        }
+        .sheet(isPresented: $showingStudyPlanner) {
+            ReviewStudySessionPlannerView(replay: replay, library: library) {
+                showingStudyPlanner = false
+            }
+        }
+        .sheet(isPresented: $showingTemplates) {
+            ReviewNoteTemplatesView(replay: replay, library: library) {
+                showingTemplates = false
+            }
+        }
+        .sheet(isPresented: $showingAudit) {
+            ReviewNotesAuditView(replay: replay, library: library) {
+                showingAudit = false
+            }
+        }
+        .sheet(isPresented: $showingDigest) {
+            ReviewStudyDigestView(replay: replay, library: library) {
+                showingDigest = false
+            }
+        }
+        .sheet(isPresented: $showingAutoTag) {
+            ReviewAutoTagRulesView(replay: replay, library: library) {
+                showingAutoTag = false
+            }
+        }
+        .sheet(isPresented: $showingSegments) {
+            ReviewClipSegmentsView(replay: replay, library: library) {
+                showingSegments = false
+            }
+        }
+        .sheet(isPresented: $showingClipArchive) {
+            ReviewClipArchiveView(replay: replay, library: library) {
+                showingClipArchive = false
+            }
+        }
+        .sheet(isPresented: $showingRelinking) {
+            ReviewRelinkingView(replay: replay, library: library) {
+                showingRelinking = false
+            }
         }
     }
 

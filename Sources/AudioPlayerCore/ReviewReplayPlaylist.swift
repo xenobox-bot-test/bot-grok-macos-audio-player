@@ -550,6 +550,18 @@ public struct ReviewReplayState: StudyPersistedState {
     public var insights: ReviewInsightsState?
     public var memoryCues: ReviewMemoryCueState?
     public var smartCollections: [ReviewSmartCollection]?
+    public var smartCollectionSnapshots: [ReviewSmartCollectionSnapshot]?
+    public var studySessionPreferences: ReviewStudySessionPreferences?
+    public var noteTemplates: [ReviewNoteTemplate]?
+    public var auditPreferences: ReviewAuditPreferences?
+    public var digestProfiles: [ReviewDigestProfile]?
+    public var autoTagRules: [ReviewAutoTagRule]?
+
+    public var segmentPresets: [ReviewSegmentPreset]?
+
+    public var clipArchive: ReviewClipArchiveState?
+
+    public var relinking: ReviewRelinkState?
 
     public init() {}
 
@@ -568,6 +580,15 @@ public struct ReviewReplayState: StudyPersistedState {
         try insights?.validate()
         try memoryCues?.validate()
         try validateSmartCollections()
+        try validateSmartCollectionSnapshots()
+        try studySessionPreferences?.validate()
+        try validateNoteTemplates()
+        try auditPreferences?.validate()
+        try validateDigestProfiles()
+        try validateAutoTagRules()
+        try validateSegmentPresets()
+        try validateClipArchive()
+        try validateRelinking()
         guard playlists.count <= 100, Set(playlists.map(\.id)).count == playlists.count else {
             throw ReviewReplayError.invalid("You can save up to 100 different review playlists")
         }

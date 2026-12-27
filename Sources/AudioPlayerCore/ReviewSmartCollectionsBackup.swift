@@ -252,11 +252,10 @@ public struct ReviewSmartCollectionImportPreview: Equatable, Sendable {
         for entry in entries {
             if mode == .replaceAll {
                 if let existing = entry.existing {
-                    result.append(ReviewSmartCollection(
-                        id: existing.id,
-                        name: entry.incoming.name,
-                        query: entry.incoming.query
-                    ))
+                    var retained = existing
+                    retained.name = entry.incoming.name
+                    retained.query = entry.incoming.query
+                    result.append(retained)
                 } else {
                     result.append(imported(entry))
                 }
@@ -352,7 +351,13 @@ public extension ReviewReplayState {
         var next = self
         let result = preview.result(for: mode)
         next.smartCollections = result.isEmpty ? nil : result
+        if let snapshots = next.smartCollectionSnapshots {
+            let remainingIDs = Set(result.map(\.id))
+            let retained = snapshots.filter { remainingIDs.contains($0.collectionID) }
+            next.smartCollectionSnapshots = retained.isEmpty ? nil : retained
+        }
         try next.validateSmartCollections()
+        try next.validateSmartCollectionSnapshots()
         self = next
         return true
     }
