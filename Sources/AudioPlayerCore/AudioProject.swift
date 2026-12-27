@@ -25,6 +25,22 @@ public protocol AudioProject: Codable, Equatable, Identifiable, Sendable where I
     mutating func recordPlayback(_ position: TimeInterval)
     mutating func advancePlayback() throws -> AudioProjectAdvance
     mutating func seekPlayback(to position: TimeInterval) throws
+    func playbackBoundaryChanged(from segment: AudioToolSegment) -> AudioProjectSeekAction
+    func blockedPlaybackState() -> Self?
+}
+
+public enum AudioProjectSeekAction: Equatable, Sendable {
+    case keep
+    case restart
+    case stop
+}
+
+public extension AudioProject {
+    func blockedPlaybackState() -> Self? { nil }
+
+    func playbackBoundaryChanged(from segment: AudioToolSegment) -> AudioProjectSeekAction {
+        .keep
+    }
 }
 
 public struct AudioProjectState<Project: AudioProject>: StudyPersistedState {

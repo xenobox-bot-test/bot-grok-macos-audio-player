@@ -473,6 +473,7 @@ public final class PlayerViewModel: ObservableObject {
     var plsPlaylistMonitoringEnabled = false
     var recordingComparisonMonitoringEnabled = false
     weak var activeAudioToolDriver: AudioToolPlaybackDriver?
+    public var podcastErrata: PodcastErrataModel { chapterPlaylists.podcastErrata }
     public var audacityLabels: AudacityLabelsModel { chapterPlaylists.audacityLabels }
     public private(set) lazy var podcastTravelPlanner = PodcastTravelPlannerModel()
     public private(set) lazy var podcastCookbook = PodcastCookbookModel()

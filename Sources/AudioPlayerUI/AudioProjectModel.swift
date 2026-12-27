@@ -209,7 +209,16 @@ public final class AudioProjectModel<Project: AudioProject>: ObservableObject {
         do {
             capture()
             var prepared = state.projects[index]
-            try prepared.preparePlayback()
+            do {
+                    try prepared.preparePlayback()
+            } catch {
+                if activeID != id, let blocked = state.projects[index].blockedPlaybackState() {
+                    var next = state
+                    next.projects[index] = blocked
+                    if !commit(next, undo: false) { return false }
+                }
+                throw error
+            }
             let cursor = try prepared.playbackCursor()
             _ = try driver.preflight(cursor.segment, at: cursor.position)
             stop()
@@ -272,8 +281,32 @@ public final class AudioProjectModel<Project: AudioProject>: ObservableObject {
             var next = state
             try next.projects[index].seekPlayback(to: time)
             let previous = state
-            if activeID == id {
+            var action = AudioProjectSeekAction.keep
+            if activeID == id, let segment = driver.segment {
+                action = next.projects[index].playbackBoundaryChanged(from: segment)
+            }
+            if activeID == id && action == .keep {
                 try driver.seek(to: time)
+            }
+            if activeID == id && action != .keep {
+                let wasPlaying = driver.isPlaying
+                guard commit(next, undo: false) else { return false }
+                driver.end(pause: true)
+                activeID = nil
+                lastSaved = time
+                if action == .stop {
+                    statusText = "Playback paused at this position"
+                    return true
+                }
+                do {
+                    let cursor = try next.projects[index].playbackCursor()
+                    try driver.start(cursor.segment, at: cursor.position, autoplay: wasPlaying)
+                    activeID = id
+                    return true
+                } catch {
+                    errorText = error.localizedDescription
+                    return false
+                }
             }
             if !commit(next, undo: false) {
                 if activeID == id {
