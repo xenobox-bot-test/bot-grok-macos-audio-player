@@ -1483,6 +1483,19 @@ public final class ReviewReplayModel: ObservableObject {
         return true
     }
 
+    func updateNotesMetadata(_ body: (inout ReviewReplayState) throws -> Void) {
+        guard !loadFailed, annotationDraft == nil, draft == nil else { return }
+        var next = saved
+        do {
+            try body(&next)
+            guard next != saved else { return }
+            try persist(next)
+            saved = next
+        } catch {
+            return
+        }
+    }
+
     @discardableResult
     func changeNotesLibrary(_ message: String, _ body: (inout ReviewReplayState) throws -> Void) -> Bool {
         guard annotationDraft == nil else {

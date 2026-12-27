@@ -15,7 +15,8 @@ struct ReviewSmartCollectionsView: View {
     @State private var showingRepair = false
 
     var body: some View {
-        let summaries = library.smartCollectionSummaries
+        let allSummaries = library.smartCollectionSummaries
+        let summaries = library.displayedSmartCollectionSummaries
         let health = library.savedSmartCollectionsHealth
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
@@ -23,8 +24,11 @@ struct ReviewSmartCollectionsView: View {
                     .font(.subheadline.bold())
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
-                        if summaries.isEmpty {
+                        if allSummaries.isEmpty {
                             Text("Save your search, filters, tags, and sort order to return to them here.")
+                                .font(.caption2).foregroundColor(.secondary)
+                        } else if summaries.isEmpty {
+                            Text("No saved smart collections match that filter.")
                                 .font(.caption2).foregroundColor(.secondary)
                         }
                         ForEach(summaries) { summary in
@@ -49,7 +53,7 @@ struct ReviewSmartCollectionsView: View {
                 .help("Export or Import Smart Collections")
                 .disabled(replay.loadFailed)
                 .accessibilityIdentifier("reviewSmartCollectionBackupButton")
-                if !summaries.isEmpty && health.affected.isEmpty {
+                if !allSummaries.isEmpty && health.affected.isEmpty {
                     Button {
                         showRepair(nil)
                     } label: {
@@ -60,7 +64,7 @@ struct ReviewSmartCollectionsView: View {
                     .disabled(replay.loadFailed)
                     .accessibilityIdentifier("reviewSmartCollectionHealthButton")
                 }
-                if !summaries.isEmpty {
+                if !allSummaries.isEmpty {
                     Button(managing ? "Done" : "Manage") {
                         managing.toggle()
                         renaming = nil
@@ -86,6 +90,9 @@ struct ReviewSmartCollectionsView: View {
                 }
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("reviewSmartCollectionHealthWarning")
+            }
+            if allSummaries.count > 1 || managing {
+                ReviewSmartCollectionOrganizationBar(library: library)
             }
             if saving {
                 HStack {
@@ -151,7 +158,7 @@ struct ReviewSmartCollectionsView: View {
                     .onMove { offsets, destination in
                         _ = library.reorderSmartCollections(from: offsets, to: destination)
                     }
-                    .moveDisabled(!library.canChange)
+                    .moveDisabled(!library.canManuallyReorderSmartCollections)
                 }
                 .listStyle(.plain)
                 .frame(height: min(CGFloat(summaries.count) * 48 + 8, 200))
@@ -207,6 +214,10 @@ struct ReviewSmartCollectionsView: View {
             _ = library.openSmartCollection(collection.id)
         } label: {
             HStack(spacing: 4) {
+                if collection.isPinned {
+                    Image(systemName: "pin.fill")
+                        .font(.caption2)
+                }
                 if needsRepair {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .font(.caption2)
@@ -221,7 +232,7 @@ struct ReviewSmartCollectionsView: View {
         }
         .buttonStyle(.plain)
         .help(library.smartCollectionSummary(collection))
-        .accessibilityLabel("\(collection.name), \(summary.count) matching clips" + (needsRepair ? ", needs repair" : ""))
+        .accessibilityLabel("\(collection.name), \(summary.count) matching clips" + (collection.isPinned ? ", pinned" : "") + (needsRepair ? ", needs repair" : ""))
         .accessibilityAddTraits(active ? .isSelected : [])
         .accessibilityIdentifier("reviewSmartCollection-" + collection.name)
         .contextMenu {
@@ -246,6 +257,15 @@ struct ReviewSmartCollectionsView: View {
             _ = library.createPlaylist(fromSmartCollection: collection.id)
         }
         .disabled(!canUse(collection.id))
+        Divider()
+        Button(collection.isPinned ? "Unpin" : "Pin") {
+            _ = library.togglePinSmartCollection(collection.id)
+        }
+        .disabled(!library.canChange)
+        Button("Duplicate") {
+            _ = library.duplicateSmartCollection(collection.id)
+        }
+        .disabled(!library.canChange)
         Divider()
         Button("Update with Current Filters") {
             _ = library.updateSmartCollection(collection.id)
@@ -282,14 +302,33 @@ struct ReviewSmartCollectionsView: View {
                     _ = library.openSmartCollection(collection.id)
                 } label: {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("\(collection.name) (\(summary.count))").font(.callout.weight(.medium))
+                        HStack(spacing: 4) {
+                            if collection.isPinned {
+                                Image(systemName: "pin.fill")
+                                    .font(.caption2)
+                                    .foregroundColor(.accentColor)
+                            }
+                            Text("\(collection.name) (\(summary.count))").font(.callout.weight(.medium))
+                        }
                         Text(library.smartCollectionSummary(collection))
                             .font(.caption2).foregroundColor(.secondary).lineLimit(1)
+                        if let usage = library.smartCollectionUsageSummary(collection) {
+                            Text(usage)
+                                .font(.caption2).foregroundColor(.secondary).lineLimit(1)
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                Button {
+                    _ = library.togglePinSmartCollection(collection.id)
+                } label: {
+                    Image(systemName: collection.isPinned ? "pin.slash" : "pin")
+                }
+                .help(collection.isPinned ? "Unpin Collection" : "Pin Collection")
+                .accessibilityLabel(collection.isPinned ? "Unpin \(collection.name)" : "Pin \(collection.name)")
+                .disabled(!library.canChange)
                 Button {
                     _ = library.createPlaylist(fromSmartCollection: collection.id, play: true)
                 } label: {
@@ -305,7 +344,7 @@ struct ReviewSmartCollectionsView: View {
                 }
                 .help("Move Up")
                 .accessibilityLabel("Move \(collection.name) up")
-                .disabled(!library.canChange || index == 0)
+                .disabled(!library.canManuallyReorderSmartCollections || index == 0)
                 Button {
                     _ = library.moveSmartCollection(collection.id, by: 1)
                 } label: {
@@ -313,7 +352,7 @@ struct ReviewSmartCollectionsView: View {
                 }
                 .help("Move Down")
                 .accessibilityLabel("Move \(collection.name) down")
-                .disabled(!library.canChange || index == total - 1)
+                .disabled(!library.canManuallyReorderSmartCollections || index == total - 1)
                 Menu {
                     collectionMenu(collection)
                 } label: {

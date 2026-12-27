@@ -7,6 +7,8 @@ public final class ReviewNotesLibraryModel: ObservableObject {
     public let replay: ReviewReplayModel
     @Published public var query = ReviewNotesQuery()
     @Published public internal(set) var activeSmartCollectionID: UUID?
+    @Published public var smartCollectionSortOrder: ReviewSmartCollectionSortOrder = .manual
+    @Published public var smartCollectionSearchText = ""
     private var smartCollectionSubscription: AnyCancellable?
     @Published public var selection = Set<ReviewAnnotationLocation>()
     public var selectionAnchor: ReviewAnnotationLocation?
