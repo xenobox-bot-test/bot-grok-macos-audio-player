@@ -90,6 +90,11 @@ public final class SharedChapterBannerModel: ObservableObject {
         }
     }
 
+    func discardUndoAfterLibraryRestore() {
+        undoRecord = nil
+        destinations = [:]
+    }
+
     public var canUndo: Bool {
         guard let undoRecord, let playlists, !playlists.loadFailed else { return false }
         return playlists.saved == undoRecord.after && state == undoRecord.choicesAfter

@@ -286,4 +286,41 @@ final class ChapterInsightsTests: XCTestCase {
         XCTAssertEqual(insights.summary.chapters.map { $0.title }, ["Entire Episode"])
         XCTAssertEqual(insights.summary.chapters.first?.coverage ?? 0, 0.04, accuracy: 0.001)
     }
+
+    func testInterruptedRestoreRecoveryDoesNotWriteStaleListeningData() throws {
+        let playlists = player.chapterPlaylists
+        let root = directory.appendingPathComponent("chapter-playlists.json")
+        playlists.attach(StudyFileStore<ChapterPlaylistState>(fileURL: root))
+        let shared = playlists.insights
+        shared.connect(player: player)
+        playlists.libraryBackup.connect(player: player)
+
+        var original = ChapterInsightsState()
+        original.weeklyMinutesGoal = 90
+        let insightsURL = LibraryBackupSection.insights.url(playlistURL: root)
+        try StudyFileStore<ChapterInsightsState>(fileURL: insightsURL).save(original)
+        playlists.reloadAfterLibraryBackup([.insights])
+        let originalData = try Data(contentsOf: insightsURL)
+
+        XCTAssertTrue(player.playFromLibrary(trackID: episode.id))
+        shared.sample()
+        Thread.sleep(forTimeInterval: 0.05)
+        engine.currentTime += 1
+        shared.sample()
+        XCTAssertTrue(shared.hasUnsavedChanges)
+
+        let journal = LibraryBackupJournal(
+            items: [.init(section: .insights, original: originalData)],
+            hiddenTracks: nil
+        )
+        try FileManager.default.createDirectory(at: LibraryBackupTransaction.directory(for: root), withIntermediateDirectories: true)
+        try LibraryBackup.encode(journal).write(to: LibraryBackupTransaction.journalURL(for: root))
+
+        playlists.libraryBackup.recoverInterruptedRestore()
+        XCTAssertEqual(try Data(contentsOf: insightsURL), originalData)
+        XCTAssertEqual(shared.state, original)
+        XCTAssertFalse(shared.hasUnsavedChanges)
+        XCTAssertTrue(shared.flush())
+        XCTAssertEqual(try Data(contentsOf: insightsURL), originalData)
+    }
 }

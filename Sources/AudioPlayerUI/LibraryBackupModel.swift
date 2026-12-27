@@ -84,11 +84,27 @@ public final class LibraryBackupModel: ObservableObject {
         do {
             if let journal = try LibraryBackupTransaction.pendingJournal(playlistURL: playlistURL) {
                 needsRecovery = true
+                if player == nil, let hidden = journal.hiddenTracks {
+                    try LibraryBackup.encode(hidden).write(to: visibilityRecoveryURL(playlistURL), options: .atomic)
+                }
                 try LibraryBackupTransaction.rollback(journal, playlistURL: playlistURL)
-                pendingHiddenTracks = journal.hiddenTracks
+                restoreVisibility(journal.hiddenTracks)
+                if player != nil {
+                    let visibility = visibilityRecoveryURL(playlistURL)
+                    if FileManager.default.fileExists(atPath: visibility.path) {
+                        try FileManager.default.removeItem(at: visibility)
+                    }
+                }
                 needsRecovery = false
                 statusText = "An interrupted restore was rolled back"
             } else {
+                let visibility = visibilityRecoveryURL(playlistURL)
+                if let data = try LibraryBackup.existing(visibility) {
+                    restoreVisibility(try JSONDecoder().decode([HiddenTrackRecord].self, from: data))
+                    if player != nil {
+                        try FileManager.default.removeItem(at: visibility)
+                    }
+                }
                 needsRecovery = false
             }
         } catch {
@@ -103,9 +119,34 @@ public final class LibraryBackupModel: ObservableObject {
             player.hiddenTracks = hidden
             player.persistArchivedChapterVisibility()
             pendingHiddenTracks = nil
+            if let playlistURL {
+                let visibility = visibilityRecoveryURL(playlistURL)
+                do {
+                    if FileManager.default.fileExists(atPath: visibility.path) {
+                        try FileManager.default.removeItem(at: visibility)
+                    }
+                } catch {
+                    errorText = "Could not finish restoring hidden episodes: \(error.localizedDescription)"
+                }
+            }
         }
         refresh()
         runAutomaticBackupIfNeeded()
+    }
+
+    private func visibilityRecoveryURL(_ url: URL) -> URL {
+        LibraryBackupTransaction.directory(for: url).appendingPathComponent("restore-visibility.data")
+    }
+
+    private func restoreVisibility(_ hidden: [HiddenTrackRecord]?) {
+        guard let hidden else { return }
+        if let player {
+            player.hiddenTracks = hidden
+            player.persistArchivedChapterVisibility()
+            pendingHiddenTracks = nil
+        } else {
+            pendingHiddenTracks = hidden
+        }
     }
 
     private func preferencesURL(_ url: URL) -> URL {
@@ -249,8 +290,10 @@ public final class LibraryBackupModel: ObservableObject {
         guard preferences.automaticBackupEnabled, !preferencesFailed, !needsRecovery,
               let playlistURL, !backupSelection.isEmpty else { return }
         let interval = TimeInterval(preferences.automaticIntervalDays) * 86_400
-        if let latest = listings.compactMap({ $0.archive }).filter({ $0.automatic }).map({ $0.createdAt }).max(),
-           now().timeIntervalSince(latest) < interval {
+        let current = now()
+        if let latest = listings.compactMap({ $0.archive }).filter({ $0.automatic })
+            .map({ $0.createdAt }).filter({ $0 <= current }).max(),
+           current.timeIntervalSince(latest) < interval {
             return
         }
         perform("Could not create the automatic backup") {
@@ -561,16 +604,12 @@ public final class LibraryBackupModel: ObservableObject {
         perform("Could not recover the interrupted restore") {
             let root = try requireURL()
             if let journal = try LibraryBackupTransaction.pendingJournal(playlistURL: root) {
+                if player == nil, let hidden = journal.hiddenTracks {
+                    try LibraryBackup.encode(hidden).write(to: visibilityRecoveryURL(root), options: .atomic)
+                }
                 try LibraryBackupTransaction.rollback(journal, playlistURL: root)
                 playlists?.reloadAfterLibraryBackup(Set(journal.items.map { $0.section }))
-                if let hidden = journal.hiddenTracks {
-                    if let player {
-                        player.hiddenTracks = hidden
-                        player.persistArchivedChapterVisibility()
-                    } else {
-                        pendingHiddenTracks = hidden
-                    }
-                }
+                restoreVisibility(journal.hiddenTracks)
             }
             needsRecovery = false
             plan = nil

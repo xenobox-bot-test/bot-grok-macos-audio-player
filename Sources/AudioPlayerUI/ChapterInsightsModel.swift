@@ -39,7 +39,11 @@ public final class ChapterInsightsModel: ObservableObject {
     }
 
     public func attach(_ store: StudyFileStore<ChapterInsightsState>) {
-        if hasUnsavedChanges { _ = flush() }
+        attach(store, discardUnsavedChanges: false)
+    }
+
+    func attach(_ store: StudyFileStore<ChapterInsightsState>, discardUnsavedChanges: Bool) {
+        if hasUnsavedChanges && !discardUnsavedChanges { _ = flush() }
         self.store = store
         previous = nil
         hasUnsavedChanges = false

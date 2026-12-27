@@ -372,4 +372,86 @@ final class LibraryBackupTests: XCTestCase {
         XCTAssertTrue(playlists.notebook.discardDraft())
         XCTAssertTrue(model.previewRestore())
     }
+
+    func testHiddenEpisodesSurviveRestartBeforePlayerConnects() throws {
+        let journal = LibraryBackupJournal(
+            items: [.init(section: .archive, original: nil)],
+            hiddenTracks: [HiddenTrackRecord(trackID: episode.id, hiddenAt: clock)]
+        )
+        try FileManager.default.createDirectory(at: LibraryBackupTransaction.directory(for: root), withIntermediateDirectories: true)
+        try LibraryBackup.encode(journal).write(to: LibraryBackupTransaction.journalURL(for: root))
+
+        let firstLaunch = ChapterPlaylistModel()
+        firstLaunch.attach(StudyFileStore<ChapterPlaylistState>(fileURL: root))
+        XCTAssertNil(try LibraryBackupTransaction.pendingJournal(playlistURL: root))
+
+        let secondLaunch = ChapterPlaylistModel()
+        secondLaunch.attach(StudyFileStore<ChapterPlaylistState>(fileURL: root))
+        XCTAssertTrue(player.hiddenTracks.isEmpty)
+        secondLaunch.libraryBackup.connect(player: player)
+        XCTAssertEqual(player.hiddenTracks.map { $0.trackID }, [episode.id])
+
+        player.hiddenTracks = []
+        let thirdLaunch = ChapterPlaylistModel()
+        thirdLaunch.attach(StudyFileStore<ChapterPlaylistState>(fileURL: root))
+        thirdLaunch.libraryBackup.connect(player: player)
+        XCTAssertTrue(player.hiddenTracks.isEmpty)
+
+        try LibraryBackup.encode(journal).write(to: LibraryBackupTransaction.journalURL(for: root))
+        playlists.attach(StudyFileStore<ChapterPlaylistState>(fileURL: root))
+        XCTAssertEqual(player.hiddenTracks.map { $0.trackID }, [episode.id])
+        XCTAssertFalse(model.needsRecovery)
+    }
+
+    func testAutomaticBackupResumesAfterClockMovesBackward() throws {
+        var preferences = model.preferences
+        preferences.automaticBackupEnabled = true
+        preferences.automaticIntervalDays = 1
+        XCTAssertTrue(model.savePreferences(preferences))
+        model.backupSelection = [.notebook]
+
+        let future = try LibraryBackup.make(
+            name: "Future Backup",
+            playlistURL: root,
+            sections: [.notebook],
+            automatic: true,
+            date: clock.addingTimeInterval(30 * 86_400)
+        )
+        let futureURL = LibraryBackupTransaction.directory(for: root).appendingPathComponent(future.id.uuidString + ".json")
+        try FileManager.default.createDirectory(at: futureURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try LibraryBackup.encode(future).write(to: futureURL)
+        model.refresh()
+
+        model.runAutomaticBackupIfNeeded()
+        XCTAssertEqual(model.listings.filter { $0.archive?.automatic == true }.count, 2)
+        model.runAutomaticBackupIfNeeded()
+        XCTAssertEqual(model.listings.filter { $0.archive?.automatic == true }.count, 2)
+        XCTAssertTrue(model.listings.contains { $0.id == future.id })
+    }
+
+    func testLargeRecoveryJournalCanBeReadAndRolledBack() throws {
+        let url = LibraryBackupSection.notebook.url(playlistURL: root)
+        var notebook = ChapterNotebookState()
+        notebook.notes = [note("Before interruption")]
+        try save(notebook, .notebook)
+        let original = try Data(contentsOf: url)
+        let journal = LibraryBackupJournal(
+            items: [.init(section: .notebook, original: original)],
+            hiddenTracks: nil
+        )
+        var data = try LibraryBackup.encode(journal)
+        data.append(Data(repeating: 0x20, count: LibraryBackup.maximumBytes + 1 - data.count))
+        try FileManager.default.createDirectory(at: LibraryBackupTransaction.directory(for: root), withIntermediateDirectories: true)
+        let journalURL = LibraryBackupTransaction.journalURL(for: root)
+        try data.write(to: journalURL)
+        try FileManager.default.removeItem(at: url)
+
+        let pending = try XCTUnwrap(LibraryBackupTransaction.pendingJournal(playlistURL: root))
+        XCTAssertEqual(pending, journal)
+        XCTAssertThrowsError(try LibraryBackup.read(journalURL))
+        model.recoverInterruptedRestore()
+        XCTAssertEqual(try Data(contentsOf: url), original)
+        XCTAssertEqual(playlists.notebook.state, notebook)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: journalURL.path))
+    }
 }

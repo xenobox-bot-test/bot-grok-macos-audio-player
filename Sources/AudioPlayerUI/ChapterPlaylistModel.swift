@@ -182,6 +182,7 @@ public final class ChapterPlaylistModel: ObservableObject {
             let url = section.url(playlistURL: root)
             switch section {
             case .playlists:
+                pendingAlerts.quickChoices.discardUndoAfterLibraryRestore()
                 do {
                     saved = try store.load() ?? ChapterPlaylistState()
                     loadFailed = false
@@ -194,7 +195,7 @@ public final class ChapterPlaylistModel: ObservableObject {
             case .notebook:
                 notebook.attach(StudyFileStore<ChapterNotebookState>(fileURL: url))
             case .insights:
-                insights.attach(StudyFileStore<ChapterInsightsState>(fileURL: url))
+                insights.attach(StudyFileStore<ChapterInsightsState>(fileURL: url), discardUnsavedChanges: true)
             case .smartPlaylists:
                 smartChapters.attach(StudyFileStore<SmartChapterPlaylistState>(fileURL: url))
             case .audioProfiles:

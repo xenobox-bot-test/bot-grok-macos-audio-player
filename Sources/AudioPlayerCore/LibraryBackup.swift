@@ -248,6 +248,10 @@ public enum LibraryBackup {
     }
 
     public static func read(_ url: URL) throws -> Data {
+        try read(url, limit: maximumBytes)
+    }
+
+    static func read(_ url: URL, limit: Int) throws -> Data {
         guard url.isFileURL else {
             throw ChapterPlaylistError.invalid("Choose a backup file on this Mac")
         }
@@ -255,12 +259,12 @@ public enum LibraryBackup {
         guard values.isRegularFile == true else {
             throw ChapterPlaylistError.invalid("\(url.lastPathComponent) is not a regular file")
         }
-        guard (values.fileSize ?? 0) <= maximumBytes else {
-            throw ChapterPlaylistError.invalid("The backup is larger than 100 MB")
+        guard (values.fileSize ?? 0) <= limit else {
+            throw ChapterPlaylistError.invalid(limit == maximumBytes ? "The backup is larger than 100 MB" : "The restore recovery record is too large")
         }
         let data = try Data(contentsOf: url)
-        guard data.count <= maximumBytes else {
-            throw ChapterPlaylistError.invalid("The backup is larger than 100 MB")
+        guard data.count <= limit else {
+            throw ChapterPlaylistError.invalid(limit == maximumBytes ? "The backup is larger than 100 MB" : "The restore recovery record is too large")
         }
         return data
     }
@@ -994,8 +998,17 @@ public enum LibraryBackupTransaction {
         }
     }
 
+    public static let maximumJournalBytes = LibraryBackup.maximumBytes * 2 * LibraryBackupSection.allCases.count
+
     public static func pendingJournal(playlistURL: URL) throws -> LibraryBackupJournal? {
-        guard let data = try LibraryBackup.existing(journalURL(for: playlistURL)) else { return nil }
+        let url = journalURL(for: playlistURL)
+        let data: Data?
+        if FileManager.default.fileExists(atPath: url.path) {
+            data = try LibraryBackup.read(url, limit: maximumJournalBytes)
+        } else {
+            data = try LibraryBackup.existing(url)
+        }
+        guard let data else { return nil }
         let journal = try JSONDecoder().decode(LibraryBackupJournal.self, from: data)
         guard Set(journal.items.map { $0.section }).count == journal.items.count else {
             throw ChapterPlaylistError.invalid("The restore recovery record contains duplicate sections")
