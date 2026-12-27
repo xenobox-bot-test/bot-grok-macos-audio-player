@@ -34,7 +34,9 @@ public struct SpeakerShadowingView: View {
                 _ = shadowing.recover()
             }
             Divider()
-            if let deck = shadowing.deck {
+            if shadowing.showsDailyReview {
+                ShadowingDailyReviewView(shadowing: shadowing)
+            } else if let deck = shadowing.deck {
                 deckControls(deck)
                 if let card = shadowing.activeCard {
                     practice(card)
@@ -54,7 +56,22 @@ public struct SpeakerShadowingView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             Divider()
-            SpeakerSequenceControls(playback: shadowing.playback, tracks: shadowing.tracks)
+            if shadowing.showsDailyReview {
+                if let error = shadowing.playback.errorText {
+                    Text(error).foregroundColor(.red)
+                }
+                if shadowing.activeReviewItem != nil {
+                    HStack {
+                        Spacer()
+                        Button(shadowing.playback.isPlaying ? "Pause Audio" : "Play Audio") {
+                            shadowing.playback.togglePause()
+                        }
+                        .disabled(shadowing.playback.waiting)
+                    }
+                }
+            } else {
+                SpeakerSequenceControls(playback: shadowing.playback, tracks: shadowing.tracks)
+            }
             if let status = shadowing.storage.statusText {
                 Text(status).font(.caption).foregroundColor(.secondary)
             }
@@ -103,37 +120,45 @@ public struct SpeakerShadowingView: View {
         HStack {
             Label("Speaker Shadowing Practice", systemImage: "mic").font(.title2.bold())
             Spacer()
-            Button("New Deck…") { openCreator() }
-                .disabled(shadowing.storage.loadFailed || shadowing.sourceFailed)
-            Button("Undo") { _ = shadowing.undo() }
-                .disabled(shadowing.storage.loadFailed || shadowing.storage.undoStack.isEmpty)
-            Menu("More") {
-                Button("Rename Deck…") {
-                    renameText = shadowing.deck?.name ?? ""
-                    shadowing.storage.dismissError()
-                    showsRename = true
-                }
-                .disabled(shadowing.storage.loadFailed)
-                Button("Add New Matching Turns") {
-                    _ = shadowing.addNewCards(maximumDuration: maximumDuration)
-                }
-                .disabled(shadowing.storage.loadFailed || shadowing.sourceFailed)
-                Button("Update from Speaker Map…") { confirmsSync = true }
+            if shadowing.showsDailyReview {
+                Button("Back to Practice Decks") { shadowing.closeDailyReview() }
+            } else {
+                Button("Daily Review…") { shadowing.openDailyReview(player: model) }
                     .disabled(shadowing.storage.loadFailed || shadowing.sourceFailed)
-                Button("Export Markdown…") {
-                    if let url = SpeakerToolExportPanel.choose(name: "Speaker Shadowing Practice") {
-                        _ = shadowing.export(to: url)
+            }
+            if !shadowing.showsDailyReview {
+                Button("New Deck…") { openCreator() }
+                    .disabled(shadowing.storage.loadFailed || shadowing.sourceFailed)
+                Button("Undo") { _ = shadowing.undo() }
+                    .disabled(shadowing.storage.loadFailed || shadowing.storage.undoStack.isEmpty)
+                Menu("More") {
+                    Button("Rename Deck…") {
+                        renameText = shadowing.deck?.name ?? ""
+                        shadowing.storage.dismissError()
+                        showsRename = true
                     }
-                }
-                .disabled(shadowing.storage.loadFailed || (shadowing.deck?.cards.isEmpty ?? true))
-                Divider()
-                Button("Reset Progress…", role: .destructive) { confirmsReset = true }
                     .disabled(shadowing.storage.loadFailed)
-                Button("Delete Deck…", role: .destructive) { confirmsDelete = true }
-                    .disabled(shadowing.storage.loadFailed)
+                    Button("Add New Matching Turns") {
+                        _ = shadowing.addNewCards(maximumDuration: maximumDuration)
+                    }
+                    .disabled(shadowing.storage.loadFailed || shadowing.sourceFailed)
+                    Button("Update from Speaker Map…") { confirmsSync = true }
+                        .disabled(shadowing.storage.loadFailed || shadowing.sourceFailed)
+                    Button("Export Markdown…") {
+                        if let url = SpeakerToolExportPanel.choose(name: "Speaker Shadowing Practice") {
+                            _ = shadowing.export(to: url)
+                        }
+                    }
+                    .disabled(shadowing.storage.loadFailed || (shadowing.deck?.cards.isEmpty ?? true))
+                    Divider()
+                    Button("Reset Progress…", role: .destructive) { confirmsReset = true }
+                        .disabled(shadowing.storage.loadFailed)
+                    Button("Delete Deck…", role: .destructive) { confirmsDelete = true }
+                        .disabled(shadowing.storage.loadFailed)
             }
             .fixedSize()
             .disabled(shadowing.deck == nil)
+            }
             Button("Done") {
                 shadowing.close()
                 onClose()
