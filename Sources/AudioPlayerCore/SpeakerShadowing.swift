@@ -51,6 +51,7 @@ public struct ShadowingCard: Identifiable, Codable, Equatable, Sendable {
     public var suspended = false
     public var scheduledBeforePractice: Bool?
     public var coachingNote: ShadowingCoachingNote?
+    public var coachingRevisions: [ShadowingCoachingRevision]? = nil
 
     public init(turn: SpeakerTurn) {
         self.turn = turn
@@ -111,6 +112,7 @@ public struct ShadowingDeck: Identifiable, Codable, Equatable, Sendable {
         for card in cards {
             try card.turn.validate()
             try card.coachingNote?.validate()
+            try card.validateCoachingRevisions()
             guard card.note.count <= 2000, card.attempts >= 0, card.streak >= 0,
                   card.dueAt?.timeIntervalSinceReferenceDate.isFinite ?? true else {
                 throw SpeakerMapError.invalid("A practice card contains invalid progress or a note longer than 2,000 characters")

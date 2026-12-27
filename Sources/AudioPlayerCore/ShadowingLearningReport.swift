@@ -137,7 +137,7 @@ public struct ShadowingLearningReport: Equatable, Sendable {
     }
 
     public func markdown(calendar: Calendar) -> String {
-        guard totals.attempts > 0 || !weakCards.isEmpty || !coachingImpact.cards.isEmpty else { return "" }
+        guard totals.attempts > 0 || !weakCards.isEmpty || !coachingImpact.cards.isEmpty || (coachingPreferences.showsRevisions && !coachingImpact.visibleDeletedRevisionCards(coachingPreferences).isEmpty) else { return "" }
         let formatter = DateFormatter()
         formatter.calendar = calendar
         formatter.timeZone = calendar.timeZone

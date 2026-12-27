@@ -91,6 +91,9 @@ public struct ShadowingCoachingImpactPreferences: Codable, Equatable, Sendable {
     public var focus: ShadowingCoachingFocus?
     public var filter: ShadowingCoachingImpactFilter = .all
     public var limit = 10
+    public var includeRevisions: Bool? = nil
+
+    public var showsRevisions: Bool { includeRevisions ?? true }
 
     public init() {}
 
@@ -194,6 +197,7 @@ public struct ShadowingCoachingImpactCard: Identifiable, Equatable, Sendable {
     public var before = ShadowingCoachingScore()
     public var after = ShadowingCoachingScore()
     public var ignoredAttempts = 0
+    public var revisions = ShadowingCoachingRevisionComparison()
 
     public var noteIsOutdated: Bool { note.turn != entry.card.turn }
 
@@ -234,8 +238,16 @@ public struct ShadowingCoachingImpactReport: Equatable, Sendable {
     public var basis: ShadowingCoachingBasis = .original
     public var cards: [ShadowingCoachingImpactCard] = []
     public var excludedCards = 0
+    public var deletedRevisionCards: [ShadowingDeletedCoachingCard] = []
 
     public init() {}
+
+    public func visibleDeletedRevisionCards(_ preferences: ShadowingCoachingImpactPreferences) -> [ShadowingDeletedCoachingCard] {
+        deletedRevisionCards.filter { card in
+            guard let focus = preferences.focus else { return true }
+            return (card.entry.card.coachingRevisions ?? []).contains { $0.note.focus == focus }
+        }
+    }
 
     public func focusedCards(_ focus: ShadowingCoachingFocus?) -> [ShadowingCoachingImpactCard] {
         guard let focus else { return cards }
@@ -311,7 +323,8 @@ public struct ShadowingCoachingImpactReport: Equatable, Sendable {
         calendar: Calendar,
         includeTranscript: Bool
     ) -> String {
-        guard !cards.isEmpty || excludedCards > 0 else { return "" }
+        let deleted = preferences.showsRevisions ? visibleDeletedRevisionCards(preferences) : []
+        guard !cards.isEmpty || excludedCards > 0 || !deleted.isEmpty else { return "" }
         let formatter = DateFormatter()
         formatter.calendar = calendar
         formatter.timeZone = calendar.timeZone
@@ -356,11 +369,25 @@ public struct ShadowingCoachingImpactReport: Equatable, Sendable {
             if card.noteIsOutdated {
                 lines.append("  - The speaker turn changed after this coaching note was written")
             }
+            if preferences.showsRevisions {
+                lines.append(contentsOf: card.revisions.markdownLines(formatter: formatter))
+            }
             if card.ignoredAttempts > 0 {
                 lines.append("  - Ignored \(card.ignoredAttempts) attempts recorded for a different version of this speaker turn")
             }
             if let problem = card.entry.problem {
                 lines.append("  - Unavailable: \(SpeakerToolText.clean(problem))")
+            }
+        }
+        if !deleted.isEmpty {
+            lines.append(contentsOf: ["", "### Deleted coaching notes", ""])
+            for card in deleted {
+                let turn = card.entry.card.turn
+                let text = includeTranscript
+                    ? (turn.text.isEmpty ? "(No transcript)" : SpeakerToolText.clean(turn.text))
+                    : "Transcript hidden"
+                lines.append("- \(SpeakerToolText.clean(card.speaker)), \(SpeakerToolText.clean(card.episode)) \(SpeakerMapTime.format(turn.start)), deck \(SpeakerToolText.clean(card.entry.deckName)): \(text)")
+                lines.append(contentsOf: card.comparison.markdownLines(formatter: formatter))
             }
         }
         return lines.joined(separator: "\n") + "\n"
@@ -397,16 +424,8 @@ public enum ShadowingCoachingImpactAnalyzer {
             }
         }
         for entry in entries {
-            guard let note = entry.card.coachingNote else { continue }
-            try note.validate()
-            let boundary = basis == .original ? note.createdAt : note.updatedAt
-            var impact = ShadowingCoachingImpactCard(
-                entry: entry,
-                note: note,
-                speaker: aliases.canonical(entry.card.turn.speaker),
-                episode: episodes[entry.card.turn.trackID] ?? "Missing episode",
-                boundary: boundary
-            )
+            let hasDeletedHistory = entry.card.coachingNote == nil && !(entry.card.coachingRevisions ?? []).isEmpty
+            guard entry.card.coachingNote != nil || hasDeletedHistory else { continue }
             let generation = generations[entry.key.deckID] ?? 0
             var records = history[entry.key] ?? []
             if entry.card.attempts == 0 {
@@ -427,6 +446,30 @@ public enum ShadowingCoachingImpactAnalyzer {
                 if lhs.record.date != rhs.record.date { return lhs.record.date < rhs.record.date }
                 return lhs.offset < rhs.offset
             }
+            let comparison = try ShadowingCoachingRevisionAnalyzer.compare(
+                card: entry.card,
+                records: records.map { $0.record },
+                at: date
+            )
+            guard let note = entry.card.coachingNote else {
+                report.deletedRevisionCards.append(ShadowingDeletedCoachingCard(
+                    entry: entry,
+                    speaker: aliases.canonical(entry.card.turn.speaker),
+                    episode: episodes[entry.card.turn.trackID] ?? "Missing episode",
+                    comparison: comparison
+                ))
+                continue
+            }
+            try note.validate()
+            let boundary = basis == .original ? note.createdAt : note.updatedAt
+            var impact = ShadowingCoachingImpactCard(
+                entry: entry,
+                note: note,
+                speaker: aliases.canonical(entry.card.turn.speaker),
+                episode: episodes[entry.card.turn.trackID] ?? "Missing episode",
+                boundary: boundary
+            )
+            impact.revisions = comparison
             for item in records where item.record.date <= date {
                 let record = item.record
                 let sameTurn: Bool

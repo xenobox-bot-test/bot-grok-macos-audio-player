@@ -78,7 +78,10 @@ public extension SpeakerShadowingModel {
                 calendar: reviewCalendar,
                 includeTranscript: !dailyReview.settings.hideTranscript
             )
-            guard !report.coachingImpact.visibleCards(report.coachingPreferences).isEmpty else {
+            let impact = report.coachingImpact
+            let preferences = report.coachingPreferences
+            let hasDeleted = preferences.showsRevisions && !impact.visibleDeletedRevisionCards(preferences).isEmpty
+            guard !impact.visibleCards(preferences).isEmpty || hasDeleted else {
                 throw SpeakerMapError.invalid("No coached cards match the current filters")
             }
             return storage.export(
@@ -116,6 +119,7 @@ struct ShadowingCoachingImpactView: View {
             try impact.plan(preferences: preferences, settings: shadowing.dailyReview.settings, omitted: omitted)
         }
         let shown = impact.visibleCards(preferences)
+        let deleted = impact.visibleDeletedRevisionCards(preferences)
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text("Coaching Impact").font(.headline)
@@ -128,7 +132,7 @@ struct ShadowingCoachingImpactView: View {
                         }
                     }
                 }
-                .disabled(blocked || shown.isEmpty)
+                .disabled(blocked || (shown.isEmpty && (!preferences.showsRevisions || deleted.isEmpty)))
             }
             Text("Compare practice before and after your coaching notes using all retained history. Success means a Good or Easy rating. The period selected above does not change this comparison.")
                 .font(.caption).foregroundColor(.secondary)
@@ -139,6 +143,17 @@ struct ShadowingCoachingImpactView: View {
                     Button("Dismiss") { self.error = nil }
                 }
                 .font(.callout)
+            }
+            if !impact.cards.isEmpty || !impact.deletedRevisionCards.isEmpty {
+                Toggle("Include revision history in Markdown reports", isOn: Binding(
+                    get: { shadowing.coachingImpactPreferences.showsRevisions },
+                    set: { include in
+                        var next = shadowing.coachingImpactPreferences
+                        next.includeRevisions = include ? nil : false
+                        update(next)
+                    }
+                ))
+                .disabled(blocked)
             }
             if impact.cards.isEmpty {
                 Text(impact.excludedCards > 0
@@ -163,6 +178,33 @@ struct ShadowingCoachingImpactView: View {
                 }
                 Text("A card is improved when its latest rating is Good or Easy and its success rate is higher than before, or when it succeeds without earlier practice. If its success rate is unchanged, it is maintained. A latest rating of Again or Hard, or a lower success rate, means it is still difficult.")
                     .font(.caption).foregroundColor(.secondary)
+            }
+            if !deleted.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Deleted coaching notes").font(.subheadline.bold())
+                    Text("Restore a deleted note to use it again in practice.")
+                        .font(.caption).foregroundColor(.secondary)
+                    ForEach(deleted) { card in
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("\(card.speaker) — \(card.episode) \(SpeakerMapTime.format(card.entry.card.turn.start)) — \(card.entry.deckName)")
+                                .font(.caption).foregroundColor(.secondary)
+                            Text(shadowing.dailyReview.settings.hideTranscript
+                                 ? "Transcript hidden until practice"
+                                 : (card.entry.card.turn.text.isEmpty ? "(No transcript)" : card.entry.card.turn.text))
+                            if let problem = card.entry.problem {
+                                Text(problem).font(.caption).foregroundColor(.orange)
+                            }
+                            ShadowingCoachingRevisionsView(
+                                shadowing: shadowing,
+                                entry: card.entry,
+                                comparison: card.comparison
+                            )
+                        }
+                        .padding(10)
+                        .background(Color.secondary.opacity(0.06))
+                        .cornerRadius(8)
+                    }
+                }
             }
             if impact.excludedCards > 0 && !impact.cards.isEmpty {
                 Text("\(impact.excludedCards) coached cards are suspended or in excluded decks and are not shown.")
@@ -193,7 +235,9 @@ struct ShadowingCoachingImpactView: View {
     }
 
     private func resetFilters() {
-        update(ShadowingCoachingImpactPreferences())
+        var next = ShadowingCoachingImpactPreferences()
+        next.includeRevisions = shadowing.coachingImpactPreferences.includeRevisions
+        update(next)
     }
 
     private var filters: some View {
@@ -382,6 +426,11 @@ struct ShadowingCoachingImpactView: View {
                     .padding(.top, 4)
             }
             .font(.callout)
+            ShadowingCoachingRevisionsView(
+                shadowing: shadowing,
+                entry: card.entry,
+                comparison: card.revisions
+            )
             HStack {
                 if plan?.items.contains(where: { $0.key == card.id }) == true {
                     Text("In next coaching session").font(.caption).foregroundColor(.accentColor)
