@@ -147,6 +147,9 @@ struct AudioPlayerApp: App {
         viewModel.podcastPredictions.attach(
             StudyFileStore<PodcastPredictionState>(fileURL: directory.appendingPathComponent("podcast-predictions.json"))
         )
+        viewModel.toolLauncher.attach(
+            StudyFileStore<ToolLauncherState>(fileURL: directory.appendingPathComponent("tool-launcher.json"))
+        )
         _model = StateObject(wrappedValue: viewModel)
     }
 

@@ -444,6 +444,7 @@ public final class PlayerViewModel: ObservableObject {
     public private(set) lazy var portableBundles = PortableBundleModel()
     public private(set) lazy var contentIntegrity = ContentIntegrityModel()
     public private(set) lazy var dictationPractice = DictationPracticeModel()
+    public private(set) lazy var toolLauncher = ToolLauncherModel()
     public private(set) lazy var dictationReview = DictationReviewModel()
     public private(set) lazy var weeklyStudyPlan = WeeklyStudyPlanModel()
     public private(set) lazy var clipStitcher = ClipStitcherModel()
