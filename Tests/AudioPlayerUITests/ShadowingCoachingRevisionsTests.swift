@@ -152,6 +152,12 @@ final class ShadowingCoachingRevisionsTests: XCTestCase {
         shadowing.deleteCoachingNote(for: key(deck, turn), expectedNote: card(deck, turn)?.coachingNote)
     }
 
+    private func setPreferences(_ body: (inout ShadowingCoachingImpactPreferences) -> Void) {
+        var preferences = shadowing.coachingImpactPreferences
+        body(&preferences)
+        XCTAssertTrue(shadowing.saveCoachingImpactPreferences(preferences), shadowing.storage.errorText ?? "")
+    }
+
     func testEditsPersistAndCompareEachVersion() throws {
         createTwoDecks()
         practice(0, 0, .again)
