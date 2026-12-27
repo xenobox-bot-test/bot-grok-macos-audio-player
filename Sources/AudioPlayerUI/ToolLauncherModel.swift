@@ -242,6 +242,7 @@ extension PlayerViewModel {
         case .podcastDebates: return false
         case .podcastTimelines: return false
         case .podcastPlaceAtlas: return false
+        case .speakerMap: return false
         case .podcastReadingList: return false
         case .podcastActions: return false
         case .weeklyActionReview: return false

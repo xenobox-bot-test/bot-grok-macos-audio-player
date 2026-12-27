@@ -39,6 +39,7 @@ public enum ToolLauncherTool: String, CaseIterable, Codable, Identifiable, Senda
     case podcastDebates
     case podcastTimelines
     case podcastPlaceAtlas
+    case speakerMap
     case podcastReadingList
     case podcastActions
     case weeklyActionReview
@@ -205,6 +206,7 @@ public enum ToolLauncher {
         ToolLauncherEntry(tool: .podcastDebates, title: "Podcast Debate Board", category: .learning, systemImage: "scale.3d", keywords: "debate pros cons arguments rebuttal conclusion"),
         ToolLauncherEntry(tool: .podcastTimelines, title: "Podcast Timeline", category: .learning, systemImage: "clock.arrow.circlepath", keywords: "timeline history chronology events people dates eras conflicts"),
         ToolLauncherEntry(tool: .podcastPlaceAtlas, title: "Podcast Place Atlas", category: .notebooks, systemImage: "globe.asia.australia", keywords: "places atlas map cities countries regions travel visited wishlist"),
+        ToolLauncherEntry(tool: .speakerMap, title: "Speaker Map", category: .listening, systemImage: "person.wave.2", keywords: "speakers voices talk time conversation transcript turns"),
         ToolLauncherEntry(tool: .podcastReadingList, title: "Podcast Reading List", category: .notebooks, systemImage: "books.vertical", keywords: "reading list books papers articles authors quotes recommendations progress rating takeaways"),
         ToolLauncherEntry(tool: .podcastActions, title: "Podcast Action Items", category: .notebooks, systemImage: "checklist", keywords: "action items tasks todo follow up due dates priority deadlines recurring"),
         ToolLauncherEntry(tool: .weeklyActionReview, title: "Weekly Action Review", category: .notebooks, systemImage: "calendar.badge.checkmark", keywords: "weekly review retrospective reflection outcomes impact carry over streak trends goals"),
