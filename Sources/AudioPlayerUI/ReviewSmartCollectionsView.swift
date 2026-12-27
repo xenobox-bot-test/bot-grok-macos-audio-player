@@ -12,9 +12,11 @@ struct ReviewSmartCollectionsView: View {
     @State private var renamed = ""
     @State private var deleting: ReviewSmartCollection?
     @State private var showingBackup = false
+    @State private var showingRepair = false
 
     var body: some View {
         let summaries = library.smartCollectionSummaries
+        let health = library.savedSmartCollectionsHealth
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
                 Label("Smart Collections", systemImage: "folder")
@@ -47,6 +49,17 @@ struct ReviewSmartCollectionsView: View {
                 .help("Export or Import Smart Collections")
                 .disabled(replay.loadFailed)
                 .accessibilityIdentifier("reviewSmartCollectionBackupButton")
+                if !summaries.isEmpty && health.affected.isEmpty {
+                    Button {
+                        showRepair(nil)
+                    } label: {
+                        Image(systemName: "checkmark.circle")
+                    }
+                    .help("Smart Collections Health")
+                    .accessibilityLabel("Smart Collections Health")
+                    .disabled(replay.loadFailed)
+                    .accessibilityIdentifier("reviewSmartCollectionHealthButton")
+                }
                 if !summaries.isEmpty {
                     Button(managing ? "Done" : "Manage") {
                         managing.toggle()
@@ -54,6 +67,25 @@ struct ReviewSmartCollectionsView: View {
                     }
                     .accessibilityIdentifier("reviewSmartCollectionManageButton")
                 }
+            }
+            if !health.affected.isEmpty {
+                HStack(spacing: 8) {
+                    Label(
+                        "\(health.affected.count) smart \(health.affected.count == 1 ? "collection needs" : "collections need") repair: " + health.affected.map { $0.collection.name }.joined(separator: ", "),
+                        systemImage: "exclamationmark.triangle.fill"
+                    )
+                    .font(.caption)
+                    .foregroundColor(.orange)
+                    .lineLimit(2)
+                    Spacer()
+                    Button("Review and Repair…") {
+                        showRepair(nil)
+                    }
+                    .disabled(replay.loadFailed)
+                    .accessibilityIdentifier("reviewSmartCollectionRepairSavedButton")
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("reviewSmartCollectionHealthWarning")
             }
             if saving {
                 HStack {
@@ -134,6 +166,13 @@ struct ReviewSmartCollectionsView: View {
                 showingBackup = false
             }
         }
+        .sheet(isPresented: $showingRepair, onDismiss: {
+            library.closeSavedSmartCollectionsRepair()
+        }) {
+            ReviewSavedSmartCollectionsRepairView(replay: replay, library: library) {
+                showingRepair = false
+            }
+        }
         .alert(
             "Delete smart collection?",
             isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
@@ -149,6 +188,13 @@ struct ReviewSmartCollectionsView: View {
         }
     }
 
+    private func showRepair(_ id: UUID?) {
+        library.closeSavedSmartCollectionsRepair()
+        if library.beginSavedSmartCollectionsRepair(focusID: id) {
+            showingRepair = true
+        }
+    }
+
     private func canUse(_ id: UUID) -> Bool {
         library.canChange && !library.smartCollectionEntries(id).isEmpty
     }
@@ -156,11 +202,18 @@ struct ReviewSmartCollectionsView: View {
     private func collectionChip(_ summary: ReviewSmartCollectionSummary) -> some View {
         let collection = summary.collection
         let active = library.activeSmartCollectionID == collection.id
+        let needsRepair = !replay.saved.savedSmartCollectionIssues(collection).isEmpty
         return Button {
             _ = library.openSmartCollection(collection.id)
         } label: {
-            Text("\(collection.name) (\(summary.count))")
-                .font(.caption)
+            HStack(spacing: 4) {
+                if needsRepair {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.caption2)
+                }
+                Text("\(collection.name) (\(summary.count))")
+                    .font(.caption)
+            }
                 .padding(.horizontal, 9)
                 .padding(.vertical, 4)
                 .foregroundColor(active ? .white : .primary)
@@ -168,7 +221,7 @@ struct ReviewSmartCollectionsView: View {
         }
         .buttonStyle(.plain)
         .help(library.smartCollectionSummary(collection))
-        .accessibilityLabel("\(collection.name), \(summary.count) matching clips")
+        .accessibilityLabel("\(collection.name), \(summary.count) matching clips" + (needsRepair ? ", needs repair" : ""))
         .accessibilityAddTraits(active ? .isSelected : [])
         .accessibilityIdentifier("reviewSmartCollection-" + collection.name)
         .contextMenu {
@@ -179,6 +232,12 @@ struct ReviewSmartCollectionsView: View {
     @ViewBuilder
     private func collectionMenu(_ collection: ReviewSmartCollection) -> some View {
         Button("Open") { _ = library.openSmartCollection(collection.id) }
+        if !replay.saved.savedSmartCollectionIssues(collection).isEmpty {
+            Button("Repair Collection…") {
+                showRepair(collection.id)
+            }
+            .disabled(replay.loadFailed)
+        }
         Button("Play Collection") {
             _ = library.createPlaylist(fromSmartCollection: collection.id, play: true)
         }
