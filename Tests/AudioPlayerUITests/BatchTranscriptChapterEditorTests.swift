@@ -69,8 +69,7 @@ final class BatchTranscriptChapterEditorTests: XCTestCase {
             cues: [
                 TranscriptCue(id: 0, startTime: 0, endTime: 100, text: "챕터 1: 수면과 기억"),
                 TranscriptCue(id: 1, startTime: 100, endTime: 200, text: "수면은 기억을 정리합니다"),
-                TranscriptCue(id: 2, startTime: 200, endTime: 300, text: "챕터 2: 운동과 건강"),
-                TranscriptCue(id: 3, startTime: 300, endTime: 400, text: "운동은 건강을 지킵니다")
+                TranscriptCue(id: 2, startTime: 200, endTime: 400, text: "챕터 2: 운동과 건강")
             ],
             status: .loaded
         )
