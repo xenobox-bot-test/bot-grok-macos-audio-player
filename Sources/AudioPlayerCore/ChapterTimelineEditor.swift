@@ -415,6 +415,9 @@ extension ChapterTimelineEditor {
             }
             return lines.joined(separator: "\n") + "\n"
         case .podlove:
+            guard sorted.allSatisfy({ $0.startTime < 1_000_000_000 }) else {
+                throw ChapterPlaylistError.invalid("The episode is too long to export")
+            }
             var lines = ["<?xml version=\"1.0\" encoding=\"UTF-8\"?>", "<psc:chapters version=\"1.2\" xmlns:psc=\"http://podlove.org/simple-chapters\">"]
             for chapter in sorted {
                 lines.append("  <psc:chapter start=\"\(podloveTime(chapter.startTime))\" title=\"\(escapeXML(chapter.title))\"/>")
@@ -455,7 +458,9 @@ extension ChapterTimelineEditor {
             case "\r": result += "&#13;"
             case "\t": result += "&#9;"
             default:
-                if scalar.value >= 32 { result.unicodeScalars.append(scalar) }
+                if scalar.value >= 32, scalar.value != 0xFFFE, scalar.value != 0xFFFF {
+                    result.unicodeScalars.append(scalar)
+                }
             }
         }
         return result
@@ -463,7 +468,9 @@ extension ChapterTimelineEditor {
 
     private static func escapeFFmpeg(_ text: String) -> String {
         var result = ""
-        for character in text {
+        let normalized = text.replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
+        for character in normalized {
             if character == "=" || character == ";" || character == "#" || character == "\\" || character == "\n" {
                 result.append("\\")
             }

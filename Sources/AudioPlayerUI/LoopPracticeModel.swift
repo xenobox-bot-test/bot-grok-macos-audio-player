@@ -677,11 +677,15 @@ extension LoopPracticeModel {
             _ = player.controller.pause()
         }
         var next = state
-        next.segments[index].completedRepetitions += 1
+        if next.segments[index].completedRepetitions < Int.max {
+            next.segments[index].completedRepetitions += 1
+        }
         next.segments[index].lastPracticed = now()
         let finished = repetition + 1 >= segment.repetitions
         if finished {
-            next.segments[index].completedSessions += 1
+            if next.segments[index].completedSessions < Int.max {
+                next.segments[index].completedSessions += 1
+            }
             next.segments[index].completed = true
         }
         guard commit(next) else {

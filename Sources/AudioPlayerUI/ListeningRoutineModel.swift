@@ -557,14 +557,24 @@ public final class ListeningRoutineModel: ObservableObject {
                     playlists.stop()
                 }
                 var restored = playlists.saved
-                restored.playlists.removeAll { $0.id == playback.id }
+                let currentIndex = restored.playlists.firstIndex(where: { $0.id == playback.id })
                 if let old = before.playlists.first(where: { $0.id == playback.id }) {
-                    restored.playlists.append(old)
+                    if let currentIndex {
+                        restored.playlists[currentIndex] = old
+                    } else {
+                        let originalIndex = before.playlists.firstIndex(where: { $0.id == playback.id }) ?? restored.playlists.count
+                        restored.playlists.insert(old, at: min(originalIndex, restored.playlists.count))
+                    }
+                } else {
+                    restored.playlists.removeAll { $0.id == playback.id }
                 }
                 restored.selectedID = before.selectedID
-                _ = playlists.commit(restored, recordUndo: false)
+                var details = message
+                if !playlists.commit(restored, recordUndo: false) {
+                    details += ". Could not restore the previous chapter playlists: " + (playlists.errorText ?? "Unknown error")
+                }
                 rollback()
-                throw ChapterPlaylistError.invalid(message)
+                throw ChapterPlaylistError.invalid(details)
             }
             errorText = nil
             statusText = unavailable.isEmpty ? "Playing \(routine.name)" : "Playing \(routine.name), skipping \(unavailable.count) unavailable chapters"

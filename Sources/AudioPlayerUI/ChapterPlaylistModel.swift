@@ -63,6 +63,7 @@ public final class ChapterPlaylistModel: ObservableObject {
     deinit {
         monitor?.cancel()
         loadingTask?.cancel()
+        timedBreakTask?.cancel()
     }
 
     public var isActive: Bool { activePlaylistID != nil && activeEntryID != nil }
@@ -692,6 +693,8 @@ public final class ChapterPlaylistModel: ObservableObject {
             endSession()
             return false
         }
+        timedBreakTask?.cancel()
+        timedBreakTask = nil
         transitioning = true
         defer { transitioning = false }
         var index = startIndex
@@ -1008,6 +1011,8 @@ public final class ChapterPlaylistModel: ObservableObject {
                     _ = player.controller.seek(to: before)
                 }
                 isWaiting = false
+                timedBreakTask?.cancel()
+                timedBreakTask = nil
                 statusText = "Playing \(entry.title)"
             }
             recordCounters()

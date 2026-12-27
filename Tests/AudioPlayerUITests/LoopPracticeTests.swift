@@ -281,4 +281,24 @@ final class LoopPracticeTests: XCTestCase {
         XCTAssertThrowsError(try PracticeTime.parse("1:75"))
         XCTAssertThrowsError(try PracticeTime.parse("-2"))
     }
+
+    func testCompletingPracticeWithMaximumSavedCountersDoesNotOverflow() throws {
+        var segment = LoopPracticeSegment(trackID: episode.id, episodeTitle: episode.title, title: "Repeated", start: 10, end: 20)
+        segment.repetitions = 1
+        segment.completedRepetitions = Int.max
+        segment.completedSessions = Int.max
+        var state = LoopPracticeState()
+        state.segments = [segment]
+        state.selectedID = segment.id
+        try StudyFileStore<LoopPracticeState>(fileURL: url).save(state)
+        model.reload()
+
+        XCTAssertTrue(model.start(segment.id))
+        reachEnd()
+        XCTAssertFalse(model.isActive)
+        let saved = try XCTUnwrap(StudyFileStore<LoopPracticeState>(fileURL: url).load()?.segments.first)
+        XCTAssertTrue(saved.completed)
+        XCTAssertEqual(saved.completedRepetitions, Int.max)
+        XCTAssertEqual(saved.completedSessions, Int.max)
+    }
 }

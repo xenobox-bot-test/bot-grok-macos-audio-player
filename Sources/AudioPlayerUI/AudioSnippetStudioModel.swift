@@ -66,7 +66,7 @@ public final class AudioSnippetStudioModel: ObservableObject {
         stopPreview()
         generation = UUID()
         self.store = store
-        reload()
+        reloadStore()
     }
 
     public func connect(player: PlayerViewModel) {
@@ -74,7 +74,12 @@ public final class AudioSnippetStudioModel: ObservableObject {
     }
 
     public func reload() {
-        guard !isRendering, let store else { return }
+        guard !isRendering else { return }
+        reloadStore()
+    }
+
+    private func reloadStore() {
+        guard let store else { return }
         do {
             state = try store.load() ?? AudioSnippetState()
             draft = state.draft

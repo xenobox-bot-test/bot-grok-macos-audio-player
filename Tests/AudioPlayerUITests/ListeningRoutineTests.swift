@@ -317,4 +317,85 @@ final class ListeningRoutineTests: XCTestCase {
         XCTAssertNil(model.create(name: "Invalid", settings: value))
         XCTAssertTrue(model.state.routines.isEmpty)
     }
+
+    func testFailedRestartPreservesPlaylistOrderAndPreviousCheckpoint() throws {
+        XCTAssertNotNil(model.create(name: "Ordered", settings: settings(minutes: 3)))
+        XCTAssertTrue(model.play())
+        let playlists = player.chapterPlaylists
+        engine.currentTime = 15
+        playlists.stop()
+
+        var next = playlists.saved
+        next.playlists.append(ChapterPlaylist(name: "Later Playlist"))
+        XCTAssertTrue(playlists.commit(next))
+        let before = playlists.saved
+        let routineBefore = try XCTUnwrap(model.state.selected)
+
+        engine.missingURLs.insert(episode.url)
+        engine.missingURLs.insert(other.url)
+        XCTAssertFalse(model.play())
+        XCTAssertEqual(playlists.saved.playlists, before.playlists)
+        XCTAssertEqual(playlists.saved.selectedID, before.selectedID)
+        XCTAssertEqual(model.state.selected, routineBefore)
+    }
+
+    func testTrimmingAccountsForBreaksAndPinnedChapters() throws {
+        let track = episode.id
+        func candidate(_ title: String, _ start: Double, _ end: Double, _ order: Int) -> ListeningRoutineCandidate {
+            ListeningRoutineCandidate(item: SmartChapterItem(
+                key: SmartChapterKey(trackID: track, chapterID: UUID()),
+                title: title, episodeTitle: "Episode", start: start, end: end, order: order
+            ))
+        }
+        var value = settings(minutes: 1)
+        value.allowTrimming = true
+        value.breakSeconds = 10
+        var pinned = ListeningRoutineItem(candidate: candidate("Pinned", 0, 15, 0), resume: false)
+        pinned.pinned = true
+        var routine = ListeningRoutine(name: "Trim", settings: value)
+        routine.items = [pinned]
+        let built = try ListeningRoutineBuilder.build(routine, candidates: [
+            candidate("Long", 40, 140, 1)
+        ])
+        XCTAssertEqual(built.items.map { $0.title }, ["Pinned", "Long"])
+        XCTAssertEqual(built.items.first, pinned)
+        XCTAssertEqual(built.items.last?.start, 40)
+        XCTAssertEqual(built.items.last?.end, 75)
+        XCTAssertEqual(built.listeningDuration, 60, accuracy: 0.001)
+
+        routine.settings.breakSeconds = 30
+        let short = try ListeningRoutineBuilder.build(routine, candidates: [
+            candidate("Long", 40, 140, 1)
+        ])
+        XCTAssertEqual(short.items, [pinned])
+    }
+
+    func testManualResumeAndNavigationCancelPreviousTimedBreak() async throws {
+        var value = settings(minutes: 5)
+        value.breakSeconds = 0.1
+        XCTAssertNotNil(model.create(name: "Breaks", settings: value))
+        XCTAssertTrue(model.play())
+        let playlists = player.chapterPlaylists
+        engine.currentTime = 60
+        playlists.check()
+        XCTAssertTrue(playlists.isWaiting)
+
+        playlists.togglePause()
+        XCTAssertFalse(playlists.isWaiting)
+        XCTAssertTrue(player.isPlaying)
+        playlists.togglePause()
+        XCTAssertFalse(player.isPlaying)
+
+        try await Task.sleep(nanoseconds: 300_000_000)
+        XCTAssertFalse(player.isPlaying)
+        XCTAssertFalse(playlists.isWaiting)
+
+        playlists.togglePause()
+        engine.currentTime = 180
+        playlists.check()
+        XCTAssertTrue(playlists.isWaiting)
+        try await Task.sleep(nanoseconds: 300_000_000)
+        XCTAssertFalse(playlists.isWaiting)
+        XCTAssertTrue(player.isPlaying)
+    }
 }

@@ -99,7 +99,16 @@ public struct AudioSnippet: Codable, Equatable, Identifiable, Sendable {
         let forbidden = CharacterSet(charactersIn: "/\\:*?\"<>|").union(.controlCharacters).union(.newlines)
         let cleaned = title.components(separatedBy: forbidden).joined(separator: "-")
             .trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ".")))
-        return cleaned.isEmpty ? "Audio Clip" : String(cleaned.prefix(100))
+        var result = ""
+        var bytes = 0
+        for character in cleaned.prefix(100) {
+            let size = String(character).utf8.count
+            if bytes + size > 220 { break }
+            result.append(character)
+            bytes += size
+        }
+        result = result.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ".")))
+        return result.isEmpty ? "Audio Clip" : result
     }
 
     public func validate() throws {

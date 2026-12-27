@@ -22,6 +22,20 @@ private final class SnippetTestControl: @unchecked Sendable {
     }
 }
 
+private final class SnippetRenderGate: @unchecked Sendable {
+    let started = DispatchSemaphore(value: 0)
+    let release = DispatchSemaphore(value: 0)
+
+    func wait() {
+        started.signal()
+        _ = release.wait(timeout: .now() + 10)
+    }
+
+    func hasStarted() -> Bool {
+        started.wait(timeout: .now()) == .success
+    }
+}
+
 @MainActor
 final class AudioSnippetStudioTests: XCTestCase {
     private var directory: URL!
@@ -334,5 +348,64 @@ final class AudioSnippetStudioTests: XCTestCase {
         XCTAssertNotNil(model.errorText)
         model.filter = .needsAttention
         XCTAssertEqual(model.visibleClips.map { $0.id }, [id])
+    }
+
+    func testSwitchingLibrariesDuringExtractionLoadsTheNewLibrary() async throws {
+        let gate = SnippetRenderGate()
+        let studio = AudioSnippetStudioModel(renderer: { _, url, _, _ in
+            gate.wait()
+            try Data([1, 2, 3]).write(to: url)
+            return SnippetRenderResult(duration: 10, peak: 0.2, gain: 1)
+        })
+        studio.attach(StudyFileStore<AudioSnippetState>(fileURL: storeURL))
+        studio.connect(player: player)
+        studio.draft = makeClip(title: "First Library")
+        let firstID = try XCTUnwrap(studio.saveDraft())
+
+        let otherURL = directory.appendingPathComponent("other-snippets.json")
+        var otherState = AudioSnippetState()
+        otherState.clips = [makeClip(title: "Second Library")]
+        try StudyFileStore<AudioSnippetState>(fileURL: otherURL).save(otherState)
+
+        let task = Task { @MainActor in
+            await studio.renderClips([firstID])
+        }
+        var started = false
+        for _ in 0..<500 {
+            if gate.hasStarted() {
+                started = true
+                break
+            }
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertTrue(started)
+        studio.attach(StudyFileStore<AudioSnippetState>(fileURL: otherURL))
+        XCTAssertEqual(studio.state, otherState)
+        gate.release.signal()
+        await task.value
+
+        XCTAssertFalse(studio.isRendering)
+        XCTAssertEqual(studio.state, otherState)
+        XCTAssertEqual(try StudyFileStore<AudioSnippetState>(fileURL: otherURL).load(), otherState)
+        XCTAssertNil(try StudyFileStore<AudioSnippetState>(fileURL: storeURL).load()?.clips.first?.renderedFile)
+    }
+
+    func testExportingLongMultibyteTitlesCreatesReadableFiles() async throws {
+        model.draft = makeClip(title: String(repeating: "가", count: 120))
+        await model.extractDraft()
+        let id = try XCTUnwrap(model.draft?.id)
+        let folder = directory.appendingPathComponent("unicode-exports", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+
+        let first = model.export([id], to: folder, includeText: true)
+        XCTAssertEqual(first.count, 2)
+        let second = model.export([id], to: folder, includeText: true)
+        XCTAssertEqual(second.count, 2)
+        XCTAssertTrue(Set(first).isDisjoint(with: Set(second)))
+        for url in first + second {
+            XCTAssertLessThanOrEqual(url.lastPathComponent.utf8.count, 255)
+            XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
+        }
+        XCTAssertEqual(try saved(id).title.count, 120)
     }
 }

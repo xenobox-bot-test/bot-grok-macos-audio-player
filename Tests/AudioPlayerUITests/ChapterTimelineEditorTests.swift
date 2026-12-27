@@ -248,4 +248,36 @@ final class ChapterTimelineEditorTests: XCTestCase {
         XCTAssertEqual(player.batchTranscriptChapters(for: episode.id), [intro, middle, ending])
         XCTAssertEqual(try Data(contentsOf: url.appendingPathExtension("corrupt")), Data("broken".utf8))
     }
+
+    func testExportsHandleMixedLineEndingsAndInvalidXMLCharacters() throws {
+        let chapters = [
+            Chapter(trackID: episode.id, title: "First\r\nSecond\rThird\u{FFFF}", startTime: 0),
+            Chapter(trackID: episode.id, title: "Next", startTime: 60)
+        ]
+        let ffmpeg = try ChapterTimelineEditor.export(chapters, format: .ffmpeg, trackID: episode.id, duration: 300)
+        let parsed = try ChapterTimelineEditor.parse(ffmpeg, format: .ffmpeg, trackID: episode.id)
+        XCTAssertEqual(parsed.map { $0.title }, ["First\nSecond\nThird\u{FFFF}", "Next"])
+
+        let xml = try ChapterTimelineEditor.export(chapters, format: .podlove, trackID: episode.id, duration: 300)
+        XCTAssertFalse(xml.unicodeScalars.contains("\u{FFFF}"))
+        let imported = try ChapterTimelineEditor.parse(xml, format: .podlove, trackID: episode.id)
+        XCTAssertEqual(imported.count, 2)
+        XCTAssertEqual(imported.first?.title.components(separatedBy: .newlines).filter { !$0.isEmpty }, ["First", "Second", "Third"])
+        XCTAssertEqual(imported.last?.title, "Next")
+
+        let huge = [Chapter(trackID: episode.id, title: "Far Away", startTime: 1_000_000_000_000_000_000_000)]
+        XCTAssertThrowsError(try ChapterTimelineEditor.export(
+            huge, format: .podlove, trackID: episode.id, duration: 2_000_000_000_000_000_000_000
+        ))
+    }
+
+    func testChangingChaptersInvalidatesImportPreview() throws {
+        XCTAssertTrue(model.previewImport("0:00 Replaced\n0:30 Added", format: .timestamps, mode: .replace))
+        XCTAssertTrue(model.add(title: "Manual", at: 30))
+        let before = model.chapters
+        XCTAssertFalse(model.acceptImport())
+        XCTAssertNil(model.importPreview)
+        XCTAssertEqual(model.chapters, before)
+        XCTAssertNotNil(model.errorText)
+    }
 }
