@@ -137,7 +137,13 @@ final class ReviewReminderTests: XCTestCase {
         XCTAssertNil(reminder.active)
         check(&reminder, data, date(16, 6, 59))
         XCTAssertNil(reminder.active)
-        XCTAssertEqual(reminder.nextReminder(replay: data, at: date(15, 23), calendar: calendar) { _ in true }, date(16, 23))
+        XCTAssertEqual(reminder.nextReminder(replay: data, at: date(15, 23), calendar: calendar) { _ in true }, date(16, 7))
+        check(&reminder, data, date(16, 7))
+        XCTAssertEqual(reminder.active?.triggeredAt, date(16, 7))
+        try reminder.dismiss(at: date(16, 7), calendar: calendar, count: 1)
+        check(&reminder, data, date(16, 23))
+        XCTAssertNil(reminder.active)
+        XCTAssertEqual(reminder.nextReminder(replay: data, at: date(16, 23), calendar: calendar) { _ in true }, date(17, 7))
 
         var morning = try enabled {
             $0.hour = 6
@@ -230,7 +236,7 @@ final class ReviewReminderTests: XCTestCase {
     }
 
     func testFiltersThresholdListeningLimitAndPlaybackDeferral() throws {
-        let first = clip("First", duration: 120)
+        let first = clip("First", duration: 60)
         let second = clip("Second", duration: 240)
         let third = clip("Third", duration: 600)
         var data = replay([first, second])
@@ -292,8 +298,11 @@ final class ReviewReminderTests: XCTestCase {
         var local = Calendar(identifier: .gregorian)
         local.timeZone = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
         let data = replay([clip("One")])
-        let reminder = try enabled()
+        var reminder = try enabled()
         let before = try XCTUnwrap(local.date(from: DateComponents(year: 2027, month: 3, day: 13, hour: 10)))
+        reminder.evaluate(replay: data, at: before, calendar: local) { _ in true }
+        XCTAssertNotNil(reminder.active)
+        try reminder.dismiss(at: before, calendar: local, count: 1)
         let next = try XCTUnwrap(reminder.nextReminder(replay: data, at: before, calendar: local) { _ in true })
         XCTAssertEqual(local.component(.day, from: next), 14)
         XCTAssertEqual(local.component(.hour, from: next), 9)

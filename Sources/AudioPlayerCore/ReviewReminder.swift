@@ -102,6 +102,7 @@ public struct ReviewReminderState: StudyPersistedState {
     public private(set) var snoozedUntil: Date?
     public private(set) var pausedUntil: Date?
     public private(set) var history: [ReviewReminderEvent] = []
+    public private(set) var scheduleEffectiveAt: Date?
 
     public init() {}
 
@@ -131,9 +132,31 @@ public struct ReviewReminderState: StudyPersistedState {
         time(hour: preferences.hour, minute: preferences.minute, on: date, calendar: calendar)
     }
 
+    public var carriesOvernight: Bool {
+        preferences.quietHoursEnabled
+            && preferences.quietStartHour > preferences.quietEndHour
+            && preferences.hour >= preferences.quietStartHour
+    }
+
+    public func deliveryTime(on date: Date, calendar: Calendar) -> Date {
+        if carriesOvernight {
+            return time(hour: preferences.quietEndHour, minute: 0, on: date, calendar: calendar)
+        }
+        return scheduledTime(on: date, calendar: calendar)
+    }
+
+    private func isDeliveryTime(_ date: Date, calendar: Calendar) -> Bool {
+        let delivery = deliveryTime(on: date, calendar: calendar)
+        guard date >= delivery else { return false }
+        if carriesOvernight, let scheduleEffectiveAt, scheduleEffectiveAt >= delivery {
+            return false
+        }
+        return true
+    }
+
     public func validate() throws {
         try preferences.validate()
-        for date in [snoozedUntil, pausedUntil, active?.triggeredAt].compactMap({ $0 }) {
+        for date in [snoozedUntil, pausedUntil, active?.triggeredAt, scheduleEffectiveAt].compactMap({ $0 }) {
             try Self.requireDate(date)
         }
         guard history.count <= 20, Set(history.map { $0.id }).count == history.count else {
@@ -207,13 +230,23 @@ public struct ReviewReminderState: StudyPersistedState {
         try Self.requireDate(date)
         let previous = preferences
         preferences = value
+        if value.enabled && (
+            !previous.enabled
+            || previous.hour != value.hour
+            || previous.minute != value.minute
+            || previous.quietHoursEnabled != value.quietHoursEnabled
+            || previous.quietStartHour != value.quietStartHour
+            || previous.quietEndHour != value.quietEndHour
+        ) {
+            scheduleEffectiveAt = date
+        }
         if !value.enabled {
             active = nil
             snoozedUntil = nil
             pausedUntil = nil
         } else if active != nil {
             let changedTime = previous.hour != value.hour || previous.minute != value.minute
-            if changedTime && date < scheduledTime(on: date, calendar: calendar) {
+            if changedTime && !isDeliveryTime(date, calendar: calendar) {
                 active = nil
                 handledDay = nil
             }
@@ -263,7 +296,7 @@ public struct ReviewReminderState: StudyPersistedState {
         }
 
         guard handledDay != today,
-              date >= scheduledTime(on: date, calendar: calendar),
+              isDeliveryTime(date, calendar: calendar),
               current.items.count >= preferences.minimumClips,
               !(preferences.deferWhilePlaying && isPlaying) else { return }
         trigger(current, at: date, today: today)
@@ -295,7 +328,7 @@ public struct ReviewReminderState: StudyPersistedState {
         }
         active = nil
         handledDay = Self.dayKey(date, calendar: c)
-        snoozedUntil = scheduledTime(on: tomorrow, calendar: c)
+        snoozedUntil = deliveryTime(on: tomorrow, calendar: c)
         record(.snoozed, at: date, count: max(0, count))
     }
 
@@ -402,7 +435,7 @@ public struct ReviewReminderState: StudyPersistedState {
                     }
                 }
             }
-            let scheduled = scheduledTime(on: day, calendar: c)
+            let scheduled = deliveryTime(on: day, calendar: c)
             let reference = found ?? max(date, scheduled)
             let value = foundSummary ?? summary(replay, defaultSpeed: defaultSpeed, at: reference, available: available)
             let status: String
@@ -440,7 +473,7 @@ public struct ReviewReminderState: StudyPersistedState {
         if isQuiet(date, calendar: calendar) { return false }
         if let snoozedUntil { return date >= snoozedUntil }
         guard handledDay != Self.dayKey(date, calendar: calendar) else { return false }
-        return date >= scheduledTime(on: date, calendar: calendar)
+        return isDeliveryTime(date, calendar: calendar)
     }
 
     private func candidateDates(

@@ -334,6 +334,10 @@ struct ReviewReminderSettingsView: View {
                     hourPicker("From", selection: $draft.quietStartHour)
                     hourPicker("Until", selection: $draft.quietEndHour)
                 }
+                if draft.quietStartHour > draft.quietEndHour && draft.hour >= draft.quietStartHour {
+                    Text("Your reminder time is during overnight quiet hours. Reminders will appear when quiet hours end the next morning.")
+                        .font(.caption).foregroundColor(.secondary)
+                }
             }
 
             Picker("Clips", selection: $draft.playlistID) {
