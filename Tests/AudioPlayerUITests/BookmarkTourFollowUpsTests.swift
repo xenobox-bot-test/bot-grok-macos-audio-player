@@ -54,6 +54,8 @@ final class BookmarkTourFollowUpsTests: XCTestCase {
     }
 
     private func tour(_ id: UUID) throws -> BookmarkTour {
+        try XCTUnwrap(tours.saved.tour(id))
+    }
 
     private func followUp(
         _ id: UUID,
