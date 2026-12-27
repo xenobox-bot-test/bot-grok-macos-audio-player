@@ -267,8 +267,8 @@ struct ReviewSavedSmartCollectionsRepairView: View {
     }
 
     private func scopeControls(_ entry: ReviewSavedSmartCollectionRepairEntry) -> some View {
-        let original = ReviewSmartCollectionScope(entry.original.query)
-        let current = ReviewSmartCollectionScope(entry.repaired.query)
+        let original = ReviewSmartCollectionScope(playlistID: entry.original.query.playlistID, trackID: entry.original.query.trackID)
+        let current = ReviewSmartCollectionScope(playlistID: entry.repaired.query.playlistID, trackID: entry.repaired.query.trackID)
         let playlists = replay.saved.playlists
         let episodes = replay.saved.smartCollectionImportEpisodes()
         let selectedPlaylist = playlists.first { $0.id == current.playlistID }
