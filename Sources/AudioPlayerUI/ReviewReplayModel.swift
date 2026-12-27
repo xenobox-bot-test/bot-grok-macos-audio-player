@@ -1493,12 +1493,16 @@ public final class ReviewReplayModel: ObservableObject {
 
     func notesLibraryExportIsProtected(_ url: URL) -> Bool {
         let destination = url.standardizedFileURL.resolvingSymlinksInPath()
+        return notesLibraryProtectedExportURLs().contains(destination)
+    }
+
+    func notesLibraryProtectedExportURLs() -> Set<URL> {
         var protected = Set(tracks.map { $0.url.standardizedFileURL.resolvingSymlinksInPath() })
         protected.formUnion(player?.podcastActions.protectedStorageURLs ?? [])
         protected.formUnion(player?.weeklyActionReview.protectedStorageURLs ?? [])
         protected.formUnion(player?.monthlyActionReview.protectedStorageURLs ?? [])
         protected.formUnion(protectedStorageURLs)
-        return protected.contains(destination)
+        return protected
     }
 
     @discardableResult
