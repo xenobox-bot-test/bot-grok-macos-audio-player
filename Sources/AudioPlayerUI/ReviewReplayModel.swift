@@ -15,6 +15,7 @@ public final class ReviewReplayModel: ObservableObject {
     @Published public private(set) var statusText: String?
     @Published public private(set) var loadFailed = false
     @Published public private(set) var undoStack: [ReviewReplayState] = []
+    @Published public private(set) var redoStack: [ReviewReplayState] = []
     @Published public private(set) var isPlaying = false
     @Published public private(set) var repetition = 1
     @Published public private(set) var playbackWarnings: [String] = []
@@ -133,6 +134,7 @@ public final class ReviewReplayModel: ObservableObject {
             seenMemoryHints = []
             hintOverrides = [:]
             undoStack = []
+            redoStack = []
             repetition = 1
         } catch {
             loadFailed = true
@@ -171,6 +173,7 @@ public final class ReviewReplayModel: ObservableObject {
             seenMemoryHints = []
             hintOverrides = [:]
             undoStack = []
+            redoStack = []
             repetition = 1
             statusText = message
             return true
@@ -243,6 +246,7 @@ public final class ReviewReplayModel: ObservableObject {
                 try persist(next)
                 undoStack.append(saved)
                 if undoStack.count > 30 { undoStack.removeFirst() }
+                redoStack = []
                 if interrupt {
                     haltEngine()
                     unload()
@@ -437,6 +441,7 @@ public final class ReviewReplayModel: ObservableObject {
             try persist(next)
             unload()
             saved = next
+            redoStack = []
             repetition = 1
             errorText = nil
             playbackWarnings = []
@@ -472,6 +477,7 @@ public final class ReviewReplayModel: ObservableObject {
                     end: clip.end
                 )
                 value.speed = clip.speed
+                value.tags = clip.tags
                 return value
             }
             copy = ReviewReplayPlaylist(
@@ -698,6 +704,8 @@ public final class ReviewReplayModel: ObservableObject {
         do {
             try persist(previous)
             unload()
+            redoStack.append(saved)
+            if redoStack.count > 30 { redoStack.removeFirst() }
             saved = previous
             undoStack.removeLast()
             repetition = 1
@@ -706,6 +714,27 @@ public final class ReviewReplayModel: ObservableObject {
             return true
         } catch {
             errorText = "Could not undo the change: \(error.localizedDescription)"
+            return false
+        }
+    }
+
+    @discardableResult
+    public func redo() -> Bool {
+        guard canEdit, let next = redoStack.last else { return false }
+        pause()
+        do {
+            try persist(next)
+            unload()
+            undoStack.append(saved)
+            if undoStack.count > 30 { undoStack.removeFirst() }
+            saved = next
+            redoStack.removeLast()
+            repetition = 1
+            errorText = nil
+            statusText = "Redid the last review playlist change"
+            return true
+        } catch {
+            errorText = "Could not redo the change: \(error.localizedDescription)"
             return false
         }
     }
@@ -1450,6 +1479,15 @@ public final class ReviewReplayModel: ObservableObject {
             }
         }
         return success
+    }
+
+    func playNotesLibraryPlaylist(_ id: UUID) -> Bool {
+        guard canEdit, annotationDraft == nil else {
+            if !loadFailed { errorText = "Save or cancel your current edits before playing" }
+            return false
+        }
+        guard select(id) else { return false }
+        return play(fromBeginning: true)
     }
 
     func notesLibraryExportIsProtected(_ url: URL) -> Bool {
