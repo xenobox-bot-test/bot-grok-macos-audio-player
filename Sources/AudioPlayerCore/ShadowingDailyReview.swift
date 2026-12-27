@@ -242,6 +242,8 @@ public struct ShadowingForecastDay: Identifiable, Equatable, Sendable {
 }
 
 public struct ShadowingReviewPlan: Equatable, Sendable {
+    public init() {}
+
     public var items: [ShadowingReviewItem] = []
     public var dueCount = 0
     public var newCount = 0
