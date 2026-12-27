@@ -146,7 +146,8 @@ final class BookmarkTourEditorDraftTransitionTests: XCTestCase {
             stopID: first.id,
             bookmarkID: first.id,
             text: "Still writing this note",
-            originalTourNote: ""
+            originalTourNote: "",
+            originalBookmarkNote: ""
         )
         XCTAssertEqual(try checkpoint().noteDraft, expected)
         listen(2)

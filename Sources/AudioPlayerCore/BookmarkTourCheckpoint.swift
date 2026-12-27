@@ -12,12 +12,20 @@ public struct BookmarkTourCheckpointNoteDraft: Codable, Equatable, Sendable {
     public var bookmarkID: UUID
     public var text: String
     public var originalTourNote: String
+    public var originalBookmarkNote: String?
 
-    public init(stopID: UUID, bookmarkID: UUID, text: String, originalTourNote: String) {
+    public init(
+        stopID: UUID,
+        bookmarkID: UUID,
+        text: String,
+        originalTourNote: String,
+        originalBookmarkNote: String? = nil
+    ) {
         self.stopID = stopID
         self.bookmarkID = bookmarkID
         self.text = text
         self.originalTourNote = originalTourNote
+        self.originalBookmarkNote = originalBookmarkNote
     }
 }
 

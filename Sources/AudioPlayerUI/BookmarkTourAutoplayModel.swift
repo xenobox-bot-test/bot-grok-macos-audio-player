@@ -79,6 +79,7 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
         var note: String
         var status: BookmarkTourItemStatus
         var listenAgain: Bool
+        var bookmarkNote: String?
     }
 
     private struct BookmarkLocation: Equatable {
@@ -1145,7 +1146,8 @@ private extension BookmarkTourAutoplayModel {
             stopID: stopID,
             note: item.reflection,
             status: item.status,
-            listenAgain: item.listenAgain == true
+            listenAgain: item.listenAgain == true,
+            bookmarkNote: player.bookmarkStore.bookmark(id: stopID)?.note ?? ""
         )
         phase = .resting
         message = "Break started. Write a note or change the review status before the next stop"
@@ -1271,7 +1273,8 @@ private extension BookmarkTourAutoplayModel {
                 stopID: saved.stopID,
                 note: note,
                 status: status,
-                listenAgain: listenAgain
+                listenAgain: listenAgain,
+                bookmarkNote: player.map { $0.bookmarkStore.bookmark(id: saved.stopID)?.note ?? "" }
             )
             breakReviewError = nil
             saveCheckpoint()
@@ -1491,7 +1494,8 @@ extension BookmarkTourAutoplayModel {
                 stopID: saved.stopID,
                 bookmarkID: saved.stopID,
                 text: breakNote,
-                originalTourNote: saved.note
+                originalTourNote: saved.note,
+                originalBookmarkNote: saved.bookmarkNote
             )
         }
         if let editorNoteDraft {
@@ -1512,11 +1516,19 @@ extension BookmarkTourAutoplayModel {
             clearEditorNoteDraft(stopID: stopID)
             return
         }
+        let baseline: String?
+        if let previous = editorNoteDraft, previous.stopID == item.id,
+           previous.bookmarkID == item.bookmarkID {
+            baseline = previous.originalBookmarkNote
+        } else {
+            baseline = player.map { $0.bookmarkStore.bookmark(id: item.bookmarkID)?.note ?? "" }
+        }
         editorNoteDraft = BookmarkTourCheckpointNoteDraft(
             stopID: item.id,
             bookmarkID: item.bookmarkID,
             text: text,
-            originalTourNote: original
+            originalTourNote: original,
+            originalBookmarkNote: baseline
         )
         editorDraftIsLatest = true
         saveCheckpointAfterChange()

@@ -144,7 +144,8 @@ final class BookmarkTourRecoveredNoteDraftTests: XCTestCase {
                 stopID: first.id,
                 bookmarkID: first.id,
                 text: "First draft",
-                originalTourNote: ""
+                originalTourNote: "",
+                originalBookmarkNote: ""
             )
         )
 
