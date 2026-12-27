@@ -74,6 +74,13 @@ public struct ChaptersAndBookmarksView: View {
                     }
                     .font(.caption)
                 }
+                if !model.batchTranscriptChapterTracks.isEmpty {
+                    HStack {
+                        ChapterPlaylistButton(player: model)
+                        Spacer()
+                    }
+                    .font(.caption)
+                }
                 ForEach(model.visibleCurrentTrackChapters) { chapter in
                   HStack(spacing: 6) {
                     Button {
@@ -122,6 +129,7 @@ public struct ChaptersAndBookmarksView: View {
                     .accessibilityIdentifier("chapterSkipToggle")
                   }
                     .contextMenu {
+                        ChapterPlaylistAddMenu(player: model, playlists: model.chapterPlaylists, chapter: chapter)
                         Button(model.chapterSkipMenuTitle(chapter)) {
                             model.toggleChapterSkip(chapter)
                         }

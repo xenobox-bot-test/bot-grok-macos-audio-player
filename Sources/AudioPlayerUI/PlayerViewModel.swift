@@ -466,6 +466,7 @@ public final class PlayerViewModel: ObservableObject {
     public private(set) lazy var weeklyActionReview = WeeklyActionReviewModel()
     public private(set) lazy var monthlyActionReview = MonthlyActionReviewModel()
     public private(set) lazy var reviewReplay = ReviewReplayModel()
+    public private(set) lazy var chapterPlaylists = ChapterPlaylistModel()
     public private(set) lazy var podcastTravelPlanner = PodcastTravelPlannerModel()
     public private(set) lazy var podcastCookbook = PodcastCookbookModel()
     public private(set) lazy var podcastRecommendations = PodcastRecommendationsModel()
@@ -2683,6 +2684,7 @@ public final class PlayerViewModel: ObservableObject {
         let ticked = controller.tick(elapsed: elapsed)
         skipMarkedChapterIfNeeded()
         let chapterEnded = enforceSleepAtChapterEnd()
+        chapterPlaylists.check()
         repeatChapterIfNeeded()
         _ = evaluateCommandPaletteAuditionBoundary()
         let expired = ticked || chapterEnded
@@ -2707,6 +2709,7 @@ public final class PlayerViewModel: ObservableObject {
         let ticked = controller.tick(elapsed: elapsed)
         skipMarkedChapterIfNeeded()
         let chapterEnded = enforceSleepAtChapterEnd()
+        chapterPlaylists.check()
         let chapterLooped = repeatChapterIfNeeded()
         let clipEnded = enforceActiveAudioClipEnd()
         let auditionEnded = evaluateCommandPaletteAuditionBoundary() != .none
