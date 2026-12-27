@@ -76,11 +76,13 @@ struct ReviewRecallView: View {
                             onInsights()
                         }
                         .accessibilityIdentifier("reviewRecallInsightsButton")
+                        .disabled(replay.annotationDraft != nil)
                     }
                     Button("Back to Playlist") {
                         replay.endRecallPlayback()
                         onClose()
                     }
+                    .disabled(replay.annotationDraft != nil)
                 }
 
                 HStack {
@@ -89,6 +91,7 @@ struct ReviewRecallView: View {
                         Text("Selected Playlist").tag(true)
                     }
                     .frame(width: 270)
+                    .disabled(replay.annotationDraft != nil)
                     Picker("Listening Limit", selection: $minutes) {
                         Text("No Limit").tag(0)
                         Text("5 minutes").tag(5)
@@ -100,6 +103,7 @@ struct ReviewRecallView: View {
                         }
                     }
                     .frame(width: 220)
+                    .disabled(replay.annotationDraft != nil)
                     Spacer()
                     Text("\(reviewedCount) reviewed this session")
                         .font(.caption).foregroundColor(.secondary)
@@ -118,6 +122,11 @@ struct ReviewRecallView: View {
 
                 forecast(items, at: date)
 
+                DisclosureGroup("Memory Cue Settings") {
+                    ReviewHintSettingsView(replay: replay).padding(.top, 6)
+                }
+                .font(.callout)
+
                 Picker("Reviews", selection: $filter) {
                     Text("Due (\(due.count))").tag(Filter.due)
                     Text("Upcoming (\(upcoming.count))").tag(Filter.upcoming)
@@ -125,6 +134,7 @@ struct ReviewRecallView: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
+                .disabled(replay.annotationDraft != nil)
 
                 switch filter {
                 case .due:
@@ -220,6 +230,7 @@ struct ReviewRecallView: View {
                                     .font(.caption).foregroundColor(.secondary)
                             }
                             Spacer()
+                            ReviewCueBadge(state: replay.saved, key: item.id)
                             Text(item.status(at: date)).font(.caption)
                         }
                         .contentShape(Rectangle())
@@ -228,6 +239,7 @@ struct ReviewRecallView: View {
                     .padding(8)
                     .background(Color.secondary.opacity(0.04))
                     .cornerRadius(5)
+                    .disabled(replay.annotationDraft != nil)
                 }
             }
         } else if due.isEmpty {
@@ -272,6 +284,9 @@ struct ReviewRecallView: View {
                 .font(.caption).foregroundColor(.secondary)
             Text("What do you remember from this part of the episode?")
 
+            ReviewMemoryHintView(replay: replay, item: item, revealed: revealed)
+                .id(item.id)
+
             HStack {
                 Button {
                     _ = replay.toggleRecallPlayback(item.id)
@@ -290,6 +305,7 @@ struct ReviewRecallView: View {
                     revealed.toggle()
                 }
                 .accessibilityIdentifier("reviewRecallRevealButton")
+                .disabled(replay.annotationDraft != nil)
             }
 
             if revealed {
@@ -303,6 +319,10 @@ struct ReviewRecallView: View {
                 .padding(10)
                 .background(Color.accentColor.opacity(0.07))
                 .cornerRadius(6)
+                ReviewAnnotationPanel(replay: replay, item: item)
+                    .id(item.id)
+            } else if replay.annotationDraft != nil {
+                ReviewAnnotationPanel(replay: replay, item: item)
             }
 
             Divider()
@@ -319,7 +339,7 @@ struct ReviewRecallView: View {
                         }
                         .frame(maxWidth: .infinity)
                     }
-                    .disabled(!revealed)
+                    .disabled(!revealed || replay.annotationDraft != nil)
                     .accessibilityIdentifier("reviewRecallRate\(rating.rawValue)")
                 }
             }
@@ -340,13 +360,15 @@ struct ReviewRecallView: View {
                     }
                     revealed = false
                 }
-                .disabled(session.items.count < 2)
+                .disabled(session.items.count < 2 || replay.annotationDraft != nil)
                 Button("Snooze 1 Day") {
                     finish(item, countsAsReview: false) { replay.snoozeRecall(item.id) }
                 }
+                .disabled(replay.annotationDraft != nil)
                 Button("Suspend") {
                     finish(item, countsAsReview: false) { replay.setRecallSuspended(item.id, suspended: true) }
                 }
+                .disabled(replay.annotationDraft != nil)
                 Spacer()
                 if let schedule = item.schedule, schedule.reviewCount > 0 {
                     Text("\(schedule.reviewCount) reviews, \(schedule.lapses) forgotten")
@@ -397,6 +419,7 @@ struct ReviewRecallView: View {
                 Text(item.clip.title).fontWeight(.medium)
                 Text("\(item.clip.source.episodeTitle), \(item.playlistTitle)")
                     .font(.caption).foregroundColor(.secondary)
+                ReviewCueBadge(state: replay.saved, key: item.id)
                 if let due = item.schedule?.dueAt, !item.isSuspended {
                     Text("\(item.status(at: date)), \(due.formatted(date: .abbreviated, time: .shortened))")
                         .font(.caption).foregroundColor(.secondary)

@@ -11,6 +11,7 @@ struct ReviewInsightsView: View {
     @State private var revealedKey: ReviewRecallKey?
     @State private var showsSettings = false
     @State private var showsRecovered = false
+    @State private var cueFilter: ReviewCueFilter = .all
 
     private var scope: UUID? {
         guard let playlistID, replay.saved.playlists.contains(where: { $0.id == playlistID }) else {
@@ -34,6 +35,7 @@ struct ReviewInsightsView: View {
                             replay.endRecallPlayback()
                             onClose()
                         }
+                        .disabled(replay.annotationDraft != nil)
                     }
                     if let drill = replay.saved.insights?.drill {
                         drillContent(drill)
@@ -66,6 +68,7 @@ struct ReviewInsightsView: View {
                 }
             }
             .frame(maxWidth: 300)
+            .disabled(replay.annotationDraft != nil)
             Spacer()
             Button {
                 weeksAgo = min(52, weeksAgo + 1)
@@ -116,6 +119,25 @@ struct ReviewInsightsView: View {
 
         dailyChart(report, preferences: preferences)
 
+        ReviewCueCoverageView(replay: replay, playlistID: scope, weeksAgo: weeksAgo)
+
+        if let draft = replay.annotationDraft,
+           !draft.openedFromCoverage,
+           !replay.saved.filterDifficultClips(report.difficult, by: cueFilter).contains(where: { $0.id == draft.key }) {
+            if let item = dashboardAnnotationItem(draft) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(item.clip.title).font(.headline)
+                    ReviewAnnotationPanel(replay: replay, item: item, display: .editorOnly)
+                }
+            } else {
+                HStack {
+                    Text("The clip you were editing is no longer available.")
+                    Spacer()
+                    Button("Discard Edit") { replay.cancelAnnotation() }
+                }
+            }
+        }
+
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 VStack(alignment: .leading, spacing: 3) {
@@ -131,7 +153,7 @@ struct ReviewInsightsView: View {
                     Label("Start Focused Drill", systemImage: "target")
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(plan.items.isEmpty || !replay.canEdit)
+                .disabled(plan.items.isEmpty || !replay.canEdit || replay.annotationDraft != nil)
                 .accessibilityIdentifier("reviewInsightsStartDrillButton")
             }
 
@@ -152,7 +174,26 @@ struct ReviewInsightsView: View {
                     .foregroundColor(.secondary)
                     .padding(.vertical, 8)
             } else {
-                ForEach(report.difficult) { difficult in
+                Picker("Memory Cues", selection: $cueFilter) {
+                    ForEach(ReviewCueFilter.allCases) { filter in
+                        Text("\(filter.rawValue) (\(replay.saved.filterDifficultClips(report.difficult, by: filter).count))")
+                            .tag(filter)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .accessibilityIdentifier("reviewInsightsCueFilter")
+                .disabled(replay.annotationDraft != nil)
+
+                let filtered = replay.saved.filterDifficultClips(report.difficult, by: cueFilter)
+                if filtered.isEmpty {
+                    Text(cueFilter == .withCue
+                         ? "No difficult clips have a memory cue yet."
+                         : "Every difficult clip has a memory cue.")
+                        .foregroundColor(.secondary)
+                        .padding(.vertical, 8)
+                }
+                ForEach(filtered) { difficult in
                     difficultRow(difficult)
                 }
             }
@@ -165,9 +206,14 @@ struct ReviewInsightsView: View {
                         ForEach(report.recovered) { recovered in
                             HStack {
                                 Text(recovered.item.clip.title)
+                                ReviewCueBadge(state: replay.saved, key: recovered.id)
                                 Spacer()
                                 Text(recovered.item.clip.source.episodeTitle)
                                     .foregroundColor(.secondary)
+                                Button("Edit Notes and Cue") {
+                                    _ = replay.beginAnnotation(recovered.item)
+                                }
+                                .disabled(!replay.canEdit || replay.annotationDraft != nil)
                             }
                             .font(.caption)
                         }
@@ -362,6 +408,12 @@ struct ReviewInsightsView: View {
                         Label("Frequently Forgotten", systemImage: "exclamationmark.triangle.fill")
                             .font(.caption).foregroundColor(.orange)
                     }
+                    ReviewCueBadge(state: replay.saved, key: item.id, showMissing: true)
+                }
+                if let cue = replay.saved.memoryCue(for: item.id) {
+                    Text(cue.text)
+                        .font(.callout)
+                        .textSelection(.enabled)
                 }
                 Text("\(item.clip.source.episodeTitle), \(item.playlistTitle)")
                     .font(.caption).foregroundColor(.secondary)
@@ -378,6 +430,7 @@ struct ReviewInsightsView: View {
                 if !replay.isAvailable(item.clip) {
                     Text("Audio unavailable").font(.caption).foregroundColor(.orange)
                 }
+                ReviewAnnotationPanel(replay: replay, item: item, compact: true, display: .list)
             }
             Spacer()
             if item.isSuspended {
@@ -389,7 +442,7 @@ struct ReviewInsightsView: View {
                     revealedKey = nil
                     _ = replay.startFocusedDrill(playlistID: scope, only: item.id)
                 }
-                .disabled(!replay.isAvailable(item.clip) || exceedsLimit(item))
+                .disabled(!replay.isAvailable(item.clip) || exceedsLimit(item) || replay.annotationDraft != nil)
                 .help(exceedsLimit(item) ? "Increase the drill listening limit to practice this clip" : "Practice this clip now")
                 Button("Suspend") {
                     _ = replay.setRecallSuspended(item.id, suspended: true)
@@ -400,6 +453,11 @@ struct ReviewInsightsView: View {
         .background(Color.secondary.opacity(0.04))
         .cornerRadius(5)
         .disabled(!replay.canEdit)
+    }
+
+    private func dashboardAnnotationItem(_ draft: ReviewAnnotationDraft) -> ReviewRecallItem? {
+        replay.saved.insightItems(playlistID: draft.location.playlistID, defaultSpeed: replay.defaultSpeed)
+            .first(where: { $0.id == draft.key && $0.clip.id == draft.location.clipID })
     }
 
     private func exceedsLimit(_ item: ReviewRecallItem) -> Bool {
@@ -430,7 +488,7 @@ struct ReviewInsightsView: View {
             Button(current == nil ? "Back to Insights" : "End Drill") {
                 if replay.endFocusedDrill() { revealedKey = nil }
             }
-            .disabled(!replay.canEdit)
+            .disabled(!replay.canEdit || replay.annotationDraft != nil)
         }
         ProgressView(value: Double(completed), total: Double(max(1, drill.initialKeys.count)))
 
@@ -441,6 +499,7 @@ struct ReviewInsightsView: View {
                 ForEach(remaining.filter { $0.id != current.id }) { item in
                     HStack {
                         Text(item.clip.source.episodeTitle)
+                        ReviewCueBadge(state: replay.saved, key: item.id)
                         Spacer()
                         Text("\(ReviewReplayTime.format(item.clip.start)) to \(ReviewReplayTime.format(item.clip.end))")
                             .foregroundColor(.secondary)
@@ -478,6 +537,9 @@ struct ReviewInsightsView: View {
                 .font(.caption).foregroundColor(.secondary)
             Text("Try to remember this part of the episode, then listen and check your notes.")
 
+            ReviewMemoryHintView(replay: replay, item: item, revealed: revealed)
+                .id("\(drill.id.uuidString)-\(drill.answers.count)")
+
             HStack {
                 Button {
                     _ = replay.toggleFocusedDrillPlayback(item.id)
@@ -496,6 +558,7 @@ struct ReviewInsightsView: View {
                     revealedKey = revealed ? nil : item.id
                 }
                 .accessibilityIdentifier("reviewDrillRevealButton")
+                .disabled(replay.annotationDraft != nil)
             }
 
             if revealed {
@@ -513,6 +576,10 @@ struct ReviewInsightsView: View {
                 .padding(10)
                 .background(Color.accentColor.opacity(0.07))
                 .cornerRadius(6)
+                ReviewAnnotationPanel(replay: replay, item: item)
+                    .id(item.id)
+            } else if replay.annotationDraft != nil {
+                ReviewAnnotationPanel(replay: replay, item: item)
             }
 
             Divider()
@@ -529,7 +596,7 @@ struct ReviewInsightsView: View {
                         }
                         .frame(maxWidth: .infinity)
                     }
-                    .disabled(!revealed)
+                    .disabled(!revealed || replay.annotationDraft != nil)
                     .accessibilityIdentifier("reviewDrillRate\(rating.rawValue)")
                 }
             }
@@ -542,14 +609,16 @@ struct ReviewInsightsView: View {
                 Button("Skip for Now") {
                     if replay.skipFocusedDrill(item.id) { revealedKey = nil }
                 }
-                .disabled(remaining < 2)
+                .disabled(remaining < 2 || replay.annotationDraft != nil)
                 Button("Remove from Drill") {
                     if replay.skipFocusedDrill(item.id, remove: true) { revealedKey = nil }
                 }
+                .disabled(replay.annotationDraft != nil)
                 Spacer()
                 Button("Suspend Clip") {
                     if replay.skipFocusedDrill(item.id, suspend: true) { revealedKey = nil }
                 }
+                .disabled(replay.annotationDraft != nil)
             }
         }
         .padding(14)
@@ -575,11 +644,17 @@ struct ReviewInsightsView: View {
                 if let item = replay.saved.drillItem(for: key, defaultSpeed: replay.defaultSpeed) {
                     HStack(alignment: .top) {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(item.clip.title).fontWeight(.medium)
+                            HStack {
+                                Text(item.clip.title).fontWeight(.medium)
+                                ReviewCueBadge(state: replay.saved, key: key, showMissing: drill.finalMissedKeys.contains(key))
+                            }
                             Text(item.status(at: replay.now)).font(.caption).foregroundColor(.secondary)
                         }
                         Spacer()
                         Text(answerText(drill, key: key)).font(.caption)
+                    }
+                    if drill.finalMissedKeys.contains(key) || replay.annotationDraft?.key == key {
+                        ReviewAnnotationPanel(replay: replay, item: item, compact: true)
                     }
                     Divider()
                 }
@@ -599,7 +674,7 @@ struct ReviewInsightsView: View {
                     revealedKey = nil
                 }
             }
-            .disabled(plan.items.isEmpty || !replay.canEdit)
+            .disabled(plan.items.isEmpty || !replay.canEdit || replay.annotationDraft != nil)
         }
         .padding(14)
         .background(Color.secondary.opacity(0.06))
