@@ -23,9 +23,15 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
     @Published public private(set) var message: String?
     @Published public private(set) var breakElapsed: TimeInterval = 0
     @Published public private(set) var breakLimit: TimeInterval = 0
-    @Published public var breakNote = ""
-    @Published public var breakStatus: BookmarkTourItemStatus = .pending
-    @Published public var breakListenAgain = false
+    @Published public var breakNote = "" {
+        didSet { saveCheckpointAfterChange() }
+    }
+    @Published public var breakStatus: BookmarkTourItemStatus = .pending {
+        didSet { saveCheckpointAfterChange() }
+    }
+    @Published public var breakListenAgain = false {
+        didSet { saveCheckpointAfterChange() }
+    }
     @Published public private(set) var breakReviewError: String?
     @Published private var savedBreakReview: BreakReview?
 
@@ -58,6 +64,9 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
     private var retainedRecapID: UUID?
     private var pendingPositions: [UUID: BookmarkTourRecapStop] = [:]
     private var segmentStartPosition: TimeInterval = 0
+    private var lastCheckpoint: BookmarkTourCheckpoint?
+    private var checkpointReady = false
+    private var checkpointWriteURL: URL?
 
     private struct BreakReview: Equatable {
         var tourID: UUID
@@ -319,6 +328,9 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
             locations[stopID] = BookmarkLocation(trackID: entry.trackID, time: entry.bookmark.time)
         }
 
+        guard tours.prepareCheckpointForNewSession() else {
+            return failStart(tours.checkpointError ?? "Clear the previous autoplay checkpoint before starting autoplay")
+        }
         self.player = player
         tourID = id
         stopIDs = ids
@@ -366,6 +378,7 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
         phase = .paused
         lastPosition = player.currentTime
         message = "Autoplay paused"
+        saveCheckpoint()
         player.refresh()
     }
 
@@ -398,6 +411,7 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
         lastPosition = player.currentTime
         phase = .playing
         message = nil
+        saveCheckpoint()
         player.refresh()
     }
 
@@ -424,6 +438,7 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
         guard next > limit else { return false }
         let added = next - limit
         limit = next
+        saveCheckpoint()
         message = "Extended this stop by \(Int(added.rounded(.up))) seconds"
         return true
     }
@@ -456,6 +471,7 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
 
     public func tick() {
         guard isActive, !transitioning, let player else { return }
+        defer { saveCheckpoint() }
         guard verifyTourAndBookmarks() else { return }
 
         let controller = player.controller
@@ -699,6 +715,8 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
         }
         phase = .playing
         message = nil
+        checkpointReady = true
+        saveCheckpoint()
         return true
     }
 
@@ -992,9 +1010,12 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
         )
         sessionRecorder = nil
         pendingPositions = [:]
+        checkpointReady = false
+        lastCheckpoint = nil
         lastRecap = recap
         retainedRecapID = hasUnsavedBreakReview ? recap.id : nil
         tours.recaps.record(recap)
+        tours.finishCheckpoint(for: recap.id)
     }
 
     private func updateRetainedRecap(_ saved: BreakReview) {
@@ -1104,6 +1125,8 @@ private extension BookmarkTourAutoplayModel {
         )
         phase = .resting
         message = "Break started. Write a note or change the review status before the next stop"
+        checkpointReady = true
+        saveCheckpoint()
         player.refresh()
     }
 
@@ -1158,6 +1181,7 @@ private extension BookmarkTourAutoplayModel {
             }
             guard persistBreakReview(interruptOnFailure: true) else { return }
         }
+        checkpointReady = false
         clearBreakReview()
         index += 1
         _ = playCurrent()
@@ -1222,6 +1246,7 @@ private extension BookmarkTourAutoplayModel {
                 listenAgain: listenAgain
             )
             breakReviewError = nil
+            saveCheckpoint()
         } else {
             updateRetainedRecap(saved)
             clearBreakReview()
@@ -1257,6 +1282,7 @@ public extension BookmarkTourAutoplayModel {
         guard phase == .resting, stage == previous else { return }
         phase = .restPaused
         message = "Break paused. Resume the break when you are ready"
+        saveCheckpoint()
     }
 
     func resumeBreak() {
@@ -1270,6 +1296,7 @@ public extension BookmarkTourAutoplayModel {
         breakLastClock = breakClock()
         phase = .resting
         message = nil
+        saveCheckpoint()
     }
 
     @discardableResult
@@ -1289,6 +1316,7 @@ public extension BookmarkTourAutoplayModel {
         let next = min(600, breakLimit + Double(seconds))
         let added = next - breakLimit
         breakLimit = next
+        saveCheckpoint()
         message = "Extended this break by \(Int(added.rounded(.up))) seconds"
         return true
     }
@@ -1314,5 +1342,103 @@ public extension BookmarkTourAutoplayModel {
     func discardRetainedBreakReview() {
         guard !isOnBreak else { return }
         clearBreakReview()
+    }
+}
+
+@MainActor
+extension BookmarkTourAutoplayModel {
+    var hasCheckpointSession: Bool {
+        sessionRecorder != nil
+    }
+
+    func saveCheckpointAfterChange() {
+        guard !transitioning else { return }
+        saveCheckpoint()
+    }
+
+    private func saveCheckpoint() {
+        guard checkpointReady, !transitioning, isActive,
+              let tours, let url = tours.checkpointURL,
+              let stopID = currentStopID, sessionRecorder != nil else { return }
+        let checkpointPhase: BookmarkTourCheckpointPhase
+        switch phase {
+        case .playing: checkpointPhase = .playing
+        case .paused: checkpointPhase = .paused
+        case .resting: checkpointPhase = .resting
+        case .restPaused: checkpointPhase = .restPaused
+        case .idle, .completed, .interrupted: return
+        }
+        if !isOnBreak && sessionRecorder?.playback(of: stopID) != .listening {
+            return
+        }
+        observeSessionChanges()
+        syncSessionListening()
+        captureResumePosition()
+        if let player {
+            sessionRecorder?.observeBookmarks { player.bookmarkStore.bookmark(id: $0) }
+        }
+        guard let recorder = sessionRecorder else { return }
+        var unsaved: BookmarkTourUnsavedNote?
+        if hasUnsavedBreakReview, let saved = savedBreakReview,
+           breakNote.trimmingCharacters(in: .whitespacesAndNewlines) != saved.note {
+            unsaved = BookmarkTourUnsavedNote(
+                bookmarkID: saved.stopID,
+                text: breakNote.trimmingCharacters(in: .whitespacesAndNewlines)
+            )
+        }
+        let reason = isOnBreak
+            ? "The app closed unexpectedly during a note break. The last saved session was recovered"
+            : "The app closed unexpectedly during autoplay. The last saved position was recovered"
+        var recap = recorder.finish(
+            outcome: .interrupted,
+            reason: reason,
+            at: tours.now(),
+            unsavedNote: unsaved
+        )
+        recap.recoveredFromCheckpoint = true
+
+        func safe(_ value: TimeInterval) -> TimeInterval {
+            value.isFinite ? max(0, value) : 0
+        }
+
+        let current = recap.stops.first { $0.id == stopID }
+        let position = isOnBreak ? safe(lastPosition) : (current?.pausedAtTime ?? safe(lastPosition))
+        let left = isOnBreak ? safe(breakLimit - breakElapsed) : (current?.remainingSeconds ?? 0)
+        let settings = expectedTour?.autoplaySettings ?? recap.autoplay ?? BookmarkTourAutoplaySettings()
+        let checkpoint = BookmarkTourCheckpoint(
+            savedAt: recap.endedAt,
+            phase: checkpointPhase,
+            stopIDs: stopIDs,
+            index: index,
+            currentStopID: stopID,
+            audioPosition: position,
+            remainingSeconds: left,
+            elapsed: safe(elapsed),
+            limit: safe(limit),
+            breakElapsed: isOnBreak ? safe(breakElapsed) : 0,
+            breakLimit: isOnBreak ? safe(breakLimit) : 0,
+            breakNote: isOnBreak ? breakNote : "",
+            breakStatus: isOnBreak ? breakStatus : nil,
+            breakListenAgain: isOnBreak ? breakListenAgain : false,
+            settings: settings,
+            recap: recap
+        )
+        if checkpointWriteURL == url, let previous = lastCheckpoint,
+           previous.hasSameProgress(as: checkpoint), tours.hasCheckpointFile {
+            return
+        }
+        do {
+            try tours.writeCheckpoint(checkpoint)
+            lastCheckpoint = checkpoint
+            checkpointWriteURL = url
+            if tours.checkpointError != nil {
+                tours.setCheckpointError(nil)
+            }
+        } catch {
+            lastCheckpoint = nil
+            tours.setCheckpointError(
+                "Could not save the autoplay checkpoint: \(error.localizedDescription). Playback continues, but recent progress may not be recovered if the app closes unexpectedly."
+            )
+        }
     }
 }

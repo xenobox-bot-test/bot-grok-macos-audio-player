@@ -12,6 +12,7 @@ struct BookmarkTourNoteDraft: Identifiable {
 
 struct BookmarkTourRecapSource: Identifiable {
     let id: UUID
+    var sessionID: UUID? = nil
 }
 
 struct BookmarkTourDeletedRecapsMenu: View {
@@ -67,6 +68,16 @@ struct BookmarkToursView: View {
                 Button("Done", action: onClose)
                     .keyboardShortcut(.cancelAction)
             }
+            BookmarkTourRecoveryBanner(
+                player: player,
+                tours: tours,
+                openRecap: { recap in
+                    recapSource = BookmarkTourRecapSource(id: recap.tourID, sessionID: recap.id)
+                },
+                onResumed: { id in
+                    autoplaySource = tours.saved.tour(id)
+                }
+            )
             if let error = tours.errorText {
                 HStack(alignment: .top) {
                     Text(error).foregroundColor(.red)
@@ -137,6 +148,7 @@ struct BookmarkToursView: View {
                 player: player,
                 tours: tours,
                 tourID: source.id,
+                sessionID: source.sessionID,
                 onClose: { recapSource = nil },
                 onFollowUpCreated: {
                     search = ""

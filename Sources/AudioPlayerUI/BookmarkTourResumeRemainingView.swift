@@ -190,6 +190,7 @@ struct BookmarkTourRecapSheet: View {
     @ObservedObject var player: PlayerViewModel
     @ObservedObject var tours: BookmarkTourModel
     let tourID: UUID
+    var sessionID: UUID? = nil
     let onClose: () -> Void
     let onFollowUpCreated: () -> Void
 
@@ -206,6 +207,7 @@ struct BookmarkTourRecapSheet: View {
                 tourID: tourID,
                 onClose: onClose,
                 onFollowUpCreated: onFollowUpCreated,
+                initialSessionID: sessionID,
                 onResumed: {
                     resumedTour = tours.saved.tour(tourID)
                 }
