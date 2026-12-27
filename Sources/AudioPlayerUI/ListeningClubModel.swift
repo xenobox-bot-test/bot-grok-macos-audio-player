@@ -17,6 +17,7 @@ public final class ListeningClubModel: ObservableObject {
     private weak var player: PlayerViewModel?
     private let driver = AudioToolPlaybackDriver()
     private var lastSaved: TimeInterval = 0
+    private var recordedExternalSeeks = 0
 
     public init() {
         driver.onEvent = { [weak self] event in self?.handle(event) }
@@ -240,6 +241,7 @@ public final class ListeningClubModel: ObservableObject {
             activeEpisodeID = episodeID
             activeMemberID = member
             lastSaved = time
+            recordedExternalSeeks = driver.externalSeekCount
             guard edit(id, undo: false, { club in
                 club.selectedEpisodeID = episodeID
                 try club.updateProgress(member: member, episode: episodeID, time: time, advanceFurthest: false)
@@ -332,7 +334,11 @@ public final class ListeningClubModel: ObservableObject {
               let i = state.clubs.firstIndex(where: { $0.id == activeID }) else { return }
         do {
             let previous = state.clubs[i].listeningProgress(member: activeMemberID, episode: activeEpisodeID)
-            let continuous = previous.map { $0.position <= $0.furthest + 2 } ?? true
+            let externalSeek = driver.externalSeekCount != recordedExternalSeeks
+            recordedExternalSeeks = driver.externalSeekCount
+            let continuous = previous.map {
+                $0.position <= $0.furthest + 2 && (!externalSeek || time <= $0.furthest + 2)
+            } ?? true
             try state.clubs[i].updateProgress(member: activeMemberID, episode: activeEpisodeID,
                                               time: time, completed: completed,
                                               advanceFurthest: continuous)
@@ -368,7 +374,11 @@ public final class ListeningClubModel: ObservableObject {
         case .completed:
             let club = state.clubs.first(where: { $0.id == activeID })
             let progress = activeEpisodeID.flatMap { club?.listeningProgress(member: activeMemberID, episode: $0) }
-            let reachedEnd = progress.map { $0.position <= $0.furthest + 2 } ?? false
+            let externalSeek = driver.externalSeekCount != recordedExternalSeeks
+            let reachedEnd = progress.map {
+                $0.position <= $0.furthest + 2 &&
+                    (!externalSeek || driver.position <= $0.furthest + 2)
+            } ?? false
             record(driver.position, completed: reachedEnd)
             saveProgress()
             clearActive()

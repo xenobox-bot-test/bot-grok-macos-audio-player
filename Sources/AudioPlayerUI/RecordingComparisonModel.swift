@@ -19,6 +19,7 @@ public final class RecordingComparisonModel: ObservableObject {
     private var expectedLoad = 0
     private var expectedFinish = 0
     private var expectedStop = 0
+    private var expectedSleep = 0
     private var lastSaved = 0.0
     private var finishToken = UUID()
 
@@ -548,6 +549,7 @@ public final class RecordingComparisonModel: ObservableObject {
         expectedLoad = controller.chapterAudioLoadCount
         expectedFinish = controller.finishedPlaybackCount
         expectedStop = controller.playbackStopCount
+        expectedSleep = controller.sleepPauseCount + controller.sleepStoppedFinishCount
     }
 
     private func end(pause: Bool) {
@@ -600,6 +602,14 @@ public final class RecordingComparisonModel: ObservableObject {
         guard player.currentTrack?.id == activeTrackID, controller.chapterAudioLoadCount == expectedLoad else {
             end(pause: false)
             statusText = "Comparison ended because other audio was opened"
+            return
+        }
+        if controller.sleepPauseCount + controller.sleepStoppedFinishCount != expectedSleep {
+            capture()
+            savePosition(side: comparison.side)
+            player.consumeChapterPlaylistFinishedTracks()
+            end(pause: true)
+            statusText = "Comparison stopped by the sleep timer"
             return
         }
         if case .failed = controller.state {

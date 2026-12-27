@@ -282,4 +282,59 @@ final class PLSPlaylistTests: XCTestCase {
         ).load()
         XCTAssertEqual(saved?.playlists.first?.id, id)
     }
+
+    func testSavedRelativePathsRetainOriginalFolderAfterRestore() throws {
+        let album = directory.appendingPathComponent("album", isDirectory: true)
+        let other = directory.appendingPathComponent("other", isDirectory: true)
+        try FileManager.default.createDirectory(at: album, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+        let source = album.appendingPathComponent("list.pls")
+        let content = "[playlist]\nFile1=late.mp3\nFile2=https://example.com/live\nFile3=/absolute.mp3\n"
+        try content.write(to: source, atomically: true, encoding: .utf8)
+        XCTAssertTrue(model.prepareImport(from: source))
+        let id = try XCTUnwrap(model.savePreview())
+        XCTAssertTrue(model.prepareImport("[playlist]\nFile1=another.mp3", name: "Other", baseDirectory: other))
+        XCTAssertEqual(model.savePreview(appendingTo: id), id)
+
+        let restored = PLSPlaylistModel()
+        restored.attach(StudyFileStore<PLSPlaylistState>(fileURL: storeURL))
+        restored.connect(player: player)
+        XCTAssertFalse(restored.loadFailed)
+        XCTAssertEqual(restored.state, model.state)
+
+        let wanted = AudioTrack(url: album.appendingPathComponent("late.mp3"), duration: 20)
+        let duplicate = AudioTrack(url: other.appendingPathComponent("late.mp3"), duration: 20)
+        let another = AudioTrack(url: other.appendingPathComponent("another.mp3"), duration: 20)
+        let output = other.appendingPathComponent("export.pls")
+        XCTAssertTrue(restored.export(id, to: output))
+        let exported = try PLSCodec.parse(String(contentsOf: output, encoding: .utf8), name: "Export")
+        XCTAssertEqual(exported.entries[0].location, "../album/late.mp3")
+        XCTAssertEqual(exported.entries[1].location, "https://example.com/live")
+        XCTAssertEqual(exported.entries[2].location, "/absolute.mp3")
+
+        for track in [wanted, duplicate, another] { player.addToLibrary(track) }
+        XCTAssertTrue(restored.rematch(id))
+        let saved = try XCTUnwrap(restored.state.playlists.first(where: { $0.id == id }))
+        XCTAssertEqual(saved.entries.map(\.trackID), [wanted.id, nil, nil, another.id])
+        XCTAssertEqual(saved.entries[0].location, "late.mp3")
+        XCTAssertNil(saved.entries[1].baseDirectory)
+        XCTAssertNil(saved.entries[2].baseDirectory)
+
+        let legacy = try JSONEncoder().encode(PLSEntry(location: "late.mp3", title: "Late"))
+        XCTAssertNil(try JSONDecoder().decode(PLSEntry.self, from: legacy).baseDirectory)
+    }
+
+    func testPreviousRestartsCurrentEntryWhenEarlierEntriesAreUnavailable() throws {
+        let playlist = try imported("[playlist]\nFile1=missing.mp3\nFile2=also-missing.mp3\nFile3=two.mp3\nFile4=one.mp3")
+        XCTAssertTrue(model.setOptions(playlist.id, repeats: false, skipUnavailable: true))
+        XCTAssertTrue(model.play(playlist.id, entryID: playlist.entries[2].id, from: 2))
+        model.previous()
+        XCTAssertEqual(model.activeEntryID, playlist.entries[2].id)
+        XCTAssertEqual(player.currentTime, 0, accuracy: 0.001)
+        XCTAssertTrue(player.isPlaying)
+
+        XCTAssertTrue(model.play(playlist.id, entryID: playlist.entries[3].id))
+        model.previous()
+        XCTAssertEqual(model.activeEntryID, playlist.entries[2].id)
+    }
 }

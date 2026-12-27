@@ -271,6 +271,15 @@ public final class PLSPlaylistModel: ObservableObject {
             return nil
         }
         incoming.name = incoming.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let previewDirectory, previewDirectory.isFileURL {
+            for index in incoming.entries.indices {
+                let entry = incoming.entries[index]
+                let normalized = entry.location.replacingOccurrences(of: "\\", with: "/")
+                if !entry.isRemote, !entry.location.lowercased().hasPrefix("file:"), !normalized.hasPrefix("/") {
+                    incoming.entries[index].baseDirectory = previewDirectory.standardizedFileURL.path
+                }
+            }
+        }
         if omitUnresolved {
             let available = Set((player?.library ?? []).map(\.id))
             incoming.entries.removeAll { entry in
@@ -662,6 +671,10 @@ public final class PLSPlaylistModel: ObservableObject {
         if playlist.skipUnavailable {
             while target > 0 && unavailableReason(playlist.entries[target]) != nil {
                 target -= 1
+            }
+            if unavailableReason(playlist.entries[target]) != nil {
+                _ = seek(to: 0)
+                return
             }
         }
         _ = play(id, entryID: playlist.entries[target].id)

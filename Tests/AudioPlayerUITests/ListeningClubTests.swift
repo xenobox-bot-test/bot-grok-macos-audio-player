@@ -270,4 +270,39 @@ final class ListeningClubTests: XCTestCase {
         ).load()
         XCTAssertEqual(saved?.clubs.first?.id, attachedID)
     }
+
+    func testMainPlayerSeekDoesNotRevealSpoilersOrCompleteEpisode() throws {
+        let id = try create()
+        let initial = try club()
+        let episode = initial.episodes[0].id
+        let alex = initial.members[0].id
+        XCTAssertTrue(model.edit(id) { try $0.addComment(episode, time: 70, text: "Spoiler") })
+        XCTAssertTrue(model.play(episode, in: id))
+        engine.currentTime = 10
+        model.check()
+
+        XCTAssertTrue(player.controller.seek(to: 80))
+        model.togglePause()
+        model.togglePause()
+        var progress = try XCTUnwrap(try club().listeningProgress(member: alex, episode: episode))
+        XCTAssertEqual(progress.position, 80, accuracy: 0.001)
+        XCTAssertEqual(progress.furthest, 10, accuracy: 0.001)
+        XCTAssertTrue(try club().visibleComments(for: episode).isEmpty)
+
+        XCTAssertTrue(player.controller.seek(to: 5))
+        model.check()
+        engine.currentTime = 15
+        model.check()
+        progress = try XCTUnwrap(try club().listeningProgress(member: alex, episode: episode))
+        XCTAssertEqual(progress.furthest, 15, accuracy: 0.001)
+
+        XCTAssertTrue(player.controller.seek(to: 99))
+        player.controller.trackDidFinish()
+        model.check()
+        progress = try XCTUnwrap(try club().listeningProgress(member: alex, episode: episode))
+        XCTAssertFalse(progress.completed)
+        XCTAssertEqual(progress.furthest, 15, accuracy: 0.001)
+        XCTAssertFalse(model.isActive)
+        XCTAssertEqual(try StudyFileStore<ListeningClubState>(fileURL: storeURL).load(), model.state)
+    }
 }

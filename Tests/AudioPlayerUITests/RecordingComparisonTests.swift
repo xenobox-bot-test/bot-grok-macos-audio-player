@@ -264,4 +264,38 @@ final class RecordingComparisonTests: XCTestCase {
             XCTAssertThrowsError(try RecordingComparison.parseTime(invalid), invalid)
         }
     }
+
+    func testSleepTimerStopsComparisonAndPreservesPosition() throws {
+        let id = try create()
+        XCTAssertTrue(model.play(id, side: .a, at: 20))
+        player.controller.startSleepTimer(duration: 10)
+        engine.currentTime = 30
+        XCTAssertTrue(player.controller.advanceSleepTimer(by: 10))
+        model.check()
+        XCTAssertFalse(model.isActive)
+        XCTAssertFalse(player.isPlaying)
+        XCTAssertEqual(model.state.selected?.position, 30)
+        XCTAssertNil(player.controller.chapterPlaylistFinishHandler)
+
+        XCTAssertTrue(model.play(id, side: .b, at: 250))
+        engine.currentTime = 280
+        model.check()
+        player.controller.startSleepTimerAtEndOfTrack()
+        player.controller.trackDidFinish()
+        model.check()
+        XCTAssertFalse(model.isActive)
+        XCTAssertEqual(model.state.selected?.side, .b)
+        XCTAssertEqual(model.state.selected?.position, 280)
+
+        let restored = RecordingComparisonModel()
+        restored.attach(StudyFileStore<RecordingComparisonState>(fileURL: storeURL))
+        restored.connect(player: player)
+        XCTAssertEqual(restored.state, model.state)
+
+        XCTAssertTrue(model.play(id, side: .a, at: 0))
+        player.controller.trackDidFinish()
+        model.check()
+        XCTAssertFalse(model.isActive)
+        XCTAssertEqual(model.state.selected?.position, 0)
+    }
 }

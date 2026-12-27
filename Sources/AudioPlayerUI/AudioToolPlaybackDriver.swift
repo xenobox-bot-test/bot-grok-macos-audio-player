@@ -21,6 +21,8 @@ final class AudioToolPlaybackDriver {
     private var expectedFinish = 0
     private var expectedStop = 0
     private var expectedSeek = 0
+    private var observedExternalSeek = 0
+    private(set) var externalSeekCount = 0
     private var expectedSleep = 0
     private var transitioning = false
 
@@ -106,7 +108,16 @@ final class AudioToolPlaybackDriver {
         startMonitoring()
     }
 
+    private func detectExternalSeek() {
+        guard isActive, ownsPlayer, let player else { return }
+        if player.controller.userSeekCount != observedExternalSeek {
+            observedExternalSeek = player.controller.userSeekCount
+            externalSeekCount += 1
+        }
+    }
+
     func capture() {
+        detectExternalSeek()
         guard isActive, ownsPlayer, let player, let segment else { return }
         guard player.controller.finishedPlaybackCount == expectedFinish else { return }
         let time = player.currentTime
@@ -162,11 +173,13 @@ final class AudioToolPlaybackDriver {
                 throw AudioToolError.invalid("Could not pause playback")
             }
         } else {
+            detectExternalSeek()
             guard player.controller.play(), player.controller.seek(to: position) else {
                 interrupt("Could not resume playback", pause: true, failed: true)
                 throw AudioToolError.invalid("Could not resume playback")
             }
             expectedSeek = player.controller.userSeekCount
+            observedExternalSeek = player.controller.userSeekCount
         }
         player.refresh()
     }
@@ -178,11 +191,13 @@ final class AudioToolPlaybackDriver {
         guard time.isFinite, time >= segment.start, time < segment.end else {
             throw AudioToolError.invalid("Choose a position inside the audio segment")
         }
+        detectExternalSeek()
         guard player.controller.seek(to: time) else {
             throw AudioToolError.invalid("Could not move to that position")
         }
         position = time
         expectedSeek = player.controller.userSeekCount
+        observedExternalSeek = player.controller.userSeekCount
         player.refresh()
     }
 
@@ -199,6 +214,7 @@ final class AudioToolPlaybackDriver {
             interrupt("Playback ended because other audio was opened", pause: false, failed: false)
             return
         }
+        detectExternalSeek()
         if controller.sleepPauseCount + controller.sleepStoppedFinishCount != expectedSleep {
             interrupt("Playback stopped by the sleep timer", pause: true, failed: false)
             return
@@ -256,6 +272,7 @@ final class AudioToolPlaybackDriver {
         expectedFinish = controller.finishedPlaybackCount
         expectedStop = controller.playbackStopCount
         expectedSeek = controller.userSeekCount
+        observedExternalSeek = controller.userSeekCount
         expectedSleep = controller.sleepPauseCount + controller.sleepStoppedFinishCount
     }
 

@@ -18,6 +18,7 @@ public struct PLSEntry: Codable, Equatable, Identifiable, Sendable {
     public var title: String
     public var length: Int
     public var trackID: UUID?
+    public var baseDirectory: String? = nil
 
     public init(id: UUID = UUID(), location: String, title: String, length: Int = -1, trackID: UUID? = nil) {
         self.id = id
@@ -90,6 +91,12 @@ public struct PLSPlaylist: Codable, Equatable, Identifiable, Sendable {
                   entry.location.count <= 4096,
                   entry.location.rangeOfCharacter(from: .controlCharacters) == nil else {
                 throw PLSPlaylistError.invalid("A PLS entry has an invalid file location")
+            }
+            if let baseDirectory = entry.baseDirectory {
+                guard baseDirectory.hasPrefix("/"),
+                      baseDirectory.rangeOfCharacter(from: .controlCharacters) == nil else {
+                    throw PLSPlaylistError.invalid("A PLS entry has an invalid base folder")
+                }
             }
             guard entry.title.count <= 500,
                   entry.title.rangeOfCharacter(from: .controlCharacters) == nil else {
@@ -331,7 +338,11 @@ public enum PLSCodec {
         let available = Set(library.map(\.id))
         for index in result.entries.indices {
             if let id = result.entries[index].trackID, available.contains(id) { continue }
-            result.entries[index].trackID = match(result.entries[index], library: library, baseDirectory: baseDirectory)
+            var directory = baseDirectory
+            if directory == nil, let saved = result.entries[index].baseDirectory {
+                directory = URL(fileURLWithPath: saved, isDirectory: true)
+            }
+            result.entries[index].trackID = match(result.entries[index], library: library, baseDirectory: directory)
         }
         return result
     }
@@ -366,6 +377,18 @@ public enum PLSCodec {
                     }
                 } else {
                     location = track.url.absoluteString
+                }
+            } else if let base = entry.baseDirectory {
+                let normalized = entry.location.replacingOccurrences(of: "\\", with: "/")
+                let file = URL(fileURLWithPath: base, isDirectory: true)
+                    .appendingPathComponent(normalized).standardizedFileURL
+                switch style {
+                case .relative:
+                    location = relativePath(from: directory, to: file)
+                case .absolute:
+                    location = file.path
+                case .fileURL:
+                    location = file.absoluteString
                 }
             }
             guard location.rangeOfCharacter(from: .controlCharacters) == nil else {
