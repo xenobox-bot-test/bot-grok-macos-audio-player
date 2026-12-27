@@ -648,8 +648,6 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
     }
 
     private func playCurrent() -> Bool {
-        editorNoteDraft = nil
-        editorDraftIsLatest = false
         guard let tours, let player, let tourID, let stopID = currentStopID else {
             interrupt("Autoplay is no longer available")
             return false
