@@ -11,6 +11,24 @@ public final class BookmarkTourModel: ObservableObject {
     private var store: MiniPlayerJSONFileStore<BookmarkTourState>?
     public var now: () -> Date = { Date() }
     private var autoplayStorage: BookmarkTourAutoplayModel?
+    private var recapsStorage: BookmarkTourRecapModel?
+
+    public var recaps: BookmarkTourRecapModel {
+        if let recapsStorage { return recapsStorage }
+        let url = store.map { store in
+            store.fileURL.deletingLastPathComponent().appendingPathComponent(
+                store.fileURL.deletingPathExtension().lastPathComponent + "-session-recaps.json"
+            )
+        }
+        let value = BookmarkTourRecapModel(fileURL: url)
+        recapsStorage = value
+        return value
+    }
+
+    var savedDataURLs: [URL] {
+        guard let store else { return [] }
+        return [store.fileURL, store.backupURL]
+    }
 
     public var autoplay: BookmarkTourAutoplayModel {
         if let autoplayStorage { return autoplayStorage }
@@ -23,6 +41,7 @@ public final class BookmarkTourModel: ObservableObject {
 
     public func attach(_ store: MiniPlayerJSONFileStore<BookmarkTourState>) {
         self.store = store
+        recapsStorage = nil
         reload()
     }
 
@@ -83,6 +102,7 @@ public final class BookmarkTourModel: ObservableObject {
             if next != saved {
                 try store?.save(next)
                 saved = next
+                autoplayStorage?.observeSessionChanges()
                 autoplayStorage?.toursDidChange()
             }
             errorText = nil

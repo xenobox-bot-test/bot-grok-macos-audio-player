@@ -51,6 +51,9 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
     private var breakLastClock: TimeInterval = 0
     private var breakEpisodeEnded = false
     private var stage = 0
+    private var sessionRecorder: BookmarkTourSessionRecorder?
+    @Published public private(set) var lastRecap: BookmarkTourSessionRecap?
+    private var retainedRecapID: UUID?
 
     private struct BreakReview: Equatable {
         var tourID: UUID
@@ -191,6 +194,14 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
         trackID = nil
         message = nil
         tours.errorText = nil
+        sessionRecorder = BookmarkTourSessionRecorder(
+            tour: tour,
+            planned: ids,
+            stops: all,
+            at: tours.now()
+        )
+        retainedRecapID = nil
+        lastRecap = nil
         phase = .playing
         guard playCurrent() else { return false }
         startTimer()
@@ -288,9 +299,11 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
 
     public func stop() {
         guard isActive else { return }
+        syncSessionListening()
         pauseOwnedPlayback()
         endBreakForStopping()
         endTimer()
+        finishSessionRecap(.stopped, reason: "You stopped autoplay")
         phase = .idle
         message = hasRetainedBreakReview
             ? "Autoplay stopped. The break note was not saved"
@@ -391,8 +404,10 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
 
     func manualPlaybackWillStart() {
         guard isActive, !transitioning else { return }
+        syncSessionListening()
         endBreakForStopping()
         endTimer()
+        finishSessionRecap(.stopped, reason: "Another stop was played manually")
         phase = .idle
         message = "Autoplay stopped because another stop was played manually"
     }
@@ -489,6 +504,7 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
         elapsed = 0
         limit = Double(tour.autoplaySeconds(for: stopID))
         captureCounters()
+        sessionRecorder?.begin(stopID, duration: player.duration)
 
         if player.duration > 0 && player.currentTime >= player.duration {
             interrupt("This bookmark is at the end of the audio file. Autoplay stopped")
@@ -513,6 +529,7 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
             return
         }
 
+        syncSessionListening()
         transitioning = true
         let saved = tours.update(tourID) { tour in
             guard let itemIndex = tour.items.firstIndex(where: { $0.bookmarkID == stopID }) else {
@@ -536,6 +553,12 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
             return
         }
 
+        sessionRecorder?.finishStop(
+            stopID,
+            skipped: skipped,
+            updatedStatus: expectedTour?.autoplaySettings.completion == .updateReviewStatus
+        )
+
         if nextID != nil {
             let breakDuration = expectedTour?.autoplaySettings.breakDuration ?? 0
             if breakDuration > 0 && !skipped {
@@ -555,9 +578,11 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
         }
         pauseOwnedPlayback(includeChangedTrack: episodeFinished)
         endTimer()
-        phase = .completed
         elapsed = min(elapsed, limit)
-        message = "Autoplay finished. Played through \(stopIDs.count) \(stopIDs.count == 1 ? "stop" : "stops")"
+        let finished = "Autoplay finished. Played through \(stopIDs.count) \(stopIDs.count == 1 ? "stop" : "stops")"
+        finishSessionRecap(.completed, reason: finished)
+        phase = .completed
+        message = finished
     }
 
     private func captureCounters() {
@@ -594,6 +619,7 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
     }
 
     private func interrupt(_ reason: String, pause: Bool = true) {
+        syncSessionListening()
         if pause {
             pauseOwnedPlayback()
         }
@@ -601,8 +627,81 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
             savedBreakReview = nil
         }
         endTimer()
+        finishSessionRecap(.interrupted, reason: reason)
         phase = .interrupted
         message = reason
+    }
+
+    func observeSessionChanges() {
+        guard let tours, let id = sessionRecorder?.tourID, !tours.loadFailed,
+              let tour = tours.saved.tour(id) else { return }
+        sessionRecorder?.observe(tour)
+    }
+
+    private func syncSessionListening() {
+        guard let recorder = sessionRecorder, let id = currentStopID,
+              recorder.playback(of: id) == .listening else { return }
+        var seconds = elapsed
+        if phase == .playing, let player {
+            let controller = player.controller
+            if controller.userSeekCount == seekCount {
+                if controller.finishedPlaybackCount == finishedCount + 1,
+                   controller.lastFinishedTrackID == trackID {
+                    if recorder.currentDuration > lastPosition {
+                        seconds += recorder.currentDuration - lastPosition
+                    }
+                } else if player.currentTrack?.id == trackID {
+                    let delta = player.currentTime - lastPosition
+                    if delta.isFinite && delta > 0 {
+                        seconds += delta
+                    }
+                }
+            }
+        }
+        sessionRecorder?.setListening(id, seconds: min(max(0, seconds), limit))
+    }
+
+    private func finishSessionRecap(_ outcome: BookmarkTourRecapOutcome, reason: String) {
+        guard sessionRecorder != nil, let tours else { return }
+        observeSessionChanges()
+        if let player {
+            sessionRecorder?.observeBookmarks { player.bookmarkStore.bookmark(id: $0) }
+        }
+        guard let recorder = sessionRecorder else { return }
+        var unsaved: BookmarkTourUnsavedNote?
+        if hasUnsavedBreakReview, let saved = savedBreakReview,
+           breakNote.trimmingCharacters(in: .whitespacesAndNewlines) != saved.note {
+            unsaved = BookmarkTourUnsavedNote(
+                bookmarkID: saved.stopID,
+                text: breakNote.trimmingCharacters(in: .whitespacesAndNewlines)
+            )
+        }
+        let recap = recorder.finish(
+            outcome: outcome,
+            reason: reason,
+            at: tours.now(),
+            unsavedNote: unsaved
+        )
+        sessionRecorder = nil
+        lastRecap = recap
+        retainedRecapID = hasUnsavedBreakReview ? recap.id : nil
+        tours.recaps.record(recap)
+    }
+
+    private func updateRetainedRecap(_ saved: BreakReview) {
+        guard let tours, let id = retainedRecapID else { return }
+        retainedRecapID = nil
+        guard var recap = tours.recaps.allSessions.first(where: { $0.id == id }),
+              let item = tours.saved.tour(saved.tourID)?.items.first(where: { $0.id == saved.stopID }),
+              let index = recap.stops.firstIndex(where: { $0.id == saved.stopID }) else { return }
+        recap.stops[index].note = item.reflection
+        recap.stops[index].status = item.status
+        recap.stops[index].listenAgain = item.listenAgain == true
+        recap.unsavedNote = nil
+        if lastRecap?.id == id {
+            lastRecap = recap
+        }
+        tours.recaps.replace(recap)
     }
 
     private func failStart(_ reason: String) -> Bool {
@@ -815,6 +914,7 @@ private extension BookmarkTourAutoplayModel {
             )
             breakReviewError = nil
         } else {
+            updateRetainedRecap(saved)
             clearBreakReview()
         }
         return true
