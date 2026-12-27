@@ -19,6 +19,9 @@ public final class ReviewReplayModel: ObservableObject {
     @Published public private(set) var repetition = 1
     @Published public private(set) var playbackWarnings: [String] = []
     @Published public private(set) var recallPlaybackKey: ReviewRecallKey?
+    @Published public var annotationDraft: ReviewAnnotationDraft?
+    @Published public private(set) var seenMemoryHints: Set<ReviewRecallKey> = []
+    @Published public private(set) var hintOverrides: [ReviewRecallKey: Bool] = [:]
 
     public private(set) lazy var reminders: ReviewReminderModel = {
         let value = ReviewReminderModel()
@@ -126,6 +129,9 @@ public final class ReviewReplayModel: ObservableObject {
             loadFailed = false
             errorText = nil
             draft = nil
+            annotationDraft = nil
+            seenMemoryHints = []
+            hintOverrides = [:]
             undoStack = []
             repetition = 1
         } catch {
@@ -161,6 +167,9 @@ public final class ReviewReplayModel: ObservableObject {
             loadFailed = false
             errorText = nil
             draft = nil
+            annotationDraft = nil
+            seenMemoryHints = []
+            hintOverrides = [:]
             undoStack = []
             repetition = 1
             statusText = message
@@ -588,8 +597,11 @@ public final class ReviewReplayModel: ObservableObject {
     @discardableResult
     public func saveDraft(start: String, end: String) -> Bool {
         guard let draft else { return false }
-        let success = changePlaylist("Saved clip changes", savingDraft: true) { playlist in
-            guard let index = playlist.clips.firstIndex(where: { $0.id == draft.id }) else {
+        let success = change("Saved clip changes", savingDraft: true) { state in
+            guard let p = state.selectedIndex else {
+                throw ReviewReplayError.invalid("Create or select a review playlist first")
+            }
+            guard let index = state.playlists[p].clips.firstIndex(where: { $0.id == draft.id }) else {
                 throw ReviewReplayError.invalid("This clip is no longer in the playlist")
             }
             var value = draft
@@ -597,7 +609,7 @@ public final class ReviewReplayModel: ObservableObject {
             value.notes = PodcastGlossaryText.clean(value.notes)
             value.start = try PodcastGlossaryText.parseTimestamp(start)
             value.end = try PodcastGlossaryText.parseTimestamp(end)
-            let original = playlist.clips[index]
+            let original = state.playlists[p].clips[index]
             if value.start != original.start || value.end != original.end {
                 if let track = tracks.first(where: { $0.id == value.source.trackID }) {
                     try validateBounds(track: track, start: value.start, end: value.end)
@@ -608,7 +620,8 @@ public final class ReviewReplayModel: ObservableObject {
                 value.status = original.status
             }
             try value.validate()
-            playlist.clips[index] = value
+            state.playlists[p].clips[index] = value
+            state.moveMemoryCue(from: ReviewRecallKey(original), to: ReviewRecallKey(value))
         }
         if success { self.draft = nil }
         return success
@@ -798,14 +811,18 @@ public final class ReviewReplayModel: ObservableObject {
 
     @discardableResult
     public func rateRecall(_ key: ReviewRecallKey, rating: ReviewRecallRating) -> Bool {
+        guard !annotationBlocksRating() else { return false }
         let date = now
+        let hinted = seenMemoryHints.contains(key)
         var updated: ReviewRecallSchedule?
         let success = change("Saved recall rating") { state in
-            try state.recordInsightRating(key, rating: rating, at: date)
+            let event = try state.recordInsightRating(key, rating: rating, at: date)
+            if hinted { state.recordHintedReview(event) }
             updated = state.recallRecords?.first(where: { $0.key == key })?.schedule
         }
         if success {
             recallPlaybackKey = nil
+            finishMemoryHintReview(key)
             if let due = updated?.dueAt, updated?.suspended != true {
                 statusText = "Saved recall rating. Next review: " + due.formatted(date: .abbreviated, time: .shortened)
             }
@@ -1237,11 +1254,19 @@ public final class ReviewReplayModel: ObservableObject {
 
     @discardableResult
     public func rateFocusedDrill(_ key: ReviewRecallKey, rating: ReviewRecallRating) -> Bool {
+        guard !annotationBlocksRating() else { return false }
         let date = now
+        let hinted = seenMemoryHints.contains(key)
         let success = change("Saved focused drill rating") { state in
             try state.rateFocusedDrill(key, rating: rating, at: date)
+            if hinted, let event = state.insights?.events.last {
+                state.recordHintedReview(event)
+            }
         }
-        if success { recallPlaybackKey = nil }
+        if success {
+            recallPlaybackKey = nil
+            finishMemoryHintReview(key)
+        }
         return success
     }
 
@@ -1257,6 +1282,7 @@ public final class ReviewReplayModel: ObservableObject {
 
     @discardableResult
     public func undoFocusedDrill() -> Bool {
+        guard !annotationBlocksRating() else { return false }
         let success = change("Undid the last focused drill rating") { state in
             try state.undoFocusedDrill()
         }
@@ -1277,5 +1303,132 @@ public final class ReviewReplayModel: ObservableObject {
     @discardableResult
     public func resumeDifficultClip(_ key: ReviewRecallKey) -> Bool {
         setRecallSuspended(key, suspended: false)
+    }
+
+    @discardableResult
+    public func beginAnnotation(_ item: ReviewRecallItem) -> Bool {
+        guard canEdit else {
+            if !loadFailed { errorText = "Save or cancel your current clip edits first" }
+            return false
+        }
+        if let existing = annotationDraft {
+            if existing.key == item.id { return true }
+            errorText = "Save or cancel the notes and memory cue you are already editing"
+            return false
+        }
+        do {
+            annotationDraft = try saved.annotationDraft(for: item)
+            errorText = nil
+            return true
+        } catch {
+            errorText = error.localizedDescription
+            return false
+        }
+    }
+
+    public func cancelAnnotation() {
+        annotationDraft = nil
+        if !loadFailed { errorText = nil }
+    }
+
+    @discardableResult
+    public func saveAnnotation() -> Bool {
+        guard let annotationDraft else { return false }
+        let date = now
+        let success = change("Saved clip notes and memory cue", interrupt: false) { state in
+            try state.saveAnnotation(annotationDraft, at: date)
+        }
+        if success {
+            self.annotationDraft = nil
+            if annotationDraft.cue != annotationDraft.originalCue {
+                hintOverrides[annotationDraft.key] = nil
+            }
+        }
+        return success
+    }
+
+    @discardableResult
+    public func removeMemoryCue(_ item: ReviewRecallItem) -> Bool {
+        guard annotationDraft == nil else {
+            errorText = "Save or cancel the notes and memory cue you are editing first"
+            return false
+        }
+        let date = now
+        let success = change("Removed memory cue", interrupt: false) { state in
+            var value = try state.annotationDraft(for: item)
+            value.cue = ""
+            try state.saveAnnotation(value, at: date)
+        }
+        if success { hintOverrides[item.id] = nil }
+        return success
+    }
+
+    @discardableResult
+    public func undoAnnotation(_ key: ReviewRecallKey) -> Bool {
+        guard annotationDraft == nil else {
+            errorText = "Save or cancel the notes and memory cue you are editing first"
+            return false
+        }
+        return change("Undid note or memory cue change", interrupt: false) { state in
+            try state.undoAnnotation(key)
+        }
+    }
+
+    @discardableResult
+    public func redoAnnotation(_ key: ReviewRecallKey) -> Bool {
+        guard annotationDraft == nil else {
+            errorText = "Save or cancel the notes and memory cue you are editing first"
+            return false
+        }
+        return change("Redid note or memory cue change", interrupt: false) { state in
+            try state.redoAnnotation(key)
+        }
+    }
+
+    @discardableResult
+    public func updateHintPreferences(_ preferences: ReviewHintPreferences) -> Bool {
+        let success = change("Saved memory cue settings", interrupt: false) { state in
+            try preferences.validate()
+            var data = state.memoryCues ?? ReviewMemoryCueState()
+            data.preferences = preferences
+            state.memoryCues = data
+        }
+        if success { hintOverrides = [:] }
+        return success
+    }
+
+    public func hintPresentation(for key: ReviewRecallKey) -> ReviewHintPresentation {
+        saved.hintPresentation(for: key, override: hintOverrides[key])
+    }
+
+    public func setMemoryHintVisible(_ key: ReviewRecallKey, visible: Bool, revealed: Bool = false) {
+        guard canEdit, saved.memoryCue(for: key) != nil else { return }
+        hintOverrides[key] = visible
+        if visible && !revealed {
+            seenMemoryHints.insert(key)
+        }
+    }
+
+    public func recordAutomaticHintExposure(_ key: ReviewRecallKey, revealed: Bool) {
+        guard !revealed else { return }
+        let presentation = hintPresentation(for: key)
+        if presentation.visible && !seenMemoryHints.contains(key) {
+            seenMemoryHints.insert(key)
+        }
+    }
+
+    public func cueCoverage(playlistID: UUID? = nil, weeksAgo: Int = 0, calendar: Calendar = .current) -> ReviewCueCoverage {
+        saved.cueCoverage(at: now, playlistID: playlistID, weeksAgo: weeksAgo, calendar: calendar)
+    }
+
+    private func finishMemoryHintReview(_ key: ReviewRecallKey) {
+        seenMemoryHints.remove(key)
+        hintOverrides[key] = nil
+    }
+
+    private func annotationBlocksRating() -> Bool {
+        guard annotationDraft != nil else { return false }
+        errorText = "Save or cancel the notes and memory cue you are editing before rating"
+        return true
     }
 }

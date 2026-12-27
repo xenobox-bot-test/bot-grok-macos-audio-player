@@ -544,6 +544,7 @@ public struct ReviewReplayState: StudyPersistedState {
     public var options = ReviewReplayOptions()
     public var recallRecords: [ReviewRecallRecord]?
     public var insights: ReviewInsightsState?
+    public var memoryCues: ReviewMemoryCueState?
 
     public init() {}
 
@@ -560,6 +561,7 @@ public struct ReviewReplayState: StudyPersistedState {
         try options.validate()
         try validateRecall()
         try insights?.validate()
+        try memoryCues?.validate()
         guard playlists.count <= 100, Set(playlists.map(\.id)).count == playlists.count else {
             throw ReviewReplayError.invalid("You can save up to 100 different review playlists")
         }
