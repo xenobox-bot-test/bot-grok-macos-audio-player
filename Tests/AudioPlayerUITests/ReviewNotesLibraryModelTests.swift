@@ -143,9 +143,9 @@ final class ReviewNotesLibraryModelTests: XCTestCase {
         XCTAssertEqual(replay.saved, before)
 
         library.importPolicy = .append
-        XCTAssertEqual(library.importPreview?.changes.first?.afterNotes, "Current notes\n\nBackup notes")
+        XCTAssertEqual(library.importPreview?.changes.first(where: { $0.location == target.location })?.afterNotes, "Current notes\n\nBackup notes")
         library.importPolicy = .replace
-        XCTAssertEqual(library.importPreview?.changes.first?.afterNotes, "Backup notes")
+        XCTAssertEqual(library.importPreview?.changes.first(where: { $0.location == target.location })?.afterNotes, "Backup notes")
         XCTAssertEqual(replay.saved, before)
 
         XCTAssertTrue(library.applyImport())
@@ -209,6 +209,7 @@ final class ReviewNotesLibraryModelTests: XCTestCase {
         replay.annotationDraft?.notes = ""
         XCTAssertTrue(replay.saveAnnotation())
 
+        library.importPolicy = .replace
         let backup = file("restore.json")
         var entries = replay.saved.notesLibraryEntries()
         XCTAssertEqual(entries.count, 3)
