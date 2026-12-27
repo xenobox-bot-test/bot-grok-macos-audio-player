@@ -237,16 +237,16 @@ struct BookmarkTourRemainingLinksView: View {
                         }
                     }
                 }
-                if let statusText {
+                if let message = statusText {
                     HStack {
-                        Label(statusText, systemImage: "checkmark.circle")
+                        Label(message, systemImage: "checkmark.circle")
                             .font(.caption)
                             .foregroundColor(.secondary)
                         Spacer()
-                        if let undo {
+                        if let previousLinks = undo {
                             Button("Undo Linking") {
                                 do {
-                                    try tours.undoRestoredBookmarkLinks(undo)
+                                    try tours.undoRestoredBookmarkLinks(previousLinks)
                                     self.undo = nil
                                     statusText = "Linking undone"
                                     errorText = nil
@@ -255,12 +255,12 @@ struct BookmarkTourRemainingLinksView: View {
                                     errorText = error.localizedDescription
                                 }
                             }
-                            .disabled(!tours.canUndoRestoredBookmarkLinks(undo))
+                            .disabled(!tours.canUndoRestoredBookmarkLinks(previousLinks))
                         }
                     }
                 }
-                if let errorText {
-                    Text(errorText)
+                if let message = errorText {
+                    Text(message)
                         .font(.caption)
                         .foregroundColor(.red)
                         .fixedSize(horizontal: false, vertical: true)
