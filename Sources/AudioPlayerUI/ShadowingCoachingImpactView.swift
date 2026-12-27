@@ -106,6 +106,13 @@ struct ShadowingCoachingImpactView: View {
     private var preferences: ShadowingCoachingImpactPreferences { report.coachingPreferences }
     private var impact: ShadowingCoachingImpactReport { report.coachingImpact }
 
+    private var hasCustomFilters: Bool {
+        var defaults = ShadowingCoachingImpactPreferences()
+        defaults.includeRevisions = preferences.includeRevisions
+        defaults.recovery = preferences.recovery
+        return preferences != defaults
+    }
+
     private var blocked: Bool {
         shadowing.storage.loadFailed || shadowing.sourceFailed
     }
@@ -155,12 +162,13 @@ struct ShadowingCoachingImpactView: View {
                 ))
                 .disabled(blocked)
             }
+            ShadowingCoachingRecoveryView(shadowing: shadowing, impact: impact, preferences: preferences)
             if impact.cards.isEmpty {
                 Text(impact.excludedCards > 0
                      ? "Coaching notes are only on suspended cards or in excluded decks."
                      : "Add a coaching note to a shadowing card to see whether practice improves after the note.")
                     .foregroundColor(.secondary)
-                if preferences != ShadowingCoachingImpactPreferences() {
+                if hasCustomFilters {
                     Button("Reset Coaching Filters") { resetFilters() }
                         .disabled(blocked)
                 }
@@ -237,6 +245,7 @@ struct ShadowingCoachingImpactView: View {
     private func resetFilters() {
         var next = ShadowingCoachingImpactPreferences()
         next.includeRevisions = shadowing.coachingImpactPreferences.includeRevisions
+        next.recovery = shadowing.coachingImpactPreferences.recovery
         update(next)
     }
 
@@ -250,7 +259,7 @@ struct ShadowingCoachingImpactView: View {
                 }
                 .frame(maxWidth: 340)
                 Spacer()
-                if preferences != ShadowingCoachingImpactPreferences() {
+                if hasCustomFilters {
                     Button("Reset Coaching Filters") { resetFilters() }
                 }
             }

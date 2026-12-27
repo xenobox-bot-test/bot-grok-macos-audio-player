@@ -92,6 +92,7 @@ public struct ShadowingCoachingImpactPreferences: Codable, Equatable, Sendable {
     public var filter: ShadowingCoachingImpactFilter = .all
     public var limit = 10
     public var includeRevisions: Bool? = nil
+    public var recovery: ShadowingCoachingRecoveryPreferences? = nil
 
     public var showsRevisions: Bool { includeRevisions ?? true }
 
@@ -101,6 +102,7 @@ public struct ShadowingCoachingImpactPreferences: Codable, Equatable, Sendable {
         guard (1...50).contains(limit) else {
             throw SpeakerMapError.invalid("Choose between 1 and 50 cards for coaching practice")
         }
+        try recovery?.validate()
     }
 }
 
