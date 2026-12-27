@@ -269,7 +269,7 @@ final class ReviewInsightsTests: XCTestCase {
         var value = state([a, b, c, suspended, unavailable, fresh])
         for item in [a, b, c, suspended, unavailable] {
             try rate(&value, item, .again, day: -1)
-            try rate(&value, item, .hard, day: -1)
+            try rate(&value, item, .good, day: -1)
         }
         let suspendedKey = ReviewRecallKey(suspended)
         try value.updateRecall(suspendedKey) { $0.withSuspended(true) }
