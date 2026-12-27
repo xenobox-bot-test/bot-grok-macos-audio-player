@@ -244,6 +244,7 @@ extension PlayerViewModel {
         case .podcastPlaceAtlas: return false
         case .speakerMap: return false
         case .speakerSearch: return false
+        case .podcastQA: return false
         case .podcastReadingList: return false
         case .podcastActions: return false
         case .weeklyActionReview: return false

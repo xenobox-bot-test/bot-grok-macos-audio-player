@@ -21,6 +21,7 @@ public struct AudioPlayerRootView: View {
     @State private var showsPodcastPlaceAtlas = false
     @State private var showsSpeakerMap = false
     @State private var showsSpeakerSearch = false
+    @State private var showsPodcastQA = false
     @State private var showsPodcastReadingList = false
     @State private var showsPodcastActions = false
     @State private var showsWeeklyActionReview = false
@@ -413,6 +414,15 @@ public struct AudioPlayerRootView: View {
                     SpeakerSearchView(model: model) { showsSpeakerSearch = false }
                 }
                 Button {
+                    showsPodcastQA = true
+                } label: {
+                    Label("Podcast Questions and Answers", systemImage: "questionmark.bubble")
+                }
+                .accessibilityIdentifier("showsPodcastQAButton")
+                .sheet(isPresented: $showsPodcastQA) {
+                    PodcastQAView(model: model) { showsPodcastQA = false }
+                }
+                Button {
                     showsPodcastReadingList = true
                 } label: {
                     Label("Podcast Reading List", systemImage: "books.vertical")
@@ -716,6 +726,7 @@ public struct AudioPlayerRootView: View {
         case .podcastPlaceAtlas: showsPodcastPlaceAtlas = true
         case .speakerMap: showsSpeakerMap = true
         case .speakerSearch: showsSpeakerSearch = true
+        case .podcastQA: showsPodcastQA = true
         case .podcastReadingList: showsPodcastReadingList = true
         case .podcastActions: showsPodcastActions = true
         case .weeklyActionReview: showsWeeklyActionReview = true
