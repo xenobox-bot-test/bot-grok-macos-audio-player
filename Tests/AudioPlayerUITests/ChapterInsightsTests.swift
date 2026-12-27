@@ -1,5 +1,5 @@
 import XCTest
-import AudioPlayerCore
+@testable import AudioPlayerCore
 @testable import AudioPlayerUI
 
 @MainActor
