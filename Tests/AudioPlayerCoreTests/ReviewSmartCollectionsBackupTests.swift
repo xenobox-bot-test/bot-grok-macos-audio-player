@@ -187,7 +187,13 @@ final class ReviewSmartCollectionsBackupTests: XCTestCase {
             let preview = try state.previewSmartCollectionsImport(backup([collision]))
             XCTAssertTrue(try state.applySmartCollectionsImport(preview, mode: mode))
             let imported = try XCTUnwrap(state.savedSmartCollections.first { $0.name == "Different" })
-            XCTAssertNotEqual(imported.id, existing.id)
+            if mode == .replaceAll {
+                XCTAssertEqual(state.savedSmartCollections, [collision])
+                XCTAssertNil(state.savedSmartCollections.first { $0.name == existing.name })
+            } else {
+                XCTAssertNotEqual(imported.id, existing.id)
+                XCTAssertEqual(state.savedSmartCollections.first { $0.id == existing.id }, existing)
+            }
             XCTAssertEqual(Set(state.savedSmartCollections.map { $0.id }).count, state.savedSmartCollections.count)
             XCTAssertNoThrow(try state.validate())
         }
