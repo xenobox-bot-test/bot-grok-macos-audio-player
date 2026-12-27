@@ -564,6 +564,7 @@ public final class PLSPlaylistModel: ObservableObject {
         tools.contentWarnings.relinquish()
         tools.bilingualSubtitles.relinquish()
         tools.listeningMoodMaps.relinquish()
+        tools.listeningCoverage.relinquish()
         tools.audacityLabels.relinquish()
         tools.audioCourses.relinquish()
         tools.audiobooks.relinquish()

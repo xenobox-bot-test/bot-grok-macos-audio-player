@@ -284,6 +284,10 @@ public final class AudioProjectModel<Project: AudioProject>: ObservableObject {
             var action = AudioProjectSeekAction.keep
             if activeID == id, let segment = driver.segment {
                 action = next.projects[index].playbackBoundaryChanged(from: segment)
+                if action == .keep, let coverage = next.projects[index] as? ListeningCoverageProject,
+                   abs(coverage.position - time) > 0.000001 {
+                    action = .restart
+                }
             }
             if activeID == id && action == .keep {
                 try driver.seek(to: time)
@@ -356,7 +360,12 @@ public final class AudioProjectModel<Project: AudioProject>: ObservableObject {
 
     private func record(_ time: TimeInterval) {
         guard let activeID, let index = state.projects.firstIndex(where: { $0.id == activeID }) else { return }
-        state.projects[index].recordPlayback(time)
+        if driver.pendingDiscontinuity {
+            driver.pendingDiscontinuity = false
+            state.projects[index].recordPlaybackDiscontinuity(time)
+        } else {
+            state.projects[index].recordPlayback(time)
+        }
     }
 
     @discardableResult

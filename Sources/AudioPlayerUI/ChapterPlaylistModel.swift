@@ -50,6 +50,7 @@ public final class ChapterPlaylistModel: ObservableObject {
     public private(set) lazy var contentWarnings = ContentWarningsModel()
     public private(set) lazy var bilingualSubtitles = BilingualSubtitlesModel()
     public private(set) lazy var listeningMoodMaps = ListeningMoodMapModel()
+    public private(set) lazy var listeningCoverage = ListeningCoverageModel()
     public private(set) lazy var audacityLabels = AudacityLabelsModel()
     public private(set) lazy var audioCourses = AudioCourseModel()
     public private(set) lazy var audiobooks = MultipartAudiobookModel()
@@ -204,6 +205,10 @@ public final class ChapterPlaylistModel: ObservableObject {
             let listeningMoodMapsName = store.fileURL.deletingPathExtension().lastPathComponent + "-listening-mood-maps.json"
             listeningMoodMaps.attach(StudyFileStore<AudioProjectState<ListeningMoodProject>>(
                 fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(listeningMoodMapsName)
+            ))
+            let listeningCoverageName = store.fileURL.deletingPathExtension().lastPathComponent + "-listening-coverage.json"
+            listeningCoverage.attach(StudyFileStore<AudioProjectState<ListeningCoverageProject>>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(listeningCoverageName)
             ))
             let audacityLabelsName = store.fileURL.deletingPathExtension().lastPathComponent + "-audacity-labels.json"
             audacityLabels.attach(StudyFileStore<AudioProjectState<AudacityLabelProject>>(
@@ -718,6 +723,7 @@ public final class ChapterPlaylistModel: ObservableObject {
         contentWarnings.relinquish()
         bilingualSubtitles.relinquish()
         listeningMoodMaps.relinquish()
+        listeningCoverage.relinquish()
         audacityLabels.relinquish()
         audioCourses.relinquish()
         audiobooks.relinquish()

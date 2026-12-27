@@ -23,6 +23,15 @@ final class AudioToolPlaybackDriver {
     private var expectedSeek = 0
     private var observedExternalSeek = 0
     private(set) var externalSeekCount = 0
+    var pendingDiscontinuity = false
+    private var coverageSeekCount = 0
+
+    private func noteDiscontinuity(_ count: Int) {
+        if count != coverageSeekCount {
+            coverageSeekCount = count
+            pendingDiscontinuity = true
+        }
+    }
     private var expectedSleep = 0
     private var transitioning = false
 
@@ -97,6 +106,7 @@ final class AudioToolPlaybackDriver {
 
         self.segment = segment
         position = time
+        pendingDiscontinuity = false
         isActive = true
         player.activeAudioToolDriver = self
         recordCounters()
@@ -123,6 +133,7 @@ final class AudioToolPlaybackDriver {
         guard player.controller.finishedPlaybackCount == expectedFinish else { return }
         let time = player.currentTime
         if time.isFinite {
+            noteDiscontinuity(player.controller.userSeekCount)
             position = min(segment.end, max(segment.start, time))
         }
     }
@@ -179,6 +190,7 @@ final class AudioToolPlaybackDriver {
                 interrupt("Could not resume playback", pause: true, failed: true)
                 throw AudioToolError.invalid("Could not resume playback")
             }
+            coverageSeekCount = player.controller.userSeekCount
             expectedSeek = player.controller.userSeekCount
             observedExternalSeek = player.controller.userSeekCount
         }
@@ -199,6 +211,7 @@ final class AudioToolPlaybackDriver {
         position = time
         expectedSeek = player.controller.userSeekCount
         observedExternalSeek = player.controller.userSeekCount
+        coverageSeekCount = player.controller.userSeekCount
         player.refresh()
     }
 
@@ -225,6 +238,7 @@ final class AudioToolPlaybackDriver {
             return
         }
         if controller.finishedPlaybackCount != expectedFinish {
+            noteDiscontinuity(controller.userSeekCount)
             player.consumeChapterPlaylistFinishedTracks()
             position = segment.end
             end(pause: false)
@@ -241,6 +255,7 @@ final class AudioToolPlaybackDriver {
             return
         }
         if controller.userSeekCount != expectedSeek {
+            noteDiscontinuity(controller.userSeekCount)
             expectedSeek = controller.userSeekCount
             if time < segment.start - 0.05 || time >= segment.end {
                 interrupt("Playback ended because you moved outside the segment", pause: false, failed: false)
@@ -274,6 +289,7 @@ final class AudioToolPlaybackDriver {
         expectedStop = controller.playbackStopCount
         expectedSeek = controller.userSeekCount
         observedExternalSeek = controller.userSeekCount
+        coverageSeekCount = controller.userSeekCount
         expectedSleep = controller.sleepPauseCount + controller.sleepStoppedFinishCount
     }
 

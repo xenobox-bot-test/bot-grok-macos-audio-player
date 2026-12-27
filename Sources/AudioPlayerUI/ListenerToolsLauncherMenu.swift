@@ -4,6 +4,7 @@ private enum ListenerToolSelection: String, Identifiable {
     case warnings
     case subtitles
     case moods
+    case coverage
 
     var id: String { rawValue }
 }
@@ -17,6 +18,7 @@ struct ListenerToolsLauncherMenu: View {
             Button("Content Warnings") { open(.warnings) }
             Button("Bilingual Subtitles") { open(.subtitles) }
             Button("Listening Mood Map") { open(.moods) }
+            Button("Listening Coverage") { open(.coverage) }
         } label: {
             Label("More Listening Tools", systemImage: "ellipsis.circle")
         }
@@ -31,6 +33,9 @@ struct ListenerToolsLauncherMenu: View {
             case .subtitles:
                 BilingualSubtitlesView(player: player, model: player.bilingualSubtitles,
                                        close: { selection = nil })
+            case .coverage:
+                ListeningCoverageView(player: player, model: player.listeningCoverage,
+                       close: { selection = nil })
             case .moods:
                 ListeningMoodMapView(player: player, model: player.listeningMoodMaps,
                                      close: { selection = nil })
@@ -43,6 +48,7 @@ struct ListenerToolsLauncherMenu: View {
         case .warnings: player.contentWarnings.connect(player: player)
         case .subtitles: player.bilingualSubtitles.connect(player: player)
         case .moods: player.listeningMoodMaps.connect(player: player)
+        case .coverage: player.listeningCoverage.connect(player: player)
         }
         selection = tool
     }

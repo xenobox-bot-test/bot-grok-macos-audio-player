@@ -511,6 +511,7 @@ public final class CueAlbumModel: ObservableObject {
         player.chapterPlaylists.contentWarnings.relinquish()
         player.chapterPlaylists.bilingualSubtitles.relinquish()
         player.chapterPlaylists.listeningMoodMaps.relinquish()
+        player.chapterPlaylists.listeningCoverage.relinquish()
         player.chapterPlaylists.audacityLabels.relinquish()
         player.chapterPlaylists.audioCourses.relinquish()
         player.chapterPlaylists.audiobooks.relinquish()
