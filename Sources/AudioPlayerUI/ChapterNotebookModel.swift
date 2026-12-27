@@ -564,6 +564,10 @@ public final class ChapterNotebookModel: ObservableObject {
         if !loadFailed { errorText = nil }
     }
 
+    func persistArchivedNotebook(_ next: ChapterNotebookState) -> Bool {
+        persist(next)
+    }
+
     private func persist(_ next: ChapterNotebookState, replaceDraft: Bool = false) -> Bool {
         guard !loadFailed else {
             return fail("Recover the chapter notebook before making changes")

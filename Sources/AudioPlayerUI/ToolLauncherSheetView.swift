@@ -330,6 +330,7 @@ struct ToolLauncherQuickAccessBar: View {
                 }
                 ChapterNotebookLauncherButton(player: player)
                 ChapterInsightsLauncherButton(player: player)
+                ChapterArchiveLauncherButton(player: player)
                 ChapterAudioProfileLauncherButton(player: player)
                 SmartChapterPlaylistLauncherButton(player: player)
             }
