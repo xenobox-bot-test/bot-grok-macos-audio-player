@@ -210,7 +210,7 @@ public final class AudioProjectModel<Project: AudioProject>: ObservableObject {
             capture()
             var prepared = state.projects[index]
             do {
-                    try prepared.preparePlayback()
+                try prepared.preparePlayback()
             } catch {
                 if activeID != id, let blocked = state.projects[index].blockedPlaybackState() {
                     var next = state

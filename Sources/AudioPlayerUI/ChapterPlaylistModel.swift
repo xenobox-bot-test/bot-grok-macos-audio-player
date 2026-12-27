@@ -45,6 +45,7 @@ public final class ChapterPlaylistModel: ObservableObject {
     public private(set) lazy var recordingComparisons = RecordingComparisonModel()
     public private(set) lazy var listeningTournaments = ListeningTournamentModel()
     public private(set) lazy var listeningClubs = ListeningClubModel()
+    public private(set) lazy var audioIntervals = AudioIntervalModel()
     public private(set) lazy var podcastErrata = PodcastErrataModel()
     public private(set) lazy var audacityLabels = AudacityLabelsModel()
     public private(set) lazy var audioCourses = AudioCourseModel()
@@ -180,6 +181,10 @@ public final class ChapterPlaylistModel: ObservableObject {
             let listeningClubsName = store.fileURL.deletingPathExtension().lastPathComponent + "-listening-clubs.json"
             listeningClubs.attach(StudyFileStore<ListeningClubState>(
                 fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(listeningClubsName)
+            ))
+            let audioIntervalsName = store.fileURL.deletingPathExtension().lastPathComponent + "-audio-intervals.json"
+            audioIntervals.attach(StudyFileStore<AudioProjectState<AudioIntervalProgram>>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(audioIntervalsName)
             ))
             let podcastErrataName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-errata.json"
             podcastErrata.attach(StudyFileStore<AudioProjectState<PodcastErrataProject>>(
@@ -693,6 +698,7 @@ public final class ChapterPlaylistModel: ObservableObject {
         recordingComparisons.relinquish()
         listeningTournaments.relinquish()
         listeningClubs.relinquish()
+        audioIntervals.relinquish()
         podcastErrata.relinquish()
         audacityLabels.relinquish()
         audioCourses.relinquish()

@@ -405,6 +405,7 @@ public final class RecordingComparisonModel: ObservableObject {
         tools.soundboards.relinquish()
         tools.listeningTournaments.relinquish()
         tools.listeningClubs.relinquish()
+        tools.audioIntervals.relinquish()
         tools.podcastErrata.relinquish()
         tools.audacityLabels.relinquish()
         tools.audioCourses.relinquish()
