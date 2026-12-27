@@ -456,18 +456,8 @@ struct ReviewInsightsView: View {
     }
 
     private func dashboardAnnotationItem(_ draft: ReviewAnnotationDraft) -> ReviewRecallItem? {
-        for playlist in replay.saved.playlists where playlist.id == draft.location.playlistID {
-            if let clip = playlist.clips.first(where: { $0.id == draft.location.clipID && ReviewRecallKey($0) == draft.key }) {
-                return ReviewRecallItem(
-                    playlistID: playlist.id,
-                    playlistTitle: playlist.title,
-                    clip: clip,
-                    schedule: replay.saved.recallSchedule(for: clip),
-                    speed: playlist.effectiveSpeed(for: clip, defaultSpeed: replay.defaultSpeed)
-                )
-            }
-        }
-        return nil
+        replay.saved.insightItems(playlistID: draft.location.playlistID, defaultSpeed: replay.defaultSpeed)
+            .first(where: { $0.id == draft.key && $0.clip.id == draft.location.clipID })
     }
 
     private func exceedsLimit(_ item: ReviewRecallItem) -> Bool {
