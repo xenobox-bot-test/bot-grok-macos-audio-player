@@ -19,6 +19,7 @@ final class PodcastCookbookModelTests: XCTestCase {
         )
         player.currentDate = { Date(timeIntervalSince1970: 1_800_000_000) }
         player.podcastCookbook.attach(store())
+        XCTAssertTrue(player.selectQueueTrack(id: episode.id))
         player.podcastCookbook.open(player: player)
     }
 

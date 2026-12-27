@@ -53,7 +53,9 @@ final class ClipStitcherModelTests: XCTestCase {
         let stitcher = model.clipStitcher
         XCTAssertFalse(stitcher.createProject("  "))
         XCTAssertTrue(stitcher.createProject("Highlights"))
+        XCTAssertTrue(model.selectQueueTrack(id: second.id))
         XCTAssertNotNil(model.addBookmark(forTrackID: second.id, at: 11, title: "Remember this"))
+        XCTAssertTrue(model.selectQueueTrack(id: first.id))
         stitcher.reloadCandidates()
 
         stitcher.search = "sleep"

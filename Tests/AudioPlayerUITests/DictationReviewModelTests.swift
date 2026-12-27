@@ -115,6 +115,7 @@ final class DictationReviewModelTests: XCTestCase {
 
     func testPlaybackStopsAtSegmentAndReportsMissingAudio() throws {
         let review = model.dictationReview
+        review.open(player: model)
         makeMistake()
         let card = try XCTUnwrap(review.saved.cards.first)
         XCTAssertTrue(model.selectQueueTrack(id: plain.id))

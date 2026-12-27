@@ -19,6 +19,7 @@ final class PodcastPredictionsModelTests: XCTestCase {
         )
         player.currentDate = { Date(timeIntervalSince1970: 1_800_000_000) }
         player.podcastPredictions.attach(store())
+        XCTAssertTrue(player.selectQueueTrack(id: episode.id))
         player.podcastPredictions.open(player: player)
     }
 

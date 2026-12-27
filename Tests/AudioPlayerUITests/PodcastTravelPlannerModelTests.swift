@@ -19,6 +19,7 @@ final class PodcastTravelPlannerModelTests: XCTestCase {
         )
         player.currentDate = { Date(timeIntervalSince1970: 1_800_000_000) }
         player.podcastTravelPlanner.attach(store())
+        XCTAssertTrue(player.selectQueueTrack(id: episode.id))
         player.podcastTravelPlanner.open(player: player)
     }
 
