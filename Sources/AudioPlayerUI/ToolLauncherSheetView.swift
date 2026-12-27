@@ -344,6 +344,9 @@ struct ToolLauncherQuickAccessBar: View {
                     PLSPlaylistLauncherButton(player: player)
                     RecordingComparisonLauncherButton(player: player)
                 }
+                Group {
+                    BranchingAudioStoryLauncherButton(player: player)
+                }
             }
             .controlSize(.small)
             .padding(.horizontal, 12)

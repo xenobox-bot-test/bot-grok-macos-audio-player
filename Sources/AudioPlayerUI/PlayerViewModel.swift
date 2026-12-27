@@ -472,6 +472,7 @@ public final class PlayerViewModel: ObservableObject {
     var cueAlbumMonitoringEnabled = false
     var plsPlaylistMonitoringEnabled = false
     var recordingComparisonMonitoringEnabled = false
+    weak var activeAudioToolDriver: AudioToolPlaybackDriver?
     public private(set) lazy var podcastTravelPlanner = PodcastTravelPlannerModel()
     public private(set) lazy var podcastCookbook = PodcastCookbookModel()
     public private(set) lazy var podcastRecommendations = PodcastRecommendationsModel()
@@ -4721,6 +4722,9 @@ public final class PlayerViewModel: ObservableObject {
         }
         if recordingComparisonMonitoringEnabled {
             chapterPlaylists.recordingComparisons.releaseIfPlayerChanged()
+        }
+        if let activeAudioToolDriver {
+            activeAudioToolDriver.releaseIfPlayerChanged()
         }
         reconcileMiniPlayerTranscriptEpisode()
         reconcileMiniPlayerBookmarkEdit()

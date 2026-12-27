@@ -401,6 +401,7 @@ public final class RecordingComparisonModel: ObservableObject {
         if tools.loopPractice.isActive { tools.loopPractice.stop() }
         tools.cueAlbums.relinquish()
         tools.plsPlaylists.relinquish()
+        tools.branchingStories.relinquish()
         tools.pendingAlerts.quickChoices.stopPreview(resume: false)
 
         let controller = player.controller
