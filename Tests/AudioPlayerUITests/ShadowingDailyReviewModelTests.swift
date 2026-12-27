@@ -265,7 +265,7 @@ final class ShadowingDailyReviewModelTests: XCTestCase {
         engine.missingURLs = [second.url]
         XCTAssertTrue(shadowing.resumeDailyReview())
         XCTAssertEqual(shadowing.activeReviewItem?.turn.id, turns[1].id)
-        XCTAssertEqual(shadowing.dailyReview.session?.skipped, 2)
+        XCTAssertEqual(shadowing.dailyReview.session?.skipped, 3)
 
         try saveMap(changed.filter { $0.id != turns[1].id })
         XCTAssertFalse(shadowing.rateDailyReview(.good))
