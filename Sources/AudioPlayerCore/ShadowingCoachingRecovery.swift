@@ -206,7 +206,7 @@ public extension ShadowingCoachingImpactReport {
                 }
                 return currentMatches || version.note.focus == preferences.focus
             }
-            guard !previous.isEmpty else { return result }
+            guard !previous.isEmpty else { return }
 
             func matchesSearch(_ versions: [ShadowingCoachingVersionResult]) -> Bool {
                 guard !tokens.isEmpty else { return true }
@@ -226,7 +226,7 @@ public extension ShadowingCoachingImpactReport {
 
             guard currentScore.attempts >= options.minimumAttempts, let currentRate = currentScore.rate else {
                 if matchesSearch(previous) { result.waitingForPractice += 1 }
-                return result
+                return
             }
             previous = previous.filter { version in
                 guard let rate = version.score.rate, rate > currentRate else { return false }
@@ -246,7 +246,7 @@ public extension ShadowingCoachingImpactReport {
                 }
                 if !duplicate { unique.append(version) }
             }
-            guard !unique.isEmpty, matchesSearch(unique) else { return result }
+            guard !unique.isEmpty, matchesSearch(unique) else { return }
             let suggestion = ShadowingCoachingRecoverySuggestion(
                 entry: entry,
                 speaker: speaker,
