@@ -30,6 +30,7 @@ public struct ReviewReplayClip: Codable, Equatable, Identifiable, Sendable {
     public var status: ReviewReplayStatus
     public var speed: Double?
     public var playCount: Int
+    public var tags: [String]?
 
     public init(
         id: UUID = UUID(),
@@ -89,6 +90,9 @@ public struct ReviewReplayClip: Codable, Equatable, Identifiable, Sendable {
         }
         guard playCount >= 0 else {
             throw ReviewReplayError.invalid("The clip playback count is invalid")
+        }
+        if let tags {
+            _ = try ReviewClipTags.normalized(tags)
         }
     }
 }

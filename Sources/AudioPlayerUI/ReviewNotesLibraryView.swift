@@ -35,7 +35,9 @@ struct ReviewNotesLibraryView: View {
                 .disabled(replay.annotationDraft != nil)
             }
             filters
+            ReviewNotesTagFilterBar(replay: replay, library: library)
             actions(results)
+            ReviewNotesBatchTagBar(replay: replay, library: library)
             if let error = library.errorText {
                 HStack {
                     Label(error, systemImage: "exclamationmark.triangle").foregroundColor(.red)
@@ -91,7 +93,7 @@ struct ReviewNotesLibraryView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Image(systemName: "magnifyingglass").foregroundColor(.secondary)
-                TextField("Search notes, memory cues, clips, episodes, or playlists", text: $library.query.text)
+                TextField("Search notes, tags, memory cues, clips, episodes, or playlists", text: $library.query.text)
                     .textFieldStyle(.roundedBorder)
                     .accessibilityIdentifier("reviewNotesSearchField")
                 if library.query.isFiltered {
@@ -149,6 +151,16 @@ struct ReviewNotesLibraryView: View {
                     Button("Select All") { library.selectAllResults() }
                         .disabled(results.isEmpty)
                 }
+                Menu("Selection") {
+                    Button("Select All Results") { library.selectAllResults() }
+                    Button("Select Tagged Results") { library.selectTaggedResults() }
+                    Button("Invert Selection") { library.invertSelection() }
+                    Divider()
+                    Button("Clear Selection") { library.clearSelection() }
+                        .disabled(library.selection.isEmpty)
+                }
+                .fixedSize()
+                .disabled(results.isEmpty)
                 Spacer()
                 Button {
                     playlistTitle = ""
@@ -235,8 +247,9 @@ struct ReviewNotesLibraryView: View {
             Toggle("", isOn: Binding(
                 get: { library.selection.contains(entry.id) },
                 set: { selected in
-                    if selected { library.selection.insert(entry.id) }
-                    else { library.selection.remove(entry.id) }
+                    if selected != library.selection.contains(entry.id) {
+                        library.toggleSelection(entry.id)
+                    }
                 }
             ))
             .toggleStyle(.checkbox)
@@ -264,6 +277,7 @@ struct ReviewNotesLibraryView: View {
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                ReviewNotesClipTagsView(replay: replay, library: library, entry: entry)
                 HStack {
                     Button {
                         _ = library.togglePlayback(entry)
@@ -290,6 +304,12 @@ struct ReviewNotesLibraryView: View {
         .padding(10)
         .background(library.selection.contains(entry.id) ? Color.accentColor.opacity(0.10) : Color.secondary.opacity(0.06))
         .cornerRadius(8)
+        .contextMenu {
+            Button("Select Range to Here") { library.selectRange(to: entry.id) }
+            Button(library.selection.contains(entry.id) ? "Deselect Clip" : "Select Clip") {
+                library.toggleSelection(entry.id)
+            }
+        }
     }
 
     private func sourceDescription(_ entry: ReviewNotesLibraryEntry) -> String {
@@ -330,6 +350,13 @@ struct ReviewNotesLibraryView: View {
                     }
                     if change.beforeCue != change.afterCue {
                         comparison("Memory Cue", before: change.beforeCue, after: change.afterCue)
+                    }
+                    if change.beforeTags != change.afterTags {
+                        comparison(
+                            "Tags",
+                            before: change.beforeTags.joined(separator: ", "),
+                            after: change.afterTags.joined(separator: ", ")
+                        )
                     }
                 }
                 .padding(8)

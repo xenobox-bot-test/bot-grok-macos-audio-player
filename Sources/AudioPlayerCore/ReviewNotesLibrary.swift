@@ -62,12 +62,16 @@ public struct ReviewNotesQuery: Equatable, Sendable {
     public var content: ReviewNotesContentFilter = .all
     public var status: ReviewNotesStatusFilter = .all
     public var sort: ReviewNotesSort = .library
+    public var tags: [String] = []
+    public var tagMatch: ReviewTagMatch = .all
+    public var untaggedOnly = false
 
     public init() {}
 
     public var isFiltered: Bool {
         !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
-            playlistID != nil || trackID != nil || content != .all || status != .all
+            playlistID != nil || trackID != nil || content != .all || status != .all ||
+            !tags.isEmpty || untaggedOnly
     }
 
     public var terms: [String] {
@@ -131,6 +135,7 @@ public struct ReviewNotesTransferEntry: Codable, Equatable, Sendable {
     public var show: String
     public var notes: String
     public var cue: String
+    public var tags: [String]?
 
     init(
         location: ReviewAnnotationLocation,
@@ -161,6 +166,7 @@ public struct ReviewNotesTransferEntry: Codable, Equatable, Sendable {
         show = entry.clip.source.show
         notes = entry.clip.notes
         cue = entry.cue
+        tags = entry.clip.tags == nil ? nil : entry.clip.clipTags
     }
 }
 
@@ -201,6 +207,13 @@ public struct ReviewNotesArchive: Codable, Equatable, Sendable {
             }
             result.entries[index].notes = try ReviewAnnotationText.notes(entry.notes)
             result.entries[index].cue = try ReviewAnnotationText.cue(entry.cue)
+            if let tags = entry.tags {
+                do {
+                    result.entries[index].tags = try ReviewClipTags.normalized(tags)
+                } catch {
+                    throw ReviewReplayError.invalid("Clip \(index + 1) in the review notes file has invalid tags: \(error.localizedDescription)")
+                }
+            }
         }
         return result
     }
@@ -229,6 +242,7 @@ public struct ReviewNotesArchive: Codable, Equatable, Sendable {
         let playlistTitle: String
         let episodeTitle: String
         let show: String
+        let tags: [String]?
     }
 
     private static let markdownHeader = "<!-- review-notes-library:1 -->"
@@ -247,7 +261,8 @@ public struct ReviewNotesArchive: Codable, Equatable, Sendable {
                 title: entry.title,
                 playlistTitle: entry.playlistTitle,
                 episodeTitle: entry.episodeTitle,
-                show: entry.show
+                show: entry.show,
+                tags: entry.tags
             )
             let encoded = try encoder.encode(metadata).base64EncodedString()
             lines.append(Self.entryPrefix + encoded + Self.entrySuffix)
@@ -260,6 +275,10 @@ public struct ReviewNotesArchive: Codable, Equatable, Sendable {
             lines.append("")
             lines.append("**Time:** " + ReviewReplayTime.format(entry.key.start) + " - " + ReviewReplayTime.format(entry.key.end))
             lines.append("")
+            if let tags = entry.tags {
+                lines.append("**Tags:** " + (tags.isEmpty ? "None" : tags.joined(separator: ", ")))
+                lines.append("")
+            }
             lines.append("### Memory Cue")
             lines.append("")
             lines.append(contentsOf: Self.quoted(entry.cue))
@@ -351,6 +370,7 @@ public struct ReviewNotesArchive: Codable, Equatable, Sendable {
                     cue: cue.joined(separator: "\n")
                 )
                 entry.notes = try ReviewAnnotationText.notes(entry.notes)
+                entry.tags = value.tags
                 entries.append(entry)
                 guard entries.count <= maximumEntries else {
                     throw ReviewReplayError.invalid("The review notes file contains too many clips")
@@ -407,6 +427,8 @@ public struct ReviewNotesImportChange: Identifiable, Equatable, Sendable {
     public let beforeCue: String
     public let afterCue: String
     public let matchedByEpisode: Bool
+    public var beforeTags: [String] = []
+    public var afterTags: [String] = []
 }
 
 public struct ReviewNotesImportPreview: Equatable, Sendable {
@@ -482,6 +504,17 @@ public extension ReviewReplayState {
         let filtered = notesLibraryEntries().filter { entry in
             if let playlist = query.playlistID, entry.location.playlistID != playlist { return false }
             if let track = query.trackID, entry.clip.source.trackID != track { return false }
+            let clipTags = entry.clip.clipTags
+            if query.untaggedOnly && !clipTags.isEmpty { return false }
+            if !query.tags.isEmpty {
+                let requested = query.tags.map { (try? ReviewClipTags.normalize($0)) ?? $0 }
+                switch query.tagMatch {
+                case .all:
+                    if !requested.allSatisfy({ clipTags.contains($0) }) { return false }
+                case .any:
+                    if !requested.contains(where: { clipTags.contains($0) }) { return false }
+                }
+            }
             switch query.content {
             case .all: break
             case .annotated: if !entry.hasNotes && entry.cue.isEmpty { return false }
@@ -499,10 +532,10 @@ public extension ReviewReplayState {
                 if max(entry.schedule?.lapses ?? 0, forgotten) == 0 { return false }
             }
             guard !terms.isEmpty else { return true }
-            let fields = [
+            let fields = ([
                 entry.clip.title, entry.clip.notes, entry.cue, entry.playlistTitle,
                 entry.clip.source.episodeTitle, entry.clip.source.show
-            ].map(ReviewNotesText.fold)
+            ] + clipTags).map(ReviewNotesText.fold)
             return terms.allSatisfy { term in fields.contains(where: { $0.contains(term) }) }
         }
         if query.sort == .library { return filtered }
@@ -594,7 +627,7 @@ public extension ReviewReplayState {
             for target in matches {
                 if let previous = assignments[target.location] {
                     let other = archive.entries[previous]
-                    guard other.notes == imported.notes && other.cue == imported.cue else {
+                    guard other.notes == imported.notes && other.cue == imported.cue && other.tags == imported.tags else {
                         throw ReviewReplayError.invalid("Several imported entries would change \"\(target.clip.title)\" differently. Import fewer copies or resolve the conflicting entries")
                     }
                 } else {
@@ -648,7 +681,23 @@ public extension ReviewReplayState {
             if let cue = importedCues[target.key] {
                 if policy == .replace || target.cue.isEmpty { afterCue = cue }
             }
-            if afterNotes != beforeNotes || afterCue != target.cue {
+            let beforeTags = target.clip.clipTags
+            var afterTags = beforeTags
+            if let importedTags = imported.tags {
+                switch policy {
+                case .keepExisting:
+                    if beforeTags.isEmpty { afterTags = importedTags }
+                case .append:
+                    do {
+                        afterTags = try ReviewClipTags.normalized(beforeTags + importedTags)
+                    } catch {
+                        throw ReviewReplayError.invalid("Combining tags for \"\(target.clip.title)\" would exceed 20 tags. Choose another import option")
+                    }
+                case .replace:
+                    afterTags = importedTags
+                }
+            }
+            if afterNotes != beforeNotes || afterCue != target.cue || afterTags != beforeTags {
                 changes.append(ReviewNotesImportChange(
                     location: target.location,
                     key: target.key,
@@ -658,7 +707,9 @@ public extension ReviewReplayState {
                     afterNotes: afterNotes,
                     beforeCue: target.cue,
                     afterCue: afterCue,
-                    matchedByEpisode: episodeMatches.contains(index)
+                    matchedByEpisode: episodeMatches.contains(index),
+                    beforeTags: beforeTags,
+                    afterTags: afterTags
                 ))
             }
         }
@@ -695,6 +746,13 @@ public extension ReviewReplayState {
         for key in order {
             let changes = grouped[key] ?? []
             for change in changes {
+                if change.beforeTags != change.afterTags {
+                    guard let p = next.playlists.firstIndex(where: { $0.id == change.location.playlistID }),
+                          let c = next.playlists[p].clips.firstIndex(where: { $0.id == change.location.clipID }) else {
+                        throw ReviewReplayError.invalid("This clip is no longer in its review playlist")
+                    }
+                    next.playlists[p].clips[c].tags = ReviewClipTags.stored(change.afterTags)
+                }
                 let currentCue = next.memoryCue(for: key)
                 let cueChanged = (currentCue?.text ?? "") != change.afterCue
                 let noteChanged = change.beforeNotes != change.afterNotes
@@ -722,7 +780,12 @@ public extension ReviewReplayState {
     }
 
     @discardableResult
-    mutating func createNotesPlaylist(title: String, locations: Set<ReviewAnnotationLocation>, at date: Date) throws -> UUID {
+    mutating func createNotesPlaylist(
+        title: String,
+        locations: Set<ReviewAnnotationLocation>,
+        at date: Date,
+        ordered: [ReviewAnnotationLocation]? = nil
+    ) throws -> UUID {
         let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, name.count <= 200 else {
             throw ReviewReplayError.invalid("Enter a playlist name of 1 to 200 characters")
@@ -730,9 +793,26 @@ public extension ReviewReplayState {
         guard !locations.isEmpty else {
             throw ReviewReplayError.invalid("Select at least one clip")
         }
-        let entries = notesLibraryEntries().filter { locations.contains($0.location) }
+        var entries = notesLibraryEntries().filter { locations.contains($0.location) }
         guard entries.count == locations.count else {
             throw ReviewReplayError.invalid("Some selected clips are no longer in your review playlists")
+        }
+        if let ordered {
+            var ranks: [ReviewAnnotationLocation: Int] = [:]
+            for (index, location) in ordered.enumerated() where ranks[location] == nil {
+                ranks[location] = index
+            }
+            entries = entries.enumerated().sorted {
+                let left = ranks[$0.element.id] ?? (ordered.count + $0.offset)
+                let right = ranks[$1.element.id] ?? (ordered.count + $1.offset)
+                return left < right
+            }.map(\.element)
+        }
+        var mergedTags: [ReviewRecallKey: [String]] = [:]
+        for entry in entries {
+            for tag in entry.clip.clipTags where !(mergedTags[entry.key] ?? []).contains(tag) {
+                mergedTags[entry.key, default: []].append(tag)
+            }
         }
         var seen = Set<ReviewRecallKey>()
         var clips: [ReviewReplayClip] = []
@@ -748,6 +828,11 @@ public extension ReviewReplayState {
                 end: clip.end
             )
             copy.speed = clip.speed
+            let tags = mergedTags[entry.key] ?? []
+            if tags.count > ReviewClipTags.maximumPerClip {
+                throw ReviewReplayError.invalid("Copies of \"\(clip.title)\" have more than 20 different tags together. Select fewer copies or remove some tags")
+            }
+            copy.tags = ReviewClipTags.stored(tags)
             clips.append(copy)
         }
         guard clips.count <= 500 else {
