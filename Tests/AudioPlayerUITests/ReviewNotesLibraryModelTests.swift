@@ -79,7 +79,7 @@ final class ReviewNotesLibraryModelTests: XCTestCase {
         XCTAssertEqual(try entry("Recall", playlist: morning).cue, "Breakfast")
 
         library.query.sort = .title
-        library.query.playlistID = morning.id
+        library.query.playlistID = morning
         library.resetFilters()
         XCTAssertFalse(library.query.isFiltered)
         XCTAssertEqual(library.query.sort, .title)
@@ -91,7 +91,7 @@ final class ReviewNotesLibraryModelTests: XCTestCase {
         let recall = try entry("Recall", playlist: morning)
         library.toggleSelection(stars.id)
         library.toggleSelection(recall.id)
-        library.query.playlistID = morning.id
+        library.query.playlistID = morning
         library.query.text = "sky"
 
         XCTAssertTrue(library.export(to: file("selected.json"), format: .json))
