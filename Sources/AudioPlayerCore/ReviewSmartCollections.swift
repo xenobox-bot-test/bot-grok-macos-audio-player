@@ -316,8 +316,8 @@ extension ReviewReplayState {
 
     public mutating func reconcileSmartCollectionTags(previous: ReviewReplayState) {
         guard var items = smartCollections, !items.isEmpty else { return }
-        let before = Set(previous.playlists.flatMap { $0.clips.flatMap(\.clipTags) })
-        let after = Set(playlists.flatMap { $0.clips.flatMap(\.clipTags) })
+        let before = Set(previous.playlists.flatMap { $0.clips.flatMap(\.clipTags) } + (previous.clipArchive?.clips.flatMap { $0.clip.clipTags } ?? []))
+        let after = Set(playlists.flatMap { $0.clips.flatMap(\.clipTags) } + (clipArchive?.clips.flatMap { $0.clip.clipTags } ?? []))
         let removed = before.subtracting(after)
         guard !removed.isEmpty else { return }
         for index in items.indices {

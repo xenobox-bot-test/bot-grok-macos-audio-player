@@ -18,6 +18,7 @@ struct ReviewNotesLibraryView: View {
     @State private var showingAudit = false
     @State private var showingDigest = false
     @State private var showingAutoTag = false
+    @State private var showingClipArchive = false
     @State private var showingSegments = false
 
     init(replay: ReviewReplayModel, onClose: @escaping () -> Void) {
@@ -86,6 +87,11 @@ struct ReviewNotesLibraryView: View {
                 .disabled(replay.loadFailed)
                 .accessibilityIdentifier("reviewNotesAutoTagButton")
                 Menu("More Tools") {
+                    Button {
+                        showingClipArchive = true
+                    } label: {
+                        Label("Clip Archive", systemImage: "archivebox")
+                    }
                     Button {
                         showingSegments = true
                     } label: {
@@ -199,6 +205,11 @@ struct ReviewNotesLibraryView: View {
         .sheet(isPresented: $showingSegments) {
             ReviewClipSegmentsView(replay: replay, library: library) {
                 showingSegments = false
+            }
+        }
+        .sheet(isPresented: $showingClipArchive) {
+            ReviewClipArchiveView(replay: replay, library: library) {
+                showingClipArchive = false
             }
         }
     }
