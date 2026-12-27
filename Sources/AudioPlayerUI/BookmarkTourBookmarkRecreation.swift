@@ -425,10 +425,13 @@ extension BookmarkTourModel {
                         value.stops[index].playbackStartTime = nil
                     }
                 }
-                value.restoredBookmark = BookmarkTourRestoredBookmark(
+                var restored = BookmarkTourRestoredBookmark(
                     originalBookmarkID: draft.bookmarkID,
                     bookmarkID: bookmark.id
                 )
+                restored.originalTitle = stop.title
+                restored.restoredTitle = bookmark.title
+                value.restoredBookmark = restored
                 value.clearRecapNoteDraft()
             }
         } catch {

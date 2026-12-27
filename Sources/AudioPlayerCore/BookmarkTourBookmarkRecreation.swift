@@ -10,6 +10,8 @@ public enum BookmarkTourRecreationAction: Equatable, Sendable {
 public struct BookmarkTourRestoredBookmark: Codable, Equatable, Sendable {
     public var originalBookmarkID: UUID
     public var bookmarkID: UUID
+    public var originalTitle: String? = nil
+    public var restoredTitle: String? = nil
 
     public init(originalBookmarkID: UUID, bookmarkID: UUID) {
         self.originalBookmarkID = originalBookmarkID

@@ -456,6 +456,7 @@ public struct BookmarkTourSessionRecorder: Sendable {
 public struct BookmarkTourRecapHistory: Codable, Equatable, Sendable {
     public static let retainedPerTour = 20
     public var sessions: [BookmarkTourSessionRecap] = []
+    public var restorationHistory: [BookmarkTourRestorationEdge]? = nil
 
     public init() {}
 

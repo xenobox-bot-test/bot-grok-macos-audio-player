@@ -894,4 +894,429 @@ final class BookmarkTourBookmarkRecreationTests: XCTestCase {
     private func tourFrom(_ model: BookmarkTourModel, _ id: UUID) throws -> BookmarkTour {
         try XCTUnwrap(model.saved.tour(id))
     }
+
+    private func chainRecap(
+        _ model: BookmarkTourModel,
+        template: UUID,
+        tourID: UUID,
+        bookmark: Bookmark,
+        draft: String? = nil,
+        additional: [Bookmark] = []
+    ) throws -> UUID {
+        var recap = try persisted(model, template)
+        let base = try XCTUnwrap(recap.stops.first)
+        recap.id = UUID()
+        recap.tourID = tourID
+        recap.tourName = try tourFrom(model, tourID).name
+        recap.outcome = .stopped
+        recap.restoredBookmark = nil
+        recap.recoveredFromCheckpoint = nil
+        recap.clearRecapNoteDraft()
+        recap.stops = ([bookmark] + additional).map { value in
+            var stop = base
+            stop.bookmarkID = value.id
+            stop.title = value.title
+            stop.episode = value.trackID == daily.id ? "Daily" : "Tech"
+            stop.trackID = value.trackID
+            stop.bookmarkTime = value.time
+            stop.planned = true
+            stop.playback = .notPlayed
+            stop.listeningSeconds = 0
+            stop.initialNote = ""
+            stop.note = ""
+            stop.initialBookmarkNote = value.note ?? ""
+            stop.bookmarkNote = value.note ?? ""
+            stop.status = .pending
+            stop.pausedAtTime = nil
+            stop.remainingSeconds = nil
+            stop.playbackStartTime = nil
+            return stop
+        }
+        if let draft {
+            recap.unsavedNote = BookmarkTourUnsavedNote(bookmarkID: bookmark.id, text: draft)
+        }
+        model.recaps.record(recap)
+        return try persisted(model, recap.id).id
+    }
+
+    private func restoreChainBookmark(
+        _ sessionID: UUID,
+        model: BookmarkTourModel,
+        title: String,
+        action: BookmarkTourRecreationAction = .createNew
+    ) throws -> Bookmark {
+        let editor = openEditor(sessionID, model)
+        let plan = try XCTUnwrap(editor.bookmarkRecreation(player: player))
+        XCTAssertTrue(
+            editor.recreateBookmark(plan, action: action, title: title, restoreToTour: false, player: player),
+            editor.errorText ?? ""
+        )
+        let restored = try XCTUnwrap(try persisted(model, sessionID).restoredBookmark)
+        return try XCTUnwrap(player.bookmarkStore.bookmark(id: restored.bookmarkID))
+    }
+
+    func testRepeatedRestorationsReconnectOriginalAndIntermediateToursAndRecaps() throws {
+        let (id, sessionID, model) = try dismissedDraft("First restoration")
+        let intermediateTour = try XCTUnwrap(model.create(
+            name: "Intermediate", bookmarkIDs: [second.id], player: player
+        ))
+        let untouched = try XCTUnwrap(model.create(
+            name: "Untouched", bookmarkIDs: [first.id], player: player
+        ))
+        try setTourNote("Original tour note", model: model, tourID: id, bookmarkID: first.id)
+        XCTAssertTrue(player.removeBookmark(id: first.id))
+        let middle = try restoreChainBookmark(sessionID, model: model, title: "Middle")
+        XCTAssertTrue(model.add(bookmarkIDs: [middle.id], to: intermediateTour, player: player))
+        try setTourNote("Intermediate note", model: model, tourID: intermediateTour, bookmarkID: middle.id)
+
+        let secondSession = try chainRecap(
+            model, template: sessionID, tourID: intermediateTour,
+            bookmark: middle, draft: "Second restoration"
+        )
+        let listenerSession = try chainRecap(
+            model, template: sessionID, tourID: untouched, bookmark: first
+        )
+        XCTAssertTrue(player.removeBookmark(id: middle.id))
+        let latest = try restoreChainBookmark(secondSession, model: model, title: "Latest")
+
+        let again = relaunch()
+        let original = try persisted(again, sessionID)
+        XCTAssertEqual(original.stops[0].bookmarkID, middle.id)
+        let plan = again.restorationChainPlan(for: original, player: player)
+        XCTAssertTrue(plan.needsChainRepair)
+        XCTAssertEqual(Set(plan.tours.map { $0.id }), Set([id, intermediateTour, untouched]))
+        XCTAssertEqual(Set(plan.recaps.map { $0.id }), Set([sessionID, listenerSession]))
+        let listener = try XCTUnwrap(plan.recaps.first { $0.id == listenerSession })
+        XCTAssertEqual(listener.groups[0].paths[0].ids, [first.id, middle.id, latest.id])
+        XCTAssertEqual(listener.groups[0].paths[0].description, "First → Middle → Latest")
+        XCTAssertEqual(again.latestRestoredBookmark(for: first.id, player: player)?.id, latest.id)
+
+        let beforeTours = again.saved
+        let beforeOriginal = try persisted(again, sessionID)
+        let undo = try again.applyRestorationChainPlan(
+            plan,
+            tours: plan.tours.filter { $0.id != untouched },
+            recaps: plan.recaps,
+            from: original,
+            player: player
+        )
+        XCTAssertEqual(try tourFrom(again, id).items.map { $0.bookmarkID }, [latest.id, second.id, third.id])
+        XCTAssertEqual(try tourFrom(again, id).items[0].reflection, "Original tour note")
+        XCTAssertEqual(try tourFrom(again, intermediateTour).items.map { $0.bookmarkID }, [second.id, latest.id])
+        XCTAssertEqual(try tourFrom(again, intermediateTour).items[1].reflection, "Intermediate note")
+        XCTAssertEqual(try tourFrom(again, untouched).items[0].bookmarkID, first.id)
+        XCTAssertEqual(try persisted(again, listenerSession).stops[0].bookmarkID, latest.id)
+        XCTAssertEqual(
+            try persisted(again, listenerSession).remainingStops(in: again.saved.tour(untouched)).missingStops.count,
+            1
+        )
+        XCTAssertEqual(try persisted(again, sessionID).stops[0].bookmarkID, latest.id)
+        XCTAssertFalse(
+            try persisted(again, sessionID).remainingStops(in: again.saved.tour(id)).missingStops.contains {
+                $0.bookmarkID == latest.id
+            }
+        )
+        XCTAssertEqual(relaunch().recaps.allSessions.first { $0.id == listenerSession }?.stops[0].bookmarkID, latest.id)
+
+        XCTAssertTrue(again.canUndoRestorationChains(undo))
+        try again.undoRestorationChains(undo)
+        XCTAssertEqual(again.saved, beforeTours)
+        XCTAssertEqual(try persisted(again, sessionID), beforeOriginal)
+        XCTAssertEqual(try persisted(again, listenerSession).stops[0].bookmarkID, first.id)
+    }
+
+    func testChainEndingInExistingBookmarkMergesEveryGenerationAndKeepsDraft() throws {
+        let (id, sessionID, model) = try dismissedDraft("First restoration")
+        XCTAssertTrue(player.removeBookmark(id: first.id))
+        let middle = try restoreChainBookmark(sessionID, model: model, title: "Middle")
+        let existing = Bookmark(trackID: daily.id, title: "Existing", time: 20, note: "Existing bookmark note")
+        XCTAssertTrue(player.removeBookmark(id: middle.id))
+        XCTAssertTrue(player.addRecreatedTourBookmark(existing))
+
+        let secondSession = try chainRecap(
+            model, template: sessionID, tourID: id, bookmark: middle, draft: "Merge this"
+        )
+        let merged = try restoreChainBookmark(
+            secondSession, model: model, title: "Unused", action: .keepExisting
+        )
+        XCTAssertEqual(merged.id, existing.id)
+
+        XCTAssertTrue(model.update(id) { tour in
+            var originalItem = BookmarkTourItem(bookmark: first)
+            originalItem.reflection = "Original"
+            originalItem.listenAgain = true
+            var middleItem = BookmarkTourItem(bookmark: middle)
+            middleItem.reflection = "Middle"
+            middleItem.autoplaySeconds = 45
+            var existingItem = BookmarkTourItem(bookmark: existing)
+            existingItem.reflection = "Existing"
+            existingItem.status = .reviewed
+            tour.items = [originalItem, BookmarkTourItem(bookmark: second), middleItem, existingItem]
+            tour.currentBookmarkID = middle.id
+        }, model.errorText ?? "")
+
+        let draftSession = try chainRecap(
+            model, template: sessionID, tourID: id, bookmark: first,
+            draft: "Older unsaved draft", additional: [middle, existing]
+        )
+        _ = try model.recaps.updateRecoveredDraftRecap(draftSession) { recap in
+            recap.stops[0].note = "First recap note"
+            recap.stops[0].listeningSeconds = 4
+            recap.stops[1].note = "Middle recap note"
+            recap.stops[1].listeningSeconds = 6
+            recap.stops[2].note = "Existing recap note"
+        }
+
+        let recap = try persisted(model, draftSession)
+        let plan = model.restorationChainPlan(for: recap, player: player)
+        let tourPlan = try XCTUnwrap(plan.tours.first { $0.id == id })
+        XCTAssertEqual(tourPlan.groups[0].defaultNote, "Existing\n\nOriginal\n\nMiddle")
+        let recapPlan = try XCTUnwrap(plan.recaps.first { $0.id == draftSession })
+        XCTAssertEqual(recapPlan.groups[0].defaultNote, "Existing recap note\n\nFirst recap note\n\nMiddle recap note")
+
+        var edited = tourPlan
+        edited.groups[0].customNote = String(repeating: "x", count: 1001)
+        XCTAssertThrowsError(try model.applyRestorationChainPlan(
+            plan, tours: [edited], recaps: [recapPlan], from: recap, player: player
+        ))
+        XCTAssertEqual(try tourFrom(model, id).items.count, 4)
+        edited.groups[0].customNote = "Combined listening note"
+
+        _ = try model.applyRestorationChainPlan(
+            plan, tours: [edited], recaps: [recapPlan], from: recap, player: player
+        )
+        let tour = try tourFrom(model, id)
+        XCTAssertEqual(tour.items.map { $0.bookmarkID }, [existing.id, second.id])
+        XCTAssertEqual(tour.items[0].reflection, "Combined listening note")
+        XCTAssertEqual(tour.items[0].status, .pending)
+        XCTAssertEqual(tour.items[0].listenAgain, true)
+        XCTAssertEqual(tour.items[0].autoplaySeconds, 45)
+        XCTAssertEqual(tour.currentBookmarkID, existing.id)
+
+        let savedRecap = try persisted(model, draftSession)
+        XCTAssertEqual(savedRecap.stops.map { $0.bookmarkID }, [existing.id])
+        XCTAssertEqual(savedRecap.stops[0].listeningSeconds, 10)
+        XCTAssertEqual(savedRecap.recapNoteDraft?.bookmarkID, existing.id)
+        XCTAssertEqual(savedRecap.recapNoteDraft?.text, "Older unsaved draft")
+
+        let editor = openEditor(draftSession, model)
+        let conflict = try XCTUnwrap(editor.conflict(player: player))
+        XCTAssertEqual(conflict.currentNote, "Existing bookmark note")
+        XCTAssertTrue(editor.resolve(conflict, with: .combineNotes, player: player), editor.errorText ?? "")
+        XCTAssertEqual(
+            player.bookmarkStore.bookmark(id: existing.id)?.note,
+            "Existing bookmark note Older unsaved draft"
+        )
+    }
+
+    func testRestorationHistorySurvivesDeletingAndReusingSessionRecaps() throws {
+        let (id, sessionID, model) = try dismissedDraft("First restoration")
+        XCTAssertTrue(player.removeBookmark(id: first.id))
+        let middle = try restoreChainBookmark(sessionID, model: model, title: "Middle")
+        _ = try model.recaps.updateRecoveredDraftRecap(sessionID) { recap in
+            recap.unsavedNote = BookmarkTourUnsavedNote(bookmarkID: middle.id, text: "Restore again")
+        }
+        XCTAssertTrue(player.removeBookmark(id: middle.id))
+        let latest = try restoreChainBookmark(sessionID, model: model, title: "Latest")
+        XCTAssertEqual(try persisted(model, sessionID).restoredBookmark?.originalBookmarkID, middle.id)
+
+        let oldSession = try chainRecap(model, template: sessionID, tourID: id, bookmark: first)
+        XCTAssertTrue(model.recaps.delete(sessionID))
+
+        let again = relaunch()
+        let old = try persisted(again, oldSession)
+        let plan = again.restorationChainPlan(for: old, player: player)
+        let candidate = try XCTUnwrap(plan.recaps.first { $0.id == oldSession })
+        XCTAssertEqual(candidate.groups[0].paths[0].ids, [first.id, middle.id, latest.id])
+        _ = try again.applyRestorationChainPlan(
+            plan, tours: plan.tours, recaps: [candidate], from: old, player: player
+        )
+        XCTAssertEqual(try tourFrom(again, id).items[0].bookmarkID, latest.id)
+    }
+
+    func testLegacyRestorationRecordsAndRelocatedBookmarksClearOldPlaybackPositions() throws {
+        let (id, sessionID, model) = try dismissedDraft("Draft")
+        XCTAssertTrue(player.removeBookmark(id: first.id))
+        let middle = try restoreChainBookmark(sessionID, model: model, title: "Middle")
+        let relocated = Bookmark(trackID: tech.id, title: "Moved", time: 80)
+        XCTAssertTrue(player.addRecreatedTourBookmark(relocated))
+        XCTAssertTrue(player.removeBookmark(id: middle.id))
+
+        let oldSession = try chainRecap(model, template: sessionID, tourID: id, bookmark: first)
+        _ = try model.recaps.updateRecoveredDraftRecap(oldSession) { recap in
+            recap.stops[0].playback = .interrupted
+            recap.stops[0].pausedAtTime = 25
+            recap.stops[0].remainingSeconds = 8
+            recap.stops[0].playbackStartTime = 20
+        }
+        let middleSession = try chainRecap(model, template: sessionID, tourID: id, bookmark: relocated)
+        _ = try model.recaps.updateRecoveredDraftRecap(middleSession) { recap in
+            recap.restoredBookmark = BookmarkTourRestoredBookmark(
+                originalBookmarkID: middle.id, bookmarkID: relocated.id
+            )
+        }
+
+        let url = try XCTUnwrap(model.recaps.fileURL)
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        json.removeValue(forKey: "restorationHistory")
+        try JSONSerialization.data(withJSONObject: json).write(to: url)
+
+        let again = relaunch()
+        let old = try persisted(again, oldSession)
+        let plan = again.restorationChainPlan(for: old, player: player)
+        let candidate = try XCTUnwrap(plan.recaps.first { $0.id == oldSession })
+        _ = try again.applyRestorationChainPlan(
+            plan, tours: [], recaps: [candidate], from: old, player: player
+        )
+        let stop = try XCTUnwrap(try persisted(again, oldSession).stops.first)
+        XCTAssertEqual(stop.bookmarkID, relocated.id)
+        XCTAssertEqual(stop.trackID, tech.id)
+        XCTAssertEqual(stop.episode, "Tech")
+        XCTAssertEqual(stop.bookmarkTime, 80)
+        XCTAssertNil(stop.pausedAtTime)
+        XCTAssertNil(stop.remainingSeconds)
+        XCTAssertNil(stop.playbackStartTime)
+        XCTAssertEqual(try tourFrom(again, id).items[0].bookmarkID, first.id)
+    }
+
+    func testBranchedAndCyclicRestorationHistoryRequiresSafeResolution() throws {
+        let a = UUID()
+        let b = UUID()
+        let c = UUID()
+        let d = UUID()
+        let liveA = Bookmark(trackID: daily.id, title: "Live A", time: 150)
+        let liveB = Bookmark(trackID: daily.id, title: "Live B", time: 160)
+        let edges = [
+            BookmarkTourRestorationEdge(originalBookmarkID: a, bookmarkID: b, originalTitle: "A", title: "B"),
+            BookmarkTourRestorationEdge(originalBookmarkID: a, bookmarkID: liveB.id, originalTitle: "A", title: "Live B"),
+            BookmarkTourRestorationEdge(originalBookmarkID: b, bookmarkID: liveA.id, originalTitle: "B", title: "Live A"),
+            BookmarkTourRestorationEdge(originalBookmarkID: c, bookmarkID: d, originalTitle: "C", title: "D"),
+            BookmarkTourRestorationEdge(originalBookmarkID: d, bookmarkID: c, originalTitle: "D", title: "C")
+        ]
+        let graph = BookmarkTourRestorationGraph(stored: edges, sessions: [])
+        let lookup: (UUID) -> Bookmark? = { id in
+            [liveA, liveB].first { $0.id == id }
+        }
+        let branched = try XCTUnwrap(graph.resolve(a, bookmark: lookup))
+        XCTAssertTrue(branched.isAmbiguous)
+        XCTAssertNil(branched.selectedPath([:]))
+        XCTAssertEqual(branched.selectedPath([a: liveA.id])?.ids, [a, b, liveA.id])
+        XCTAssertEqual(branched.selectedPath([a: liveB.id])?.ids, [a, liveB.id])
+        let cycle = try XCTUnwrap(graph.resolve(c, bookmark: lookup))
+        XCTAssertTrue(cycle.paths.isEmpty)
+        XCTAssertNotNil(cycle.problem)
+        XCTAssertNil(graph.resolve(liveA.id, bookmark: lookup))
+
+        let (id, sessionID, model) = try dismissedDraft("Draft")
+        XCTAssertTrue(player.removeBookmark(id: first.id))
+        let firstRestore = try restoreChainBookmark(sessionID, model: model, title: "First restore")
+        let alternative = Bookmark(trackID: daily.id, title: "Alternative", time: 170)
+        XCTAssertTrue(player.addRecreatedTourBookmark(alternative))
+        let alternativeSession = try chainRecap(
+            model, template: sessionID, tourID: id, bookmark: alternative
+        )
+        _ = try model.recaps.updateRecoveredDraftRecap(alternativeSession) { recap in
+            recap.restoredBookmark = BookmarkTourRestoredBookmark(
+                originalBookmarkID: first.id, bookmarkID: alternative.id
+            )
+        }
+        let recap = try persisted(model, sessionID)
+        let unresolved = model.restorationChainPlan(for: recap, player: player)
+        XCTAssertTrue(unresolved.tours.isEmpty)
+        XCTAssertTrue(unresolved.resolutions.contains { $0.id == first.id && $0.isAmbiguous })
+
+        let choices = [first.id: alternative.id]
+        let chosen = model.restorationChainPlan(for: recap, choices: choices, player: player)
+        XCTAssertEqual(chosen.tours.map { $0.id }, [id])
+        _ = try model.applyRestorationChainPlan(
+            chosen, tours: chosen.tours, recaps: [], from: recap,
+            choices: choices, player: player
+        )
+        XCTAssertEqual(try tourFrom(model, id).items[0].bookmarkID, alternative.id)
+        XCTAssertNotNil(player.bookmarkStore.bookmark(id: firstRestore.id))
+    }
+
+    func testChainReconnectionRejectsStaleChangesAutoplayAndUnsafeUndo() throws {
+        let (id, sessionID, model) = try dismissedDraft("Draft")
+        XCTAssertTrue(player.removeBookmark(id: first.id))
+        let middle = try restoreChainBookmark(sessionID, model: model, title: "Middle")
+        let secondSession = try chainRecap(
+            model, template: sessionID, tourID: id, bookmark: middle, draft: "Again"
+        )
+        XCTAssertTrue(player.removeBookmark(id: middle.id))
+        let latest = try restoreChainBookmark(secondSession, model: model, title: "Latest")
+        let recap = try persisted(model, sessionID)
+        let stale = model.restorationChainPlan(for: recap, player: player)
+
+        try setTourNote("Changed later", model: model, tourID: id, bookmarkID: first.id)
+        XCTAssertThrowsError(try model.applyRestorationChainPlan(
+            stale, tours: stale.tours, recaps: stale.recaps, from: recap, player: player
+        ))
+        XCTAssertEqual(try tourFrom(model, id).items[0].bookmarkID, first.id)
+
+        let current = model.restorationChainPlan(for: recap, player: player)
+        let playing = try XCTUnwrap(model.create(
+            name: "Playing", bookmarkIDs: [third.id], player: player
+        ))
+        XCTAssertTrue(model.autoplay.start(playing, fromBeginning: true, player: player))
+        XCTAssertThrowsError(try model.applyRestorationChainPlan(
+            current, tours: current.tours, recaps: current.recaps, from: recap, player: player
+        ))
+        model.autoplay.stop()
+
+        let refreshed = model.restorationChainPlan(for: recap, player: player)
+        let undo = try model.applyRestorationChainPlan(
+            refreshed, tours: refreshed.tours, recaps: refreshed.recaps, from: recap, player: player
+        )
+        XCTAssertEqual(try tourFrom(model, id).items[0].bookmarkID, latest.id)
+        _ = try model.recaps.updateRecoveredDraftRecap(sessionID) { value in
+            value.reason = "Edited after reconnecting"
+        }
+        XCTAssertFalse(model.canUndoRestorationChains(undo))
+        XCTAssertThrowsError(try model.undoRestorationChains(undo))
+        XCTAssertEqual(try tourFrom(model, id).items[0].bookmarkID, latest.id)
+    }
+
+    func testRecoveryBannerKeepsUnsavedDraftWhenFollowingRestorationChain() throws {
+        let (id, model) = try recoverDraft("Banner draft")
+        let recovered = try XCTUnwrap(model.recoveredSession)
+        XCTAssertTrue(player.removeBookmark(id: first.id))
+        let otherTour = try XCTUnwrap(model.create(
+            name: "Other", bookmarkIDs: [second.id], player: player
+        ))
+        let middle = Bookmark(trackID: daily.id, title: "Middle", time: 20)
+        XCTAssertTrue(player.addRecreatedTourBookmark(middle))
+        let firstSession = try chainRecap(
+            model, template: recovered.id, tourID: otherTour, bookmark: first, draft: "First restore"
+        )
+        let restoredMiddle = try restoreChainBookmark(
+            firstSession, model: model, title: "Middle", action: .keepExisting
+        )
+        XCTAssertEqual(restoredMiddle.id, middle.id)
+        let secondSession = try chainRecap(
+            model, template: recovered.id, tourID: otherTour, bookmark: middle, draft: "Second restore"
+        )
+        XCTAssertTrue(player.removeBookmark(id: middle.id))
+        let latest = try restoreChainBookmark(secondSession, model: model, title: "Latest")
+
+        let recap = try persisted(model, recovered.id)
+        let plan = model.restorationChainPlan(for: recap, player: player)
+        let undo = try model.applyRestorationChainPlan(
+            plan,
+            tours: plan.tours.filter { $0.id == id },
+            recaps: plan.recaps.filter { $0.id == recovered.id },
+            from: recap,
+            player: player
+        )
+        XCTAssertEqual(model.recoveredSession?.currentStopID, latest.id)
+        XCTAssertEqual(model.recoveredSession?.noteDraft?.bookmarkID, latest.id)
+        XCTAssertEqual(model.recoveredSession?.noteDraft?.text, "Banner draft")
+        let reloaded = relaunch()
+        XCTAssertEqual(reloaded.recoveredSession?.currentStopID, latest.id)
+        XCTAssertEqual(reloaded.recoveredSession?.noteDraft?.bookmarkID, latest.id)
+
+        try model.undoRestorationChains(undo)
+        XCTAssertEqual(model.recoveredSession?.currentStopID, first.id)
+        XCTAssertEqual(model.recoveredSession?.noteDraft?.bookmarkID, first.id)
+    }
 }
