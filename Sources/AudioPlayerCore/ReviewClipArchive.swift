@@ -99,6 +99,7 @@ public struct ReviewArchiveRestoreResult: Equatable, Sendable {
     public var restored: [ReviewAnnotationLocation] = []
     public var skipped: [UUID] = []
     public var createdPlaylists: [UUID] = []
+    public init() {}
 }
 
 public extension ReviewReplayState {
