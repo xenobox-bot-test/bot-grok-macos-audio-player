@@ -222,3 +222,184 @@ public extension ReviewNotesLibraryModel {
         return true
     }
 }
+
+public extension ReviewNotesLibraryModel {
+    var canExportSmartCollections: Bool {
+        !replay.loadFailed && replay.annotationDraft == nil && replay.draft == nil
+    }
+
+    var smartCollectionsImportIsStale: Bool {
+        guard let preview = smartCollectionsImportPreview else { return false }
+        return (try? replay.saved.previewSmartCollectionsImport(preview.backup)) != preview
+    }
+
+    @discardableResult
+    func exportSmartCollections(to url: URL) -> Bool {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer {
+            if scoped { url.stopAccessingSecurityScopedResource() }
+        }
+        do {
+            guard !replay.loadFailed else {
+                throw ReviewReplayError.invalid("Recover the saved review playlists before exporting")
+            }
+            guard replay.annotationDraft == nil, replay.draft == nil else {
+                throw ReviewReplayError.invalid("Save or cancel your current edits before exporting")
+            }
+            guard !replay.notesLibraryExportIsProtected(url) else {
+                throw ReviewReplayError.invalid("Choose another file to avoid overwriting audio or saved review data")
+            }
+            let backup = try replay.saved.smartCollectionsBackup(at: replay.now)
+            try backup.write(to: url, protectedURLs: replay.notesLibraryProtectedExportURLs())
+            smartCollectionsBackupError = nil
+            let count = backup.collections.count
+            let message = "Exported \(count) smart \(count == 1 ? "collection" : "collections") to \(url.lastPathComponent)"
+            smartCollectionsBackupStatus = message
+            reportSmartCollection(message)
+            return true
+        } catch {
+            smartCollectionsBackupError = error.localizedDescription
+            reportSmartCollectionError(error.localizedDescription)
+            return false
+        }
+    }
+
+    @discardableResult
+    func loadSmartCollectionsImport(from url: URL) -> Bool {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer {
+            if scoped { url.stopAccessingSecurityScopedResource() }
+        }
+        smartCollectionsImportPreview = nil
+        smartCollectionsImportName = ""
+        smartCollectionsBackupStatus = nil
+        do {
+            guard !replay.loadFailed else {
+                throw ReviewReplayError.invalid("Recover the saved review playlists before importing")
+            }
+            let backup = try ReviewSmartCollectionsBackup.read(from: url)
+            smartCollectionsImportPreview = try replay.saved.previewSmartCollectionsImport(backup)
+            smartCollectionsImportName = url.lastPathComponent
+            smartCollectionsImportMode = .keepExisting
+            smartCollectionsBackupError = nil
+            return true
+        } catch {
+            smartCollectionsBackupError = error.localizedDescription
+            return false
+        }
+    }
+
+    @discardableResult
+    func refreshSmartCollectionsImport() -> Bool {
+        guard let previous = smartCollectionsImportPreview else { return false }
+        do {
+            guard !replay.loadFailed else {
+                throw ReviewReplayError.invalid("Recover the saved review playlists before importing")
+            }
+            smartCollectionsImportPreview = try replay.saved.previewSmartCollectionsImport(previous.backup)
+            smartCollectionsBackupError = nil
+            return true
+        } catch {
+            smartCollectionsBackupError = error.localizedDescription
+            return false
+        }
+    }
+
+    func canApplySmartCollectionsImport(_ mode: ReviewSmartCollectionImportMode) -> Bool {
+        guard canChange, let preview = smartCollectionsImportPreview else { return false }
+        return !smartCollectionsImportIsStale && !preview.exceedsLimit(for: mode) && preview.changesCollections(for: mode)
+    }
+
+    @discardableResult
+    func applySmartCollectionsImport(mode selectedMode: ReviewSmartCollectionImportMode? = nil) -> Bool {
+        guard let preview = smartCollectionsImportPreview else {
+            smartCollectionsBackupError = "Choose a smart collections backup and review the preview first"
+            return false
+        }
+        let mode = selectedMode ?? smartCollectionsImportMode
+        guard canChange else {
+            smartCollectionsBackupError = replay.loadFailed
+                ? "Recover the saved review playlists before making changes"
+                : "Save or cancel your current edits before changing smart collections"
+            return false
+        }
+        do {
+            let current = try replay.saved.previewSmartCollectionsImport(preview.backup)
+            guard current == preview else {
+                smartCollectionsImportPreview = current
+                smartCollectionsBackupError = "Your smart collections or library changed after the preview. Review the updated preview before importing."
+                return false
+            }
+            guard !preview.exceedsLimit(for: mode) else {
+                throw ReviewReplayError.invalid("This import would exceed the limit of 100 smart collections. Delete some collections or choose Replace All.")
+            }
+            guard preview.changesCollections(for: mode) else {
+                smartCollectionsBackupError = "There are no imported smart collection changes to apply"
+                return false
+            }
+        } catch {
+            smartCollectionsBackupError = error.localizedDescription
+            return false
+        }
+        let success = replay.changeNotesLibrary("Imported smart collections") { state in
+            try state.applySmartCollectionsImport(preview, mode: mode)
+        }
+        guard success else {
+            smartCollectionsBackupError = replay.errorText ?? "Could not import the smart collections"
+            return false
+        }
+        pruneSelection()
+        let added = preview.added.count
+        let updated = mode == .keepExisting ? 0 : preview.conflicts.count
+        let removed = mode == .replaceAll ? preview.removedByReplacement.count : 0
+        var parts = ["\(added) added", "\(updated) updated"]
+        if mode == .replaceAll { parts.append("\(removed) removed") }
+        let message = "Imported smart collections: " + parts.joined(separator: ", ") + ". Use Undo to restore the previous collections."
+        smartCollectionsImportPreview = nil
+        smartCollectionsImportName = ""
+        smartCollectionsBackupError = nil
+        smartCollectionsBackupStatus = message
+        reportSmartCollection(message)
+        return true
+    }
+
+    func cancelSmartCollectionsImport() {
+        smartCollectionsImportPreview = nil
+        smartCollectionsImportName = ""
+        smartCollectionsBackupError = nil
+    }
+
+    func resetSmartCollectionsBackup() {
+        cancelSmartCollectionsImport()
+        smartCollectionsBackupStatus = nil
+        smartCollectionsImportMode = .keepExisting
+    }
+
+    @discardableResult
+    func undoSmartCollectionsImport() -> Bool {
+        guard undoChange() else {
+            smartCollectionsBackupError = errorText ?? "There is no change to undo"
+            return false
+        }
+        finishSmartCollectionsBackupHistory("Undid the last change")
+        return true
+    }
+
+    @discardableResult
+    func redoSmartCollectionsImport() -> Bool {
+        guard redoChange() else {
+            smartCollectionsBackupError = errorText ?? "There is no change to redo"
+            return false
+        }
+        finishSmartCollectionsBackupHistory("Redid the last change")
+        return true
+    }
+
+    private func finishSmartCollectionsBackupHistory(_ message: String) {
+        smartCollectionsBackupError = nil
+        smartCollectionsBackupStatus = message
+        if smartCollectionsImportPreview != nil {
+            _ = refreshSmartCollectionsImport()
+        }
+    }
+}

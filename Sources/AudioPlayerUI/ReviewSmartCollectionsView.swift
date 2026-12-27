@@ -11,6 +11,7 @@ struct ReviewSmartCollectionsView: View {
     @State private var renaming: UUID?
     @State private var renamed = ""
     @State private var deleting: ReviewSmartCollection?
+    @State private var showingBackup = false
 
     var body: some View {
         let summaries = library.smartCollectionSummaries
@@ -37,6 +38,15 @@ struct ReviewSmartCollectionsView: View {
                 }
                 .disabled(!library.canChange)
                 .accessibilityIdentifier("reviewSmartCollectionSaveButton")
+                Button {
+                    library.resetSmartCollectionsBackup()
+                    showingBackup = true
+                } label: {
+                    Label("Backup", systemImage: "externaldrive")
+                }
+                .help("Export or Import Smart Collections")
+                .disabled(replay.loadFailed)
+                .accessibilityIdentifier("reviewSmartCollectionBackupButton")
                 if !summaries.isEmpty {
                     Button(managing ? "Done" : "Manage") {
                         managing.toggle()
@@ -117,6 +127,13 @@ struct ReviewSmartCollectionsView: View {
             }
         }
         .controlSize(.small)
+        .sheet(isPresented: $showingBackup, onDismiss: {
+            library.cancelSmartCollectionsImport()
+        }) {
+            ReviewSmartCollectionsBackupView(replay: replay, library: library) {
+                showingBackup = false
+            }
+        }
         .alert(
             "Delete smart collection?",
             isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
