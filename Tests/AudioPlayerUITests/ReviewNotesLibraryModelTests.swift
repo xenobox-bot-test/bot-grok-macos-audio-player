@@ -285,4 +285,25 @@ final class ReviewNotesLibraryModelTests: XCTestCase {
         host.layoutSubtreeIfNeeded()
         XCTAssertGreaterThan(host.fittingSize.width, 0)
     }
+
+    func testCombiningBackupOfNewlyAddedClipWithWindowsLineEndings() throws {
+        XCTAssertTrue(replay.addClip(
+            trackID: first.id,
+            title: "Pasted notes",
+            start: "2:00",
+            end: "2:30",
+            notes: "First line\r\nSecond line"
+        ))
+        let target = try entry("Pasted notes")
+        XCTAssertEqual(target.clip.notes, "First line\r\nSecond line")
+        library.toggleSelection(target.id)
+        XCTAssertTrue(library.export(to: file("pasted.md"), format: .markdown))
+        let before = replay.saved
+        library.importPolicy = .append
+        XCTAssertTrue(library.loadImport(from: file("pasted.md")))
+        let preview = try XCTUnwrap(library.importPreview)
+        XCTAssertTrue(preview.changes.isEmpty)
+        XCTAssertEqual(preview.unchanged, 1)
+        XCTAssertEqual(replay.saved, before)
+    }
 }

@@ -337,4 +337,55 @@ final class ReviewNotesLibraryTests: XCTestCase {
         XCTAssertThrowsError(try value.createNotesPlaylist(title: "Empty", locations: [], at: now))
         XCTAssertEqual(value, saved)
     }
+
+    func testCombiningImportedBackupDoesNotDuplicateNotesWithDifferentLineEndings() throws {
+        for separator in ["\r\n", "\r"] {
+            let imported = "First line\nSecond line"
+            let originals = [
+                "First line" + separator + "Second line",
+                "First line" + separator + "Second line" + separator + separator + "Later note",
+                "Earlier note" + separator + separator + "First line" + separator + "Second line",
+                "Earlier note" + separator + separator + "First line" + separator + "Second line" + separator + separator + "Later note"
+            ]
+            for original in originals {
+                let a = clip("Alpha", notes: original)
+                let value = state([ReviewReplayPlaylist(title: "Review", clips: [a])])
+                var source = value
+                source.playlists[0].clips[0].notes = imported
+                for format in ReviewNotesFormat.allCases {
+                    let data = try ReviewNotesArchive(entries: source.notesLibraryEntries()).data(format: format)
+                    let archive = try ReviewNotesArchive.decode(data, format: format)
+                    var target = value
+                    let preview = try target.previewNotesImport(archive, policy: .append)
+                    XCTAssertTrue(preview.changes.isEmpty)
+                    XCTAssertEqual(preview.unchanged, 1)
+                    try target.applyNotesImport(preview, at: now)
+                    XCTAssertEqual(target, value)
+                }
+            }
+        }
+    }
+
+    func testCombiningOwnBackupAtCharacterLimitKeepsNotesAndAllowsNewContent() throws {
+        let original = String(repeating: "a", count: 9_996) + "\r\nEnd"
+        let a = clip("Alpha", notes: original)
+        var value = state([ReviewReplayPlaylist(title: "Review", clips: [a])])
+        try value.validate()
+        let backup = try ReviewNotesArchive.decode(
+            ReviewNotesArchive(entries: value.notesLibraryEntries()).data(format: .json),
+            format: .json
+        )
+        XCTAssertTrue(try value.previewNotesImport(backup, policy: .append).changes.isEmpty)
+
+        var changed = backup
+        changed.entries[0].notes = "New"
+        value.playlists[0].clips[0].notes = "First\r\nSecond"
+        let before = value
+        let preview = try value.previewNotesImport(changed, policy: .append)
+        XCTAssertEqual(preview.changes.first?.beforeNotes, "First\r\nSecond")
+        try value.applyNotesImport(preview, at: now)
+        XCTAssertEqual(value.playlists[0].clips[0].notes, "First\nSecond\n\nNew")
+        try value.undoAnnotation(ReviewRecallKey(a))
+        XCTAssertEqual(value.playlists[0].clips[0].notes, before.playlists[0].clips[0].notes)
+    }
 }

@@ -623,12 +623,14 @@ public extension ReviewReplayState {
                 case .replace:
                     afterNotes = imported.notes
                 case .append:
+                    let comparableNotes = ReviewNotesText.normalize(beforeNotes)
+                        .trimmingCharacters(in: .whitespacesAndNewlines)
                     if !target.hasNotes {
                         afterNotes = imported.notes
-                    } else if beforeNotes == imported.notes ||
-                                beforeNotes.hasPrefix(imported.notes + "\n\n") ||
-                                beforeNotes.hasSuffix("\n\n" + imported.notes) ||
-                                beforeNotes.contains("\n\n" + imported.notes + "\n\n") {
+                    } else if comparableNotes == imported.notes ||
+                                comparableNotes.hasPrefix(imported.notes + "\n\n") ||
+                                comparableNotes.hasSuffix("\n\n" + imported.notes) ||
+                                comparableNotes.contains("\n\n" + imported.notes + "\n\n") {
                         afterNotes = beforeNotes
                     } else {
                         afterNotes = beforeNotes + "\n\n" + imported.notes
