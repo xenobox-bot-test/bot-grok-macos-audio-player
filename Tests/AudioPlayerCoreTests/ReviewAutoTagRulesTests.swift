@@ -127,4 +127,37 @@ final class ReviewAutoTagRulesTests: XCTestCase {
 
         XCTAssertThrowsError(try state.applyAutoTagRules(entries: state.notesLibraryEntries()))
     }
+
+    func testAutoTaggingUsesCurrentClipsAndIgnoresDeletedAndRepeatedEntries() throws {
+        var state = makeState()
+        let rule = ReviewAutoTagRule(
+            name: "Books",
+            field: .clipNotes,
+            matchMode: .containsAny,
+            keywords: ["book"],
+            tagsToApply: ["reading"],
+            createdAt: now
+        )
+        try state.saveAutoTagRule(rule)
+        let stale = state.notesLibraryEntries()
+
+        state.playlists[0].clips[1].notes = "Rewritten as a lecture summary"
+        state.playlists[0].clips[0].notes = "A useful book about concurrency"
+        let preview = try state.previewAutoTagRules(entries: stale + stale)
+        XCTAssertEqual(preview.scannedClipCount, 2)
+        XCTAssertEqual(preview.matches.map(\.location), [stale[0].location])
+
+        let result = try state.applyAutoTagRules(entries: stale + stale)
+        XCTAssertEqual(result.updatedClips, 1)
+        XCTAssertEqual(result.addedTags, 1)
+        XCTAssertEqual(state.playlists[0].clips[0].clipTags, ["swift", "reading"])
+        XCTAssertNil(state.playlists[0].clips[1].tags)
+
+        state.playlists[0].clips.removeFirst()
+        state.playlists[0].currentClipID = state.playlists[0].clips.first?.id
+        let before = state
+        XCTAssertEqual(try state.previewAutoTagRules(entries: stale).scannedClipCount, 1)
+        XCTAssertThrowsError(try state.applyAutoTagRules(entries: stale))
+        XCTAssertEqual(state, before)
+    }
 }

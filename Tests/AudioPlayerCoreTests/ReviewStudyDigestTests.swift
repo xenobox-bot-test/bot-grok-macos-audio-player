@@ -94,4 +94,57 @@ final class ReviewStudyDigestTests: XCTestCase {
         XCTAssertThrowsError(try state.generateStudyDigest(title: "Empty", entries: [], profile: mdProfile, at: now))
         XCTAssertThrowsError(try state.generateStudyDigest(title: "   ", entries: entries, profile: mdProfile, at: now))
     }
+
+    func testDigestSeparatesDifferentEpisodesAndPlaylistsWithTheSameTitle() throws {
+        var state = makeState()
+        let first = state.playlists[0].clips[0]
+        state.playlists[0].clips[1].source.episodeTitle = first.source.episodeTitle
+        let repeated = ReviewReplayClip(
+            title: "Another moment",
+            source: first.source,
+            notes: "",
+            start: 140,
+            end: 160
+        )
+        state.playlists[0].clips.append(repeated)
+        let other = ReviewReplayClip(
+            title: "Other playlist clip",
+            source: first.source,
+            notes: "",
+            start: 170,
+            end: 180
+        )
+        state.playlists.append(ReviewReplayPlaylist(title: state.playlists[0].title, clips: [other], createdAt: now))
+
+        let episodes = try state.generateStudyDigest(
+            title: "Digest",
+            entries: state.notesLibraryEntries(),
+            profile: ReviewDigestProfile(name: "Episodes", grouping: .episode, createdAt: now),
+            at: now
+        )
+        XCTAssertEqual(episodes.sections.map(\.clipCount), [3, 1])
+        XCTAssertEqual(episodes.sections.map(\.title), ["Concurrency Deep Dive", "Concurrency Deep Dive (2)"])
+
+        let playlists = try state.generateStudyDigest(
+            title: "Digest",
+            entries: state.notesLibraryEntries(),
+            profile: ReviewDigestProfile(name: "Playlists", grouping: .playlist, createdAt: now),
+            at: now
+        )
+        XCTAssertEqual(playlists.sections.map(\.clipCount), [3, 1])
+        XCTAssertEqual(Set(playlists.sections.map(\.title)).count, 2)
+    }
+
+    func testHTMLDigestEscapesCharactersFollowedByCombiningMarks() throws {
+        var state = makeState()
+        state.playlists[0].clips[0].notes = "<\u{0301}script> & \u{1F3A7}"
+        let document = try state.generateStudyDigest(
+            title: "Digest",
+            entries: state.notesLibraryEntries(),
+            profile: ReviewDigestProfile(name: "HTML", format: .html, createdAt: now),
+            at: now
+        )
+        XCTAssertTrue(document.content.contains("&lt;\u{0301}script&gt; &amp; \u{1F3A7}"))
+        XCTAssertFalse(document.content.contains("<\u{0301}script"))
+    }
 }

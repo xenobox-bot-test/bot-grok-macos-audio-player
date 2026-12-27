@@ -259,9 +259,12 @@ public extension ReviewReplayState {
         var changedCount = 0
         var unchangedCount = 0
         var skippedTagLimitCount = 0
+        var sharedCues: [ReviewRecallKey: String] = [:]
+        var seenLocations = Set<ReviewAnnotationLocation>()
 
         for requested in entries {
-            guard let entry = liveLookup[requested.location] else { continue }
+            guard seenLocations.insert(requested.location).inserted,
+                  let entry = liveLookup[requested.location] else { continue }
             let renderedNotes = Self.expandTemplatePlaceholders(template.notesBody, for: entry)
             let renderedCue = Self.expandTemplatePlaceholders(template.cueBody, for: entry)
 
@@ -277,8 +280,13 @@ public extension ReviewReplayState {
 
             let cueAfter: String
             if template.target == .cueOnly || template.target == .notesAndCue {
-                let candidate = Self.resolvedText(existing: cueBefore, incoming: renderedCue, mode: mode, separator: " ", maxLength: ReviewAnnotationText.maximumCue)
-                cueAfter = (try? ReviewAnnotationText.cue(candidate)) ?? cueBefore
+                if let shared = sharedCues[entry.key] {
+                    cueAfter = shared
+                } else {
+                    let candidate = Self.resolvedText(existing: cueBefore, incoming: renderedCue, mode: mode, separator: " ", maxLength: ReviewAnnotationText.maximumCue)
+                    cueAfter = (try? ReviewAnnotationText.cue(candidate)) ?? cueBefore
+                    sharedCues[entry.key] = cueAfter
+                }
             } else {
                 cueAfter = cueBefore
             }
@@ -356,6 +364,7 @@ public extension ReviewReplayState {
         var taggedClips = 0
         var cueState = next.memoryCues ?? ReviewMemoryCueState()
         var cuesModified = false
+        var writtenCueKeys = Set<ReviewRecallKey>()
 
         for item in preview.items where item.willChange {
             guard let playlistIndex = next.playlists.firstIndex(where: { $0.id == item.id.playlistID }),
@@ -381,7 +390,7 @@ public extension ReviewReplayState {
                 updatedClips += 1
             }
 
-            if item.cueAfter != item.cueBefore {
+            if item.cueAfter != item.cueBefore && writtenCueKeys.insert(ReviewRecallKey(clip)).inserted {
                 let key = ReviewRecallKey(clip)
                 cueState.cues.removeAll { $0.key == key }
                 if !item.cueAfter.isEmpty {

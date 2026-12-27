@@ -334,7 +334,13 @@ public extension ReviewReplayState {
         }
 
         var matches: [ReviewAutoTagMatch] = []
-        for entry in entries {
+        let live = Dictionary(uniqueKeysWithValues: notesLibraryEntries().map { ($0.location, $0) })
+        var seenLocations = Set<ReviewAnnotationLocation>()
+        let currentEntries = entries.compactMap { entry -> ReviewNotesLibraryEntry? in
+            guard seenLocations.insert(entry.location).inserted else { return nil }
+            return live[entry.location]
+        }
+        for entry in currentEntries {
             let existing = Set(entry.clip.clipTags)
             var matchedNames: [String] = []
             var candidateTags: [String] = []
@@ -373,7 +379,7 @@ public extension ReviewReplayState {
 
         return ReviewAutoTagPreview(
             evaluatedRuleCount: rules.count,
-            scannedClipCount: entries.count,
+            scannedClipCount: currentEntries.count,
             matches: matches
         )
     }

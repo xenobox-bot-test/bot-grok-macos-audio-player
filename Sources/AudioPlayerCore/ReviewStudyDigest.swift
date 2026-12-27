@@ -131,14 +131,14 @@ private enum ReviewDigestFormatter {
     static func escapeHTML(_ text: String) -> String {
         var result = ""
         result.reserveCapacity(text.count)
-        for char in text {
-            switch char {
+        for scalar in text.unicodeScalars {
+            switch scalar {
             case "&": result.append("&amp;")
             case "<": result.append("&lt;")
             case ">": result.append("&gt;")
             case "\"": result.append("&quot;")
             case "'": result.append("&#39;")
-            default: result.append(char)
+            default: result.unicodeScalars.append(scalar)
             }
         }
         return result
@@ -297,24 +297,33 @@ public extension ReviewReplayState {
         switch profile.grouping {
         case .flat:
             grouped = [("All Clips", entries)]
-        case .episode:
-            var order: [String] = []
-            var map: [String: [ReviewNotesLibraryEntry]] = [:]
+        case .episode, .playlist:
+            var order: [UUID] = []
+            var map: [UUID: [ReviewNotesLibraryEntry]] = [:]
             for entry in entries {
-                let key = entry.clip.source.episodeTitle
+                let key = profile.grouping == .episode ? entry.clip.source.trackID : entry.location.playlistID
                 if map[key] == nil { order.append(key) }
                 map[key, default: []].append(entry)
             }
-            grouped = order.map { ($0, map[$0] ?? []) }
-        case .playlist:
-            var order: [String] = []
-            var map: [String: [ReviewNotesLibraryEntry]] = [:]
-            for entry in entries {
-                let key = entry.playlistTitle
-                if map[key] == nil { order.append(key) }
-                map[key, default: []].append(entry)
+            let titles = order.map { key -> String in
+                guard let first = map[key]?.first else { return "" }
+                return profile.grouping == .episode ? first.clip.source.episodeTitle : first.playlistTitle
             }
-            grouped = order.map { ($0, map[$0] ?? []) }
+            var usedTitles = Set<String>()
+            let originalTitles = Set(titles)
+            var result: [(String, [ReviewNotesLibraryEntry])] = []
+            for (index, key) in order.enumerated() {
+                let base = titles[index]
+                var sectionTitle = base
+                var number = 2
+                while usedTitles.contains(sectionTitle) || (sectionTitle != base && originalTitles.contains(sectionTitle)) {
+                    sectionTitle = base + " (" + String(number) + ")"
+                    number += 1
+                }
+                usedTitles.insert(sectionTitle)
+                result.append((sectionTitle, map[key] ?? []))
+            }
+            grouped = result
         case .tag:
             var map: [String: [ReviewNotesLibraryEntry]] = [:]
             for entry in entries {

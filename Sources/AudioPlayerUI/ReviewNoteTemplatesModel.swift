@@ -103,6 +103,11 @@ public final class ReviewNoteTemplatesModel: ObservableObject {
 
         let now = replay.now
         let existing = editingTemplateID.flatMap { id in templates.first(where: { $0.id == id }) }
+        if editingTemplateID != nil && existing == nil {
+            statusText = nil
+            errorText = "This note template no longer exists. Cancel editing or create a new template."
+            return false
+        }
         let template = ReviewNoteTemplate(
             id: existing?.id ?? UUID(),
             name: draftName,

@@ -78,4 +78,28 @@ final class ReviewNoteTemplatesModelTests: XCTestCase {
         let view = ReviewNoteTemplatesView(replay: replay, library: library, onClose: {})
         _ = view.body
     }
+
+    func testSavingEditAfterTemplateCreationWasUndoneKeepsDraftWithoutRecreatingTemplate() throws {
+        model.startNewTemplate()
+        model.draftName = "Temporary"
+        model.draftTarget = .notesOnly
+        model.draftNotesBody = "Original"
+        XCTAssertTrue(model.saveDraft())
+        let template = try XCTUnwrap(model.templates.first)
+        model.startEditing(template)
+        model.draftNotesBody = "Unsaved edit"
+
+        XCTAssertTrue(replay.undo())
+        XCTAssertTrue(model.templates.isEmpty)
+        XCTAssertFalse(model.saveDraft())
+        XCTAssertNotNil(model.errorText)
+        XCTAssertTrue(model.isEditing)
+        XCTAssertEqual(model.draftNotesBody, "Unsaved edit")
+        XCTAssertTrue(model.templates.isEmpty)
+
+        XCTAssertTrue(replay.redo())
+        XCTAssertTrue(model.saveDraft())
+        XCTAssertEqual(model.templates.map(\.id), [template.id])
+        XCTAssertEqual(try store().load()?.savedNoteTemplates.first?.notesBody, "Unsaved edit")
+    }
 }

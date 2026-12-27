@@ -76,4 +76,28 @@ final class ReviewAutoTagRulesModelTests: XCTestCase {
         let view = ReviewAutoTagRulesView(replay: replay, library: library, onClose: {})
         _ = view.body
     }
+
+    func testEditingUndoneRulePreservesDraftAndDoesNotRestoreRule() throws {
+        model.startNewRule()
+        model.draftName = "Books"
+        model.draftKeywordsInput = "book"
+        model.draftTagsInput = "reading"
+        XCTAssertTrue(model.saveDraft())
+        let rule = try XCTUnwrap(model.rules.first)
+        model.startEditing(rule)
+        model.draftName = "Book Notes"
+        XCTAssertTrue(replay.undo())
+
+        XCTAssertFalse(model.saveDraft())
+        XCTAssertNotNil(model.errorText)
+        XCTAssertTrue(model.isEditing)
+        XCTAssertEqual(model.draftName, "Book Notes")
+        XCTAssertTrue(model.rules.isEmpty)
+
+        XCTAssertTrue(replay.redo())
+        XCTAssertTrue(model.saveDraft())
+        XCTAssertNil(model.errorText)
+        XCTAssertEqual(model.rules.map(\.id), [rule.id])
+        XCTAssertEqual(try store().load()?.savedAutoTagRules.first?.name, "Book Notes")
+    }
 }

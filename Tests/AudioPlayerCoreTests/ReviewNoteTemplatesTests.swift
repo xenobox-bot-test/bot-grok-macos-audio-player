@@ -88,7 +88,7 @@ final class ReviewNoteTemplatesTests: XCTestCase {
 
         let result = try state.applyNoteTemplate(template.id, entries: entries, mode: .append, includeDefaultTags: true, at: now)
         XCTAssertEqual(result.updatedClips, 2)
-        XCTAssertEqual(result.updatedCues, 2)
+        XCTAssertEqual(result.updatedCues, 1)
         XCTAssertEqual(result.taggedClips, 2)
         XCTAssertNoThrow(try state.validate())
 
@@ -99,5 +99,36 @@ final class ReviewNoteTemplatesTests: XCTestCase {
         XCTAssertEqual(refreshed[1].clip.clipTags, ["study", "summary"])
 
         XCTAssertThrowsError(try state.applyNoteTemplate(template.id, entries: refreshed, mode: .append, includeDefaultTags: true, at: now))
+    }
+
+    func testSharedCuesMatchPreviewAndRepeatedEntriesAreAppliedOnce() throws {
+        let trackID = UUID()
+        let first = makeClip("First", trackID: trackID)
+        let second = makeClip("Second", trackID: trackID)
+        let independent = makeClip("Independent", trackID: UUID())
+        var state = ReviewReplayState()
+        let p1 = ReviewReplayPlaylist(title: "One", clips: [first, independent], createdAt: now)
+        let p2 = ReviewReplayPlaylist(title: "Two", clips: [second], createdAt: now)
+        state.playlists = [p1, p2]
+        state.selectedID = p1.id
+        let template = ReviewNoteTemplate(
+            name: "Cues",
+            notesBody: "",
+            cueBody: "Recall {{title}}",
+            target: .cueOnly,
+            createdAt: now
+        )
+        try state.saveNoteTemplate(template)
+        let entries = state.notesLibraryEntries()
+        let ordered = [entries[2], entries[0], entries[1], entries[2]]
+        let preview = try state.previewNoteTemplate(template.id, entries: ordered, mode: .replace, includeDefaultTags: false)
+        XCTAssertEqual(preview.items.map(\.cueAfter), ["Recall Second", "Recall Second", "Recall Independent"])
+
+        let result = try state.applyNoteTemplate(template.id, entries: ordered, mode: .replace, includeDefaultTags: false, at: now)
+        XCTAssertEqual(result.updatedCues, 2)
+        XCTAssertEqual(state.notesLibraryEntries().map(\.cue), preview.items.map(\.cueAfter))
+        let restored = try JSONDecoder().decode(ReviewReplayState.self, from: JSONEncoder().encode(state))
+        XCTAssertEqual(restored, state)
+        XCTAssertThrowsError(try state.applyNoteTemplate(template.id, entries: ordered, mode: .fillEmptyOnly, includeDefaultTags: false, at: now))
     }
 }

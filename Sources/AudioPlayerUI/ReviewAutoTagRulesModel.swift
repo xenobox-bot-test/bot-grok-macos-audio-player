@@ -108,6 +108,11 @@ public final class ReviewAutoTagRulesModel: ObservableObject {
 
         let now = replay.now
         let existing = editingRuleID.flatMap { id in rules.first(where: { $0.id == id }) }
+        if editingRuleID != nil && existing == nil {
+            statusText = nil
+            errorText = "This auto-tag rule no longer exists. Cancel editing or create a new rule."
+            return false
+        }
         let rule = ReviewAutoTagRule(
             id: existing?.id ?? UUID(),
             name: draftName,

@@ -126,6 +126,11 @@ public final class ReviewStudyDigestModel: ObservableObject {
         }
         let now = replay.now
         let existing = editingProfileID.flatMap { id in profiles.first(where: { $0.id == id }) }
+        if editingProfileID != nil && existing == nil {
+            statusText = nil
+            errorText = "This digest profile no longer exists. Cancel editing or create a new profile."
+            return false
+        }
         let profile = ReviewDigestProfile(
             id: existing?.id ?? UUID(),
             name: draftName,
@@ -238,16 +243,22 @@ public final class ReviewStudyDigestModel: ObservableObject {
     @discardableResult
     public func export(to url: URL) -> Bool {
         do {
+            guard url.isFileURL else {
+                throw ReviewReplayError.invalid("Choose a local file for the digest export")
+            }
+            guard !replay.notesLibraryExportIsProtected(url) else {
+                throw ReviewReplayError.invalid("Choose another file to avoid overwriting audio or saved review data")
+            }
             let document = try buildDocument()
             guard let data = document.content.data(using: .utf8) else {
-                errorText = "Could not encode digest text as UTF-8"
-                return false
+                throw ReviewReplayError.invalid("Could not encode digest text as UTF-8")
             }
             try data.write(to: url, options: .atomic)
             errorText = nil
             statusText = "Exported \(document.format.rawValue) digest to \(url.lastPathComponent)"
             return true
         } catch {
+            statusText = nil
             errorText = error.localizedDescription
             return false
         }

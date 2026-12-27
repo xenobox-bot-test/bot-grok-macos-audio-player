@@ -73,4 +73,48 @@ final class ReviewStudyDigestModelTests: XCTestCase {
         let view = ReviewStudyDigestView(replay: replay, library: library, onClose: {})
         _ = view.body
     }
+
+    func testExportProtectsSavedDataAndAudioAndRecoversAfterFailure() throws {
+        let savedURL = directory.appendingPathComponent("replay.json")
+        let savedData = try Data(contentsOf: savedURL)
+        let audio = Data([1, 2, 3, 4])
+        try audio.write(to: track.url)
+
+        let output = directory.appendingPathComponent("digest.md")
+        XCTAssertTrue(model.export(to: output))
+        XCTAssertNotNil(model.statusText)
+
+        let link = directory.appendingPathComponent("linked.md")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: savedURL)
+        for destination in [savedURL, track.url, link, try XCTUnwrap(URL(string: "https://example.com/digest.md"))] {
+            XCTAssertFalse(model.export(to: destination))
+            XCTAssertNotNil(model.errorText)
+            XCTAssertNil(model.statusText)
+        }
+        XCTAssertEqual(try Data(contentsOf: savedURL), savedData)
+        XCTAssertEqual(try Data(contentsOf: track.url), audio)
+        XCTAssertTrue(model.export(to: output))
+        XCTAssertNil(model.errorText)
+    }
+
+    func testEditingUndoneDigestProfileDoesNotRecreateIt() throws {
+        model.startNewProfile()
+        model.draftName = "Weekly"
+        XCTAssertTrue(model.saveDraft())
+        let profile = try XCTUnwrap(model.profiles.first)
+        model.startEditing(profile)
+        model.draftName = "Edited Weekly"
+        XCTAssertTrue(replay.undo())
+
+        XCTAssertFalse(model.saveDraft())
+        XCTAssertNotNil(model.errorText)
+        XCTAssertTrue(model.isEditing)
+        XCTAssertEqual(model.draftName, "Edited Weekly")
+        XCTAssertTrue(model.profiles.isEmpty)
+
+        XCTAssertTrue(replay.redo())
+        XCTAssertTrue(model.saveDraft())
+        XCTAssertEqual(model.profiles.map(\.id), [profile.id])
+        XCTAssertEqual(try store().load()?.savedDigestProfiles.first?.name, "Edited Weekly")
+    }
 }
