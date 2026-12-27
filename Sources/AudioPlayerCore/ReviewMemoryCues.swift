@@ -361,7 +361,10 @@ public extension ReviewReplayState {
         }
         var next = self
         try next.applyAnnotation(change.reversed)
-        next.memoryCues = data
+        var restored = next.memoryCues ?? ReviewMemoryCueState()
+        restored.undoHistory = data.undoHistory
+        restored.redoHistory = data.redoHistory
+        next.memoryCues = restored
         self = next
     }
 
@@ -377,7 +380,10 @@ public extension ReviewReplayState {
         }
         var next = self
         try next.applyAnnotation(change)
-        next.memoryCues = data
+        var restored = next.memoryCues ?? ReviewMemoryCueState()
+        restored.undoHistory = data.undoHistory
+        restored.redoHistory = data.redoHistory
+        next.memoryCues = restored
         self = next
     }
 
