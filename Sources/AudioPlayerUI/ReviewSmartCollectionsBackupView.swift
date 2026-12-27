@@ -178,7 +178,7 @@ struct ReviewSmartCollectionsBackupView: View {
                     .foregroundColor(.orange)
             }
             if !preview.withMissingTags.isEmpty {
-                Text("Collections with missing tags keep their original tag filters. Add those tags to clips to use them, or edit the collection filters after importing.")
+                Text("Map missing tags to tags in your library, remove those tag filters, or keep the original tags.")
                     .font(.caption)
                     .foregroundColor(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -186,6 +186,9 @@ struct ReviewSmartCollectionsBackupView: View {
 
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 10) {
+                    if !library.smartCollectionImportTagIssues.isEmpty || !library.smartCollectionImportScopeIssues.isEmpty {
+                        ReviewSmartCollectionsRemappingView(replay: replay, library: library, preview: preview)
+                    }
                     if preview.entries.isEmpty {
                         Text("This backup contains no smart collections.")
                             .foregroundColor(.secondary)
@@ -261,8 +264,26 @@ struct ReviewSmartCollectionsBackupView: View {
             if entry.missingEpisode {
                 warning("The episode used by this collection is not in your library")
             }
+            if let message = library.smartCollectionImportWarning(entry) {
+                warning(message)
+            }
+            if let original = library.smartCollectionsImportPreview?.sourceBackup.collections.first(where: { $0.id == entry.id }),
+               original.query != entry.incoming.query {
+                Label("Repaired for this import", systemImage: "checkmark.circle")
+                    .font(.caption)
+                    .foregroundColor(.green)
+            }
+            Text(matchingClipsText(entry))
+                .font(.caption)
+                .foregroundColor(.secondary)
+                .accessibilityIdentifier("reviewSmartCollectionPreviewMatches-" + entry.id.uuidString)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func matchingClipsText(_ entry: ReviewSmartCollectionImportEntry) -> String {
+        let matches = replay.saved.smartCollectionImportMatchCount(entry.incoming, at: replay.now)
+        return "\(matches) matching \(matches == 1 ? "clip" : "clips")"
     }
 
     private func warning(_ text: String) -> some View {
