@@ -43,6 +43,7 @@ public final class ChapterPlaylistModel: ObservableObject {
     public private(set) lazy var cueAlbums = CueAlbumModel()
     public private(set) lazy var plsPlaylists = PLSPlaylistModel()
     public private(set) lazy var recordingComparisons = RecordingComparisonModel()
+    public private(set) lazy var soundboards = SoundboardModel()
     public private(set) lazy var branchingStories = BranchingAudioStoryModel()
 
     public var automaticMonitoring = true
@@ -157,6 +158,10 @@ public final class ChapterPlaylistModel: ObservableObject {
             let comparisonName = store.fileURL.deletingPathExtension().lastPathComponent + "-recording-comparisons.json"
             recordingComparisons.attach(StudyFileStore<RecordingComparisonState>(
                 fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(comparisonName)
+            ))
+            let soundboardsName = store.fileURL.deletingPathExtension().lastPathComponent + "-soundboards.json"
+            soundboards.attach(StudyFileStore<SoundboardState>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(soundboardsName)
             ))
             let branchingStoriesName = store.fileURL.deletingPathExtension().lastPathComponent + "-branching-stories.json"
             branchingStories.attach(StudyFileStore<BranchingAudioStoryState>(
@@ -656,6 +661,7 @@ public final class ChapterPlaylistModel: ObservableObject {
         cueAlbums.relinquish()
         plsPlaylists.relinquish()
         recordingComparisons.relinquish()
+        soundboards.relinquish()
         branchingStories.relinquish()
         let preservedOrigin: ChapterPlaylistOrigin?
         if isActive {

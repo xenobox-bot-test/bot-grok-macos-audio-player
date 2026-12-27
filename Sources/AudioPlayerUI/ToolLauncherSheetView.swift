@@ -346,6 +346,7 @@ struct ToolLauncherQuickAccessBar: View {
                 }
                 Group {
                     BranchingAudioStoryLauncherButton(player: player)
+                    SoundboardLauncherButton(player: player)
                 }
             }
             .controlSize(.small)
