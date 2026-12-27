@@ -37,6 +37,7 @@ public final class ChapterPlaylistModel: ObservableObject {
     public private(set) lazy var listeningRoutines = ListeningRoutineModel()
     public private(set) lazy var timelineEditor = ChapterTimelineEditorModel()
     public private(set) lazy var loopPractice = LoopPracticeModel()
+    public private(set) lazy var libraryBackup = LibraryBackupModel()
 
     public var automaticMonitoring = true
     private weak var player: PlayerViewModel?
@@ -95,7 +96,9 @@ public final class ChapterPlaylistModel: ObservableObject {
 
     public func attach(_ store: StudyFileStore<ChapterPlaylistState>) {
         self.store = store
+        libraryBackup.attach(playlistURL: store.fileURL, playlists: self)
         defer {
+            libraryBackup.finishAttaching()
             let name = store.fileURL.deletingPathExtension().lastPathComponent + "-alerts.json"
             pendingAlerts.attach(StudyFileStore<PendingChapterAlertPreferences>(
                 fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(name)
@@ -160,6 +163,47 @@ public final class ChapterPlaylistModel: ObservableObject {
         } catch {
             errorText = "Could not recover chapter playlists: \(error.localizedDescription)"
         }
+    }
+
+    func reloadAfterLibraryBackup(_ sections: Set<LibraryBackupSection>) {
+        guard let store else { return }
+        let root = store.fileURL
+        for section in LibraryBackupSection.allCases where sections.contains(section) {
+            let url = section.url(playlistURL: root)
+            switch section {
+            case .playlists:
+                do {
+                    saved = try store.load() ?? ChapterPlaylistState()
+                    loadFailed = false
+                    errorText = nil
+                    undoStack = []
+                } catch {
+                    loadFailed = true
+                    errorText = "Could not read saved chapter playlists: \(error.localizedDescription)"
+                }
+            case .notebook:
+                notebook.attach(StudyFileStore<ChapterNotebookState>(fileURL: url))
+            case .insights:
+                insights.attach(StudyFileStore<ChapterInsightsState>(fileURL: url))
+            case .smartPlaylists:
+                smartChapters.attach(StudyFileStore<SmartChapterPlaylistState>(fileURL: url))
+            case .audioProfiles:
+                audioProfiles.attach(StudyFileStore<ChapterAudioProfileState>(fileURL: url))
+            case .loops:
+                loopPractice.attach(StudyFileStore<LoopPracticeState>(fileURL: url))
+            case .routines:
+                listeningRoutines.attach(StudyFileStore<ListeningRoutineState>(fileURL: url))
+            case .archive:
+                archive.attach(StudyFileStore<ChapterArchiveState>(fileURL: url))
+            case .timelines:
+                timelineEditor.attach(StudyFileStore<ChapterTimelineEditorState>(fileURL: url))
+            case .alerts:
+                pendingAlerts.attach(StudyFileStore<PendingChapterAlertPreferences>(fileURL: url))
+            case .sharedChoices:
+                pendingAlerts.quickChoices.attach(StudyFileStore<SharedChapterBannerState>(fileURL: url))
+            }
+        }
+        catalogRevision += 1
     }
 
     func timelineDidChange() {

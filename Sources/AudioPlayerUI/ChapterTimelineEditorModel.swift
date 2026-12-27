@@ -88,6 +88,8 @@ public final class ChapterTimelineEditorModel: ObservableObject {
         return unsavedDrafts[trackID] != nil || state.record(for: trackID).draft != nil
     }
 
+    var hasAnyUnsavedBackupDraft: Bool { !unsavedDrafts.isEmpty }
+
     public var hasUnsavedDraft: Bool {
         guard let trackID else { return false }
         return unsavedDrafts[trackID] != nil
