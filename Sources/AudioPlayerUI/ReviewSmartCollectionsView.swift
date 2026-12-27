@@ -1,0 +1,265 @@
+import SwiftUI
+import AudioPlayerCore
+
+struct ReviewSmartCollectionsView: View {
+    @ObservedObject var replay: ReviewReplayModel
+    @ObservedObject var library: ReviewNotesLibraryModel
+
+    @State private var saving = false
+    @State private var managing = false
+    @State private var newName = ""
+    @State private var renaming: UUID?
+    @State private var renamed = ""
+    @State private var deleting: ReviewSmartCollection?
+
+    var body: some View {
+        let summaries = library.smartCollectionSummaries
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Label("Smart Collections", systemImage: "folder")
+                    .font(.subheadline.bold())
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        if summaries.isEmpty {
+                            Text("Save your search, filters, tags, and sort order to return to them here.")
+                                .font(.caption2).foregroundColor(.secondary)
+                        }
+                        ForEach(summaries) { summary in
+                            collectionChip(summary)
+                        }
+                    }
+                }
+                Button {
+                    saving.toggle()
+                    newName = ""
+                } label: {
+                    Label("Save Current Filters", systemImage: "plus")
+                }
+                .disabled(!library.canChange)
+                .accessibilityIdentifier("reviewSmartCollectionSaveButton")
+                if !summaries.isEmpty {
+                    Button(managing ? "Done" : "Manage") {
+                        managing.toggle()
+                        renaming = nil
+                    }
+                    .accessibilityIdentifier("reviewSmartCollectionManageButton")
+                }
+            }
+            if saving {
+                HStack {
+                    TextField("Smart collection name", text: $newName)
+                        .textFieldStyle(.roundedBorder)
+                        .onSubmit { save() }
+                        .accessibilityIdentifier("reviewSmartCollectionNameField")
+                    Button("Cancel") {
+                        saving = false
+                        newName = ""
+                    }
+                    Button("Save") { save() }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(!library.canChange || newName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .accessibilityIdentifier("reviewSmartCollectionConfirmSaveButton")
+                }
+            }
+            if let active = library.activeSmartCollection {
+                HStack {
+                    Text(active.name).font(.caption.bold())
+                    if library.activeSmartCollectionHasChanges {
+                        Text("Filters changed").font(.caption).foregroundColor(.secondary)
+                        Button("Update Collection") {
+                            _ = library.updateSmartCollection(active.id)
+                        }
+                        .disabled(!library.canChange)
+                        .accessibilityIdentifier("reviewSmartCollectionUpdateButton")
+                        Button("Revert Filters") {
+                            _ = library.openSmartCollection(active.id)
+                        }
+                    }
+                    Spacer()
+                    Button {
+                        _ = library.createPlaylist(fromSmartCollection: active.id, play: true)
+                    } label: {
+                        Label("Play Collection", systemImage: "play.fill")
+                    }
+                    .disabled(!canUse(active.id))
+                    Button("Create Playlist") {
+                        _ = library.createPlaylist(fromSmartCollection: active.id)
+                    }
+                    .disabled(!canUse(active.id))
+                }
+            }
+            if !library.query.removedTags.isEmpty {
+                HStack {
+                    Label(
+                        "Removed tags: " + library.query.removedTags.map { "#" + $0 }.joined(separator: ", "),
+                        systemImage: "exclamationmark.triangle"
+                    )
+                    .font(.caption).foregroundColor(.secondary)
+                    Button("Remove This Restriction") {
+                        library.discardRemovedTagFilters()
+                    }
+                    Spacer()
+                }
+            }
+            if managing && !summaries.isEmpty {
+                List {
+                    ForEach(Array(summaries.enumerated()), id: \.element.id) { index, summary in
+                        managementRow(summary, index: index, total: summaries.count)
+                    }
+                    .onMove { offsets, destination in
+                        _ = library.reorderSmartCollections(from: offsets, to: destination)
+                    }
+                    .moveDisabled(!library.canChange)
+                }
+                .listStyle(.plain)
+                .frame(height: min(CGFloat(summaries.count) * 48 + 8, 200))
+                .accessibilityIdentifier("reviewSmartCollectionManager")
+            }
+        }
+        .controlSize(.small)
+        .alert(
+            "Delete smart collection?",
+            isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+            presenting: deleting
+        ) { collection in
+            Button("Delete", role: .destructive) {
+                _ = library.deleteSmartCollection(collection.id)
+                deleting = nil
+            }
+            Button("Cancel", role: .cancel) { deleting = nil }
+        } message: { collection in
+            Text("This deletes \"\(collection.name)\". Your clips and playlists will stay.")
+        }
+    }
+
+    private func canUse(_ id: UUID) -> Bool {
+        library.canChange && !library.smartCollectionEntries(id).isEmpty
+    }
+
+    private func collectionChip(_ summary: ReviewSmartCollectionSummary) -> some View {
+        let collection = summary.collection
+        let active = library.activeSmartCollectionID == collection.id
+        return Button {
+            _ = library.openSmartCollection(collection.id)
+        } label: {
+            Text("\(collection.name) (\(summary.count))")
+                .font(.caption)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 4)
+                .foregroundColor(active ? .white : .primary)
+                .background(Capsule().fill(active ? Color.accentColor : Color.secondary.opacity(0.12)))
+        }
+        .buttonStyle(.plain)
+        .help(library.smartCollectionSummary(collection))
+        .accessibilityLabel("\(collection.name), \(summary.count) matching clips")
+        .accessibilityAddTraits(active ? .isSelected : [])
+        .accessibilityIdentifier("reviewSmartCollection-" + collection.name)
+        .contextMenu {
+            collectionMenu(collection)
+        }
+    }
+
+    @ViewBuilder
+    private func collectionMenu(_ collection: ReviewSmartCollection) -> some View {
+        Button("Open") { _ = library.openSmartCollection(collection.id) }
+        Button("Play Collection") {
+            _ = library.createPlaylist(fromSmartCollection: collection.id, play: true)
+        }
+        .disabled(!canUse(collection.id))
+        Button("Create Playlist") {
+            _ = library.createPlaylist(fromSmartCollection: collection.id)
+        }
+        .disabled(!canUse(collection.id))
+        Divider()
+        Button("Update with Current Filters") {
+            _ = library.updateSmartCollection(collection.id)
+        }
+        .disabled(!library.canChange)
+        Button("Rename…") {
+            managing = true
+            renaming = collection.id
+            renamed = collection.name
+        }
+        .disabled(!library.canChange)
+        Divider()
+        Button("Move Up") { _ = library.moveSmartCollection(collection.id, by: -1) }
+            .disabled(!library.canChange || library.smartCollections.first?.id == collection.id)
+        Button("Move Down") { _ = library.moveSmartCollection(collection.id, by: 1) }
+            .disabled(!library.canChange || library.smartCollections.last?.id == collection.id)
+        Divider()
+        Button("Delete…", role: .destructive) { deleting = collection }
+            .disabled(!library.canChange)
+    }
+
+    private func managementRow(_ summary: ReviewSmartCollectionSummary, index: Int, total: Int) -> some View {
+        let collection = summary.collection
+        return HStack(spacing: 8) {
+            if renaming == collection.id {
+                TextField("Smart collection name", text: $renamed)
+                    .textFieldStyle(.roundedBorder)
+                    .onSubmit { rename(collection.id) }
+                Button("Cancel") { renaming = nil }
+                Button("Rename") { rename(collection.id) }
+                    .disabled(!library.canChange || renamed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            } else {
+                Button {
+                    _ = library.openSmartCollection(collection.id)
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(collection.name) (\(summary.count))").font(.callout.weight(.medium))
+                        Text(library.smartCollectionSummary(collection))
+                            .font(.caption2).foregroundColor(.secondary).lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                Button {
+                    _ = library.createPlaylist(fromSmartCollection: collection.id, play: true)
+                } label: {
+                    Image(systemName: "play.fill")
+                }
+                .help("Play Collection")
+                .accessibilityLabel("Play \(collection.name)")
+                .disabled(!canUse(collection.id))
+                Button {
+                    _ = library.moveSmartCollection(collection.id, by: -1)
+                } label: {
+                    Image(systemName: "chevron.up")
+                }
+                .help("Move Up")
+                .accessibilityLabel("Move \(collection.name) up")
+                .disabled(!library.canChange || index == 0)
+                Button {
+                    _ = library.moveSmartCollection(collection.id, by: 1)
+                } label: {
+                    Image(systemName: "chevron.down")
+                }
+                .help("Move Down")
+                .accessibilityLabel("Move \(collection.name) down")
+                .disabled(!library.canChange || index == total - 1)
+                Menu {
+                    collectionMenu(collection)
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .accessibilityLabel("More actions for \(collection.name)")
+            }
+        }
+    }
+
+    private func save() {
+        if library.saveSmartCollection(name: newName) != nil {
+            saving = false
+            newName = ""
+        }
+    }
+
+    private func rename(_ id: UUID) {
+        if library.renameSmartCollection(id, to: renamed) {
+            renaming = nil
+        }
+    }
+}

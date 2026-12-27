@@ -157,6 +157,7 @@ public extension ReviewReplayState {
         guard found == locations else {
             throw ReviewReplayError.invalid("Some selected clips are no longer in your review playlists")
         }
+        next.reconcileSmartCollectionTags(previous: self)
         try next.validate()
         self = next
         return changed
@@ -182,6 +183,8 @@ public extension ReviewReplayState {
                 }
             }
         }
+        next.renameSmartCollectionTags(from: source, to: destination)
+        next.reconcileSmartCollectionTags(previous: self)
         try next.validate()
         self = next
         return changed

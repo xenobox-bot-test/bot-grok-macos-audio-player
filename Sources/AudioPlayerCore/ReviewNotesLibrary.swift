@@ -65,13 +65,14 @@ public struct ReviewNotesQuery: Equatable, Sendable {
     public var tags: [String] = []
     public var tagMatch: ReviewTagMatch = .all
     public var untaggedOnly = false
+    public var removedTags: [String] = []
 
     public init() {}
 
     public var isFiltered: Bool {
         !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
             playlistID != nil || trackID != nil || content != .all || status != .all ||
-            !tags.isEmpty || untaggedOnly
+            !tags.isEmpty || untaggedOnly || !removedTags.isEmpty
     }
 
     public var terms: [String] {
@@ -504,6 +505,7 @@ public extension ReviewReplayState {
         let filtered = notesLibraryEntries().filter { entry in
             if let playlist = query.playlistID, entry.location.playlistID != playlist { return false }
             if let track = query.trackID, entry.clip.source.trackID != track { return false }
+            if query.excludesAllClipsForRemovedTags { return false }
             let clipTags = entry.clip.clipTags
             if query.untaggedOnly && !clipTags.isEmpty { return false }
             if !query.tags.isEmpty {
@@ -774,6 +776,7 @@ public extension ReviewReplayState {
                 try next.applyImportedAnnotation(annotation)
             }
         }
+        next.reconcileSmartCollectionTags(previous: self)
         try next.validate()
         self = next
         return ReviewNotesImportResult(changedClips: checked.changes.count)

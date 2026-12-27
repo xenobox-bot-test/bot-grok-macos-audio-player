@@ -241,6 +241,7 @@ public final class ReviewReplayModel: ObservableObject {
             capturePosition()
             var next = saved
             try body(&next)
+            next.reconcileSmartCollectionTags(previous: saved)
             try next.validate()
             if next != saved {
                 try persist(next)
