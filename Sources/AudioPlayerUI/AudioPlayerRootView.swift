@@ -11,6 +11,7 @@ public struct AudioPlayerRootView: View {
     @State private var isShowingListeningStatistics = false
     @State private var showsDictationPractice = false
     @State private var showsDictationReview = false
+    @State private var showsWeeklyStudyPlan = false
     @State private var showsContentIntegrity = false
     @State private var showsPortableBundle = false
 
@@ -300,6 +301,15 @@ public struct AudioPlayerRootView: View {
                 .accessibilityIdentifier("showsDictationReviewButton")
                 .sheet(isPresented: $showsDictationReview) {
                     DictationReviewView(model: model) { showsDictationReview = false }
+                }
+                Button {
+                    showsWeeklyStudyPlan = true
+                } label: {
+                    Label("Weekly Study Plan", systemImage: "calendar.badge.checkmark")
+                }
+                .accessibilityIdentifier("showsWeeklyStudyPlanButton")
+                .sheet(isPresented: $showsWeeklyStudyPlan) {
+                    WeeklyStudyPlanView(model: model) { showsWeeklyStudyPlan = false }
                 }
                 Button { isShowingListeningStatistics = true } label: { Label("Statistics", systemImage: "chart.bar.xaxis") }
                 Button { model.isDuplicateTracksPresented = true } label: { Label(model.duplicateTracksButtonTitle, systemImage: "doc.on.doc") }

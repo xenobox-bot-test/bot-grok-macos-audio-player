@@ -445,6 +445,7 @@ public final class PlayerViewModel: ObservableObject {
     public private(set) lazy var contentIntegrity = ContentIntegrityModel()
     public private(set) lazy var dictationPractice = DictationPracticeModel()
     public private(set) lazy var dictationReview = DictationReviewModel()
+    public private(set) lazy var weeklyStudyPlan = WeeklyStudyPlanModel()
     @Published public var isListeningCalendarPresented = false
     @Published public internal(set) var listeningCalendarPreferences = ListeningCalendarPreferences.standard
     @Published public internal(set) var listeningCalendarViewedMonth: ListeningCalendarMonth?
@@ -4349,6 +4350,7 @@ public final class PlayerViewModel: ObservableObject {
             to: listeningStatistics,
             calendar: statisticsCalendar
         )
+        weeklyStudyPlan.recordPlayback(track: track, seconds: elapsed, date: currentDate(), calendar: statisticsCalendar)
         unsavedListeningSeconds += elapsed
         if unsavedListeningSeconds >= Self.statisticsSaveInterval {
             persistListeningStatistics()
@@ -4372,6 +4374,9 @@ public final class PlayerViewModel: ObservableObject {
                 calendar: statisticsCalendar
             )
         }
+        if let track {
+            weeklyStudyPlan.recordPlayback(track: track, seconds: 0, completed: min(delta, 100), date: currentDate(), calendar: statisticsCalendar)
+        }
         persistListeningStatistics()
     }
 
@@ -4381,6 +4386,9 @@ public final class PlayerViewModel: ObservableObject {
     }
 
     public func flushListeningStatistics() {
+        if weeklyStudyPlan.hasUnsavedPlayback {
+            _ = weeklyStudyPlan.flush()
+        }
         guard unsavedListeningSeconds > 0 else { return }
         persistListeningStatistics()
     }
