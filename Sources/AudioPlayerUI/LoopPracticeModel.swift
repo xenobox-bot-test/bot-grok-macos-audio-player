@@ -520,7 +520,6 @@ extension LoopPracticeModel {
             return false
         }
         player.chapterPlaylists.audioProfiles.synchronize()
-        controller.setRate(segment.rate(for: repetition))
         phase = .playing
         gapRemaining = 0
         pausedDuringGap = false
@@ -528,6 +527,7 @@ extension LoopPracticeModel {
         lastTick = now()
         statusText = "Playing \(segment.title), repetition \(repetition + 1) of \(segment.repetitions)"
         player.refresh()
+        controller.setRate(segment.rate(for: repetition))
         revision += 1
         return true
     }

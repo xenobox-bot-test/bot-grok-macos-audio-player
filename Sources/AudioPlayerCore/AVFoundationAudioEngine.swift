@@ -5,7 +5,7 @@ import Foundation
 public final class AVFoundationAudioEngine: NSObject, AudioEngine, AVAudioPlayerDelegate, ChapterAudioProcessingEngine {
     public static let supportedExtensions: Set<String> = ["wav", "mp3", "m4a", "aac", "aif", "aiff", "caf", "flac"]
 
-    private var player: AVAudioPlayer?
+    private(set) var player: AVAudioPlayer?
     private var processed: ChapterProcessedAudioPlayback?
     private var loadedURL: URL?
     private var selectedRate = PlaybackRate.normal

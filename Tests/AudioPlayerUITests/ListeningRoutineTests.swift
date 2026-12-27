@@ -266,6 +266,7 @@ final class ListeningRoutineTests: XCTestCase {
         XCTAssertTrue(model.removeUnavailable())
         XCTAssertEqual(titles, ["Sponsor"])
 
+        XCTAssertTrue(model.update(name: "Focus", settings: settings(minutes: 8), notes: "", rebuild: true))
         XCTAssertTrue(model.rebuild())
         try FileManager.default.removeItem(at: episode.url)
         XCTAssertTrue(model.play(skipUnavailable: true))
@@ -371,7 +372,7 @@ final class ListeningRoutineTests: XCTestCase {
     }
 
     func testManualResumeAndNavigationCancelPreviousTimedBreak() async throws {
-        var value = settings(minutes: 5)
+        var value = settings(minutes: 6)
         value.breakSeconds = 0.1
         XCTAssertNotNil(model.create(name: "Breaks", settings: value))
         XCTAssertTrue(model.play())

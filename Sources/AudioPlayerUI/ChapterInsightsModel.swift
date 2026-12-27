@@ -359,6 +359,7 @@ public final class ChapterInsightsModel: ObservableObject {
         } else {
             for chapter in current.chapters where !chapter.completed {
                 guard let chapterID = chapter.chapterID,
+                      player.library.contains(where: { $0.id == chapter.trackID }),
                       let candidate = playlists.candidates(for: chapter.trackID, player: player)
                         .first(where: { $0.chapter.id == chapterID }),
                       candidate.isPlayable else {

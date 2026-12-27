@@ -351,7 +351,7 @@ public final class ListeningRoutineModel: ObservableObject {
         guard let candidate = current.first(where: { $0.chapter.id == item.key.chapterID }),
               let end = candidate.endTime,
               abs(candidate.chapter.startTime - item.chapterStart) < 0.01,
-              abs(end - item.chapterEnd) < 0.01 else {
+              end + 0.01 >= item.end else {
             return "This chapter was removed or changed"
         }
         return nil

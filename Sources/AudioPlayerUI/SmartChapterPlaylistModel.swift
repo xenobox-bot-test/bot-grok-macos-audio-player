@@ -462,7 +462,8 @@ public final class SmartChapterPlaylistModel: ObservableObject {
 
             var smart = state
             smart.playlists[index].playbackPlaylistID = playback.id
-            if smart != state {
+            let changedPlaybackID = smart != state
+            if changedPlaybackID {
                 guard change(smart) else { return false }
             }
 
@@ -470,7 +471,7 @@ public final class SmartChapterPlaylistModel: ObservableObject {
             if wasActive { playlists.stop() }
             guard playlists.commit(next, recordUndo: false) else {
                 let message = playlists.errorText ?? "Could not prepare the chapter playlist"
-                if smart != state { _ = change(smartRollback(selected)) }
+                if changedPlaybackID { _ = change(smartRollback(selected)) }
                 throw ChapterPlaylistError.invalid(message)
             }
             player.chapterPlaylists.pendingAlerts.quickChoices.stopPreview(resume: false)
@@ -489,7 +490,7 @@ public final class SmartChapterPlaylistModel: ObservableObject {
                 }
                 restored.selectedID = before.selectedID
                 _ = playlists.commit(restored, recordUndo: false)
-                if smart != state { _ = change(smartRollback(selected)) }
+                if changedPlaybackID { _ = change(smartRollback(selected)) }
                 throw ChapterPlaylistError.invalid(message)
             }
             errorText = nil

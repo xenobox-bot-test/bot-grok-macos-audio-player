@@ -153,6 +153,9 @@ final class LoopPracticeTests: XCTestCase {
     }
 
     func testChapterPlaylistTakesOverPractice() throws {
+        model = player.chapterPlaylists.loopPractice
+        model.attach(StudyFileStore<LoopPracticeState>(fileURL: url))
+        model.connect(player: player)
         let id = try add()
         XCTAssertTrue(model.start(id))
         let candidates = player.chapterPlaylists.candidates(for: episode.id, player: player)

@@ -102,7 +102,8 @@ public struct AudioSnippet: Codable, Equatable, Identifiable, Sendable {
         var result = ""
         var bytes = 0
         for character in cleaned.prefix(100) {
-            let size = String(character).utf8.count
+            let text = String(character)
+            let size = max(text.utf8.count, text.decomposedStringWithCanonicalMapping.utf8.count)
             if bytes + size > 220 { break }
             result.append(character)
             bytes += size

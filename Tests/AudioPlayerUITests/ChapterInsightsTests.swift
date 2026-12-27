@@ -300,7 +300,9 @@ final class ChapterInsightsTests: XCTestCase {
         let insightsURL = LibraryBackupSection.insights.url(playlistURL: root)
         try StudyFileStore<ChapterInsightsState>(fileURL: insightsURL).save(original)
         playlists.reloadAfterLibraryBackup([.insights])
+        XCTAssertTrue(shared.setGoals(minutes: "90", chapters: String(original.weeklyChaptersGoal), thresholdPercent: original.completionThreshold * 100))
         let originalData = try Data(contentsOf: insightsURL)
+        original = shared.state
 
         XCTAssertTrue(player.playFromLibrary(trackID: episode.id))
         shared.sample()
