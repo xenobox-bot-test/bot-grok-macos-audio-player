@@ -40,6 +40,9 @@ public enum ToolLauncherTool: String, CaseIterable, Codable, Identifiable, Senda
     case podcastTimelines
     case podcastPlaceAtlas
     case speakerMap
+    case speakerSearch
+    case podcastQA
+    case speakerShadowing
     case podcastReadingList
     case podcastActions
     case weeklyActionReview
@@ -207,6 +210,9 @@ public enum ToolLauncher {
         ToolLauncherEntry(tool: .podcastTimelines, title: "Podcast Timeline", category: .learning, systemImage: "clock.arrow.circlepath", keywords: "timeline history chronology events people dates eras conflicts"),
         ToolLauncherEntry(tool: .podcastPlaceAtlas, title: "Podcast Place Atlas", category: .notebooks, systemImage: "globe.asia.australia", keywords: "places atlas map cities countries regions travel visited wishlist"),
         ToolLauncherEntry(tool: .speakerMap, title: "Speaker Map", category: .listening, systemImage: "person.wave.2", keywords: "speakers voices talk time conversation transcript turns"),
+        ToolLauncherEntry(tool: .speakerSearch, title: "Speaker Search Across Episodes", category: .listening, systemImage: "person.2.wave.2", keywords: "speakers search episodes aliases continuous playback saved searches"),
+        ToolLauncherEntry(tool: .podcastQA, title: "Podcast Questions and Answers", category: .learning, systemImage: "questionmark.bubble", keywords: "questions answers interview follow up notebook tags"),
+        ToolLauncherEntry(tool: .speakerShadowing, title: "Speaker Shadowing Practice", category: .learning, systemImage: "mic", keywords: "shadowing speaking practice repeat pronunciation language repetition"),
         ToolLauncherEntry(tool: .podcastReadingList, title: "Podcast Reading List", category: .notebooks, systemImage: "books.vertical", keywords: "reading list books papers articles authors quotes recommendations progress rating takeaways"),
         ToolLauncherEntry(tool: .podcastActions, title: "Podcast Action Items", category: .notebooks, systemImage: "checklist", keywords: "action items tasks todo follow up due dates priority deadlines recurring"),
         ToolLauncherEntry(tool: .weeklyActionReview, title: "Weekly Action Review", category: .notebooks, systemImage: "calendar.badge.checkmark", keywords: "weekly review retrospective reflection outcomes impact carry over streak trends goals"),

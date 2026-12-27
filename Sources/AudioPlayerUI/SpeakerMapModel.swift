@@ -86,6 +86,11 @@ public final class SpeakerMapModel: ObservableObject {
         }
     }
 
+    var protectedFileURLs: [URL] {
+        guard let store else { return [] }
+        return [store.fileURL, store.backupURL]
+    }
+
     public func attach(_ store: StudyFileStore<SpeakerMapState>) {
         self.store = store
         reload()

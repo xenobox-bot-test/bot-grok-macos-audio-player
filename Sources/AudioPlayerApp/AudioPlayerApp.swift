@@ -162,6 +162,15 @@ struct AudioPlayerApp: App {
         viewModel.speakerMap.attach(
             StudyFileStore<SpeakerMapState>(fileURL: directory.appendingPathComponent("speaker-map.json"))
         )
+        viewModel.speakerSearch.attach(
+            StudyFileStore<SpeakerSearchState>(fileURL: directory.appendingPathComponent("speaker-search.json"))
+        )
+        viewModel.podcastQA.attach(
+            StudyFileStore<PodcastQAState>(fileURL: directory.appendingPathComponent("podcast-qa.json"))
+        )
+        viewModel.speakerShadowing.attach(
+            StudyFileStore<SpeakerShadowingState>(fileURL: directory.appendingPathComponent("speaker-shadowing.json"))
+        )
         viewModel.podcastReadingList.attach(
             StudyFileStore<ReadingListState>(fileURL: directory.appendingPathComponent("podcast-reading-list.json"))
         )
