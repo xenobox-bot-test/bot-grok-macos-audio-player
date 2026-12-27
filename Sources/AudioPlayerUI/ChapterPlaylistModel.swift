@@ -39,6 +39,7 @@ public final class ChapterPlaylistModel: ObservableObject {
     public private(set) lazy var loopPractice = LoopPracticeModel()
     public private(set) lazy var libraryBackup = LibraryBackupModel()
     public private(set) lazy var snippets = AudioSnippetStudioModel()
+    public private(set) lazy var knowledgeSearch = PodcastKnowledgeSearchModel()
 
     public var automaticMonitoring = true
     private weak var player: PlayerViewModel?
@@ -139,6 +140,10 @@ public final class ChapterPlaylistModel: ObservableObject {
             let snippetsName = store.fileURL.deletingPathExtension().lastPathComponent + "-snippets.json"
             snippets.attach(StudyFileStore<AudioSnippetState>(
                 fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(snippetsName)
+            ))
+            let knowledgeName = store.fileURL.deletingPathExtension().lastPathComponent + "-knowledge-search.json"
+            knowledgeSearch.attach(StudyFileStore<KnowledgeSearchState>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(knowledgeName)
             ))
             let smartChaptersName = store.fileURL.deletingPathExtension().lastPathComponent + "-smart-chapters.json"
             smartChapters.attach(StudyFileStore<SmartChapterPlaylistState>(
