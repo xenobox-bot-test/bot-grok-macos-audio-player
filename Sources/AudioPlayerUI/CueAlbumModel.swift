@@ -547,6 +547,7 @@ public final class CueAlbumModel: ObservableObject {
         activeEntryID = entryID
         activeTrackID = trackID
         player.cueAlbumMonitoringEnabled = false
+        player.registeredAudioTools.removeAll { $0.tool == nil || $0.tool === self }
         position = start
         lastSavedPosition = start
         installFinishHandler()
