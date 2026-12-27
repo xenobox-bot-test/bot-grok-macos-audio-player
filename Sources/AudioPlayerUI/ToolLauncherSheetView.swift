@@ -328,6 +328,7 @@ struct ToolLauncherQuickAccessBar: View {
                         }
                     }
                 }
+                ChapterNotebookLauncherButton(player: player)
             }
             .controlSize(.small)
             .padding(.horizontal, 12)

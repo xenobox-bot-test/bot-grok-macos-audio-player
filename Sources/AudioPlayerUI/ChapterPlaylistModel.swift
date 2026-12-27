@@ -29,6 +29,8 @@ public final class ChapterPlaylistModel: ObservableObject {
         return alerts
     }()
 
+    public private(set) lazy var notebook = ChapterNotebookModel()
+
     public var automaticMonitoring = true
     private weak var player: PlayerViewModel?
     private var store: StudyFileStore<ChapterPlaylistState>?
@@ -93,6 +95,10 @@ public final class ChapterPlaylistModel: ObservableObject {
             let choicesName = store.fileURL.deletingPathExtension().lastPathComponent + "-banner-choices.json"
             pendingAlerts.quickChoices.attach(StudyFileStore<SharedChapterBannerState>(
                 fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(choicesName)
+            ))
+            let notebookName = store.fileURL.deletingPathExtension().lastPathComponent + "-notebook.json"
+            notebook.attach(StudyFileStore<ChapterNotebookState>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(notebookName)
             ))
         }
         do {
