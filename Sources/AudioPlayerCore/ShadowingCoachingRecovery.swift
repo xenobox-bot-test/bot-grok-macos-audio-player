@@ -97,6 +97,16 @@ public struct ShadowingCoachingRecoverySuggestion: Identifiable, Equatable, Send
         return "\(rounded) \(unit) lower"
     }
 
+    public func hasSameComparison(as other: ShadowingCoachingRecoverySuggestion) -> Bool {
+        id == other.id
+            && entry.card.turn == other.entry.card.turn
+            && entry.card.coachingNote == other.entry.card.coachingNote
+            && entry.card.coachingRevisions == other.entry.card.coachingRevisions
+            && currentScore == other.currentScore
+            && changedAt == other.changedAt
+            && candidates == other.candidates
+    }
+
     public func request(_ revisionID: UUID? = nil) -> ShadowingCoachingRecoveryRequest? {
         guard let previous = candidate(revisionID), previous.revision != nil else { return nil }
         return ShadowingCoachingRecoveryRequest(suggestion: self, previous: previous)

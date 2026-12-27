@@ -283,8 +283,10 @@ final class ShadowingCoachingRecoveryTests: XCTestCase {
         )
         advance()
         XCTAssertTrue(save("First cue.", turn: 0, focus: .pronunciation))
-        advance()
-        practice(0, 0, .good)
+        for _ in 0..<4 {
+            advance()
+            practice(0, 0, .good)
+        }
         advance()
         XCTAssertTrue(save("Final cue.", turn: 0))
         advance()
@@ -325,6 +327,7 @@ final class ShadowingCoachingRecoveryTests: XCTestCase {
         XCTAssertEqual(card(1, 1)?.coachingNote?.text, "Bob's cue.")
         XCTAssertEqual(card(1, 1)?.coachingNote?.focus, .stress)
         XCTAssertEqual(card(0, 0)?.coachingRevisions?.last?.note.text, "Current cue.")
+        XCTAssertEqual(card(0, 0)?.note, "General note")
         XCTAssertEqual(ShadowingProgress(try XCTUnwrap(card(0, 0))), progress)
         XCTAssertTrue(try shadowing.coachingRecovery().suggestions.isEmpty)
 

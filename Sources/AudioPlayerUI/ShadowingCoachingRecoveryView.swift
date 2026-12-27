@@ -36,7 +36,7 @@ extension SpeakerShadowingModel {
             let current = try coachingRecovery()
             for request in requests {
                 guard let fresh = current.suggestions.first(where: { $0.id == request.id }),
-                      fresh == request.suggestion,
+                      fresh.hasSameComparison(as: request.suggestion),
                       fresh.candidates.contains(request.previous) else {
                     throw SpeakerMapError.invalid("Coaching suggestions changed. Review the current comparison before restoring")
                 }
@@ -66,7 +66,7 @@ extension SpeakerShadowingModel {
         guard canUseDailyReview() else { return false }
         do {
             let current = try coachingRecovery()
-            guard current.suggestions.contains(suggestion) else {
+            guard current.suggestions.contains(where: { $0.hasSameComparison(as: suggestion) }) else {
                 throw SpeakerMapError.invalid("Coaching suggestions changed. Review the current comparison before hiding it")
             }
         } catch {
@@ -499,7 +499,7 @@ struct ShadowingCoachingRecoveryView: View {
             } else if let problem = suggestion.entry.problem {
                 Text(problem).font(.caption).foregroundColor(.orange)
             }
-            if let request = selected[suggestion.id], request.suggestion != suggestion {
+            if let request = selected[suggestion.id], !request.suggestion.hasSameComparison(as: suggestion) {
                 Text("This comparison changed after you selected the card. Clear the selection and select it again.")
                     .font(.caption).foregroundColor(.orange)
             }
