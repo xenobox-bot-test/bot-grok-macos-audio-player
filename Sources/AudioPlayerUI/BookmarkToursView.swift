@@ -23,6 +23,7 @@ struct BookmarkToursView: View {
     @State private var rename = ""
     @State private var includeNotes = true
     @State private var noteDraft: BookmarkTourNoteDraft?
+    @State private var followUpSource: BookmarkTour?
     @State private var confirmsDelete = false
     @State private var confirmsRecover = false
 
@@ -94,6 +95,14 @@ struct BookmarkToursView: View {
         .onChange(of: tour?.id) { _ in rename = tour?.name ?? "" }
         .sheet(item: $noteDraft) { draft in
             BookmarkTourNoteEditor(tours: tours, draft: draft)
+        }
+        .sheet(item: $followUpSource) { source in
+            BookmarkTourFollowUpView(player: player, tours: tours, source: source) {
+                search = ""
+                chosen = []
+                showsPicker = false
+                rename = tours.saved.selected?.name ?? ""
+            }
         }
         .confirmationDialog("Delete this bookmark tour?", isPresented: $confirmsDelete) {
             Button("Delete Tour", role: .destructive) {
@@ -234,6 +243,34 @@ struct BookmarkToursView: View {
                 }
             }
             HStack {
+                if let parentID = tour.followUpOf {
+                    if let parent = tours.saved.tour(parentID) {
+                        Button("Back to \(parent.name)") {
+                            if tours.selectRelatedTour(parent.id) { search = "" }
+                        }
+                    } else {
+                        Text("The original tour was deleted").font(.caption).foregroundColor(.secondary)
+                    }
+                }
+                let children = tours.saved.tours.filter { $0.followUpOf == tour.id }
+                if !children.isEmpty {
+                    Menu("Open Follow-up Tour") {
+                        ForEach(children) { child in
+                            Button(child.name) {
+                                if tours.selectRelatedTour(child.id) { search = "" }
+                            }
+                        }
+                    }
+                    .fixedSize()
+                }
+                Spacer()
+                Button("Create Follow-up Tour…") {
+                    tours.errorText = nil
+                    followUpSource = tour
+                }
+                .disabled(tour.items.isEmpty)
+            }
+            HStack {
                 TextField("Search this tour", text: $search)
                     .textFieldStyle(.roundedBorder)
                 Picker("Show", selection: Binding(
@@ -324,6 +361,15 @@ struct BookmarkToursView: View {
                     }
                 }
                 .frame(maxWidth: 240)
+                Toggle("Listen again", isOn: Binding(
+                    get: {
+                        tours.saved.tour(tour.id)?.items.first(where: { $0.id == stop.id })?.listenAgain == true
+                    },
+                    set: { value in
+                        tours.update(tour.id) { try $0.setListenAgain(value, for: stop.id) }
+                    }
+                ))
+                .toggleStyle(.checkbox)
                 if !stop.item.reflection.isEmpty {
                     Text(stop.item.reflection).font(.caption).lineLimit(3)
                 }
