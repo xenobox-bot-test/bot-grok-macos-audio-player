@@ -16,16 +16,26 @@ public enum BookmarkTourAutoplayCompletion: String, Codable, CaseIterable, Ident
 
 public struct BookmarkTourAutoplaySettings: Codable, Equatable, Sendable {
     public static let allowedSeconds = 5...600
+    public static let allowedBreakSeconds = 0...300
 
     public var defaultSeconds: Int = 30
     public var completion: BookmarkTourAutoplayCompletion = .keepStatus
     public var onlyUnreviewed: Bool = false
+    public var breakSeconds: Int? = nil
 
     public init() {}
+
+    public var breakDuration: Int {
+        get { breakSeconds ?? 0 }
+        set { breakSeconds = newValue == 0 ? nil : newValue }
+    }
 
     public func validate() throws {
         guard Self.allowedSeconds.contains(defaultSeconds) else {
             throw BookmarkTourError.invalid("Choose an autoplay time between 5 and 600 seconds")
+        }
+        guard Self.allowedBreakSeconds.contains(breakDuration) else {
+            throw BookmarkTourError.invalid("Choose a break between 0 and 300 seconds")
         }
     }
 }
