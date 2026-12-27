@@ -302,4 +302,25 @@ final class PodcastKnowledgeSearchTests: XCTestCase {
         XCTAssertEqual(model.results.count, 1)
         XCTAssertTrue(model.results.first?.document.text.contains("coffee") == true)
     }
+
+    func testSavedQuoteRemainsSelectableAfterSearchChanges() throws {
+        model.rebuildIndex()
+        let document = try XCTUnwrap(search("Morning").first?.document)
+        model.toggleQuote(document)
+        XCTAssertTrue(model.isSavedQuote(document))
+        XCTAssertTrue(search("unfindablezebra").isEmpty)
+        model.showingQuotes = true
+        model.selectedID = document.id
+        let selected = try XCTUnwrap(model.selectedResult)
+        XCTAssertEqual(selected.document, document)
+        XCTAssertEqual(selected.excerpt, document.text)
+        XCTAssertTrue(selected.matchedTerms.isEmpty)
+
+        let quote = try XCTUnwrap(model.state.quotes.first)
+        model.setQuoteComment(quote.id, comment: "Listen again")
+        model.selectedForExport = [document.id]
+        let exported = model.exportResults()
+        XCTAssertEqual(exported.count, 1)
+        XCTAssertTrue(exported[0].document.text.contains("Comment: Listen again"))
+    }
 }

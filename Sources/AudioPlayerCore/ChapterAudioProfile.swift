@@ -120,10 +120,15 @@ public enum ChapterAudioAnalyzer {
             throw AudioEngineError.cannotDecode
         }
         let safeStart = start.isFinite ? max(0, start) : 0
-        let first = min(file.length, AVAudioFramePosition(safeStart * sampleRate))
+        func framePosition(_ time: TimeInterval) -> AVAudioFramePosition {
+            let frame = time * sampleRate
+            guard frame < Double(file.length) else { return file.length }
+            return AVAudioFramePosition(frame)
+        }
+        let first = framePosition(safeStart)
         var last = file.length
         if let end, end.isFinite, end > safeStart {
-            last = min(file.length, AVAudioFramePosition(end * sampleRate))
+            last = framePosition(end)
         }
         guard last > first else { throw AudioEngineError.cannotDecode }
         let window: AVAudioFrameCount = 16_384
@@ -281,6 +286,12 @@ public struct ChapterAudioResolution: Equatable, Sendable {
     public var profile: ChapterAudioProfile
     public var assignment: ChapterAudioAssignment?
     public var alternatives: [ChapterAudioAssignment]
+
+    public init(profile: ChapterAudioProfile, assignment: ChapterAudioAssignment?, alternatives: [ChapterAudioAssignment]) {
+        self.profile = profile
+        self.assignment = assignment
+        self.alternatives = alternatives
+    }
 
     public var sourceTitle: String {
         guard let assignment else { return "Temporary Override" }

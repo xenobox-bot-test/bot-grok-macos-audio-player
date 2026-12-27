@@ -148,6 +148,13 @@ public struct KnowledgeResult: Codable, Equatable, Identifiable, Sendable {
     public var excerpt: String
     public var matchedTerms: [String]
     public var id: String { document.id }
+
+    public init(document: KnowledgeDocument, score: Double, excerpt: String, matchedTerms: [String]) {
+        self.document = document
+        self.score = score
+        self.excerpt = excerpt
+        self.matchedTerms = matchedTerms
+    }
 }
 
 public struct KnowledgeIndexedDocument: Sendable {

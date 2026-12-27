@@ -342,4 +342,30 @@ final class ChapterAudioProfileTests: XCTestCase {
         XCTAssertLessThanOrEqual(boosted.outputGain(rms: 0.5, peak: 0.9), 0)
         XCTAssertThrowsError(try ChapterAudioAnalyzer.measure(url: directory.appendingPathComponent("missing.wav"), start: 0, end: nil))
     }
+
+    func testAnalysisClampsExtremelyLargeEndTimesAndRejectsStartBeyondFile() throws {
+        let fileURL = directory.appendingPathComponent("boundary.wav")
+        let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 8_000, channels: 1))
+        let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 800))
+        buffer.frameLength = 800
+        let samples = try XCTUnwrap(buffer.floatChannelData?[0])
+        for index in 0..<800 {
+            samples[index] = 0.1
+        }
+        do {
+            let file = try AVAudioFile(forWriting: fileURL, settings: format.settings)
+            try file.write(from: buffer)
+        }
+        let whole = try ChapterAudioAnalyzer.measure(url: fileURL, start: 0, end: nil)
+        let huge = try ChapterAudioAnalyzer.measure(url: fileURL, start: 0, end: .greatestFiniteMagnitude)
+        XCTAssertEqual(huge, whole)
+        XCTAssertThrowsError(try ChapterAudioAnalyzer.measure(
+            url: fileURL, start: .greatestFiniteMagnitude, end: nil
+        ))
+
+        let profile = ChapterAudioProfile(name: "Temporary")
+        let resolution = ChapterAudioResolution(profile: profile, assignment: nil, alternatives: [])
+        XCTAssertEqual(resolution.profile, profile)
+        XCTAssertEqual(resolution.sourceTitle, "Temporary Override")
+    }
 }
