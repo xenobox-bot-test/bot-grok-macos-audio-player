@@ -13,7 +13,7 @@ public final class BookmarkTourModel: ObservableObject {
     @Published public private(set) var canClearCheckpoint = false
     private var store: MiniPlayerJSONFileStore<BookmarkTourState>?
     public var now: () -> Date = { Date() }
-    private var autoplayStorage: BookmarkTourAutoplayModel?
+    var autoplayStorage: BookmarkTourAutoplayModel?
     private var recapsStorage: BookmarkTourRecapModel?
 
     public var recaps: BookmarkTourRecapModel {
