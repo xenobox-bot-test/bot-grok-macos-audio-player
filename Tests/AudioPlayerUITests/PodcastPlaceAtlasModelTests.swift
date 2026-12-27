@@ -267,7 +267,7 @@ final class PodcastPlaceAtlasModelTests: XCTestCase {
         draft.country = "France"
         draft.notes = "Second mention"
         XCTAssertFalse(atlas.saveDraft(input(draft)))
-        XCTAssertTrue(atlas.saveDraft(input(draft, combineExisting: true)), atlas.errorText ?? "")
+        XCTAssertTrue(atlas.saveDraft(input(draft), combineExisting: true), atlas.errorText ?? "")
         XCTAssertEqual(try place(paris).mentions.count, 2)
         XCTAssertEqual(try place(paris).notes, "First visit\n\nSecond mention")
 
@@ -328,7 +328,7 @@ final class PodcastPlaceAtlasModelTests: XCTestCase {
     }
 
     func testExportsRespectFiltersAndProtectSavedData() throws {
-        let paris = try add("Paris *center*", notes: "Said \"hello\"", coordinate: PodcastAtlasCoordinate(latitude: 48.8566, longitude: -2.5))
+        let paris = try add("Paris *center*", coordinate: PodcastAtlasCoordinate(latitude: 48.8566, longitude: -2.5), notes: "Said \"hello\"")
         try add("=Tokyo", region: "East Asia", country: "Japan", track: second)
         XCTAssertTrue(atlas.setStatus(.visited, for: paris))
         atlas.filter.region = "Europe"
