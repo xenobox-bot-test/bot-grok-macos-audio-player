@@ -503,6 +503,7 @@ public final class CueAlbumModel: ObservableObject {
         if player.chapterPlaylists.isActive { player.chapterPlaylists.stop() }
         if player.chapterPlaylists.loopPractice.isActive { player.chapterPlaylists.loopPractice.stop() }
         player.chapterPlaylists.plsPlaylists.relinquish()
+        player.chapterPlaylists.recordingComparisons.relinquish()
         player.chapterPlaylists.pendingAlerts.quickChoices.stopPreview(resume: false)
 
         let controller = player.controller

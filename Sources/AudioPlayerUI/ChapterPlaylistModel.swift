@@ -42,6 +42,7 @@ public final class ChapterPlaylistModel: ObservableObject {
     public private(set) lazy var knowledgeSearch = PodcastKnowledgeSearchModel()
     public private(set) lazy var cueAlbums = CueAlbumModel()
     public private(set) lazy var plsPlaylists = PLSPlaylistModel()
+    public private(set) lazy var recordingComparisons = RecordingComparisonModel()
 
     public var automaticMonitoring = true
     private weak var player: PlayerViewModel?
@@ -151,6 +152,10 @@ public final class ChapterPlaylistModel: ObservableObject {
             let plsName = store.fileURL.deletingPathExtension().lastPathComponent + "-pls-playlists.json"
             plsPlaylists.attach(StudyFileStore<PLSPlaylistState>(
                 fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(plsName)
+            ))
+            let comparisonName = store.fileURL.deletingPathExtension().lastPathComponent + "-recording-comparisons.json"
+            recordingComparisons.attach(StudyFileStore<RecordingComparisonState>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(comparisonName)
             ))
             let knowledgeName = store.fileURL.deletingPathExtension().lastPathComponent + "-knowledge-search.json"
             knowledgeSearch.attach(StudyFileStore<KnowledgeSearchState>(
@@ -645,6 +650,7 @@ public final class ChapterPlaylistModel: ObservableObject {
         if loopPractice.isActive { loopPractice.stop() }
         cueAlbums.relinquish()
         plsPlaylists.relinquish()
+        recordingComparisons.relinquish()
         let preservedOrigin: ChapterPlaylistOrigin?
         if isActive {
             capturePosition()

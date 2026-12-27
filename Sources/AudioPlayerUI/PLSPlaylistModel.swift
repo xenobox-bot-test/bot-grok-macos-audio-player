@@ -547,6 +547,7 @@ public final class PLSPlaylistModel: ObservableObject {
         if tools.isActive { tools.stop() }
         if tools.loopPractice.isActive { tools.loopPractice.stop() }
         tools.cueAlbums.relinquish()
+        tools.recordingComparisons.relinquish()
         tools.pendingAlerts.quickChoices.stopPreview(resume: false)
 
         let controller = player.controller

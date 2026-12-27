@@ -471,6 +471,7 @@ public final class PlayerViewModel: ObservableObject {
     var chapterAudioProfileSyncEnabled = false
     var cueAlbumMonitoringEnabled = false
     var plsPlaylistMonitoringEnabled = false
+    var recordingComparisonMonitoringEnabled = false
     public private(set) lazy var podcastTravelPlanner = PodcastTravelPlannerModel()
     public private(set) lazy var podcastCookbook = PodcastCookbookModel()
     public private(set) lazy var podcastRecommendations = PodcastRecommendationsModel()
@@ -4717,6 +4718,9 @@ public final class PlayerViewModel: ObservableObject {
         }
         if plsPlaylistMonitoringEnabled {
             chapterPlaylists.plsPlaylists.releaseIfPlayerChanged()
+        }
+        if recordingComparisonMonitoringEnabled {
+            chapterPlaylists.recordingComparisons.releaseIfPlayerChanged()
         }
         reconcileMiniPlayerTranscriptEpisode()
         reconcileMiniPlayerBookmarkEdit()
