@@ -86,6 +86,32 @@ public struct BookmarkTourSessionRecap: Codable, Equatable, Identifiable, Sendab
     public var recoveredFromCheckpoint: Bool? = nil
     public var recoveredNoteDraft: BookmarkTourCheckpointNoteDraft? = nil
     public var recoveredDraftContext: BookmarkTourRecoveredDraftContext? = nil
+    public var retainedNoteDraft: BookmarkTourCheckpointNoteDraft? = nil
+
+    public var recapNoteDraft: BookmarkTourCheckpointNoteDraft? {
+        if let recoveredNoteDraft {
+            return recoveredNoteDraft
+        }
+        guard let unsavedNote else { return nil }
+        if let retainedNoteDraft, retainedNoteDraft.bookmarkID == unsavedNote.bookmarkID {
+            return retainedNoteDraft
+        }
+        let stop = stops.first { $0.bookmarkID == unsavedNote.bookmarkID }
+        return BookmarkTourCheckpointNoteDraft(
+            stopID: stop?.id ?? unsavedNote.bookmarkID,
+            bookmarkID: unsavedNote.bookmarkID,
+            text: unsavedNote.text,
+            originalTourNote: stop?.note ?? "",
+            originalBookmarkNote: stop?.bookmarkNote
+        )
+    }
+
+    public mutating func clearRecapNoteDraft() {
+        unsavedNote = nil
+        recoveredNoteDraft = nil
+        recoveredDraftContext = nil
+        retainedNoteDraft = nil
+    }
 
     public var listenedStops: [BookmarkTourRecapStop] {
         stops.filter { $0.listeningSeconds > 0 }

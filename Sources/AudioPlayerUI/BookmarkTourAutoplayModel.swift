@@ -1003,19 +1003,19 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
         }
         guard let recorder = sessionRecorder else { return }
         var unsaved: BookmarkTourUnsavedNote?
+        var retained: BookmarkTourCheckpointNoteDraft?
         if hasUnsavedBreakReview, let saved = savedBreakReview,
            breakNote.trimmingCharacters(in: .whitespacesAndNewlines) != saved.note {
             unsaved = BookmarkTourUnsavedNote(
                 bookmarkID: saved.stopID,
                 text: breakNote.trimmingCharacters(in: .whitespacesAndNewlines)
             )
-        }
-        if unsaved == nil, let draft = editorNoteDraft,
-           tours.saved.tour(recorder.tourID)?.items.first(where: { $0.id == draft.stopID })?.reflection
-            != draft.text.trimmingCharacters(in: .whitespacesAndNewlines) {
-            unsaved = BookmarkTourUnsavedNote(
-                bookmarkID: draft.bookmarkID,
-                text: draft.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            retained = BookmarkTourCheckpointNoteDraft(
+                stopID: saved.stopID,
+                bookmarkID: saved.stopID,
+                text: breakNote,
+                originalTourNote: saved.note,
+                originalBookmarkNote: saved.bookmarkNote
             )
         }
         if unsaved == nil, let draft = editorNoteDraft {
@@ -1023,14 +1023,16 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
             let savedNote = tours.saved.tour(recorder.tourID)?.items.first(where: { $0.id == draft.stopID })?.reflection
             if savedNote != text {
                 unsaved = BookmarkTourUnsavedNote(bookmarkID: draft.bookmarkID, text: text)
+                retained = draft
             }
         }
-        let recap = recorder.finish(
+        var recap = recorder.finish(
             outcome: outcome,
             reason: reason,
             at: tours.now(),
             unsavedNote: unsaved
         )
+        recap.retainedNoteDraft = retained
         sessionRecorder = nil
         pendingPositions = [:]
         editorNoteDraft = nil
@@ -1053,10 +1055,25 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
         recap.stops[index].status = item.status
         recap.stops[index].listenAgain = item.listenAgain == true
         recap.unsavedNote = nil
+        recap.retainedNoteDraft = nil
         if lastRecap?.id == id {
             lastRecap = recap
         }
         tours.recaps.replace(recap)
+    }
+
+    func synchronizeRecapNote(_ recap: BookmarkTourSessionRecap, bookmarkID: UUID, resolved: Bool) {
+        if lastRecap?.id == recap.id {
+            lastRecap = recap
+        }
+        guard !isActive, retainedRecapID == recap.id,
+              let saved = savedBreakReview, saved.stopID == bookmarkID else { return }
+        if resolved {
+            retainedRecapID = nil
+            clearBreakReview()
+        } else if let draft = recap.recapNoteDraft {
+            breakNote = draft.text
+        }
     }
 
     private func failStart(_ reason: String) -> Bool {
