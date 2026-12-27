@@ -54,6 +54,7 @@ public struct BookmarkTourRecapStop: Codable, Equatable, Identifiable, Sendable 
     public var pausedAtTime: TimeInterval? = nil
     public var remainingSeconds: TimeInterval? = nil
     public var playbackStartTime: TimeInterval? = nil
+    public var trackID: UUID? = nil
 
     public var noteChanged: Bool { initialNote != note }
     public var bookmarkNoteChanged: Bool { initialBookmarkNote != bookmarkNote }
@@ -87,6 +88,7 @@ public struct BookmarkTourSessionRecap: Codable, Equatable, Identifiable, Sendab
     public var recoveredNoteDraft: BookmarkTourCheckpointNoteDraft? = nil
     public var recoveredDraftContext: BookmarkTourRecoveredDraftContext? = nil
     public var retainedNoteDraft: BookmarkTourCheckpointNoteDraft? = nil
+    public var restoredBookmark: BookmarkTourRestoredBookmark? = nil
 
     public var recapNoteDraft: BookmarkTourCheckpointNoteDraft? {
         if let recoveredNoteDraft {
@@ -301,7 +303,8 @@ public struct BookmarkTourSessionRecorder: Sendable {
                 status: item.status,
                 initialListenAgain: item.listenAgain == true,
                 listenAgain: item.listenAgain == true,
-                autoplaySeconds: item.autoplaySeconds
+                autoplaySeconds: item.autoplaySeconds,
+                trackID: entry?.bookmark.trackID
             )
         }
         recap = BookmarkTourSessionRecap(
@@ -422,6 +425,12 @@ public struct BookmarkTourSessionRecorder: Sendable {
         for index in recap.stops.indices {
             if let value = bookmark(recap.stops[index].id) {
                 recap.stops[index].bookmarkNote = value.note ?? ""
+                if recap.stops[index].trackID == nil {
+                    if recap.stops[index].episode.isEmpty {
+                        recap.stops[index].bookmarkTime = value.time
+                    }
+                    recap.stops[index].trackID = value.trackID
+                }
             }
         }
     }

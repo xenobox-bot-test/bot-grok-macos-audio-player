@@ -143,6 +143,68 @@ public final class BookmarkTourRecapNoteEditor: ObservableObject {
         }
     }
 
+    public func bookmarkRecreation(
+        player: PlayerViewModel,
+        selectedTrackID: UUID? = nil,
+        selectedTime: TimeInterval? = nil
+    ) -> BookmarkTourBookmarkRecreation? {
+        guard let id = sessionID, let draft, let tours else { return nil }
+        let current = tours.recaps.allSessions.first(where: { $0.id == id }) ?? recap
+        guard let current else { return nil }
+        return tours.bookmarkRecreation(
+            for: current,
+            draft: draft,
+            player: player,
+            selectedTrackID: selectedTrackID,
+            selectedTime: selectedTime
+        )
+    }
+
+    @discardableResult
+    public func recreateBookmark(
+        _ shown: BookmarkTourBookmarkRecreation,
+        action: BookmarkTourRecreationAction = .createNew,
+        title: String? = nil,
+        restoreToTour: Bool = true,
+        player: PlayerViewModel
+    ) -> Bool {
+        guard let id = sessionID, let draft, let tours else {
+            setError("There is no unsaved note to save")
+            return false
+        }
+        setError(nil)
+        do {
+            let stored = try readStored(id, tours: tours)
+            try verifyUnchanged(stored)
+            let updated = try tours.performBookmarkRecreation(
+                shown,
+                stored: stored,
+                draft: draft,
+                action: action,
+                title: title,
+                restoreToTour: restoreToTour,
+                player: player,
+                verify: { value in
+                    try verifyUnchanged(value)
+                }
+            )
+            finish(
+                updated,
+                bookmarkID: draft.bookmarkID,
+                tours: tours,
+                status: action == .createNew
+                    ? "New bookmark created with your note"
+                    : "Note resolved using the bookmark at the original time"
+            )
+            return true
+        } catch {
+            recordFailure(
+                "Could not recreate the bookmark: \(error.localizedDescription). The draft was kept."
+            )
+            return false
+        }
+    }
+
     @discardableResult
     public func discard() -> Bool {
         guard let id = sessionID, let draft, let tours else { return false }
@@ -181,7 +243,7 @@ public final class BookmarkTourRecapNoteEditor: ObservableObject {
         guard let previousBookmark = player.bookmarkStore.bookmark(id: draft.bookmarkID) else {
             let title = existing.stops.first(where: { $0.id == draft.stopID })?.title ?? "Bookmark"
             setError(
-                "The bookmark \"\(title)\" was deleted, so this note cannot be saved. Copy the text if you need it, or discard the draft.",
+                "The bookmark \"\(title)\" was deleted. Create a new bookmark to save this note, or copy or discard the draft.",
                 sessionID: id
             )
             return false
@@ -334,6 +396,11 @@ public final class BookmarkTourRecapNoteEditor: ObservableObject {
         if var recovered = tours.recoveredSession, recovered.id == updated.id {
             recovered.recap = updated
             recovered.noteDraft = nil
+            if let restored = updated.restoredBookmark,
+               recovered.currentStopID == restored.originalBookmarkID,
+               updated.stops.contains(where: { $0.id == restored.bookmarkID }) {
+                recovered.currentStopID = restored.bookmarkID
+            }
             tours.setRecoveredSession(recovered)
             tours.setRecoveredNoteError(nil)
         }

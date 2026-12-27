@@ -123,7 +123,7 @@ public extension BookmarkTourModel {
         guard let previousBookmark = player.bookmarkStore.bookmark(id: draft.bookmarkID) else {
             let title = recovered.recap.stops.first(where: { $0.id == draft.stopID })?.title ?? "Bookmark"
             setRecoveredNoteError(
-                "The bookmark \"\(title)\" was deleted, so this note cannot be saved. Copy the text if you need it, or choose Discard Draft."
+                "The bookmark \"\(title)\" was deleted. Create a new bookmark to save this note, or choose Discard Draft."
             )
             return false
         }

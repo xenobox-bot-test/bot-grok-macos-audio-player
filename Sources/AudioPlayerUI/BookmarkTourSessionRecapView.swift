@@ -327,6 +327,13 @@ struct BookmarkTourSessionRecapView: View {
         }
     }
 
+    private func playbackBookmarkID(_ stop: BookmarkTourRecapStop, recap: BookmarkTourSessionRecap) -> UUID {
+        if let restored = recap.restoredBookmark, restored.originalBookmarkID == stop.id {
+            return restored.bookmarkID
+        }
+        return stop.id
+    }
+
     private func stopRow(
         _ stop: BookmarkTourRecapStop,
         recap: BookmarkTourSessionRecap,
@@ -342,14 +349,15 @@ struct BookmarkTourSessionRecapView: View {
                         .font(.caption).foregroundColor(.secondary)
                 }
             }
-            if let problem = tours.recapPlaybackProblem(stop.id, player: player) {
+            if let problem = tours.recapPlaybackProblem(playbackBookmarkID(stop, recap: recap), player: player) {
                 Text(problem).font(.caption).foregroundColor(.red)
             }
         }
     }
 
     private func stopHeader(_ stop: BookmarkTourRecapStop, recap: BookmarkTourSessionRecap) -> some View {
-        HStack {
+        let bookmarkID = playbackBookmarkID(stop, recap: recap)
+        return HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(stop.title)
                 if !stop.episode.isEmpty {
@@ -359,11 +367,11 @@ struct BookmarkTourSessionRecapView: View {
             }
             Spacer()
             Button {
-                _ = tours.playRecapStop(stop.id, from: recap, player: player)
+                _ = tours.playRecapStop(bookmarkID, from: recap, player: player)
             } label: {
                 Label("Play", systemImage: "play.fill")
             }
-            .disabled(tours.recapPlaybackProblem(stop.id, player: player) != nil)
+            .disabled(tours.recapPlaybackProblem(bookmarkID, player: player) != nil)
             .accessibilityLabel("Play \(stop.title)")
         }
     }

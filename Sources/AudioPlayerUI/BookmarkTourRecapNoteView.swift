@@ -48,9 +48,21 @@ struct BookmarkTourRecapNoteView: View {
                     }
                 }
                 if editor.statusSessionID == recap.id, let status = editor.statusText {
-                    Label(status, systemImage: "checkmark.circle")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
+                    HStack {
+                        Label(status, systemImage: "checkmark.circle")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                        if let restored = recap.restoredBookmark,
+                           let bookmark = player.bookmarkStore.bookmark(id: restored.bookmarkID) {
+                            Spacer()
+                            Button {
+                                _ = tours.playRecapStop(bookmark.id, from: recap, player: player)
+                            } label: {
+                                Label("Play Restored Bookmark", systemImage: "play.fill")
+                            }
+                            .disabled(autoplay.isActive || tours.recapPlaybackProblem(bookmark.id, player: player) != nil)
+                        }
+                    }
                 }
             }
             .padding(10)
@@ -118,9 +130,23 @@ struct BookmarkTourRecapNoteView: View {
                     noteColumn("Current bookmark note", bookmark.note ?? "")
                 }
             } else {
-                Text("This bookmark was deleted, so the note cannot be saved. Copy the text if you need it, or discard the draft.")
-                    .font(.caption)
-                    .foregroundColor(.red)
+                BookmarkTourBookmarkRecreationView(
+                    player: player,
+                    tours: tours,
+                    recap: tours.recaps.allSessions.first(where: { $0.id == recap.id }) ?? recap,
+                    draft: draft,
+                    disabled: editor.changedElsewhere,
+                    onSave: { plan, action, title, restore in
+                        editor.recreateBookmark(
+                            plan,
+                            action: action,
+                            title: title,
+                            restoreToTour: restore,
+                            player: player
+                        )
+                    }
+                )
+                .id(draft.bookmarkID)
             }
             if let tourItem, tourItem.reflection != draft.originalTourNote {
                 VStack(alignment: .leading, spacing: 3) {
@@ -174,11 +200,11 @@ struct BookmarkTourRecapNoteView: View {
                     .foregroundColor(.secondary)
             }
             HStack {
-                if conflict == nil {
+                if conflict == nil && bookmark != nil {
                     Button("Save Note") {
                         editor.save(player: player)
                     }
-                    .disabled(bookmark == nil || count > 1000 || autoplay.isActive || editor.changedElsewhere)
+                    .disabled(count > 1000 || autoplay.isActive || editor.changedElsewhere)
                 }
                 Button("Keep for Later") {
                     editor.close()
