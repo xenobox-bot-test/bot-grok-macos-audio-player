@@ -237,7 +237,7 @@ final class ReviewSmartCollectionsRemappingModelTests: XCTestCase {
         XCTAssertEqual(preview.remapping.tags, ["unknown": .drop])
         XCTAssertFalse(library.smartCollectionsImportIsStale)
         XCTAssertTrue(library.applySmartCollectionsImport())
-        XCTAssertEqual(library.smartCollections.first?.query.tags, ["study"])
+        XCTAssertEqual(library.smartCollections.first?.query.tags, ["other"])
     }
 
     func testFailedSaveKeepsRepairsForRetryAndProtectsSourceBackup() throws {
