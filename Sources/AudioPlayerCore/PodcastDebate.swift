@@ -138,8 +138,9 @@ public struct PodcastDebateConclusion: Codable, Equatable, Identifiable, Sendabl
     public var savedAt: Date
     public var arguments: [PodcastDebateArgument]
     public var unresolvedQuestions: [String]
+    public var questions: [PodcastDebateQuestion]?
 
-    public init(id: UUID = UUID(), verdict: PodcastDebateVerdict, reasoning: String, confidence: Int, savedAt: Date, arguments: [PodcastDebateArgument], unresolvedQuestions: [String]) {
+    public init(id: UUID = UUID(), verdict: PodcastDebateVerdict, reasoning: String, confidence: Int, savedAt: Date, arguments: [PodcastDebateArgument], unresolvedQuestions: [String], questions: [PodcastDebateQuestion]? = nil) {
         self.id = id
         self.verdict = verdict
         self.reasoning = reasoning
@@ -147,6 +148,7 @@ public struct PodcastDebateConclusion: Codable, Equatable, Identifiable, Sendabl
         self.savedAt = savedAt
         self.arguments = arguments
         self.unresolvedQuestions = unresolvedQuestions
+        self.questions = questions
     }
 }
 
@@ -216,6 +218,7 @@ public struct PodcastDebate: Codable, Equatable, Identifiable, Sendable {
 
     public var conclusionNeedsReview: Bool {
         guard let conclusion else { return false }
+        if let savedQuestions = conclusion.questions, savedQuestions != questions { return true }
         return conclusion.arguments != arguments || conclusion.unresolvedQuestions != unresolvedQuestions.map { $0.text }
     }
 
@@ -326,7 +329,8 @@ public struct PodcastDebate: Codable, Equatable, Identifiable, Sendable {
             confidence: confidence,
             savedAt: now,
             arguments: arguments,
-            unresolvedQuestions: unresolvedQuestions.map { $0.text }
+            unresolvedQuestions: unresolvedQuestions.map { $0.text },
+            questions: questions
         ))
         if conclusions.count > 50 {
             conclusions.removeFirst(conclusions.count - 50)

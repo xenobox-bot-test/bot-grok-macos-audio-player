@@ -343,6 +343,75 @@ final class PodcastDebateModelTests: XCTestCase {
         XCTAssertThrowsError(try state.validate())
     }
 
+    func testChangingResolvedAnswerRequiresConclusionReview() throws {
+        XCTAssertTrue(debates.create(title: "Free transit?"))
+        XCTAssertTrue(debates.addQuestion("Who pays for maintenance?"))
+        let question = try XCTUnwrap(debates.selected?.questions.first?.id)
+        XCTAssertTrue(debates.answerQuestion(question, answer: "The city budget"))
+        XCTAssertTrue(debates.saveConclusion(verdict: .undecided, reasoning: "The city can fund maintenance", confidence: 3))
+        XCTAssertEqual(debates.selected?.conclusionNeedsReview, false)
+
+        XCTAssertTrue(debates.answerQuestion(question, answer: "  The city budget  "))
+        XCTAssertEqual(debates.selected?.conclusionNeedsReview, false)
+
+        XCTAssertTrue(debates.answerQuestion(question, answer: "Private sponsors"))
+        XCTAssertTrue(try XCTUnwrap(debates.selected).unresolvedQuestions.isEmpty)
+        XCTAssertEqual(debates.selected?.conclusionNeedsReview, true)
+        XCTAssertTrue(try XCTUnwrap(debates.selected).markdown().contains("changed after this conclusion"))
+
+        let reopened = PodcastDebateModel()
+        reopened.attach(store())
+        XCTAssertEqual(reopened.selected?.conclusionNeedsReview, true)
+        XCTAssertEqual(reopened.selected?.conclusion?.questions?.first?.answer, "The city budget")
+
+        XCTAssertTrue(debates.undo())
+        XCTAssertEqual(debates.selected?.conclusionNeedsReview, false)
+        XCTAssertTrue(debates.answerQuestion(question, answer: "Private sponsors"))
+        XCTAssertTrue(debates.saveConclusion(verdict: .undecided, reasoning: "Sponsors may fund maintenance", confidence: 2))
+        XCTAssertEqual(debates.selected?.conclusionNeedsReview, false)
+        XCTAssertFalse(try XCTUnwrap(debates.selected).markdown().contains("changed after this conclusion"))
+    }
+
+    func testDeletingResolvedQuestionRequiresConclusionReview() throws {
+        XCTAssertTrue(debates.create(title: "Free transit?"))
+        XCTAssertTrue(debates.addQuestion("Who pays for maintenance?"))
+        let question = try XCTUnwrap(debates.selected?.questions.first?.id)
+        XCTAssertTrue(debates.answerQuestion(question, answer: "The city budget"))
+        XCTAssertTrue(debates.saveConclusion(verdict: .undecided, reasoning: "The city can fund maintenance", confidence: 3))
+
+        XCTAssertTrue(debates.deleteQuestion(question))
+        XCTAssertEqual(debates.selected?.conclusionNeedsReview, true)
+        XCTAssertTrue(debates.undo())
+        XCTAssertEqual(debates.selected?.conclusionNeedsReview, false)
+    }
+
+    func testLegacyConclusionWithoutQuestionSnapshotStillLoads() throws {
+        XCTAssertTrue(debates.create(title: "Free transit?"))
+        XCTAssertTrue(debates.addQuestion("Who pays for maintenance?"))
+        let question = try XCTUnwrap(debates.selected?.questions.first?.id)
+        XCTAssertTrue(debates.saveConclusion(verdict: .undecided, reasoning: "Need more evidence", confidence: 2))
+
+        let data = try Data(contentsOf: store().fileURL)
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        var savedDebates = try XCTUnwrap(json["debates"] as? [[String: Any]])
+        var conclusions = try XCTUnwrap(savedDebates[0]["conclusions"] as? [[String: Any]])
+        XCTAssertNotNil(conclusions[0].removeValue(forKey: "questions"))
+        savedDebates[0]["conclusions"] = conclusions
+        json["debates"] = savedDebates
+        try JSONSerialization.data(withJSONObject: json).write(to: store().fileURL)
+
+        debates.reload()
+        XCTAssertFalse(debates.loadFailed)
+        XCTAssertNil(debates.selected?.conclusion?.questions)
+        XCTAssertEqual(debates.selected?.conclusionNeedsReview, false)
+        XCTAssertTrue(debates.answerQuestion(question, answer: "The city budget"))
+        XCTAssertEqual(debates.selected?.conclusionNeedsReview, true)
+        XCTAssertTrue(debates.saveConclusion(verdict: .undecided, reasoning: "The city pays", confidence: 3))
+        XCTAssertEqual(debates.selected?.conclusionNeedsReview, false)
+        XCTAssertTrue(debates.answerQuestion(question, answer: "Private sponsors"))
+        XCTAssertEqual(debates.selected?.conclusionNeedsReview, true)
+    }
+
     func testLauncherFindsDebateBoard() {
         let matches = ToolLauncher.entries.filter { $0.tool == .podcastDebates }
         XCTAssertEqual(matches.count, 1)
