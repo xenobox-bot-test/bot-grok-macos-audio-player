@@ -117,6 +117,13 @@ public final class TranscriptChapterEditor: ObservableObject {
         error = nil
     }
 
+    public func mergeWithNext(id: UUID) {
+        let retained = retainedChapters
+        edit { draft in
+            _ = draft.mergeWithNext(id: id, retained: retained)
+        }
+    }
+
     public func split(id: UUID) {
         guard let time = draft?.splitTime(for: id) else {
             error = "There is no transcript line inside this chapter where it can be split"
