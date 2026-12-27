@@ -38,6 +38,8 @@ public struct ShadowingCoachingNote: Codable, Equatable, Sendable {
     public var createdAt: Date
     public var updatedAt: Date
     public var turn: SpeakerTurn
+    public var identity: UUID? = nil
+    public var revision: UUID? = nil
 
     public init(focus: ShadowingCoachingFocus, text: String, createdAt: Date, updatedAt: Date, turn: SpeakerTurn) {
         self.focus = focus
@@ -185,13 +187,20 @@ public extension SpeakerShadowingState {
         if let existing = card.coachingNote, existing.text == value, existing.focus == focus, existing.turn == card.turn {
             return
         }
-        decks[deckIndex].cards[cardIndex].coachingNote = ShadowingCoachingNote(
+        var note = ShadowingCoachingNote(
             focus: focus,
             text: value,
             createdAt: card.coachingNote?.createdAt ?? date,
             updatedAt: date,
             turn: card.turn
         )
+        if let existing = card.coachingNote {
+            note.identity = existing.identity
+        } else {
+            note.identity = UUID()
+        }
+        note.revision = UUID()
+        decks[deckIndex].cards[cardIndex].coachingNote = note
     }
 
     mutating func deleteCoachingNote(for key: ShadowingReviewKey, expectedNote: ShadowingCoachingNote?) throws {
