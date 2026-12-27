@@ -136,12 +136,13 @@ struct BookmarkTourRecapNoteView: View {
                     recap: tours.recaps.allSessions.first(where: { $0.id == recap.id }) ?? recap,
                     draft: draft,
                     disabled: editor.changedElsewhere,
-                    onSave: { plan, action, title, restore in
+                    onSave: { plan, action, title, restore, links in
                         editor.recreateBookmark(
                             plan,
                             action: action,
                             title: title,
                             restoreToTour: restore,
+                            otherTours: links,
                             player: player
                         )
                     }

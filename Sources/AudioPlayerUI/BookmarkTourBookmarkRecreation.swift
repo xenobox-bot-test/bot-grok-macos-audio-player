@@ -92,6 +92,7 @@ public extension BookmarkTourModel {
         action: BookmarkTourRecreationAction = .createNew,
         title: String? = nil,
         restoreToTour: Bool = true,
+        otherTours: [BookmarkTourLinkCandidate] = [],
         player: PlayerViewModel
     ) -> Bool {
         guard var recovered = recoveredSession, let draft = recovered.noteDraft,
@@ -113,6 +114,7 @@ public extension BookmarkTourModel {
                 action: action,
                 title: title,
                 restoreToTour: restoreToTour,
+                otherTours: otherTours,
                 player: player,
                 verify: { value in
                     guard value.recapNoteDraft?.bookmarkID == draft.bookmarkID else {
@@ -157,6 +159,7 @@ extension BookmarkTourModel {
         action: BookmarkTourRecreationAction,
         title: String?,
         restoreToTour: Bool,
+        otherTours: [BookmarkTourLinkCandidate] = [],
         player: PlayerViewModel,
         verify: (BookmarkTourSessionRecap) throws -> Void
     ) throws -> BookmarkTourSessionRecap {
@@ -238,7 +241,22 @@ extension BookmarkTourModel {
         }
 
         let previousTour = saved.tour(stored.tourID)
+        if !otherTours.isEmpty {
+            guard !loadFailed else {
+                throw BookmarkTourError.invalid("Recover saved bookmark tours before linking other tours")
+            }
+            var preview = saved
+            try preview.linkRestoredBookmark(
+                otherTours,
+                originalBookmarkID: draft.bookmarkID,
+                to: bookmark,
+                targetAlreadyExisted: current.existingBookmark != nil,
+                excludingTourID: stored.tourID,
+                at: now()
+            )
+        }
         var changedTour = false
+        var changedOtherTours: [BookmarkTour] = []
         var savedTourNote: String?
         if restoreToTour {
             guard !loadFailed else {
@@ -313,10 +331,53 @@ extension BookmarkTourModel {
             savedTourNote = saved.tour(stored.tourID)?.items.first(where: { $0.id == bookmark.id })?.reflection
         }
 
+        if !otherTours.isEmpty {
+            let before = otherTours.compactMap { saved.tour($0.tourID) }
+            let date = now()
+            let status = otherTours.count == 1
+                ? "Restored bookmark and linked it in 1 other tour"
+                : "Restored bookmark and linked it in \(otherTours.count) other tours"
+            let success = change(status) { state in
+                try state.linkRestoredBookmark(
+                    otherTours,
+                    originalBookmarkID: draft.bookmarkID,
+                    to: bookmark,
+                    targetAlreadyExisted: current.existingBookmark != nil,
+                    excludingTourID: stored.tourID,
+                    at: date
+                )
+            }
+            guard success else {
+                let message = errorText ?? "The selected tours could not be updated"
+                if changedTour, let previousTour {
+                    _ = update(stored.tourID) { tour in
+                        tour = previousTour
+                    }
+                }
+                throw BookmarkTourError.invalid(message)
+            }
+            changedOtherTours = before
+        }
+
         func rollbackTour() {
-            guard changedTour, let previousTour else { return }
-            _ = update(stored.tourID) { tour in
-                tour = previousTour
+            var previous: [BookmarkTour] = changedOtherTours
+            if changedTour, let previousTour {
+                previous.append(previousTour)
+            }
+            guard !previous.isEmpty else { return }
+            if changedOtherTours.isEmpty, let previousTour {
+                _ = update(stored.tourID) { tour in
+                    tour = previousTour
+                }
+                return
+            }
+            _ = change(nil) { state in
+                for old in previous {
+                    guard let index = state.tours.firstIndex(where: { $0.id == old.id }) else {
+                        throw BookmarkTourError.invalid("This bookmark tour no longer exists")
+                    }
+                    state.tours[index] = old
+                }
             }
         }
 

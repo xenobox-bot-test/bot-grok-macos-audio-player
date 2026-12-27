@@ -166,6 +166,7 @@ public final class BookmarkTourRecapNoteEditor: ObservableObject {
         action: BookmarkTourRecreationAction = .createNew,
         title: String? = nil,
         restoreToTour: Bool = true,
+        otherTours: [BookmarkTourLinkCandidate] = [],
         player: PlayerViewModel
     ) -> Bool {
         guard let id = sessionID, let draft, let tours else {
@@ -183,18 +184,25 @@ public final class BookmarkTourRecapNoteEditor: ObservableObject {
                 action: action,
                 title: title,
                 restoreToTour: restoreToTour,
+                otherTours: otherTours,
                 player: player,
                 verify: { value in
                     try verifyUnchanged(value)
                 }
             )
+            var status = action == .createNew
+                ? "New bookmark created with your note"
+                : "Note resolved using the bookmark at the original time"
+            if !otherTours.isEmpty {
+                status += otherTours.count == 1
+                    ? ". Linked in 1 other tour"
+                    : ". Linked in \(otherTours.count) other tours"
+            }
             finish(
                 updated,
                 bookmarkID: draft.bookmarkID,
                 tours: tours,
-                status: action == .createNew
-                    ? "New bookmark created with your note"
-                    : "Note resolved using the bookmark at the original time"
+                status: status
             )
             return true
         } catch {

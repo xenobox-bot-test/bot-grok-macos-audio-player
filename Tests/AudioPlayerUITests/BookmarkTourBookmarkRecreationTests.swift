@@ -546,6 +546,334 @@ final class BookmarkTourBookmarkRecreationTests: XCTestCase {
         XCTAssertEqual(player.currentTime, 5, accuracy: 0.01)
     }
 
+    private func setTourNote(
+        _ text: String,
+        model: BookmarkTourModel,
+        tourID: UUID,
+        bookmarkID: UUID
+    ) throws {
+        XCTAssertTrue(model.update(tourID) { tour in
+            let index = try XCTUnwrap(tour.items.firstIndex { $0.bookmarkID == bookmarkID })
+            tour.items[index].reflection = text
+        }, model.errorText ?? "")
+    }
+
+    func testRecapLinksRestoredBookmarkOnlyInSelectedToursAndPreservesTheirNotes() throws {
+        let (id, sessionID, model) = try dismissedDraft("Recovered draft")
+        let commute = try XCTUnwrap(model.create(
+            name: "Commute", bookmarkIDs: [third.id, first.id, second.id], player: player
+        ))
+        let study = try XCTUnwrap(model.create(
+            name: "Study", bookmarkIDs: [first.id, third.id], player: player
+        ))
+        let unrelated = try XCTUnwrap(model.create(
+            name: "Unrelated", bookmarkIDs: [second.id], player: player
+        ))
+        XCTAssertTrue(model.update(commute) { tour in
+            tour.items[1].reflection = "Commute thought"
+            tour.items[1].status = .reviewed
+            tour.items[1].listenAgain = true
+            tour.items[1].autoplaySeconds = 45
+            tour.currentBookmarkID = first.id
+        })
+        XCTAssertTrue(player.removeBookmark(id: first.id))
+        let studyBefore = try tourFrom(model, study)
+        let unrelatedBefore = try tourFrom(model, unrelated)
+        let selectedBefore = model.saved.selectedTourID
+
+        let editor = openEditor(sessionID, model)
+        let plan = try XCTUnwrap(editor.bookmarkRecreation(player: player))
+        let recap = try persisted(model, sessionID)
+        let candidates = model.otherTourLinks(for: recap, plan: plan)
+        XCTAssertEqual(candidates.map(\.tourID), [commute, study])
+        XCTAssertEqual(candidates[0].position, 2)
+        XCTAssertEqual(candidates[0].original.reflection, "Commute thought")
+        XCTAssertFalse(candidates[0].mergesDuplicate)
+
+        XCTAssertTrue(editor.recreateBookmark(
+            plan,
+            title: "Restored",
+            restoreToTour: false,
+            otherTours: [candidates[0]],
+            player: player
+        ), editor.errorText ?? "")
+
+        let created = try XCTUnwrap(player.bookmarkStore.bookmark(for: daily.id, at: 20))
+        let linked = try tourFrom(model, commute)
+        XCTAssertEqual(linked.items.map(\.bookmarkID), [third.id, created.id, second.id])
+        XCTAssertEqual(linked.items[1].savedTitle, "Restored")
+        XCTAssertEqual(linked.items[1].reflection, "Commute thought")
+        XCTAssertEqual(linked.items[1].status, .reviewed)
+        XCTAssertEqual(linked.items[1].listenAgain, true)
+        XCTAssertEqual(linked.items[1].autoplaySeconds, 45)
+        XCTAssertEqual(linked.currentBookmarkID, created.id)
+        XCTAssertEqual(try tourFrom(model, id).items[0].bookmarkID, first.id)
+        XCTAssertEqual(try tourFrom(model, study), studyBefore)
+        XCTAssertEqual(try tourFrom(model, unrelated), unrelatedBefore)
+        XCTAssertEqual(model.saved.selectedTourID, selectedBefore)
+        XCTAssertEqual(editor.statusText, "New bookmark created with your note. Linked in 1 other tour")
+        XCTAssertEqual(try store().load()?.tour(commute), linked)
+    }
+
+    func testRecoveryBannerMergesDuplicateStopsInOtherToursAndResumes() throws {
+        let id = try create()
+        try configure(id)
+        XCTAssertTrue(autoplay.start(id, player: player))
+        listen(2)
+        autoplay.updateEditorNoteDraft(tourID: id, stopID: first.id, original: "", text: "Interrupted note")
+        let model = relaunch()
+        let recovered = try XCTUnwrap(model.recoveredSession)
+        let draft = try XCTUnwrap(recovered.noteDraft)
+        XCTAssertTrue(player.removeBookmark(id: first.id))
+        let existing = Bookmark(trackID: daily.id, title: "Existing", time: 20, note: "Existing note")
+        XCTAssertTrue(player.addRecreatedTourBookmark(existing))
+        let other = try XCTUnwrap(model.create(
+            name: "Other tour", bookmarkIDs: [second.id, first.id, third.id, existing.id], player: player
+        ))
+        XCTAssertTrue(model.update(other) { tour in
+            tour.items[1].reflection = "Deleted stop note"
+            tour.items[1].listenAgain = true
+            tour.items[1].autoplaySeconds = 60
+            tour.items[3].reflection = "Existing stop note"
+            tour.items[3].status = .reviewed
+            tour.currentBookmarkID = first.id
+        })
+        XCTAssertTrue(model.change(nil) { $0.selectedTourID = id })
+
+        let plan = try XCTUnwrap(model.bookmarkRecreation(for: recovered.recap, draft: draft, player: player))
+        let candidates = model.otherTourLinks(for: recovered.recap, plan: plan)
+        let candidate = try XCTUnwrap(candidates.first)
+        XCTAssertEqual(candidates.count, 1)
+        XCTAssertTrue(candidate.mergesDuplicate)
+        XCTAssertEqual(candidate.combinedNote, "Existing stop note\n\nDeleted stop note")
+        XCTAssertEqual(candidate.resultingStatus, .pending)
+
+        XCTAssertTrue(model.recreateRecoveredBookmark(
+            plan,
+            action: .combineWithExisting,
+            otherTours: candidates,
+            player: player
+        ), model.recoveredNoteError ?? "")
+
+        let linked = try tourFrom(model, other)
+        XCTAssertEqual(linked.items.map(\.bookmarkID), [second.id, existing.id, third.id])
+        XCTAssertEqual(linked.items[1].reflection, "Existing stop note\n\nDeleted stop note")
+        XCTAssertEqual(linked.items[1].status, .pending)
+        XCTAssertEqual(linked.items[1].listenAgain, true)
+        XCTAssertEqual(linked.items[1].autoplaySeconds, 60)
+        XCTAssertEqual(linked.currentBookmarkID, existing.id)
+        XCTAssertNoThrow(try model.saved.validate())
+        XCTAssertEqual(try tourFrom(model, id).items[0].bookmarkID, existing.id)
+        XCTAssertTrue(model.resumeRecoveredSession(player: player), model.autoplay.continuationError ?? "")
+        XCTAssertEqual(model.autoplay.currentStopID, existing.id)
+    }
+
+    func testChangedOrDeletedOtherTourKeepsDraftUntilSelectionIsReviewed() throws {
+        let (id, sessionID, model) = try dismissedDraft("Draft")
+        let other = try XCTUnwrap(model.create(name: "Other", bookmarkIDs: [first.id], player: player))
+        XCTAssertTrue(player.removeBookmark(id: first.id))
+        let editor = openEditor(sessionID, model)
+        let plan = try XCTUnwrap(editor.bookmarkRecreation(player: player))
+        let recap = try persisted(model, sessionID)
+        let shown = model.otherTourLinks(for: recap, plan: plan)
+        var selection = BookmarkTourLinkSelection()
+        selection.values[other] = try XCTUnwrap(shown.first)
+
+        try setTourNote("Edited elsewhere", model: model, tourID: other, bookmarkID: first.id)
+        let latest = model.otherTourLinks(for: recap, plan: plan)
+        XCTAssertTrue(selection.isStale(latest))
+        XCTAssertTrue(selection.blocksSaving(latest))
+        let before = model.saved
+
+        XCTAssertFalse(editor.recreateBookmark(plan, otherTours: shown, player: player))
+        XCTAssertTrue(editor.errorText?.contains("Other changed") == true, editor.errorText ?? "")
+        XCTAssertEqual(model.saved, before)
+        XCTAssertNil(player.bookmarkStore.bookmark(for: daily.id, at: 20))
+        XCTAssertEqual(try persisted(model, sessionID).recapNoteDraft?.text, "Draft")
+        XCTAssertEqual(try tourFrom(model, id).items[0].bookmarkID, first.id)
+
+        XCTAssertTrue(model.change(nil) { state in
+            try state.delete(other)
+        })
+        XCTAssertTrue(selection.isStale(model.otherTourLinks(for: recap, plan: plan)))
+        XCTAssertFalse(editor.recreateBookmark(plan, otherTours: shown, player: player))
+        XCTAssertNil(player.bookmarkStore.bookmark(for: daily.id, at: 20))
+
+        XCTAssertTrue(editor.recreateBookmark(plan, player: player), editor.errorText ?? "")
+        XCTAssertNotNil(player.bookmarkStore.bookmark(for: daily.id, at: 20))
+    }
+
+    func testLongMergedTourNoteRequiresShorteningWithoutLosingEitherNote() throws {
+        let (_, sessionID, model) = try dismissedDraft("Draft")
+        XCTAssertTrue(player.removeBookmark(id: first.id))
+        let existing = Bookmark(trackID: daily.id, title: "Existing", time: 20, note: "Keep bookmark note")
+        XCTAssertTrue(player.addRecreatedTourBookmark(existing))
+        let other = try XCTUnwrap(model.create(
+            name: "Long notes", bookmarkIDs: [existing.id, first.id], player: player
+        ))
+        let existingNote = String(repeating: "a", count: 600)
+        let originalNote = String(repeating: "b", count: 600)
+        try setTourNote(existingNote, model: model, tourID: other, bookmarkID: existing.id)
+        try setTourNote(originalNote, model: model, tourID: other, bookmarkID: first.id)
+
+        let editor = openEditor(sessionID, model)
+        let plan = try XCTUnwrap(editor.bookmarkRecreation(player: player))
+        var candidate = try XCTUnwrap(
+            model.otherTourLinks(for: try persisted(model, sessionID), plan: plan).first
+        )
+        XCTAssertNotNil(candidate.problem)
+        let before = model.saved
+        XCTAssertFalse(editor.recreateBookmark(
+            plan, action: .keepExisting, otherTours: [candidate], player: player
+        ))
+        XCTAssertEqual(model.saved, before)
+        XCTAssertEqual(player.bookmarkStore.bookmark(id: existing.id), existing)
+
+        candidate.customNote = "  Shortened summary of both notes  "
+        XCTAssertNil(candidate.problem)
+        XCTAssertTrue(editor.recreateBookmark(
+            plan, action: .keepExisting, otherTours: [candidate], player: player
+        ), editor.errorText ?? "")
+        let linked = try tourFrom(model, other)
+        XCTAssertEqual(linked.items.map(\.bookmarkID), [existing.id])
+        XCTAssertEqual(linked.items[0].reflection, "Shortened summary of both notes")
+        XCTAssertEqual(player.bookmarkStore.bookmark(id: existing.id)?.note, "Keep bookmark note")
+    }
+
+    func testFailedRecapSaveRollsBackEveryLinkedTour() throws {
+        let (id, sessionID, model) = try dismissedDraft("Draft")
+        XCTAssertTrue(player.removeBookmark(id: first.id))
+        let existing = Bookmark(trackID: daily.id, title: "Existing", time: 20, note: "Before")
+        XCTAssertTrue(player.addRecreatedTourBookmark(existing))
+        let other = try XCTUnwrap(model.create(
+            name: "Other", bookmarkIDs: [first.id, existing.id], player: player
+        ))
+        let another = try XCTUnwrap(model.create(
+            name: "Another", bookmarkIDs: [second.id, first.id], player: player
+        ))
+        let editor = openEditor(sessionID, model)
+        let plan = try XCTUnwrap(editor.bookmarkRecreation(player: player))
+        let stored = try persisted(model, sessionID)
+        let links = model.otherTourLinks(for: stored, plan: plan)
+        XCTAssertEqual(Set(links.map(\.tourID)), Set([other, another]))
+        let before = model.saved
+
+        XCTAssertThrowsError(try model.performBookmarkRecreation(
+            plan,
+            stored: stored,
+            draft: plan.draft,
+            action: .combineWithExisting,
+            title: nil,
+            restoreToTour: true,
+            otherTours: links,
+            player: player,
+            verify: { _ in
+                throw BookmarkTourError.invalid("Storage failed")
+            }
+        ))
+        XCTAssertEqual(model.saved, before)
+        XCTAssertEqual(try store().load(), before)
+        XCTAssertEqual(player.bookmarkStore.bookmark(id: existing.id), existing)
+        XCTAssertEqual(try tourFrom(model, id).items[0].bookmarkID, first.id)
+        XCTAssertNotNil(try persisted(model, sessionID).recapNoteDraft)
+    }
+
+    func testSessionRecapLinksRemainingToursLaterAndUndoesUnchangedTours() throws {
+        let (id, sessionID, model) = try dismissedDraft("Draft")
+        let other = try XCTUnwrap(model.create(
+            name: "Later", bookmarkIDs: [second.id, first.id], player: player
+        ))
+        try setTourNote("Later note", model: model, tourID: other, bookmarkID: first.id)
+        XCTAssertTrue(player.removeBookmark(id: first.id))
+        let editor = openEditor(sessionID, model)
+        let plan = try XCTUnwrap(editor.bookmarkRecreation(player: player))
+        XCTAssertTrue(editor.recreateBookmark(plan, restoreToTour: false, player: player))
+
+        let again = relaunch()
+        let recap = try persisted(again, sessionID)
+        let created = try XCTUnwrap(player.bookmarkStore.bookmark(for: daily.id, at: 20))
+        let remaining = again.remainingRestoredBookmarkLinks(for: recap, player: player)
+        XCTAssertEqual(Set(remaining.map(\.tourID)), Set([id, other]))
+        let before = again.saved
+
+        let undo = try again.linkRemainingTours(remaining, from: recap, player: player)
+        XCTAssertEqual(try tourFrom(again, other).items.map(\.bookmarkID), [second.id, created.id])
+        XCTAssertEqual(try tourFrom(again, other).items[1].reflection, "Later note")
+        XCTAssertEqual(try tourFrom(again, id).items[0].bookmarkID, created.id)
+        XCTAssertTrue(again.remainingRestoredBookmarkLinks(for: recap, player: player).isEmpty)
+        XCTAssertThrowsError(try again.linkRemainingTours(remaining, from: recap, player: player))
+
+        XCTAssertTrue(again.canUndoRestoredBookmarkLinks(undo))
+        try again.undoRestoredBookmarkLinks(undo)
+        XCTAssertEqual(again.saved, before)
+        XCTAssertEqual(try store().load(), before)
+
+        let secondUndo = try again.linkRemainingTours(
+            again.remainingRestoredBookmarkLinks(for: recap, player: player),
+            from: recap,
+            player: player
+        )
+        try setTourNote("New edit", model: again, tourID: other, bookmarkID: created.id)
+        XCTAssertFalse(again.canUndoRestoredBookmarkLinks(secondUndo))
+        XCTAssertThrowsError(try again.undoRestoredBookmarkLinks(secondUndo))
+        XCTAssertEqual(try tourFrom(again, other).items[1].reflection, "New edit")
+    }
+
+    func testLaterLinkingIsBlockedDuringAutoplayAndAfterRestoredBookmarkDeletion() throws {
+        let (_, sessionID, model) = try dismissedDraft("Draft")
+        let other = try XCTUnwrap(model.create(
+            name: "Other", bookmarkIDs: [first.id, second.id], player: player
+        ))
+        XCTAssertTrue(player.removeBookmark(id: first.id))
+        let editor = openEditor(sessionID, model)
+        let plan = try XCTUnwrap(editor.bookmarkRecreation(player: player))
+        XCTAssertTrue(editor.recreateBookmark(plan, player: player))
+        let recap = try persisted(model, sessionID)
+        let links = model.remainingRestoredBookmarkLinks(for: recap, player: player)
+        XCTAssertEqual(links.map(\.tourID), [other])
+
+        let playing = try XCTUnwrap(model.create(
+            name: "Playing", bookmarkIDs: [third.id], player: player
+        ))
+        XCTAssertTrue(model.autoplay.start(playing, fromBeginning: true, player: player))
+        XCTAssertThrowsError(try model.linkRemainingTours(links, from: recap, player: player))
+        XCTAssertEqual(try tourFrom(model, other).items[0].bookmarkID, first.id)
+        model.autoplay.stop()
+
+        let created = try XCTUnwrap(player.bookmarkStore.bookmark(for: daily.id, at: 20))
+        XCTAssertTrue(player.removeBookmark(id: created.id))
+        XCTAssertTrue(model.remainingRestoredBookmarkLinks(for: recap, player: player).isEmpty)
+        XCTAssertThrowsError(try model.linkRemainingTours(links, from: recap, player: player))
+        XCTAssertEqual(try tourFrom(model, other).items[0].bookmarkID, first.id)
+    }
+
+    func testIdenticalTourNotesAreNotRepeatedWhenMergingStops() throws {
+        let (_, sessionID, model) = try dismissedDraft("Draft")
+        XCTAssertTrue(player.removeBookmark(id: first.id))
+        let existing = Bookmark(trackID: daily.id, title: "Existing", time: 20)
+        XCTAssertTrue(player.addRecreatedTourBookmark(existing))
+        let other = try XCTUnwrap(model.create(
+            name: "Same notes", bookmarkIDs: [first.id, existing.id], player: player
+        ))
+        try setTourNote("Same", model: model, tourID: other, bookmarkID: first.id)
+        try setTourNote("Same", model: model, tourID: other, bookmarkID: existing.id)
+        XCTAssertTrue(model.update(other) { tour in
+            tour.items[0].status = .skipped
+            tour.items[1].status = .reviewed
+        })
+        let editor = openEditor(sessionID, model)
+        let plan = try XCTUnwrap(editor.bookmarkRecreation(player: player))
+        let links = model.otherTourLinks(for: try persisted(model, sessionID), plan: plan)
+        XCTAssertTrue(editor.recreateBookmark(
+            plan, action: .replaceExistingNote, otherTours: links, player: player
+        ), editor.errorText ?? "")
+        let linked = try tourFrom(model, other)
+        XCTAssertEqual(linked.items.count, 1)
+        XCTAssertEqual(linked.items[0].reflection, "Same")
+        XCTAssertEqual(linked.items[0].status, .reviewed)
+        XCTAssertEqual(linked.currentBookmarkID, existing.id)
+    }
+
     private func tourFrom(_ model: BookmarkTourModel, _ id: UUID) throws -> BookmarkTour {
         try XCTUnwrap(model.saved.tour(id))
     }
