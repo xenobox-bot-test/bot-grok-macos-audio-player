@@ -198,7 +198,11 @@ final class ShadowingCoachingNoteTests: XCTestCase {
 
         XCTAssertTrue(shadowing.deleteCoachingNote(for: target, expectedNote: edited))
         shadowing.attach(store())
-        XCTAssertEqual(card(0, 3), before)
+        var deleted = try XCTUnwrap(card(0, 3))
+        XCTAssertEqual(deleted.coachingRevisions?.map { $0.note }, [firstNote, edited])
+        XCTAssertEqual(deleted.coachingRevisions?.map { $0.end }, [.edited, .deleted])
+        deleted.coachingRevisions = nil
+        XCTAssertEqual(deleted, before)
         XCTAssertFalse(shadowing.deleteCoachingNote(for: target, expectedNote: nil))
     }
 
