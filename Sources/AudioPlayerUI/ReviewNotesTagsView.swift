@@ -8,6 +8,7 @@ struct ReviewNotesTagFilterBar: View {
     @State private var renaming: String?
     @State private var newName = ""
     @State private var deleting: String?
+    @State private var deletionPreview: ReviewDeletionModel?
 
     var body: some View {
         let summaries = library.tagSummaries
@@ -41,7 +42,7 @@ struct ReviewNotesTagFilterBar: View {
                                 }
                                 .disabled(!library.canChange)
                                 Button("Remove Tag from All Clips…", role: .destructive) {
-                                    deleting = summary.name
+                                    requestDeletion(summary.name)
                                 }
                                 .disabled(!library.canChange)
                             }
@@ -115,7 +116,7 @@ struct ReviewNotesTagFilterBar: View {
                             newName = tag
                         }
                         .disabled(!library.canChange)
-                        Button("Remove #\(tag)…") { deleting = tag }
+                        Button("Remove #\(tag)…") { requestDeletion(tag) }
                             .disabled(!library.canChange)
                     }
                     Spacer()
@@ -157,6 +158,17 @@ struct ReviewNotesTagFilterBar: View {
             Button("Cancel", role: .cancel) { deleting = nil }
         } message: { tag in
             Text("This removes #\(tag) from every clip. The clips themselves will stay.")
+        }
+        .sheet(item: $deletionPreview) { deletion in
+            ReviewDeletionView(model: deletion) { deletionPreview = nil }
+        }
+    }
+
+    private func requestDeletion(_ tag: String) {
+        if replay.saved.smartCollectionsAffected(by: .tag(tag)).isEmpty {
+            deleting = tag
+        } else {
+            deletionPreview = library.makeTagDeletionPreview(tag)
         }
     }
 

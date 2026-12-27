@@ -23,6 +23,7 @@ public struct ReviewReplayView: View {
     @State private var showsAdd = false
     @State private var confirmsRecovery = false
     @State private var confirmsDelete = false
+    @State private var deletionPreview: ReviewDeletionModel?
     @State private var draggedClip: UUID?
 
     private let speeds: [Double] = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
@@ -166,6 +167,9 @@ public struct ReviewReplayView: View {
         .sheet(isPresented: $showsAdd) {
             ReviewReplayAddClipView(replay: replay) { showsAdd = false }
         }
+        .sheet(item: $deletionPreview) { deletion in
+            ReviewDeletionView(model: deletion) { deletionPreview = nil }
+        }
     }
 
     private var header: some View {
@@ -197,6 +201,14 @@ public struct ReviewReplayView: View {
             }
             .keyboardShortcut(.cancelAction)
             .disabled(replay.draft != nil)
+        }
+    }
+
+    private func openDeletion(_ id: UUID) {
+        do {
+            deletionPreview = try replay.makeDeletionPreview(.playlist(id))
+        } catch {
+            replay.reportDeletionError(error.localizedDescription)
         }
     }
 
@@ -304,6 +316,12 @@ public struct ReviewReplayView: View {
                     }
                     .buttonStyle(.plain)
                     .disabled(!replay.canEdit)
+                    .contextMenu {
+                        Button("Delete Playlist…", role: .destructive) {
+                            openDeletion(playlist.id)
+                        }
+                        .disabled(!replay.canEdit || replay.annotationDraft != nil)
+                    }
                 }
             }
             .padding(.trailing, 12)
@@ -514,7 +532,13 @@ public struct ReviewReplayView: View {
                     Button("Reset Progress") { _ = replay.resetProgress() }
                     Button("Export Markdown") { export() }
                     Divider()
-                    Button("Delete Playlist", role: .destructive) { confirmsDelete = true }
+                    Button("Delete Playlist", role: .destructive) {
+                        if replay.saved.smartCollectionsAffected(by: .playlist(playlist.id)).isEmpty {
+                            confirmsDelete = true
+                        } else {
+                            openDeletion(playlist.id)
+                        }
+                    }
                 } label: {
                     Label("More", systemImage: "ellipsis.circle")
                 }

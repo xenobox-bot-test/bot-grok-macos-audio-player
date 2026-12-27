@@ -495,6 +495,27 @@ public final class ReviewReplayModel: ObservableObject {
         }
     }
 
+    func reportDeletionError(_ message: String) {
+        errorText = message
+    }
+
+    func changeForDeletion(
+        _ message: String,
+        target: ReviewDeletionTarget,
+        _ body: (inout ReviewReplayState) throws -> Void
+    ) -> Bool {
+        guard annotationDraft == nil else {
+            errorText = "Save or cancel the notes and memory cue you are editing first"
+            return false
+        }
+        switch target {
+        case .tag:
+            return changeNotesLibrary(message, body)
+        case .playlist:
+            return change(message, body)
+        }
+    }
+
     @discardableResult
     public func deletePlaylist() -> Bool {
         change("Deleted review playlist") { state in
