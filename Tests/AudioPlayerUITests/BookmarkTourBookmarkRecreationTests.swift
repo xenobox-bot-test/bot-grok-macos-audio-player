@@ -628,8 +628,11 @@ final class BookmarkTourBookmarkRecreationTests: XCTestCase {
         let existing = Bookmark(trackID: daily.id, title: "Existing", time: 20, note: "Existing note")
         XCTAssertTrue(player.addRecreatedTourBookmark(existing))
         let other = try XCTUnwrap(model.create(
-            name: "Other tour", bookmarkIDs: [second.id, first.id, third.id, existing.id], player: player
+            name: "Other tour", bookmarkIDs: [second.id, third.id, existing.id], player: player
         ))
+        XCTAssertTrue(model.update(other) { tour in
+            tour.items.insert(BookmarkTourItem(bookmark: first), at: 1)
+        })
         XCTAssertTrue(model.update(other) { tour in
             tour.items[1].reflection = "Deleted stop note"
             tour.items[1].listenAgain = true
@@ -709,8 +712,11 @@ final class BookmarkTourBookmarkRecreationTests: XCTestCase {
         let existing = Bookmark(trackID: daily.id, title: "Existing", time: 20, note: "Keep bookmark note")
         XCTAssertTrue(player.addRecreatedTourBookmark(existing))
         let other = try XCTUnwrap(model.create(
-            name: "Long notes", bookmarkIDs: [existing.id, first.id], player: player
+            name: "Long notes", bookmarkIDs: [existing.id], player: player
         ))
+        XCTAssertTrue(model.update(other) { tour in
+            tour.items.append(BookmarkTourItem(bookmark: first))
+        })
         let existingNote = String(repeating: "a", count: 600)
         let originalNote = String(repeating: "b", count: 600)
         try setTourNote(existingNote, model: model, tourID: other, bookmarkID: existing.id)
@@ -746,11 +752,18 @@ final class BookmarkTourBookmarkRecreationTests: XCTestCase {
         let existing = Bookmark(trackID: daily.id, title: "Existing", time: 20, note: "Before")
         XCTAssertTrue(player.addRecreatedTourBookmark(existing))
         let other = try XCTUnwrap(model.create(
-            name: "Other", bookmarkIDs: [first.id, existing.id], player: player
+            name: "Other", bookmarkIDs: [existing.id], player: player
         ))
+        XCTAssertTrue(model.update(other) { tour in
+            tour.items.insert(BookmarkTourItem(bookmark: first), at: 0)
+            tour.currentBookmarkID = first.id
+        })
         let another = try XCTUnwrap(model.create(
-            name: "Another", bookmarkIDs: [second.id, first.id], player: player
+            name: "Another", bookmarkIDs: [second.id], player: player
         ))
+        XCTAssertTrue(model.update(another) { tour in
+            tour.items.append(BookmarkTourItem(bookmark: first))
+        })
         let editor = openEditor(sessionID, model)
         let plan = try XCTUnwrap(editor.bookmarkRecreation(player: player))
         let stored = try persisted(model, sessionID)
@@ -853,8 +866,12 @@ final class BookmarkTourBookmarkRecreationTests: XCTestCase {
         let existing = Bookmark(trackID: daily.id, title: "Existing", time: 20)
         XCTAssertTrue(player.addRecreatedTourBookmark(existing))
         let other = try XCTUnwrap(model.create(
-            name: "Same notes", bookmarkIDs: [first.id, existing.id], player: player
+            name: "Same notes", bookmarkIDs: [existing.id], player: player
         ))
+        XCTAssertTrue(model.update(other) { tour in
+            tour.items.insert(BookmarkTourItem(bookmark: first), at: 0)
+            tour.currentBookmarkID = first.id
+        })
         try setTourNote("Same", model: model, tourID: other, bookmarkID: first.id)
         try setTourNote("Same", model: model, tourID: other, bookmarkID: existing.id)
         XCTAssertTrue(model.update(other) { tour in
