@@ -335,6 +335,9 @@ final class BookmarkTourRecoveredNoteDraftTests: XCTestCase {
         autoplay.updateEditorNoteDraft(tourID: id, stopID: first.id, original: "", text: "Editor draft before skip")
         autoplay.skip()
         XCTAssertEqual(autoplay.currentStopID, second.id)
+        XCTAssertEqual(try checkpoint().noteDraft?.stopID, first.id)
+        XCTAssertEqual(try checkpoint().noteDraft?.text, "Editor draft before skip")
+        autoplay.clearEditorNoteDraft(stopID: first.id)
         XCTAssertNil(try checkpoint().noteDraft)
 
         listen(2)
