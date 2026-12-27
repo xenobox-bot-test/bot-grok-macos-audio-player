@@ -35,6 +35,7 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
     private var stopCount = 0
     private var finishedCount = 0
     private var sleepCount = 0
+    private var sleepPauseCount = 0
     private var errorCount = 0
     private var lastErrorID: UUID?
 
@@ -248,7 +249,7 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
             interrupt("A playback error occurred. Autoplay stopped")
             return
         }
-        if controller.sleepStoppedFinishCount != sleepCount {
+        if controller.sleepStoppedFinishCount != sleepCount || controller.sleepPauseCount != sleepPauseCount {
             interrupt("The sleep timer stopped playback. Autoplay stopped")
             return
         }
@@ -382,6 +383,11 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
             interrupt("A playback error occurred. Autoplay stopped")
             return false
         }
+        guard controller.sleepStoppedFinishCount == sleepCount,
+              controller.sleepPauseCount == sleepPauseCount else {
+            interrupt("The sleep timer stopped playback. Autoplay stopped")
+            return false
+        }
         guard controller.playbackStopCount == stopCount,
               controller.userSeekCount == seekCount,
               allowFinished || controller.finishedPlaybackCount == finishedCount else {
@@ -482,6 +488,7 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
         stopCount = controller.playbackStopCount
         finishedCount = controller.finishedPlaybackCount
         sleepCount = controller.sleepStoppedFinishCount
+        sleepPauseCount = controller.sleepPauseCount
         errorCount = controller.errorHistory.count
         lastErrorID = controller.errorHistory.last?.id
     }

@@ -361,4 +361,84 @@ final class BookmarkTourAutoplayTests: XCTestCase {
         tours.reload()
         XCTAssertTrue(autoplay.start(id, player: player))
     }
+
+    func testSleepTimerAtStopBoundaryDoesNotStartNextStop() throws {
+        let id = try create()
+        try configure(id, completion: .updateReviewStatus)
+        XCTAssertTrue(autoplay.start(id, player: player))
+        let before = try tour(id)
+
+        player.controller.startSleepTimer(duration: 10)
+        engine.currentTime += 10
+        XCTAssertTrue(player.controller.tick(elapsed: 10))
+        XCTAssertFalse(player.isPlaying)
+
+        autoplay.tick()
+        XCTAssertEqual(autoplay.phase, .interrupted)
+        XCTAssertEqual(autoplay.message, "The sleep timer stopped playback. Autoplay stopped")
+        XCTAssertEqual(autoplay.currentStopID, first.id)
+        XCTAssertEqual(player.currentTrack?.id, daily.id)
+        XCTAssertFalse(player.isPlaying)
+        XCTAssertEqual(try tour(id), before)
+
+        XCTAssertTrue(autoplay.start(id, player: player))
+        listen(10)
+        XCTAssertEqual(autoplay.currentStopID, second.id)
+        XCTAssertTrue(player.isPlaying)
+    }
+
+    func testSleepTimerNearEpisodeEndDoesNotAdvanceTour() throws {
+        let id = try create([ending, second])
+        try configure(id, completion: .updateReviewStatus)
+        XCTAssertTrue(autoplay.start(id, player: player))
+
+        player.controller.startSleepTimer(duration: 8)
+        engine.currentTime = 299.97
+        XCTAssertTrue(player.controller.advanceSleepTimer(by: 8))
+        autoplay.tick()
+
+        XCTAssertEqual(autoplay.phase, .interrupted)
+        XCTAssertEqual(autoplay.currentStopID, ending.id)
+        XCTAssertEqual(player.currentTrack?.id, daily.id)
+        XCTAssertFalse(player.isPlaying)
+        XCTAssertEqual(try tour(id).items.map { $0.status }, [.pending, .pending])
+    }
+
+    func testSleepTimerDuringPausedTourPreventsResume() throws {
+        let id = try create()
+        try configure(id, completion: .updateReviewStatus)
+        XCTAssertTrue(autoplay.start(id, player: player))
+        player.controller.startSleepTimer(duration: 10)
+        listen(4)
+        autoplay.pause()
+        XCTAssertEqual(autoplay.phase, .paused)
+
+        XCTAssertTrue(player.controller.advanceSleepTimer(by: 10))
+        autoplay.resume()
+
+        XCTAssertEqual(autoplay.phase, .interrupted)
+        XCTAssertFalse(player.isPlaying)
+        XCTAssertEqual(try tour(id).currentBookmarkID, first.id)
+    }
+
+    func testChapterSleepTimerAndCancelledSleepTimerDuringTour() throws {
+        let id = try create()
+        try configure(id, completion: .updateReviewStatus)
+        XCTAssertTrue(autoplay.start(id, player: player))
+
+        player.controller.startSleepTimer(duration: 5)
+        player.controller.cancelSleepTimer()
+        XCTAssertFalse(player.controller.advanceSleepTimer(by: 5))
+        listen(4)
+        XCTAssertEqual(autoplay.phase, .playing)
+
+        player.controller.startSleepTimerAtEndOfChapter()
+        XCTAssertTrue(player.controller.expireSleepTimerAtChapterEnd())
+        autoplay.skip()
+
+        XCTAssertEqual(autoplay.phase, .interrupted)
+        XCTAssertEqual(autoplay.currentStopID, first.id)
+        XCTAssertFalse(player.isPlaying)
+        XCTAssertEqual(try tour(id).items.map { $0.status }, [.pending, .pending, .pending])
+    }
 }

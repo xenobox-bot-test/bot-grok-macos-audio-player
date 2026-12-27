@@ -63,6 +63,7 @@ public final class PlaybackController {
     public private(set) var finishedPlaybackCount = 0
     public private(set) var lastFinishedTrackID: UUID?
     public private(set) var sleepStoppedFinishCount = 0
+    public private(set) var sleepPauseCount = 0
 
     public init(
         playlist: Playlist = Playlist(),
@@ -472,6 +473,7 @@ public final class PlaybackController {
     }
 
     private func pauseForSleepTimer() {
+        sleepPauseCount += 1
         if stateMachine.canHandle(.pause), stateMachine.isPlaying {
             playbackPausedAfterStart = true
             engine.pause()
