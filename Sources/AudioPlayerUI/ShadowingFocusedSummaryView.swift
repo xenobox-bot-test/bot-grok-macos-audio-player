@@ -4,6 +4,7 @@ import AudioPlayerCore
 struct ShadowingFocusedSummaryView: View {
     @ObservedObject var shadowing: SpeakerShadowingModel
     let identifier: String
+    @State private var query = ShadowingCoachingQuery()
 
     private var blocked: Bool {
         shadowing.storage.loadFailed || shadowing.sourceFailed
@@ -34,6 +35,18 @@ struct ShadowingFocusedSummaryView: View {
                         .font(.caption).foregroundColor(.secondary)
                 }
                 Spacer()
+                if query.isActive {
+                    Button("Export Shown Cards…") {
+                        if let url = SpeakerToolExportPanel.choose(name: "Filtered Focused Practice Summary") {
+                            _ = shadowing.exportFilteredFocusedSummary(identifier, query: query, to: url)
+                        }
+                    }
+                    .disabled(blocked || summary.filteredCards(
+                        query,
+                        tracks: shadowing.tracks,
+                        includeTranscript: !shadowing.dailyReview.settings.hideTranscript
+                    ).isEmpty)
+                }
                 Button("Export Summary…") {
                     if let url = SpeakerToolExportPanel.choose(name: "Focused Practice Summary") {
                         _ = shadowing.exportFocusedSummary(identifier, to: url)
@@ -57,8 +70,34 @@ struct ShadowingFocusedSummaryView: View {
 
             followUp(summary)
 
+            let shown = summary.filteredCards(
+                query,
+                tracks: shadowing.tracks,
+                includeTranscript: !shadowing.dailyReview.settings.hideTranscript
+            )
+            if !summary.cards.isEmpty {
+                ShadowingCoachingFilterView(
+                    query: $query,
+                    shown: shown.count,
+                    total: summary.cards.count,
+                    hidesTranscript: shadowing.dailyReview.settings.hideTranscript
+                )
+                if query.isActive {
+                    HStack {
+                        if shown.isEmpty {
+                            Text("No cards match these filters.").foregroundColor(.secondary)
+                        }
+                        Spacer()
+                        Button("Use Only Shown Cards for Follow-up") {
+                            _ = shadowing.selectFilteredFollowUpCards(identifier, query: query)
+                        }
+                        .disabled(blocked || !shown.contains(where: { $0.canPracticeAgain }))
+                    }
+                }
+            }
+
             ForEach(ShadowingFocusedOutcome.allCases) { outcome in
-                let cards = summary.cards(outcome)
+                let cards = shown.filter { $0.outcome == outcome }
                 if !cards.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("\(outcome.title) (\(cards.count))").font(.headline)
@@ -149,6 +188,14 @@ struct ShadowingFocusedSummaryView: View {
                 } else if card.changedSinceSession {
                     Text("This card changed after the session. Current rating: \(card.current?.lastRating?.title ?? "Not practiced").")
                         .font(.caption).foregroundColor(.secondary)
+                }
+                if card.current != nil && (card.outcome != .improved || card.coachingNote != nil) {
+                    ShadowingCoachingNoteView(
+                        shadowing: shadowing,
+                        key: card.key,
+                        turn: card.turn,
+                        allowsCreation: card.outcome != .improved
+                    )
                 }
                 if card.problem == nil, let due = card.current?.dueAt {
                     Text("Next scheduled review: \(due.formatted(date: .abbreviated, time: .shortened))")

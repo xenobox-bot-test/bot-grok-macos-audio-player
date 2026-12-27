@@ -367,6 +367,8 @@ struct ShadowingDailyReviewView: View {
                 if !card.note.isEmpty {
                     Text(card.note).foregroundColor(.secondary)
                 }
+                ShadowingCoachingNoteView(shadowing: shadowing, key: item.key, turn: card.turn)
+                    .id(item.id)
                 HStack {
                     Button("Listen Again") { shadowing.listenAgain() }
                     if shadowing.speaking {
@@ -430,6 +432,11 @@ struct ShadowingDailyReviewView: View {
                 } else if let due = entry.card.dueAt {
                     Text(due <= shadowing.now() ? "Due now" : "Due \(due.formatted(date: .abbreviated, time: .shortened))")
                         .font(.caption).foregroundColor(.secondary)
+                }
+                if let coaching = entry.card.coachingNote {
+                    Text("Coaching note (\(coaching.focus.title)): \(coaching.text)")
+                        .font(.caption).foregroundColor(.secondary)
+                        .lineLimit(3)
                 }
                 if let problem = entry.problem {
                     Text(problem).font(.caption).foregroundColor(.orange)
