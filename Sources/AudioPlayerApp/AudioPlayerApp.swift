@@ -126,6 +126,9 @@ struct AudioPlayerApp: App {
         viewModel.weeklyStudyPlan.attach(
             StudyFileStore<WeeklyStudyState>(fileURL: directory.appendingPathComponent("weekly-study-plan.json"))
         )
+        viewModel.clipStitcher.attach(
+            StudyFileStore<ClipStitchState>(fileURL: directory.appendingPathComponent("clip-stitcher.json"))
+        )
         _model = StateObject(wrappedValue: viewModel)
     }
 

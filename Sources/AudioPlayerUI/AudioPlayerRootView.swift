@@ -12,6 +12,7 @@ public struct AudioPlayerRootView: View {
     @State private var showsDictationPractice = false
     @State private var showsDictationReview = false
     @State private var showsWeeklyStudyPlan = false
+    @State private var showsClipStitcher = false
     @State private var showsContentIntegrity = false
     @State private var showsPortableBundle = false
 
@@ -310,6 +311,15 @@ public struct AudioPlayerRootView: View {
                 .accessibilityIdentifier("showsWeeklyStudyPlanButton")
                 .sheet(isPresented: $showsWeeklyStudyPlan) {
                     WeeklyStudyPlanView(model: model) { showsWeeklyStudyPlan = false }
+                }
+                Button {
+                    showsClipStitcher = true
+                } label: {
+                    Label("Clip Stitcher", systemImage: "waveform.badge.plus")
+                }
+                .accessibilityIdentifier("showsClipStitcherButton")
+                .sheet(isPresented: $showsClipStitcher) {
+                    ClipStitcherView(model: model) { showsClipStitcher = false }
                 }
                 Button { isShowingListeningStatistics = true } label: { Label("Statistics", systemImage: "chart.bar.xaxis") }
                 Button { model.isDuplicateTracksPresented = true } label: { Label(model.duplicateTracksButtonTitle, systemImage: "doc.on.doc") }
