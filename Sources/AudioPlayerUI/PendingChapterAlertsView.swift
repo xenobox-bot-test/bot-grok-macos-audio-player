@@ -10,6 +10,9 @@ struct PendingChapterAlertMonitoring: ViewModifier {
             .onAppear {
                 alerts.startMonitoring(player: player)
             }
+            .onDisappear {
+                alerts.quickChoices.stopPreview(resume: false)
+            }
             .sheet(item: $alerts.reviewRequest, onDismiss: {
                 alerts.refresh()
             }) { request in
@@ -25,16 +28,19 @@ struct PendingChapterAlertMonitoring: ViewModifier {
 struct PendingChapterMainBanner: View {
     @ObservedObject var alerts: PendingChapterAlertsModel
     @State private var expanded = false
+    @State private var openChapters: Set<UUID> = []
 
     var body: some View {
         VStack(spacing: 0) {
             if let first = alerts.visibleAlerts.first {
                 VStack(alignment: .leading, spacing: 6) {
                     row(first)
+                    chapterPanel(first)
                     if expanded {
                         ForEach(alerts.visibleAlerts.dropFirst()) { alert in
                             Divider()
                             row(alert)
+                            chapterPanel(alert)
                         }
                     }
                     if alerts.visibleAlerts.count > 1 {
@@ -73,9 +79,21 @@ struct PendingChapterMainBanner: View {
                     .padding(.horizontal, 12)
                     .padding(.vertical, 4)
             }
+            SharedChapterBannerFooter(alerts: alerts, model: alerts.quickChoices)
         }
         .onChange(of: alerts.visibleAlerts.count) { count in
             if count <= 1 { expanded = false }
+        }
+    }
+
+    @ViewBuilder
+    private func chapterPanel(_ alert: PendingChapterAlert) -> some View {
+        if openChapters.contains(alert.id), let playlists = alerts.connectedPlaylists {
+            SharedChapterBannerPanel(
+                pendingID: alert.id,
+                model: alerts.quickChoices,
+                playlists: playlists
+            )
         }
     }
 
@@ -96,6 +114,17 @@ struct PendingChapterMainBanner: View {
                     .help(alert.detail)
             }
             Spacer()
+            Button(openChapters.contains(alert.id) ? "Hide Chapters" : "Choose Chapters") {
+                if openChapters.contains(alert.id) {
+                    openChapters.remove(alert.id)
+                    if alerts.quickChoices.preview?.pendingID == alert.id {
+                        alerts.quickChoices.stopPreview()
+                    }
+                } else {
+                    openChapters.insert(alert.id)
+                }
+            }
+            .accessibilityIdentifier("chooseSharedChaptersInBanner")
             Button("Review and Continue…") {
                 alerts.openReview(alert.id)
             }

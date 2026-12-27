@@ -22,6 +22,7 @@ public final class PlayerViewModel: ObservableObject {
     var heldSkippedChapterRun: HeldSkippedChapterRun?
     var observedChapterSkipSeekCount = 0
     var embeddedChaptersByTrackID: [UUID: [Chapter]] = [:]
+    @Published var chapterTimelineOverrides: [UUID: [Chapter]] = [:]
     var embeddedChapterLoadsInFlight: Set<UUID> = []
     var transcriptsByTrackID: [UUID: TranscriptDocument] = [:]
     var sleepChapterStop: SleepChapterStop?
@@ -467,6 +468,7 @@ public final class PlayerViewModel: ObservableObject {
     public private(set) lazy var monthlyActionReview = MonthlyActionReviewModel()
     public private(set) lazy var reviewReplay = ReviewReplayModel()
     public private(set) lazy var chapterPlaylists = ChapterPlaylistModel()
+    var chapterAudioProfileSyncEnabled = false
     public private(set) lazy var podcastTravelPlanner = PodcastTravelPlannerModel()
     public private(set) lazy var podcastCookbook = PodcastCookbookModel()
     public private(set) lazy var podcastRecommendations = PodcastRecommendationsModel()
@@ -1434,6 +1436,7 @@ public final class PlayerViewModel: ObservableObject {
 
     public var currentTrackChapters: [Chapter] {
         guard let track = currentTrack else { return [] }
+        if let edited = chapterTimelineOverrides[track.id] { return edited }
         return UserChapterLog.merged(base: baseChaptersForCurrentTrack, user: userChapters, trackID: track.id)
     }
 
@@ -4717,6 +4720,9 @@ public final class PlayerViewModel: ObservableObject {
         applyRememberedShowSkipIntervalsIfTrackChanged()
         applyRememberedShowVolumeIfTrackChanged()
         applyShowTrimForCurrentTrack()
+        if chapterAudioProfileSyncEnabled {
+            chapterPlaylists.audioProfiles.synchronize()
+        }
         recordListeningStartIfNeeded()
         recordFinishedTracksIfNeeded()
         continuePlaybackAfterFinishIfNeeded()

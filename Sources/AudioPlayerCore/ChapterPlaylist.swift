@@ -16,6 +16,13 @@ public struct ChapterPlaylistCandidate: Identifiable, Equatable, Sendable {
     public let artist: String
     public let endTime: TimeInterval?
 
+    public init(chapter: Chapter, episodeTitle: String, artist: String, endTime: TimeInterval?) {
+        self.chapter = chapter
+        self.episodeTitle = episodeTitle
+        self.artist = artist
+        self.endTime = endTime
+    }
+
     public var id: ChapterPlaylistCandidateID {
         ChapterPlaylistCandidateID(trackID: chapter.trackID, chapterID: chapter.id)
     }
@@ -185,6 +192,7 @@ public struct ChapterPlaylist: Identifiable, Codable, Equatable, Sendable {
     public var entries: [ChapterPlaylistEntry] = []
     public var repeats = false
     public var pausesBetweenChapters = false
+    public var timedBreakSeconds: TimeInterval? = nil
     public var checkpoint: ChapterPlaylistCheckpoint?
 
     public init(id: UUID = UUID(), name: String) {
@@ -322,6 +330,11 @@ public struct ChapterPlaylistState: StudyPersistedState {
                     guard rate.isFinite, rate >= PlaybackRate.minimum, rate <= PlaybackRate.maximum else {
                         throw ChapterPlaylistError.invalid("Choose a playback speed between 0.5x and 2x")
                     }
+                }
+            }
+            if let pause = playlist.timedBreakSeconds {
+                guard pause.isFinite, pause >= 0, pause <= 300 else {
+                    throw ChapterPlaylistError.invalid("Choose a break between 0 and 300 seconds")
                 }
             }
             if let checkpoint = playlist.checkpoint {

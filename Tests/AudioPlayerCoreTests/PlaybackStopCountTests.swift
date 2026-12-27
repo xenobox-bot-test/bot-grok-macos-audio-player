@@ -43,7 +43,7 @@ final class PlaybackStopCountTests: XCTestCase {
         XCTAssertTrue(controller.load(trackID: track.id))
         controller.play()
         XCTAssertEqual(controller.state, .playing)
-        engine.audioPlayerDidFinishPlaying(try AVAudioPlayer(contentsOf: url), successfully: true)
+        engine.audioPlayerDidFinishPlaying(try XCTUnwrap(engine.player), successfully: true)
         let deadline = Date().addingTimeInterval(5)
         while controller.state != .stopped, Date() < deadline {
             try await Task.sleep(nanoseconds: 50_000_000)

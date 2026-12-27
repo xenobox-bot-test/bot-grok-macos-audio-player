@@ -29,6 +29,18 @@ public final class ChapterPlaylistModel: ObservableObject {
         return alerts
     }()
 
+    public private(set) lazy var notebook = ChapterNotebookModel()
+    public private(set) lazy var insights = ChapterInsightsModel()
+    public private(set) lazy var archive = ChapterArchiveModel()
+    public private(set) lazy var audioProfiles = ChapterAudioProfileModel()
+    public private(set) lazy var smartChapters = SmartChapterPlaylistModel()
+    public private(set) lazy var listeningRoutines = ListeningRoutineModel()
+    public private(set) lazy var timelineEditor = ChapterTimelineEditorModel()
+    public private(set) lazy var loopPractice = LoopPracticeModel()
+    public private(set) lazy var libraryBackup = LibraryBackupModel()
+    public private(set) lazy var snippets = AudioSnippetStudioModel()
+    public private(set) lazy var knowledgeSearch = PodcastKnowledgeSearchModel()
+
     public var automaticMonitoring = true
     private weak var player: PlayerViewModel?
     private var store: StudyFileStore<ChapterPlaylistState>?
@@ -44,12 +56,14 @@ public final class ChapterPlaylistModel: ObservableObject {
     private var lastSavedPosition: TimeInterval = 0
     private var origin: ChapterPlaylistOrigin?
     private var changedRate = false
+    private var timedBreakTask: Task<Void, Never>?
 
     public init() {}
 
     deinit {
         monitor?.cancel()
         loadingTask?.cancel()
+        timedBreakTask?.cancel()
     }
 
     public var isActive: Bool { activePlaylistID != nil && activeEntryID != nil }
@@ -85,10 +99,56 @@ public final class ChapterPlaylistModel: ObservableObject {
 
     public func attach(_ store: StudyFileStore<ChapterPlaylistState>) {
         self.store = store
+        libraryBackup.attach(playlistURL: store.fileURL, playlists: self)
         defer {
+            libraryBackup.finishAttaching()
             let name = store.fileURL.deletingPathExtension().lastPathComponent + "-alerts.json"
             pendingAlerts.attach(StudyFileStore<PendingChapterAlertPreferences>(
                 fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(name)
+            ))
+            let choicesName = store.fileURL.deletingPathExtension().lastPathComponent + "-banner-choices.json"
+            pendingAlerts.quickChoices.attach(StudyFileStore<SharedChapterBannerState>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(choicesName)
+            ))
+            let notebookName = store.fileURL.deletingPathExtension().lastPathComponent + "-notebook.json"
+            notebook.attach(StudyFileStore<ChapterNotebookState>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(notebookName)
+            ))
+            let insightsName = store.fileURL.deletingPathExtension().lastPathComponent + "-insights.json"
+            insights.attach(StudyFileStore<ChapterInsightsState>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(insightsName)
+            ))
+            let archiveName = store.fileURL.deletingPathExtension().lastPathComponent + "-archive.json"
+            archive.attach(StudyFileStore<ChapterArchiveState>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(archiveName)
+            ))
+            let audioProfilesName = store.fileURL.deletingPathExtension().lastPathComponent + "-audio-profiles.json"
+            audioProfiles.attach(StudyFileStore<ChapterAudioProfileState>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(audioProfilesName)
+            ))
+            let loopPracticeName = store.fileURL.deletingPathExtension().lastPathComponent + "-loop-practice.json"
+            loopPractice.attach(StudyFileStore<LoopPracticeState>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(loopPracticeName)
+            ))
+            let timelineEditorName = store.fileURL.deletingPathExtension().lastPathComponent + "-chapter-timelines.json"
+            timelineEditor.attach(StudyFileStore<ChapterTimelineEditorState>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(timelineEditorName)
+            ))
+            let listeningRoutinesName = store.fileURL.deletingPathExtension().lastPathComponent + "-listening-routines.json"
+            listeningRoutines.attach(StudyFileStore<ListeningRoutineState>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(listeningRoutinesName)
+            ))
+            let snippetsName = store.fileURL.deletingPathExtension().lastPathComponent + "-snippets.json"
+            snippets.attach(StudyFileStore<AudioSnippetState>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(snippetsName)
+            ))
+            let knowledgeName = store.fileURL.deletingPathExtension().lastPathComponent + "-knowledge-search.json"
+            knowledgeSearch.attach(StudyFileStore<KnowledgeSearchState>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(knowledgeName)
+            ))
+            let smartChaptersName = store.fileURL.deletingPathExtension().lastPathComponent + "-smart-chapters.json"
+            smartChapters.attach(StudyFileStore<SmartChapterPlaylistState>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(smartChaptersName)
             ))
         }
         do {
@@ -114,6 +174,52 @@ public final class ChapterPlaylistModel: ObservableObject {
         } catch {
             errorText = "Could not recover chapter playlists: \(error.localizedDescription)"
         }
+    }
+
+    func reloadAfterLibraryBackup(_ sections: Set<LibraryBackupSection>) {
+        guard let store else { return }
+        let root = store.fileURL
+        for section in LibraryBackupSection.allCases where sections.contains(section) {
+            let url = section.url(playlistURL: root)
+            switch section {
+            case .playlists:
+                pendingAlerts.quickChoices.discardUndoAfterLibraryRestore()
+                do {
+                    saved = try store.load() ?? ChapterPlaylistState()
+                    loadFailed = false
+                    errorText = nil
+                    undoStack = []
+                } catch {
+                    loadFailed = true
+                    errorText = "Could not read saved chapter playlists: \(error.localizedDescription)"
+                }
+            case .notebook:
+                notebook.attach(StudyFileStore<ChapterNotebookState>(fileURL: url))
+            case .insights:
+                insights.attach(StudyFileStore<ChapterInsightsState>(fileURL: url), discardUnsavedChanges: true)
+            case .smartPlaylists:
+                smartChapters.attach(StudyFileStore<SmartChapterPlaylistState>(fileURL: url))
+            case .audioProfiles:
+                audioProfiles.attach(StudyFileStore<ChapterAudioProfileState>(fileURL: url))
+            case .loops:
+                loopPractice.attach(StudyFileStore<LoopPracticeState>(fileURL: url))
+            case .routines:
+                listeningRoutines.attach(StudyFileStore<ListeningRoutineState>(fileURL: url))
+            case .archive:
+                archive.attach(StudyFileStore<ChapterArchiveState>(fileURL: url))
+            case .timelines:
+                timelineEditor.attach(StudyFileStore<ChapterTimelineEditorState>(fileURL: url))
+            case .alerts:
+                pendingAlerts.attach(StudyFileStore<PendingChapterAlertPreferences>(fileURL: url))
+            case .sharedChoices:
+                pendingAlerts.quickChoices.attach(StudyFileStore<SharedChapterBannerState>(fileURL: url))
+            }
+        }
+        catalogRevision += 1
+    }
+
+    func timelineDidChange() {
+        catalogRevision += 1
     }
 
     public func candidates(player: PlayerViewModel) -> [ChapterPlaylistCandidate] {
@@ -526,6 +632,7 @@ public final class ChapterPlaylistModel: ObservableObject {
             return false
         }
 
+        if loopPractice.isActive { loopPractice.stop() }
         let preservedOrigin: ChapterPlaylistOrigin?
         if isActive {
             capturePosition()
@@ -586,6 +693,8 @@ public final class ChapterPlaylistModel: ObservableObject {
             endSession()
             return false
         }
+        timedBreakTask?.cancel()
+        timedBreakTask = nil
         transitioning = true
         defer { transitioning = false }
         var index = startIndex
@@ -812,11 +921,35 @@ public final class ChapterPlaylistModel: ObservableObject {
             finish()
             return
         }
-        _ = load(
+        timedBreakTask?.cancel()
+        timedBreakTask = nil
+        let timed = playlist.timedBreakSeconds ?? 0
+        let hold = automatic && (playlist.pausesBetweenChapters || timed > 0)
+        let loaded = load(
             from: next,
-            hold: automatic && playlist.pausesBetweenChapters,
+            hold: hold,
             wrapping: playlist.repeats
         )
+        if loaded, automatic, timed > 0, !playlist.pausesBetweenChapters, let entryID = activeEntryID {
+            let playlistID = playlist.id
+            statusText = "Break for \(Int(timed.rounded())) seconds"
+            timedBreakTask = Task { @MainActor [weak self] in
+                do {
+                    try await Task.sleep(nanoseconds: UInt64(timed * 1_000_000_000))
+                } catch {
+                    return
+                }
+                guard let self, !Task.isCancelled,
+                      self.activePlaylistID == playlistID,
+                      self.activeEntryID == entryID,
+                      self.isWaiting else { return }
+                self.check()
+                guard self.activePlaylistID == playlistID,
+                      self.activeEntryID == entryID,
+                      self.isWaiting else { return }
+                self.togglePause()
+            }
+        }
     }
 
     public func next() {
@@ -878,6 +1011,8 @@ public final class ChapterPlaylistModel: ObservableObject {
                     _ = player.controller.seek(to: before)
                 }
                 isWaiting = false
+                timedBreakTask?.cancel()
+                timedBreakTask = nil
                 statusText = "Playing \(entry.title)"
             }
             recordCounters()
@@ -1007,6 +1142,8 @@ public final class ChapterPlaylistModel: ObservableObject {
                 player.controller.setRate(origin.rate)
             }
         }
+        timedBreakTask?.cancel()
+        timedBreakTask = nil
         changedRate = false
         activePlaylistID = nil
         activeEntryID = nil

@@ -99,6 +99,10 @@ public struct AudioPlayerRootView: View {
         }
         .modifier(ReviewReminderMonitoring(player: model, replay: model.reviewReplay))
         .modifier(PendingChapterAlertMonitoring(player: model, alerts: model.chapterPlaylists.pendingAlerts))
+        .modifier(ChapterInsightsMonitoring(player: model))
+        .modifier(ChapterAudioProfileMonitoring(player: model))
+        .modifier(SmartChapterPlaylistMonitoring(player: model))
+        .modifier(ChapterTimelineEditorMonitoring(player: model))
         .safeAreaInset(edge: .bottom) {
             PlayerControlBar(model: model)
         }

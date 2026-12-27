@@ -328,6 +328,19 @@ struct ToolLauncherQuickAccessBar: View {
                         }
                     }
                 }
+                ChapterNotebookLauncherButton(player: player)
+                ChapterInsightsLauncherButton(player: player)
+                ChapterArchiveLauncherButton(player: player)
+                ChapterAudioProfileLauncherButton(player: player)
+                SmartChapterPlaylistLauncherButton(player: player)
+                ListeningRoutineLauncherButton(player: player)
+                ChapterTimelineEditorLauncherButton(player: player)
+                LoopPracticeLauncherButton(player: player)
+                Group {
+                    LibraryBackupLauncherButton(player: player)
+                    AudioSnippetStudioLauncherButton(player: player)
+                    PodcastKnowledgeSearchLauncherButton(player: player)
+                }
             }
             .controlSize(.small)
             .padding(.horizontal, 12)

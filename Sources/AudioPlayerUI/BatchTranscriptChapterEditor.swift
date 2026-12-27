@@ -94,6 +94,7 @@ extension PlayerViewModel {
     }
 
     func batchTranscriptChapters(for id: UUID) -> [Chapter] {
+        if let edited = chapterTimelineOverrides[id] { return edited }
         let injected = ChapterIndex.chapters(chapters, for: id)
         let base = injected.isEmpty ? (embeddedChaptersByTrackID[id] ?? []) : injected
         return UserChapterLog.merged(base: base, user: userChapters, trackID: id)
@@ -410,6 +411,9 @@ public final class BatchTranscriptChapterEditor: ObservableObject {
     public func problem(for id: UUID, player: PlayerViewModel) -> String? {
         guard let entry = entries.first(where: { $0.id == id }) else { return "Episode not found" }
         if entry.isSaved { return nil }
+        if player.chapterTimelineOverrides[id] != nil {
+            return "This episode uses an edited chapter timeline. Edit it in Chapter Timeline or restore its original chapters first"
+        }
         return staleReason(for: id, player: player) ?? entry.validationProblem
     }
 

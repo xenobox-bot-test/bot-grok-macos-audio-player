@@ -122,7 +122,7 @@ final class AVFoundationAudioEngineEdgeCaseTests: XCTestCase {
         try engine.load(url: url)
         let finished = expectation(description: "finish handler called")
         engine.onFinish = { finished.fulfill() }
-        engine.audioPlayerDidFinishPlaying(try AVAudioPlayer(contentsOf: url), successfully: true)
+        engine.audioPlayerDidFinishPlaying(try XCTUnwrap(engine.player), successfully: true)
         wait(for: [finished], timeout: 5)
         XCTAssertTrue(engine.didFinishPlaying)
     }
@@ -133,7 +133,7 @@ final class AVFoundationAudioEngineEdgeCaseTests: XCTestCase {
         try engine.load(url: url)
         let finished = expectation(description: "finish handler called")
         engine.onFinish = { finished.fulfill() }
-        engine.audioPlayerDidFinishPlaying(try AVAudioPlayer(contentsOf: url), successfully: true)
+        engine.audioPlayerDidFinishPlaying(try XCTUnwrap(engine.player), successfully: true)
         wait(for: [finished], timeout: 5)
         engine.onFinish = nil
         try engine.load(url: url)

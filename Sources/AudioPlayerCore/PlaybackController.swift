@@ -120,6 +120,31 @@ public final class PlaybackController {
         ShowTrimTiming.reachedOutro(currentTime: time, outroSeconds: outroSkipSeconds, introSeconds: introSkipSeconds, duration: engine.duration)
     }
 
+    public private(set) var chapterAudioLoadCount = 0
+
+    public var supportsChapterAudioProcessing: Bool {
+        engine is ChapterAudioProcessingEngine
+    }
+
+    public func setChapterAudioProcessing(_ processing: ChapterAudioProcessing?, level: ChapterAudioLevel? = nil) throws {
+        guard let processingEngine = engine as? ChapterAudioProcessingEngine else {
+            if let processing, !processing.isNeutral {
+                throw ChapterPlaylistError.invalid("This audio output does not support equalizer or loudness processing")
+            }
+            return
+        }
+        try processingEngine.setChapterAudioProcessing(processing, level: level)
+    }
+
+    public func setChapterSilenceSettings(enabled: Bool, settings: SilenceDetectionSettings) {
+        let changed = silenceSettings != settings
+        silenceSettings = settings
+        if changed && (enabled || isSilenceSkippingEnabled) {
+            refreshSilenceAnalysis()
+        }
+        setSilenceSkipping(enabled: enabled)
+    }
+
     public func setSilenceSkipping(enabled: Bool) {
         isSilenceSkippingEnabled = enabled
         if enabled {
@@ -1290,6 +1315,7 @@ public final class PlaybackController {
             return false
         }
         loadedTrackID = track.id
+        chapterAudioLoadCount += 1
         playbackPausedAfterStart = false
         crossfadeFadeInPending = true
         crossfade.cancelFadeIn()
