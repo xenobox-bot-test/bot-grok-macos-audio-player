@@ -192,6 +192,7 @@ struct AudioPlayerApp: App {
         viewModel.chapterPlaylists.attach(
             StudyFileStore<ChapterPlaylistState>(fileURL: directory.appendingPathComponent("chapter-playlists.json"))
         )
+        viewModel.chapterPlaylists.timelineEditor.connect(player: viewModel)
         viewModel.toolLauncher.attach(
             StudyFileStore<ToolLauncherState>(fileURL: directory.appendingPathComponent("tool-launcher.json"))
         )

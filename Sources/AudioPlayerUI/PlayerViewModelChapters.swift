@@ -19,10 +19,19 @@ extension PlayerViewModel {
         }) {
             result.append(chapter)
         }
+        if !chapterTimelineOverrides.isEmpty {
+            result.removeAll { chapterTimelineOverrides[$0.trackID] != nil }
+            for id in chapterTimelineOverrides.keys.sorted(by: { $0.uuidString < $1.uuidString }) {
+                result.append(contentsOf: chapterTimelineOverrides[id] ?? [])
+            }
+        }
         return result
     }
 
     public func isUserChapter(_ chapter: Chapter) -> Bool {
+        if let edited = chapterTimelineOverrides[chapter.trackID] {
+            return edited.contains(where: { $0.id == chapter.id })
+        }
         userChapters.contains { $0.id == chapter.id }
     }
 
@@ -48,6 +57,16 @@ extension PlayerViewModel {
         let trimmed = title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let resolved = trimmed.isEmpty ? "Chapter at \(TimeFormatting.clock(time))" : trimmed
         let chapter = Chapter(trackID: track.id, title: resolved, startTime: time)
+        if var edited = chapterTimelineOverrides[track.id] {
+            edited.append(chapter)
+            guard chapterPlaylists.timelineEditor.updateApplied(edited, trackID: track.id) else {
+                chapterEditStatus = chapterPlaylists.timelineEditor.errorText
+                return nil
+            }
+            chapterEditStatus = "Added \(chapter.title)"
+            touch()
+            return chapter
+        }
         userChapters = UserChapterLog.normalized(userChapters + [chapter])
         persistUserChapters()
         chapterEditStatus = "Added \(chapter.title)"
@@ -57,6 +76,16 @@ extension PlayerViewModel {
 
     @discardableResult
     public func renameUserChapter(id: UUID, title: String) -> Bool {
+        if let trackID = chapterTimelineOverrides.first(where: { $0.value.contains(where: { $0.id == id }) })?.key,
+           var edited = chapterTimelineOverrides[trackID],
+           let index = edited.firstIndex(where: { $0.id == id }) {
+            let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, trimmed != edited[index].title else { return false }
+            edited[index] = Chapter(id: id, trackID: trackID, title: trimmed, startTime: edited[index].startTime)
+            guard chapterPlaylists.timelineEditor.updateApplied(edited, trackID: trackID) else { return false }
+            touch()
+            return true
+        }
         guard let index = userChapters.firstIndex(where: { $0.id == id }) else { return false }
         let existing = userChapters[index]
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -69,6 +98,12 @@ extension PlayerViewModel {
 
     @discardableResult
     public func removeUserChapter(id: UUID) -> Bool {
+        if let trackID = chapterTimelineOverrides.first(where: { $0.value.contains(where: { $0.id == id }) })?.key,
+           let edited = chapterTimelineOverrides[trackID] {
+            guard chapterPlaylists.timelineEditor.updateApplied(edited.filter { $0.id != id }, trackID: trackID) else { return false }
+            touch()
+            return true
+        }
         let kept = userChapters.filter { $0.id != id }
         guard kept.count != userChapters.count else { return false }
         userChapters = kept

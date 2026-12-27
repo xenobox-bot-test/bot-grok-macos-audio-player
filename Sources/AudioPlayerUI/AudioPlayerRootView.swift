@@ -102,6 +102,7 @@ public struct AudioPlayerRootView: View {
         .modifier(ChapterInsightsMonitoring(player: model))
         .modifier(ChapterAudioProfileMonitoring(player: model))
         .modifier(SmartChapterPlaylistMonitoring(player: model))
+        .modifier(ChapterTimelineEditorMonitoring(player: model))
         .safeAreaInset(edge: .bottom) {
             PlayerControlBar(model: model)
         }

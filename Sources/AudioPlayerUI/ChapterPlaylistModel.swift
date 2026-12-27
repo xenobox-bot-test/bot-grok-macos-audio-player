@@ -34,6 +34,7 @@ public final class ChapterPlaylistModel: ObservableObject {
     public private(set) lazy var archive = ChapterArchiveModel()
     public private(set) lazy var audioProfiles = ChapterAudioProfileModel()
     public private(set) lazy var smartChapters = SmartChapterPlaylistModel()
+    public private(set) lazy var timelineEditor = ChapterTimelineEditorModel()
     public private(set) lazy var loopPractice = LoopPracticeModel()
 
     public var automaticMonitoring = true
@@ -121,6 +122,10 @@ public final class ChapterPlaylistModel: ObservableObject {
             loopPractice.attach(StudyFileStore<LoopPracticeState>(
                 fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(loopPracticeName)
             ))
+            let timelineEditorName = store.fileURL.deletingPathExtension().lastPathComponent + "-chapter-timelines.json"
+            timelineEditor.attach(StudyFileStore<ChapterTimelineEditorState>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(timelineEditorName)
+            ))
             let smartChaptersName = store.fileURL.deletingPathExtension().lastPathComponent + "-smart-chapters.json"
             smartChapters.attach(StudyFileStore<SmartChapterPlaylistState>(
                 fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(smartChaptersName)
@@ -149,6 +154,10 @@ public final class ChapterPlaylistModel: ObservableObject {
         } catch {
             errorText = "Could not recover chapter playlists: \(error.localizedDescription)"
         }
+    }
+
+    func timelineDidChange() {
+        catalogRevision += 1
     }
 
     public func candidates(player: PlayerViewModel) -> [ChapterPlaylistCandidate] {

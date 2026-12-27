@@ -22,6 +22,7 @@ public final class PlayerViewModel: ObservableObject {
     var heldSkippedChapterRun: HeldSkippedChapterRun?
     var observedChapterSkipSeekCount = 0
     var embeddedChaptersByTrackID: [UUID: [Chapter]] = [:]
+    @Published var chapterTimelineOverrides: [UUID: [Chapter]] = [:]
     var embeddedChapterLoadsInFlight: Set<UUID> = []
     var transcriptsByTrackID: [UUID: TranscriptDocument] = [:]
     var sleepChapterStop: SleepChapterStop?
@@ -1435,6 +1436,7 @@ public final class PlayerViewModel: ObservableObject {
 
     public var currentTrackChapters: [Chapter] {
         guard let track = currentTrack else { return [] }
+        if let edited = chapterTimelineOverrides[track.id] { return edited }
         return UserChapterLog.merged(base: baseChaptersForCurrentTrack, user: userChapters, trackID: track.id)
     }
 
