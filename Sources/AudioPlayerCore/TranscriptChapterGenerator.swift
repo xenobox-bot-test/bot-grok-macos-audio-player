@@ -540,6 +540,10 @@ public enum TranscriptChapterGenerator {
                         value = boundary(index)
                         cache[index] = value
                     }
+                    if end - start <= maximum && value.reason != .transition && value.reason != .pause {
+                        index += 1
+                        continue
+                    }
                     let proximity = 1 - min(1, abs(elapsed - target) / target)
                     let combined = value.score + 0.25 * proximity
                     if combined > bestValue {
