@@ -73,6 +73,7 @@ public extension ReviewNotesLibraryModel {
         }
         query = collection.query
         activeSmartCollectionID = id
+        showingNewOnlyForSmartCollection = false
         selection.removeAll()
         selectionAnchor = nil
         if canChange {
@@ -84,6 +85,7 @@ public extension ReviewNotesLibraryModel {
 
     func closeSmartCollection() {
         activeSmartCollectionID = nil
+        showingNewOnlyForSmartCollection = false
     }
 
     @discardableResult

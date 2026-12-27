@@ -136,6 +136,7 @@ struct ReviewSmartCollectionsView: View {
                     }
                     .disabled(!canUse(active.id))
                 }
+                ReviewSmartCollectionBaselineBar(library: library, collection: active)
             }
             if !library.query.removedTags.isEmpty {
                 HStack {
@@ -224,6 +225,13 @@ struct ReviewSmartCollectionsView: View {
                 }
                 Text("\(collection.name) (\(summary.count))")
                     .font(.caption)
+                if let diff = library.smartCollectionDiff(for: collection.id), diff.addedCount > 0 {
+                    Text("+\(diff.addedCount)")
+                        .font(.caption2.bold())
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1)
+                        .background(Capsule().fill(active ? Color.white.opacity(0.25) : Color.accentColor.opacity(0.2)))
+                }
             }
                 .padding(.horizontal, 9)
                 .padding(.vertical, 4)

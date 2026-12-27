@@ -65,11 +65,17 @@ struct ReviewNotesLibraryView: View {
                     if results.isEmpty {
                         VStack(spacing: 8) {
                             Image(systemName: "magnifyingglass").font(.title2).foregroundColor(.secondary)
-                            Text(replay.saved.playlists.allSatisfy { $0.clips.isEmpty }
-                                 ? "Add clips to a review playlist to collect notes here."
-                                 : "No clips match your search and filters.")
+                            Text(library.showingNewOnlyForSmartCollection
+                                 ? "No new clips in this smart collection since the last check."
+                                 : (replay.saved.playlists.allSatisfy { $0.clips.isEmpty }
+                                    ? "Add clips to a review playlist to collect notes here."
+                                    : "No clips match your search and filters."))
                                 .foregroundColor(.secondary)
-                            if library.query.isFiltered {
+                            if library.showingNewOnlyForSmartCollection {
+                                Button("Show All Matching Clips") {
+                                    _ = library.toggleShowNewOnlyForActiveCollection()
+                                }
+                            } else if library.query.isFiltered {
                                 Button("Clear Search and Filters") { library.resetFilters() }
                             }
                         }

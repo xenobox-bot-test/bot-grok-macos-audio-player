@@ -221,6 +221,7 @@ public extension ReviewReplayState {
         var items = savedSmartCollections
         items.remove(at: index)
         smartCollections = items.isEmpty ? nil : items
+        removeSmartCollectionSnapshotIfPresent(id)
     }
 
     mutating func moveSmartCollection(_ id: UUID, to destination: Int) throws {

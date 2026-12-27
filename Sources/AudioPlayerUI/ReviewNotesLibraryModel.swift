@@ -9,6 +9,7 @@ public final class ReviewNotesLibraryModel: ObservableObject {
     @Published public internal(set) var activeSmartCollectionID: UUID?
     @Published public var smartCollectionSortOrder: ReviewSmartCollectionSortOrder = .manual
     @Published public var smartCollectionSearchText = ""
+    @Published public var showingNewOnlyForSmartCollection = false
     private var smartCollectionSubscription: AnyCancellable?
     @Published public var selection = Set<ReviewAnnotationLocation>()
     public var selectionAnchor: ReviewAnnotationLocation?
@@ -49,6 +50,7 @@ public final class ReviewNotesLibraryModel: ObservableObject {
         guard let id = activeSmartCollectionID else { return }
         guard let updated = after.smartCollection(id) else {
             activeSmartCollectionID = nil
+            showingNewOnlyForSmartCollection = false
             return
         }
         guard let old = before.smartCollection(id), old.query != updated.query else { return }
@@ -59,7 +61,13 @@ public final class ReviewNotesLibraryModel: ObservableObject {
     }
 
     public var results: [ReviewNotesLibraryEntry] {
-        replay.saved.searchNotesLibrary(query, at: replay.now)
+        if showingNewOnlyForSmartCollection,
+           let id = activeSmartCollectionID,
+           !activeSmartCollectionHasChanges,
+           let diff = replay.saved.smartCollectionDiff(id, at: replay.now) {
+            return diff.added
+        }
+        return replay.saved.searchNotesLibrary(query, at: replay.now)
     }
 
     public var selectedResults: [ReviewNotesLibraryEntry] {
@@ -80,6 +88,7 @@ public final class ReviewNotesLibraryModel: ObservableObject {
         query = ReviewNotesQuery()
         query.sort = sort
         activeSmartCollectionID = nil
+        showingNewOnlyForSmartCollection = false
         selection.removeAll()
     }
 
