@@ -1,0 +1,160 @@
+import XCTest
+@testable import AudioPlayerCore
+@testable import AudioPlayerUI
+
+@MainActor
+final class AudioToolMutualExclusionTests: XCTestCase {
+    private struct Tool {
+        let name: String
+        let start: () -> Bool
+        let active: () -> Bool
+        let stop: () -> Void
+    }
+
+    private var directory: URL!
+    private var player: PlayerViewModel!
+    private var tools: [Tool] = []
+
+    override func setUp() async throws {
+        directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("audio-tool-exclusion-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let a = AudioTrack(url: directory.appendingPathComponent("a.mp3"), title: "First", duration: 100, kind: .podcast)
+        let b = AudioTrack(url: directory.appendingPathComponent("b.mp3"), title: "Second", duration: 100, kind: .podcast)
+        for track in [a, b] {
+            try Data([1, 2, 3]).write(to: track.url)
+        }
+        let chapter = Chapter(trackID: a.id, title: "Opening", startTime: 0)
+        player = PlayerViewModel(
+            library: [a, b],
+            controller: PlaybackController(playlist: Playlist(tracks: [], currentTrackID: nil), engine: StubAudioEngine()),
+            chapters: [chapter]
+        )
+        let p = player!
+        let c = p.chapterPlaylists
+        c.automaticMonitoring = false
+
+        c.cueAlbums.connect(player: p)
+        c.plsPlaylists.connect(player: p)
+        c.recordingComparisons.connect(player: p)
+        c.branchingStories.connect(player: p)
+        c.soundboards.connect(player: p)
+        c.listeningTournaments.connect(player: p)
+        c.audiobooks.connect(player: p)
+        c.audioCourses.connect(player: p)
+        c.listeningClubs.connect(player: p)
+        c.audacityLabels.connect(player: p)
+        c.podcastErrata.connect(player: p)
+        c.audioIntervals.connect(player: p)
+        c.loopPractice.connect(player: p)
+
+        let cue = try XCTUnwrap(c.cueAlbums.createFromLibrary(a.id))
+        tools.append(Tool(name: "CUE", start: { c.cueAlbums.resume(cue) },
+                          active: { c.cueAlbums.isActive }, stop: { c.cueAlbums.stop() }))
+
+        let pls = try XCTUnwrap(c.plsPlaylists.create(name: "Playlist"))
+        XCTAssertTrue(c.plsPlaylists.add(b.id, to: pls))
+        tools.append(Tool(name: "PLS", start: { c.plsPlaylists.resume(pls) },
+                          active: { c.plsPlaylists.isActive }, stop: { c.plsPlaylists.stop() }))
+
+        let comparison = try XCTUnwrap(c.recordingComparisons.create(name: "Compare", trackA: a.id, trackB: b.id))
+        tools.append(Tool(name: "Comparison", start: { c.recordingComparisons.play(comparison, side: .a, at: 0) },
+                          active: { c.recordingComparisons.isActive }, stop: { c.recordingComparisons.stop() }))
+
+        let story = try XCTUnwrap(c.branchingStories.create(name: "Story", openingTrackID: a.id))
+        tools.append(Tool(name: "Story", start: { c.branchingStories.resume(story) },
+                          active: { c.branchingStories.isActive }, stop: { c.branchingStories.stop() }))
+
+        let board = try XCTUnwrap(c.soundboards.create(name: "Board"))
+        let pad = SoundboardPad(name: "Pad", audio: AudioToolSegment(track: b))
+        XCTAssertTrue(c.soundboards.savePad(pad, in: board))
+        tools.append(Tool(name: "Soundboard", start: { c.soundboards.trigger(pad.id, in: board) },
+                          active: { c.soundboards.isActive }, stop: { c.soundboards.stop() }))
+
+        let tournament = try XCTUnwrap(c.listeningTournaments.create(name: "Tournament", trackIDs: [a.id, b.id]))
+        let match = try XCTUnwrap(c.listeningTournaments.state.selected?.nextMatch)
+        tools.append(Tool(name: "Tournament",
+                          start: { c.listeningTournaments.play(tournament, matchID: match.id, side: .first) },
+                          active: { c.listeningTournaments.isActive }, stop: { c.listeningTournaments.stop() }))
+
+        let book = try XCTUnwrap(c.audiobooks.create(name: "Book", trackIDs: [a.id, b.id]))
+        tools.append(Tool(name: "Audiobook", start: { c.audiobooks.play(book) },
+                          active: { c.audiobooks.isActive }, stop: { c.audiobooks.stop() }))
+
+        let course = try XCTUnwrap(c.audioCourses.create(name: "Course"))
+        XCTAssertTrue(c.audioCourses.addLessons([a.id], to: course))
+        let lesson = try XCTUnwrap(c.audioCourses.state.selected?.lessons.first)
+        tools.append(Tool(name: "Course", start: { c.audioCourses.play(lesson.id, in: course) },
+                          active: { c.audioCourses.isActive }, stop: { c.audioCourses.stop() }))
+
+        let club = try XCTUnwrap(c.listeningClubs.create(name: "Club", firstMember: "Alex"))
+        XCTAssertTrue(c.listeningClubs.nominate(b.id, in: club))
+        let episode = try XCTUnwrap(c.listeningClubs.state.selected?.episodes.first)
+        tools.append(Tool(name: "Club", start: { c.listeningClubs.play(episode.id, in: club) },
+                          active: { c.listeningClubs.isActive }, stop: { c.listeningClubs.stop() }))
+
+        var labels = try AudacityLabelProject(name: "Labels", track: a)
+        try labels.importLabels([AudacityLabel(start: 0, end: 20, text: "Opening")], replacing: true)
+        let labelID = try XCTUnwrap(c.audacityLabels.add(labels))
+        tools.append(Tool(name: "Labels", start: { c.audacityLabels.play(labelID) },
+                          active: { c.audacityLabels.isActive }, stop: { c.audacityLabels.stop() }))
+
+        let errata = try XCTUnwrap(c.podcastErrata.add(try PodcastErrataProject(name: "Corrections", track: b)))
+        tools.append(Tool(name: "Corrections", start: { c.podcastErrata.play(errata) },
+                          active: { c.podcastErrata.isActive }, stop: { c.podcastErrata.stop() }))
+
+        let interval = try XCTUnwrap(c.audioIntervals.add(try AudioIntervalProgram(name: "Intervals", track: a)))
+        tools.append(Tool(name: "Intervals", start: { c.audioIntervals.play(interval) },
+                          active: { c.audioIntervals.isActive }, stop: { c.audioIntervals.stop() }))
+
+        let candidate = try XCTUnwrap(c.candidates(for: a.id, player: p).first)
+        let chapters = try XCTUnwrap(c.create(name: "Chapters", candidates: [candidate]))
+        tools.append(Tool(name: "Chapters", start: { c.start(player: p, playlistID: chapters) },
+                          active: { c.isActive }, stop: { c.stop() }))
+
+        let loop = try XCTUnwrap(c.loopPractice.save(
+            LoopPracticeSegment(trackID: b.id, episodeTitle: b.title, title: "Phrase", start: 10, end: 20)
+        ))
+        tools.append(Tool(name: "Loop", start: { c.loopPractice.start(loop) },
+                          active: { c.loopPractice.isActive }, stop: { c.loopPractice.stop() }))
+    }
+
+    override func tearDown() async throws {
+        for tool in tools where tool.active() {
+            tool.stop()
+        }
+        tools = []
+        player = nil
+        try? FileManager.default.removeItem(at: directory)
+    }
+
+    func testEveryToolStopsEveryOtherTool() throws {
+        XCTAssertEqual(tools.count, 14)
+        for previous in tools.indices {
+            for next in tools.indices where previous != next {
+                let from = tools[previous]
+                let to = tools[next]
+                let context = "\(from.name) to \(to.name)"
+                XCTAssertTrue(from.start(), context)
+                XCTAssertTrue(from.active(), context)
+                XCTAssertTrue(to.start(), context)
+                XCTAssertTrue(player.isPlaying, context)
+                for index in tools.indices {
+                    XCTAssertEqual(tools[index].active(), index == next, context + ": " + tools[index].name)
+                }
+                to.stop()
+            }
+        }
+    }
+
+    func testMainPlayerTakesOverFromEveryTool() throws {
+        let track = try XCTUnwrap(player.library.last)
+        for tool in tools {
+            XCTAssertTrue(tool.start(), tool.name)
+            XCTAssertTrue(player.playFromLibrary(trackID: track.id), tool.name)
+            XCTAssertFalse(tool.active(), tool.name)
+            XCTAssertTrue(player.isPlaying, tool.name)
+            XCTAssertEqual(player.currentTrack?.id, track.id, tool.name)
+        }
+    }
+}
