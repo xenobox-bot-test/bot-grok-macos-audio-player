@@ -40,6 +40,11 @@ struct ShadowingLearningView: View {
         case .success(let report):
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
+                    if shadowing.dailyReview.session.map({ $0.isFinished && $0.focusedTitle != nil }) == true
+                        || !(shadowing.dailyReview.focusedArchive ?? []).isEmpty {
+                        ShadowingFocusedHistoryView(shadowing: shadowing)
+                        Divider()
+                    }
                     overview(report)
                     Divider()
                     breakdown(report)

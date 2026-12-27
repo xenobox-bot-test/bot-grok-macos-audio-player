@@ -51,8 +51,13 @@ public extension SpeakerShadowingModel {
             }
             var session = ShadowingReviewSession(items: plan.items, startedAt: now(), settings: settings)
             session.focusedTitle = title
+            session.focusedID = UUID()
+            session.focusedBaseTitle = title
+            session.focusedRound = 1
+            session.focusedResults = []
             let savedSession = session
             let saved = storage.change("Started focused practice", recordUndo: false) { state in
+                state.archiveCurrentFocusedSession()
                 state.review.session = savedSession
                 state.review.lastUndo = nil
             }

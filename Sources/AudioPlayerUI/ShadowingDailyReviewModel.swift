@@ -130,6 +130,7 @@ public extension SpeakerShadowingModel {
         stop()
         let session = ShadowingReviewSession(items: plan.items, startedAt: now(), settings: dailyReview.settings)
         let saved = storage.change("Started daily review", recordUndo: false) { state in
+            state.archiveCurrentFocusedSession()
             state.review.session = session
             state.review.lastUndo = nil
         }
@@ -152,6 +153,7 @@ public extension SpeakerShadowingModel {
     func endDailyReview() -> Bool {
         stop()
         return storage.change("Ended review session. Unreviewed cards remain scheduled", recordUndo: false) { state in
+            state.archiveCurrentFocusedSession()
             state.review.session = nil
             state.review.lastUndo = nil
         }
@@ -201,6 +203,13 @@ public extension SpeakerShadowingModel {
             record.turn = item.turn
             if session.focusedTitle != nil {
                 record.focused = true
+                var results = state.focusedResults(for: session)
+                if session.focusedResults == nil {
+                    session.focusedReconstructed = true
+                }
+                results.append(ShadowingFocusedResult(key: item.key, rating: rating, after: change.after))
+                session.focusedResults = results
+                session.focusedPostponed?.removeAll { $0 == item.key }
             }
             session.reviewed += 1
             if rating == .again, !item.retry, session.settings.retryForgottenCards, session.items.count < 500 {
@@ -269,10 +278,16 @@ public extension SpeakerShadowingModel {
                     session.postponed += 1
                 }
                 if days > 0 {
+                    if session.focusedTitle != nil, session.items.contains(where: { $0.key == key }) {
+                        var postponed = session.focusedPostponed ?? []
+                        if !postponed.contains(key) { postponed.append(key) }
+                        session.focusedPostponed = postponed
+                    }
                     let prefix = Array(session.items.prefix(session.position))
                     let suffix = session.items.dropFirst(session.position).filter { $0.key != key }
                     session.items = prefix + suffix
                 } else {
+                    session.focusedPostponed?.removeAll { $0 == key }
                     for index in session.position..<session.items.count where session.items[index].key == key {
                         if session.items[index].expectedProgress == change.before {
                             session.items[index].expectedProgress = change.after
@@ -330,6 +345,13 @@ public extension SpeakerShadowingModel {
             if var session = state.review.session, !session.isFinished {
                 let prefix = Array(session.items.prefix(session.position))
                 let suffix = session.items.dropFirst(session.position).filter { !moved.contains($0.key) }
+                if session.focusedTitle != nil {
+                    var postponed = session.focusedPostponed ?? []
+                    for item in session.items.dropFirst(session.position) where moved.contains(item.key) && !postponed.contains(item.key) {
+                        postponed.append(item.key)
+                    }
+                    session.focusedPostponed = postponed
+                }
                 session.items = prefix + suffix
                 state.review.session = session
             }

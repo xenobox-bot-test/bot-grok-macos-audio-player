@@ -10,6 +10,7 @@ struct ShadowingDailyReviewView: View {
     @State private var balanceDays = 3
     @State private var confirmsEnd = false
     @State private var confirmsBalance = false
+    @State private var hiddenFocusedSummary: String?
 
     private var blocked: Bool {
         shadowing.storage.loadFailed || shadowing.sourceFailed
@@ -52,7 +53,31 @@ struct ShadowingDailyReviewView: View {
                     sessionControls
                     switch tab {
                     case .today:
-                        today
+                        if let session = shadowing.dailyReview.session, session.isFinished,
+                           session.focusedTitle != nil, hiddenFocusedSummary != session.focusedIdentifier {
+                            VStack(alignment: .leading, spacing: 8) {
+                                HStack {
+                                    Spacer()
+                                    Button("Show Today's Reviews") {
+                                        hiddenFocusedSummary = session.focusedIdentifier
+                                    }
+                                }
+                                ScrollView {
+                                    ShadowingFocusedSummaryView(shadowing: shadowing, identifier: session.focusedIdentifier)
+                                        .padding(.vertical, 4)
+                                }
+                            }
+                        } else {
+                            if let session = shadowing.dailyReview.session, session.isFinished, session.focusedTitle != nil {
+                                HStack {
+                                    Spacer()
+                                    Button("Show Focused Practice Summary") {
+                                        hiddenFocusedSummary = nil
+                                    }
+                                }
+                            }
+                            today
+                        }
                     case .schedule:
                         schedule
                     case .history:
@@ -67,7 +92,7 @@ struct ShadowingDailyReviewView: View {
         .confirmationDialog("End this review session?", isPresented: $confirmsEnd) {
             Button("End Session", role: .destructive) { _ = shadowing.endDailyReview() }
         } message: {
-            Text("Saved ratings will be kept. Cards you have not reviewed will remain on your schedule.")
+            Text("Saved ratings will be kept. Cards you have not reviewed will remain on your schedule. Focused practice results can be found in Learning Progress.")
         }
         .confirmationDialog("Spread overdue reviews over \(balanceDays) days?", isPresented: $confirmsBalance) {
             Button("Spread Reviews") { _ = shadowing.balanceOverdueReviews(over: balanceDays) }
@@ -130,6 +155,15 @@ struct ShadowingDailyReviewView: View {
                 } else {
                     Button("End Session…") { confirmsEnd = true }
                         .disabled(shadowing.storage.loadFailed)
+                    if session.focusedTitle != nil {
+                        Button("Finish and Show Summary") {
+                            if shadowing.finishFocusedPracticeEarly() {
+                                hiddenFocusedSummary = nil
+                                tab = .today
+                            }
+                        }
+                        .disabled(blocked)
+                    }
                     Button("Resume Review") { _ = shadowing.resumeDailyReview() }
                         .buttonStyle(.borderedProminent)
                         .disabled(blocked)
@@ -350,6 +384,15 @@ struct ShadowingDailyReviewView: View {
                     }
                     .fixedSize()
                     Button("Pause and Save Session") { shadowing.stop() }
+                    if session?.focusedTitle != nil {
+                        Button("Finish and Show Summary") {
+                            if shadowing.finishFocusedPracticeEarly() {
+                                hiddenFocusedSummary = nil
+                                tab = .today
+                            }
+                        }
+                        .disabled(blocked)
+                    }
                 }
                 Divider()
                 HStack(spacing: 12) {

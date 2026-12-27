@@ -97,6 +97,15 @@ public struct ShadowingReviewSession: Codable, Equatable, Sendable {
     public var postponed = 0
     public var settings: ShadowingReviewSettings
     public var focusedTitle: String?
+    public var focusedID: UUID?
+    public var focusedBaseTitle: String?
+    public var focusedRound: Int?
+    public var focusedResults: [ShadowingFocusedResult]?
+    public var focusedReconstructed: Bool?
+    public var focusedPostponed: [ShadowingReviewKey]?
+    public var focusedStoppedAt: Int?
+    public var focusedFollowUpExcluded: [ShadowingReviewKey]?
+    public var focusedFollowUpRepetitions: Int?
 
     public init(items: [ShadowingReviewItem], startedAt: Date, settings: ShadowingReviewSettings) {
         self.items = items
@@ -165,6 +174,7 @@ public struct ShadowingDailyReviewState: Codable, Equatable, Sendable {
     public var session: ShadowingReviewSession?
     public var history: [ShadowingReviewRecord] = []
     public var lastUndo: ShadowingReviewUndo?
+    public var focusedArchive: [ShadowingReviewSession]?
 
     public init() {}
 
@@ -173,7 +183,15 @@ public struct ShadowingDailyReviewState: Codable, Equatable, Sendable {
             throw SpeakerMapError.invalid("The review history contains too many entries")
         }
         try settings.validate()
-        if let session {
+        let archive = focusedArchive ?? []
+        guard archive.count <= 10,
+              Set(archive.map { $0.focusedIdentifier }).count == archive.count,
+              archive.allSatisfy({ $0.focusedTitle != nil && $0.isFinished }) else {
+            throw SpeakerMapError.invalid("The saved focused practice history is invalid")
+        }
+        var sessions = archive
+        if let session { sessions.append(session) }
+        for session in sessions {
             try session.settings.validate()
             guard session.position >= 0, session.position <= session.items.count,
                   session.items.count <= 500,
@@ -187,6 +205,16 @@ public struct ShadowingDailyReviewState: Codable, Equatable, Sendable {
                 guard item.turn.id == item.key.cardID else {
                     throw SpeakerMapError.invalid("The saved review session contains a mismatched card")
                 }
+            }
+            let keys = Set(session.items.map { $0.key })
+            guard (session.focusedResults ?? []).count <= 500,
+                  (session.focusedResults ?? []).allSatisfy({ keys.contains($0.key) }),
+                  (session.focusedPostponed ?? []).allSatisfy({ keys.contains($0) }),
+                  (session.focusedFollowUpExcluded ?? []).allSatisfy({ keys.contains($0) }),
+                  (1...5).contains(session.focusedFollowUpRepetitions ?? 1),
+                  (session.focusedRound ?? 1) >= 1,
+                  session.focusedStoppedAt.map({ $0 >= 0 && $0 <= session.items.count && session.isFinished }) ?? true else {
+                throw SpeakerMapError.invalid("The saved focused practice results are invalid")
             }
         }
         guard Set(history.map { $0.id }).count == history.count else {
