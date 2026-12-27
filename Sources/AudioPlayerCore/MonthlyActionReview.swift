@@ -388,33 +388,59 @@ public struct MonthlyReviewSnapshot: Codable, Equatable, Sendable {
                 for entry in frozen.completed { appendCompleted(entry) }
             }
         }
+        func includesLiveCompletion(_ item: PodcastActionItem, week: ReviewWeek) -> Bool {
+            guard item.status == .completed, let date = item.completedAt else { return false }
+            guard let weeklyReview = weeklyByID[week], weeklyReview.snapshot != nil else { return true }
+            guard let finalizedAt = weeklyReview.finalizedAt else { return false }
+            return date >= finalizedAt
+        }
+
         for item in actions where item.status == .completed {
             guard let date = item.completedAt, month.contains(date, calendar: calendar) else { continue }
             let week = ReviewWeek(date, calendar: calendar)
-            if weeklyByID[week]?.snapshot == nil {
+            if includesLiveCompletion(item, week: week) {
                 appendCompleted(WeeklyReviewEntry(item, completed: true))
             }
         }
 
+        func wasOpenAtMonthEnd(_ item: PodcastActionItem) -> Bool {
+            let created = PodcastActionDay(item.createdAt, calendar: calendar)
+            guard created <= month.end else { return false }
+            switch item.status {
+            case .todo, .inProgress:
+                return true
+            case .completed:
+                if let date = item.completedAt {
+                    return PodcastActionDay(date, calendar: calendar) > month.end
+                }
+                return false
+            case .dismissed:
+                return PodcastActionDay(item.updatedAt, calendar: calendar) > month.end
+            }
+        }
+
         let lastWeek = monthWeeks.last
-        if let lastWeek, lastWeek.end == month.end, let frozen = weeklyByID[lastWeek]?.snapshot {
+        if let lastWeek, lastWeek.end == month.end,
+           let lastReview = weeklyByID[lastWeek], let frozen = lastReview.snapshot {
             result.carriedOver = frozen.carriedOver.filter { !completedIDs.contains($0.id) }
+            if let finalizedAt = lastReview.finalizedAt,
+               PodcastActionDay(finalizedAt, calendar: calendar) <= month.end {
+                let current = Dictionary(actions.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+                result.carriedOver.removeAll { entry in
+                    guard let item = current[entry.id] else { return false }
+                    return !wasOpenAtMonthEnd(item)
+                }
+                var included = Set(result.carriedOver.map(\.id))
+                for item in actions where !completedIDs.contains(item.id) && !included.contains(item.id) {
+                    if wasOpenAtMonthEnd(item) {
+                        result.carriedOver.append(WeeklyReviewEntry(item, completed: false))
+                        included.insert(item.id)
+                    }
+                }
+            }
         } else {
             for item in actions where !completedIDs.contains(item.id) {
-                let created = PodcastActionDay(item.createdAt, calendar: calendar)
-                guard created <= month.end else { continue }
-                var openAtEnd = false
-                switch item.status {
-                case .todo, .inProgress:
-                    openAtEnd = true
-                case .completed:
-                    if let date = item.completedAt {
-                        openAtEnd = PodcastActionDay(date, calendar: calendar) > month.end
-                    }
-                case .dismissed:
-                    openAtEnd = PodcastActionDay(item.updatedAt, calendar: calendar) > month.end
-                }
-                if openAtEnd {
+                if wasOpenAtMonthEnd(item) {
                     result.carriedOver.append(WeeklyReviewEntry(item, completed: false))
                 }
             }
@@ -464,10 +490,14 @@ public struct MonthlyReviewSnapshot: Codable, Equatable, Sendable {
                 guard let date = entry.completedAt else { return false }
                 return week.contains(PodcastActionDay(date, calendar: calendar))
             }.count
-            let weeklyCompleted = saved.snapshot?.completed.count ?? actions.filter { item in
-                guard item.status == .completed, let date = item.completedAt else { return false }
-                return week.contains(PodcastActionDay(date, calendar: calendar))
-            }.count
+            var weeklyIDs = Set(saved.snapshot?.completed.map(\.id) ?? [])
+            for item in actions where includesLiveCompletion(item, week: week) {
+                guard let date = item.completedAt else { continue }
+                if week.contains(PodcastActionDay(date, calendar: calendar)) {
+                    weeklyIDs.insert(item.id)
+                }
+            }
+            let weeklyCompleted = weeklyIDs.count
             result.weeks.append(MonthlyWeekSummary(
                 week: week,
                 completed: completed,
