@@ -86,6 +86,7 @@ final class ReviewDuplicateClipsModelTests: XCTestCase {
 
     func testResolvingDuplicatesStopsPlaybackAndUndoRestoresClips() throws {
         let playingClip = replay.saved.playlists[1].clips[0]
+        XCTAssertTrue(replay.select(replay.saved.playlists[1].id))
         XCTAssertTrue(replay.play(clipID: playingClip.id))
         XCTAssertTrue(replay.isPlaying)
         let cluster = try XCTUnwrap(model.visibleClusters.first)

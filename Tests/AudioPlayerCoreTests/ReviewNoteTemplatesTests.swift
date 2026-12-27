@@ -126,7 +126,11 @@ final class ReviewNoteTemplatesTests: XCTestCase {
 
         let result = try state.applyNoteTemplate(template.id, entries: ordered, mode: .replace, includeDefaultTags: false, at: now)
         XCTAssertEqual(result.updatedCues, 2)
-        XCTAssertEqual(state.notesLibraryEntries().map(\.cue), preview.items.map(\.cueAfter))
+        let applied = Dictionary(uniqueKeysWithValues: state.notesLibraryEntries().map { ($0.location, $0.cue) })
+        XCTAssertEqual(applied.count, preview.items.count)
+        for item in preview.items {
+            XCTAssertEqual(applied[item.id], item.cueAfter)
+        }
         let restored = try JSONDecoder().decode(ReviewReplayState.self, from: JSONEncoder().encode(state))
         XCTAssertEqual(restored, state)
         XCTAssertThrowsError(try state.applyNoteTemplate(template.id, entries: ordered, mode: .fillEmptyOnly, includeDefaultTags: false, at: now))

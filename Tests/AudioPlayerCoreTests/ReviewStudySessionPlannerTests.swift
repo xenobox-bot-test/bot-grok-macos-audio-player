@@ -41,6 +41,9 @@ final class ReviewStudySessionPlannerTests: XCTestCase {
 
         let dueSchedule = try ReviewRecallSchedule().dueNow(at: now.addingTimeInterval(-60))
         state.recallRecords = [ReviewRecallRecord(key: ReviewRecallKey(c3), schedule: dueSchedule)]
+        var cues = ReviewMemoryCueState()
+        cues.cues = [c1, c2].map { ReviewMemoryCue(key: ReviewRecallKey($0), text: "Remember this", updatedAt: now) }
+        state.memoryCues = cues
 
         let duePlan = try state.planStudySession(
             preferences: ReviewStudySessionPreferences(budgetMinutes: 2, strategy: .dueFirst, playbackSpeed: 1.5, skipCompleted: true),

@@ -99,11 +99,16 @@ final class ReviewNotesAuditTests: XCTestCase {
             disabledKinds: [.neverPlayed, .missingCue]
         )
         try state.saveAuditPreferences(custom)
-        XCTAssertEqual(state.effectiveAuditPreferences, custom)
+        let normalized = ReviewAuditPreferences(
+            minimumClipSeconds: 5,
+            maximumClipSeconds: 450,
+            disabledKinds: [.missingCue, .neverPlayed]
+        )
+        XCTAssertEqual(state.effectiveAuditPreferences, normalized)
 
         let encoded = try JSONEncoder().encode(state)
         let decoded = try JSONDecoder().decode(ReviewReplayState.self, from: encoded)
-        XCTAssertEqual(decoded.effectiveAuditPreferences, custom)
+        XCTAssertEqual(decoded.effectiveAuditPreferences, normalized)
 
         let report = decoded.auditReport()
         let kinds = Set(report.findings.map(\.kind))

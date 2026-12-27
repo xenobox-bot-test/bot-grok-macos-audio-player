@@ -35,8 +35,11 @@ final class ReviewNotesCoverageTests: XCTestCase {
         ], createdAt: now)
         state.playlists = [playlist]
         state.selectedID = playlist.id
+        state.playlists[0].clips[1].start = 50
+        state.playlists[0].clips[1].end = 80
+        state.playlists[0].clips[1].position = 50
 
-        let firstEntry = state.notesLibraryEntries()[0]
+        let firstEntry = try XCTUnwrap(state.notesLibraryEntries().first { $0.clip.title == "Complete" })
         var cueState = ReviewMemoryCueState()
         cueState.cues = [ReviewMemoryCue(key: firstEntry.key, text: "Remember key point", updatedAt: now)]
         state.memoryCues = cueState

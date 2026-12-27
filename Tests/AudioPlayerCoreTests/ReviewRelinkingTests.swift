@@ -91,7 +91,7 @@ final class ReviewRelinkingTests: XCTestCase {
         XCTAssertEqual(trimmed.issues.count, 1)
 
         let skipped = try state.previewRelink(sourceID: old, targetID: target.id, offset: -20, policy: .skip, includeArchived: false, tracks: [target])
-        XCTAssertEqual(skipped.issues.count, 1)
+        XCTAssertEqual(skipped.issues.map(\.title), ["First", "Third"])
         try state.applyRelink(skipped, tracks: [target], at: now)
         XCTAssertEqual(state.playlists[0].clips[0].source.trackID, old)
         XCTAssertEqual(state.playlists[0].clips[1].source.trackID, target.id)
