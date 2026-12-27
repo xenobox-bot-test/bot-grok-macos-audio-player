@@ -246,6 +246,7 @@ extension PlayerViewModel {
         case .podcastActions: return false
         case .weeklyActionReview: return false
         case .monthlyActionReview: return false
+        case .reviewReplay: return false
         case .statistics: return false
         case .duplicates: isDuplicateTracksPresented = true
         case .journal: isListeningJournalPresented = true

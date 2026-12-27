@@ -23,6 +23,7 @@ public struct AudioPlayerRootView: View {
     @State private var showsPodcastActions = false
     @State private var showsWeeklyActionReview = false
     @State private var showsMonthlyActionReview = false
+    @State private var showsReviewReplay = false
     @State private var showsPodcastTravelPlanner = false
     @State private var showsPodcastCookbook = false
     @State private var showsPodcastRecommendations = false
@@ -413,6 +414,15 @@ public struct AudioPlayerRootView: View {
                     MonthlyActionReviewView(model: model) { showsMonthlyActionReview = false }
                 }
                 Button {
+                    showsReviewReplay = true
+                } label: {
+                    Label("Review Replay Playlist", systemImage: "play.square.stack")
+                }
+                .accessibilityIdentifier("showsReviewReplayButton")
+                .sheet(isPresented: $showsReviewReplay) {
+                    ReviewReplayView(model: model) { showsReviewReplay = false }
+                }
+                Button {
                     showsPodcastGlossary = true
                 } label: {
                     Label("Pronunciation & Glossary", systemImage: "character.book.closed")
@@ -666,6 +676,7 @@ public struct AudioPlayerRootView: View {
         case .podcastActions: showsPodcastActions = true
         case .weeklyActionReview: showsWeeklyActionReview = true
         case .monthlyActionReview: showsMonthlyActionReview = true
+        case .reviewReplay: showsReviewReplay = true
         case .statistics: isShowingListeningStatistics = true
         default:
             _ = model.openPlayerTool(tool)
@@ -1273,6 +1284,7 @@ public struct PlayerControlBar: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
             model.flushListeningStatistics()
+            model.reviewReplay.close()
         }
     }
 

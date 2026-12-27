@@ -24,6 +24,8 @@ public struct MonthlyActionReviewView: View {
     @State private var tab: MonthlyReviewTab = .overview
     @State private var confirmsRecovery = false
     @State private var confirmsFinalize = false
+    @State private var replayMonth: ReviewMonth?
+    @State private var replayMessage: String?
 
     public init(model: PlayerViewModel, initialMonth: ReviewMonth? = nil, onClose: @escaping () -> Void) {
         self.model = model
@@ -74,6 +76,9 @@ public struct MonthlyActionReviewView: View {
                     }
                 }
             }
+            if let replayMessage {
+                Text(replayMessage).font(.caption).foregroundColor(.secondary)
+            }
             if let status = reviews.statusText {
                 Text(status).font(.caption).foregroundColor(.secondary)
             }
@@ -111,6 +116,16 @@ public struct MonthlyActionReviewView: View {
                 } label: {
                     Label(model.isPlaying ? "Pause Audio" : "Play Audio", systemImage: model.isPlaying ? "pause.fill" : "play.fill")
                 }
+            }
+            Button {
+                replayMonth = reviews.selectedMonth
+            } label: {
+                Label("Review Replay", systemImage: "play.square.stack")
+            }
+            .disabled(reviews.draft != nil || reviews.loadFailed)
+            .accessibilityIdentifier("monthlyOpenReviewReplayButton")
+            .sheet(item: $replayMonth) { month in
+                ReviewReplayView(model: model, initialSource: .month(month)) { replayMonth = nil }
             }
             Button("Undo") { _ = reviews.undo() }
                 .disabled(reviews.undoStack.isEmpty || !reviews.canEdit)
@@ -418,6 +433,14 @@ public struct MonthlyActionReviewView: View {
             HStack {
                 playButton(episode.source)
                 Spacer()
+                Button("Add to Review Replay") {
+                    if model.reviewReplay.addEpisode(episode, month: reviews.selectedMonth, player: model) {
+                        replayMessage = "Added \(episode.source.episodeTitle) to \(model.reviewReplay.playlist?.title ?? "Review Replay")"
+                    } else {
+                        replayMessage = model.reviewReplay.errorText
+                    }
+                }
+                .disabled(!model.reviewReplay.canEdit)
                 Button("Focus on This Next Month") { _ = reviews.addEpisodeFocus(episode.id) }
                     .disabled(!reviews.canEditMonth)
             }

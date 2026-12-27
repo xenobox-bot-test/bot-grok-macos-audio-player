@@ -21,6 +21,7 @@ public struct WeeklyActionReviewView: View {
     @State private var confirmsRecovery = false
     @State private var confirmsFinalize = false
     @State private var monthlyDestination: ReviewMonth?
+    @State private var replayWeek: ReviewWeek?
 
     public init(model: PlayerViewModel, onClose: @escaping () -> Void) {
         self.model = model
@@ -134,6 +135,16 @@ public struct WeeklyActionReviewView: View {
             .accessibilityIdentifier("weeklyOpenMonthlyReviewButton")
             .sheet(item: $monthlyDestination) { month in
                 MonthlyActionReviewView(model: model, initialMonth: month) { monthlyDestination = nil }
+            }
+            Button {
+                replayWeek = reviews.selectedWeek
+            } label: {
+                Label("Review Replay", systemImage: "play.square.stack")
+            }
+            .disabled(reviews.draft != nil || reviews.loadFailed)
+            .accessibilityIdentifier("weeklyOpenReviewReplayButton")
+            .sheet(item: $replayWeek) { week in
+                ReviewReplayView(model: model, initialSource: .week(week)) { replayWeek = nil }
             }
             Button("Undo") { _ = reviews.undo() }
                 .disabled(reviews.undoStack.isEmpty || !reviews.canEdit)
