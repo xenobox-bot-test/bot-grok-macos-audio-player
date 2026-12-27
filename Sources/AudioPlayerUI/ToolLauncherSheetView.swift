@@ -333,6 +333,7 @@ struct ToolLauncherQuickAccessBar: View {
                 ChapterArchiveLauncherButton(player: player)
                 ChapterAudioProfileLauncherButton(player: player)
                 SmartChapterPlaylistLauncherButton(player: player)
+                LoopPracticeLauncherButton(player: player)
             }
             .controlSize(.small)
             .padding(.horizontal, 12)

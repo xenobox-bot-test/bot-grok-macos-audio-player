@@ -34,6 +34,7 @@ public final class ChapterPlaylistModel: ObservableObject {
     public private(set) lazy var archive = ChapterArchiveModel()
     public private(set) lazy var audioProfiles = ChapterAudioProfileModel()
     public private(set) lazy var smartChapters = SmartChapterPlaylistModel()
+    public private(set) lazy var loopPractice = LoopPracticeModel()
 
     public var automaticMonitoring = true
     private weak var player: PlayerViewModel?
@@ -115,6 +116,10 @@ public final class ChapterPlaylistModel: ObservableObject {
             let audioProfilesName = store.fileURL.deletingPathExtension().lastPathComponent + "-audio-profiles.json"
             audioProfiles.attach(StudyFileStore<ChapterAudioProfileState>(
                 fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(audioProfilesName)
+            ))
+            let loopPracticeName = store.fileURL.deletingPathExtension().lastPathComponent + "-loop-practice.json"
+            loopPractice.attach(StudyFileStore<LoopPracticeState>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(loopPracticeName)
             ))
             let smartChaptersName = store.fileURL.deletingPathExtension().lastPathComponent + "-smart-chapters.json"
             smartChapters.attach(StudyFileStore<SmartChapterPlaylistState>(
@@ -556,6 +561,7 @@ public final class ChapterPlaylistModel: ObservableObject {
             return false
         }
 
+        if loopPractice.isActive { loopPractice.stop() }
         let preservedOrigin: ChapterPlaylistOrigin?
         if isActive {
             capturePosition()

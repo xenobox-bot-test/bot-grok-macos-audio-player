@@ -187,6 +187,11 @@ public final class ChapterAudioProfileModel: ObservableObject {
            let playlistRate = entry.playbackRate {
             settings.rate = playlistRate
         }
+        if player.chapterPlaylists.loopPractice.isActive,
+           player.chapterPlaylists.loopPractice.activeTrackID == track.id,
+           let practiceRate = player.chapterPlaylists.loopPractice.currentRate {
+            settings.rate = practiceRate
+        }
         let next = Context(
             trackID: track.id,
             url: track.url,
