@@ -47,6 +47,8 @@ struct ShadowingLearningView: View {
                     }
                     overview(report)
                     Divider()
+                    ShadowingCoachingImpactView(shadowing: shadowing, report: report)
+                    Divider()
                     breakdown(report)
                     Divider()
                     focusedPractice(report)

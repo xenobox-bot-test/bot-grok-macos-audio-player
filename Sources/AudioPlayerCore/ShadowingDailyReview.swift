@@ -134,6 +134,7 @@ public struct ShadowingReviewRecord: Codable, Equatable, Identifiable, Sendable 
     public var retry: Bool
     public var turn: SpeakerTurn?
     public var focused: Bool?
+    public var coachingContext: ShadowingCoachingContext? = nil
     public init(id: UUID, key: ShadowingReviewKey, deckName: String, text: String, date: Date, rating: ShadowingRating, previousDue: Date?, nextDue: Date?, isNew: Bool, retry: Bool) {
         self.id = id
         self.key = key
@@ -175,6 +176,7 @@ public struct ShadowingDailyReviewState: Codable, Equatable, Sendable {
     public var history: [ShadowingReviewRecord] = []
     public var lastUndo: ShadowingReviewUndo?
     public var focusedArchive: [ShadowingReviewSession]?
+    public var coachingImpact: ShadowingCoachingImpactPreferences? = nil
 
     public init() {}
 
@@ -183,6 +185,7 @@ public struct ShadowingDailyReviewState: Codable, Equatable, Sendable {
             throw SpeakerMapError.invalid("The review history contains too many entries")
         }
         try settings.validate()
+        try coachingImpact?.validate()
         let archive = focusedArchive ?? []
         guard archive.count <= 10,
               Set(archive.map { $0.focusedIdentifier }).count == archive.count,
@@ -416,6 +419,13 @@ public enum ShadowingReviewPlanner {
 }
 
 public extension SpeakerShadowingState {
+    func coachingContext(for key: ShadowingReviewKey) -> ShadowingCoachingContext {
+        ShadowingCoachingContext(
+            note: reviewCard(key)?.coachingNote,
+            generation: decks.first(where: { $0.id == key.deckID })?.progressGeneration ?? 0
+        )
+    }
+
     var review: ShadowingDailyReviewState {
         get { dailyReview ?? ShadowingDailyReviewState() }
         set { dailyReview = newValue }

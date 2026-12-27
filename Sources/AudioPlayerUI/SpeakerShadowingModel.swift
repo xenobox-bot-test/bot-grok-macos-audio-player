@@ -448,6 +448,7 @@ public final class SpeakerShadowingModel: ObservableObject {
                 retry: false
             )
             record.turn = card.turn
+            record.coachingContext = state.coachingContext(for: key)
             state.review.append(record)
             state.review.lastUndo = nil
         }

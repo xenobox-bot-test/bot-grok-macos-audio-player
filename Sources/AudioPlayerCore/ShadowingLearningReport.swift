@@ -95,6 +95,9 @@ public struct ShadowingLearningReport: Equatable, Sendable {
     public var speakers: [ShadowingLearningGroup] = []
     public var episodes: [ShadowingLearningGroup] = []
     public var weakCards: [ShadowingWeakCard] = []
+    public var coachingImpact = ShadowingCoachingImpactReport()
+    public var coachingPreferences = ShadowingCoachingImpactPreferences()
+    public var includeCoachingTranscript = true
 
     public init() {}
 
@@ -134,7 +137,7 @@ public struct ShadowingLearningReport: Equatable, Sendable {
     }
 
     public func markdown(calendar: Calendar) -> String {
-        guard totals.attempts > 0 || !weakCards.isEmpty else { return "" }
+        guard totals.attempts > 0 || !weakCards.isEmpty || !coachingImpact.cards.isEmpty else { return "" }
         let formatter = DateFormatter()
         formatter.calendar = calendar
         formatter.timeZone = calendar.timeZone
@@ -169,6 +172,14 @@ public struct ShadowingLearningReport: Equatable, Sendable {
             let text = turn.text.isEmpty ? "(No transcript)" : SpeakerToolText.clean(turn.text)
             let problem = weak.entry.problem.map { " (Unavailable: \($0))" } ?? ""
             lines.append("- \(SpeakerToolText.clean(weak.speaker)), \(SpeakerToolText.clean(weak.episode)) \(SpeakerMapTime.format(turn.start)): \(text)\(problem)")
+        }
+        let coaching = coachingImpact.markdown(
+            preferences: coachingPreferences,
+            calendar: calendar,
+            includeTranscript: includeCoachingTranscript
+        )
+        if !coaching.isEmpty {
+            return lines.joined(separator: "\n") + "\n\n" + coaching
         }
         return lines.joined(separator: "\n") + "\n"
     }
@@ -286,6 +297,18 @@ public enum ShadowingLearningAnalyzer {
         }
         report.speakers = ordered(Array(speakers.values))
         report.episodes = ordered(Array(episodeGroups.values))
+        let preferences = state.review.coachingImpact ?? ShadowingCoachingImpactPreferences()
+        try preferences.validate()
+        report.coachingPreferences = preferences
+        report.includeCoachingTranscript = !state.review.settings.hideTranscript
+        report.coachingImpact = try ShadowingCoachingImpactAnalyzer.report(
+            state: state,
+            map: map,
+            tracks: tracks,
+            aliases: aliases,
+            at: date,
+            basis: preferences.basis
+        )
         return report
     }
 

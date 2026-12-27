@@ -201,6 +201,7 @@ public extension SpeakerShadowingModel {
                 retry: item.retry
             )
             record.turn = item.turn
+            record.coachingContext = state.coachingContext(for: item.key)
             if session.focusedTitle != nil {
                 record.focused = true
                 var results = state.focusedResults(for: session)
