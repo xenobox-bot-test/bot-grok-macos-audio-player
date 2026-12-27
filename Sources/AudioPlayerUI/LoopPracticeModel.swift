@@ -449,6 +449,7 @@ extension LoopPracticeModel {
         if isActive { stop() }
         if player.chapterPlaylists.isActive { player.chapterPlaylists.stop() }
         player.chapterPlaylists.cueAlbums.relinquish()
+        player.chapterPlaylists.plsPlaylists.relinquish()
         let controller = player.controller
         originalRate = controller.rate.value
         controller.clearChapterRepeat()

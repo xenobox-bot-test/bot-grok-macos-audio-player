@@ -470,6 +470,7 @@ public final class PlayerViewModel: ObservableObject {
     public private(set) lazy var chapterPlaylists = ChapterPlaylistModel()
     var chapterAudioProfileSyncEnabled = false
     var cueAlbumMonitoringEnabled = false
+    var plsPlaylistMonitoringEnabled = false
     public private(set) lazy var podcastTravelPlanner = PodcastTravelPlannerModel()
     public private(set) lazy var podcastCookbook = PodcastCookbookModel()
     public private(set) lazy var podcastRecommendations = PodcastRecommendationsModel()
@@ -4713,6 +4714,9 @@ public final class PlayerViewModel: ObservableObject {
     func touch() {
         if cueAlbumMonitoringEnabled {
             chapterPlaylists.cueAlbums.releaseIfPlayerChanged()
+        }
+        if plsPlaylistMonitoringEnabled {
+            chapterPlaylists.plsPlaylists.releaseIfPlayerChanged()
         }
         reconcileMiniPlayerTranscriptEpisode()
         reconcileMiniPlayerBookmarkEdit()

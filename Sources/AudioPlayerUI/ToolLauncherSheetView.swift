@@ -341,6 +341,7 @@ struct ToolLauncherQuickAccessBar: View {
                     AudioSnippetStudioLauncherButton(player: player)
                     PodcastKnowledgeSearchLauncherButton(player: player)
                     CueAlbumLauncherButton(player: player)
+                    PLSPlaylistLauncherButton(player: player)
                 }
             }
             .controlSize(.small)
