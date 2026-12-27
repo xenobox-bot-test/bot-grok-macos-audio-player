@@ -345,6 +345,7 @@ public final class DictationPracticeModel: ObservableObject {
             progress.lastAnswer = answer
             progress.passed = progress.passed || evaluated.passed
             progress.updatedAt = now
+            progress.lastActionWasReveal = false
             if let index = value.progress.firstIndex(where: { $0.lineID == line.id }) {
                 value.progress[index] = progress
             } else {
@@ -356,6 +357,7 @@ public final class DictationPracticeModel: ObservableObject {
             next.setEpisode(value)
             guard commit(next) else { return false }
             stopListening()
+            recordReviewAttempt(line: line, progress: progress)
             result = evaluated
             statusText = evaluated.passed ? "Passed with \(evaluated.accuracy)%" : "\(evaluated.accuracy)%. Try again or move to another line"
             if evaluated.passed && saved.preferences.autoAdvance {
@@ -390,6 +392,7 @@ public final class DictationPracticeModel: ObservableObject {
         )
         progress.revealed = true
         progress.updatedAt = now
+        progress.lastActionWasReveal = true
         if let index = value.progress.firstIndex(where: { $0.lineID == line.id }) {
             value.progress[index] = progress
         } else {
@@ -400,9 +403,27 @@ public final class DictationPracticeModel: ObservableObject {
         next.setEpisode(value)
         guard commit(next) else { return false }
         stopListening()
+        recordReviewAttempt(line: line, progress: progress)
         revealedText = line.text
         statusText = "Answer revealed. Try again to practice this line"
         return true
+    }
+
+    private func recordReviewAttempt(line: DictationLine, progress: DictationProgress) {
+        guard let player, let trackID else { return }
+        let attempt = DictationReviewAttempt(
+            trackID: trackID,
+            episodeTitle: episodeTitle,
+            lineID: line.id,
+            startTime: line.startTime,
+            endTime: line.endTime,
+            text: line.text,
+            answer: progress.lastAnswer,
+            revealed: progress.lastActionWasReveal ?? progress.revealed,
+            attemptNumber: progress.attempts,
+            date: progress.updatedAt
+        )
+        _ = player.dictationReview.receive(attempt, preferences: saved.preferences)
     }
 
     public func retry() {

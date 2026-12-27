@@ -10,6 +10,15 @@ public struct AudioPlayerRootView: View {
     private let onRequestImportFiles: (() -> Void)?
     @State private var isShowingListeningStatistics = false
     @State private var showsDictationPractice = false
+    @State private var showsDictationReview = false
+    @State private var showsWeeklyStudyPlan = false
+    @State private var showsClipStitcher = false
+    @State private var showsPodcastMusicDiscoveries = false
+    @State private var showsPodcastPredictions = false
+    @State private var showsPodcastTravelPlanner = false
+    @State private var showsPodcastCookbook = false
+    @State private var showsPodcastRecommendations = false
+    @State private var showsPodcastGlossary = false
     @State private var showsContentIntegrity = false
     @State private var showsPortableBundle = false
 
@@ -290,6 +299,87 @@ public struct AudioPlayerRootView: View {
                 .accessibilityIdentifier("showsDictationPracticeButton")
                 .sheet(isPresented: $showsDictationPractice) {
                     DictationPracticeView(model: model) { showsDictationPractice = false }
+                }
+                Button {
+                    showsDictationReview = true
+                } label: {
+                    Label("Dictation Mistake Review", systemImage: "text.badge.checkmark")
+                }
+                .accessibilityIdentifier("showsDictationReviewButton")
+                .sheet(isPresented: $showsDictationReview) {
+                    DictationReviewView(model: model) { showsDictationReview = false }
+                }
+                Button {
+                    showsWeeklyStudyPlan = true
+                } label: {
+                    Label("Weekly Study Plan", systemImage: "calendar.badge.checkmark")
+                }
+                .accessibilityIdentifier("showsWeeklyStudyPlanButton")
+                .sheet(isPresented: $showsWeeklyStudyPlan) {
+                    WeeklyStudyPlanView(model: model) { showsWeeklyStudyPlan = false }
+                }
+                Button {
+                    showsClipStitcher = true
+                } label: {
+                    Label("Clip Stitcher", systemImage: "waveform.badge.plus")
+                }
+                .accessibilityIdentifier("showsClipStitcherButton")
+                .sheet(isPresented: $showsClipStitcher) {
+                    ClipStitcherView(model: model) { showsClipStitcher = false }
+                }
+                Button {
+                    showsPodcastGlossary = true
+                } label: {
+                    Label("Pronunciation & Glossary", systemImage: "character.book.closed")
+                }
+                .accessibilityIdentifier("showsPodcastGlossaryButton")
+                .sheet(isPresented: $showsPodcastGlossary) {
+                    PodcastGlossaryView(model: model) { showsPodcastGlossary = false }
+                }
+                Button {
+                    showsPodcastRecommendations = true
+                } label: {
+                    Label("Podcast Recommendations", systemImage: "person.2")
+                }
+                .accessibilityIdentifier("showsPodcastRecommendationsButton")
+                .sheet(isPresented: $showsPodcastRecommendations) {
+                    PodcastRecommendationsView(model: model) { showsPodcastRecommendations = false }
+                }
+                Button {
+                    showsPodcastMusicDiscoveries = true
+                } label: {
+                    Label("Music Discoveries", systemImage: "music.note.list")
+                }
+                .accessibilityIdentifier("showsPodcastMusicDiscoveriesButton")
+                .sheet(isPresented: $showsPodcastMusicDiscoveries) {
+                    PodcastMusicDiscoveriesView(model: model) { showsPodcastMusicDiscoveries = false }
+                }
+                Button {
+                    showsPodcastCookbook = true
+                } label: {
+                    Label("Podcast Cookbook", systemImage: "fork.knife")
+                }
+                .accessibilityIdentifier("showsPodcastCookbookButton")
+                .sheet(isPresented: $showsPodcastCookbook) {
+                    PodcastCookbookView(model: model) { showsPodcastCookbook = false }
+                }
+                Button {
+                    showsPodcastTravelPlanner = true
+                } label: {
+                    Label("Travel Planner", systemImage: "map")
+                }
+                .accessibilityIdentifier("showsPodcastTravelPlannerButton")
+                .sheet(isPresented: $showsPodcastTravelPlanner) {
+                    PodcastTravelPlannerView(model: model) { showsPodcastTravelPlanner = false }
+                }
+                Button {
+                    showsPodcastPredictions = true
+                } label: {
+                    Label("Predictions", systemImage: "sparkles")
+                }
+                .accessibilityIdentifier("showsPodcastPredictionsButton")
+                .sheet(isPresented: $showsPodcastPredictions) {
+                    PodcastPredictionsView(model: model) { showsPodcastPredictions = false }
                 }
                 Button { isShowingListeningStatistics = true } label: { Label("Statistics", systemImage: "chart.bar.xaxis") }
                 Button { model.isDuplicateTracksPresented = true } label: { Label(model.duplicateTracksButtonTitle, systemImage: "doc.on.doc") }
