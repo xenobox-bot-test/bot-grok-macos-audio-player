@@ -18,6 +18,7 @@ struct ReviewNotesLibraryView: View {
     @State private var showingAudit = false
     @State private var showingDigest = false
     @State private var showingAutoTag = false
+    @State private var showingRelinking = false
     @State private var showingClipArchive = false
     @State private var showingSegments = false
 
@@ -87,6 +88,11 @@ struct ReviewNotesLibraryView: View {
                 .disabled(replay.loadFailed)
                 .accessibilityIdentifier("reviewNotesAutoTagButton")
                 Menu("More Tools") {
+                    Button {
+                        showingRelinking = true
+                    } label: {
+                        Label("Relink Episodes", systemImage: "link")
+                    }
                     Button {
                         showingClipArchive = true
                     } label: {
@@ -210,6 +216,11 @@ struct ReviewNotesLibraryView: View {
         .sheet(isPresented: $showingClipArchive) {
             ReviewClipArchiveView(replay: replay, library: library) {
                 showingClipArchive = false
+            }
+        }
+        .sheet(isPresented: $showingRelinking) {
+            ReviewRelinkingView(replay: replay, library: library) {
+                showingRelinking = false
             }
         }
     }
