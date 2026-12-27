@@ -34,6 +34,11 @@ public struct SharedChapter: Codable, Equatable, Identifiable, Sendable {
 public struct SharedChapterCheckpoint: Codable, Equatable, Sendable {
     public var chapter: Int
     public var position: TimeInterval
+
+    public init(chapter: Int, position: TimeInterval) {
+        self.chapter = chapter
+        self.position = position
+    }
 }
 
 public struct SharedChapterPlaylist: Codable, Equatable, Sendable {
