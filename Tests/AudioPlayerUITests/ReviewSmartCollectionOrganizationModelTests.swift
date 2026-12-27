@@ -104,4 +104,30 @@ final class ReviewSmartCollectionOrganizationModelTests: XCTestCase {
         let view = ReviewSmartCollectionOrganizationBar(library: library)
         _ = view.body
     }
+
+    func testDuplicatingCollectionClearsPreviousFilterAndSelection() throws {
+        library.query.text = "recall"
+        let firstID = try XCTUnwrap(library.saveSmartCollection(name: "Recall"))
+        XCTAssertTrue(library.openSmartCollection(firstID))
+        let entry = try XCTUnwrap(replay.saved.notesLibraryEntries().first)
+        library.showingNewOnlyForSmartCollection = true
+        library.selection = [entry.location]
+        library.selectionAnchor = entry.location
+
+        XCTAssertNil(library.duplicateSmartCollection(UUID()))
+        XCTAssertTrue(library.showingNewOnlyForSmartCollection)
+        XCTAssertEqual(library.selection, [entry.location])
+
+        let copyID = try XCTUnwrap(library.duplicateSmartCollection(firstID))
+        XCTAssertEqual(library.activeSmartCollectionID, copyID)
+        XCTAssertFalse(library.showingNewOnlyForSmartCollection)
+        XCTAssertTrue(library.selection.isEmpty)
+        XCTAssertNil(library.selectionAnchor)
+        XCTAssertEqual(try store().load(), replay.saved)
+
+        XCTAssertTrue(replay.undo())
+        XCTAssertNil(replay.saved.smartCollection(copyID))
+        XCTAssertTrue(replay.redo())
+        XCTAssertNotNil(replay.saved.smartCollection(copyID))
+    }
 }

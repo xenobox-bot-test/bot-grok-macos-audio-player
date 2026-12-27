@@ -32,7 +32,7 @@ public extension ReviewReplayState {
         }
         let index = try smartCollectionIndex(id)
         let current = savedSmartCollections[index]
-        smartCollections?[index].openCount = current.openCount &+ 1
+        smartCollections?[index].openCount = current.openCount == Int.max ? Int.max : current.openCount + 1
         smartCollections?[index].lastOpenedAt = Date(timeIntervalSince1970: floor(date.timeIntervalSince1970))
     }
 

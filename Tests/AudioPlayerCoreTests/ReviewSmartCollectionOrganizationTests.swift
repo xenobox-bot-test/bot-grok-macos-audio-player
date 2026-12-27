@@ -128,4 +128,53 @@ final class ReviewSmartCollectionOrganizationTests: XCTestCase {
         XCTAssertThrowsError(try state.duplicateSmartCollection(UUID()))
         XCTAssertThrowsError(try state.togglePinSmartCollection(UUID()))
     }
+
+    func testReplaceAllImportRemovesDeletedBaselinesAndPreservesMatchingUsage() throws {
+        var state = fixture()
+        let kept = try state.saveSmartCollection(name: "Focus", query: ReviewNotesQuery())
+        let removed = try state.saveSmartCollection(name: "Design", query: ReviewNotesQuery())
+        try state.setSmartCollectionPinned(kept, true)
+        try state.recordSmartCollectionOpen(kept, at: now)
+        let baseline = try state.markSmartCollectionChecked(kept, at: now)
+        try state.markSmartCollectionChecked(removed, at: now)
+
+        var query = ReviewNotesQuery()
+        query.text = "Deep"
+        let backup = ReviewSmartCollectionsBackup(collections: [
+            ReviewSmartCollection(name: "Focus", query: query),
+            ReviewSmartCollection(name: "New Collection", query: ReviewNotesQuery())
+        ], exportedAt: now)
+        let preview = try state.previewSmartCollectionsImport(backup)
+        XCTAssertTrue(try state.applySmartCollectionsImport(preview, mode: .replaceAll))
+
+        let updated = try XCTUnwrap(state.smartCollection(kept))
+        XCTAssertEqual(updated.query.text, "Deep")
+        XCTAssertTrue(updated.isPinned)
+        XCTAssertEqual(updated.openCount, 1)
+        XCTAssertEqual(updated.lastOpenedAt, now)
+        XCTAssertNil(state.smartCollection(removed))
+        XCTAssertEqual(state.savedSmartCollectionSnapshots, [baseline])
+        XCTAssertNoThrow(try state.validate())
+        let restored = try JSONDecoder().decode(ReviewReplayState.self, from: JSONEncoder().encode(state))
+        XCTAssertEqual(restored, state)
+
+        let empty = ReviewSmartCollectionsBackup(collections: [], exportedAt: now)
+        XCTAssertTrue(try state.applySmartCollectionsImport(state.previewSmartCollectionsImport(empty), mode: .replaceAll))
+        XCTAssertNil(state.smartCollections)
+        XCTAssertNil(state.smartCollectionSnapshots)
+        XCTAssertNoThrow(try state.validate())
+    }
+
+    func testOpenCountSaturatesWithoutInvalidatingSavedCollection() throws {
+        var state = fixture()
+        let id = try state.saveSmartCollection(name: "Focus", query: ReviewNotesQuery())
+        state.smartCollections?[0].openCount = Int.max - 1
+        try state.recordSmartCollectionOpen(id, at: now)
+        XCTAssertEqual(state.smartCollection(id)?.openCount, Int.max)
+        let later = now.addingTimeInterval(60)
+        try state.recordSmartCollectionOpen(id, at: later)
+        XCTAssertEqual(state.smartCollection(id)?.openCount, Int.max)
+        XCTAssertEqual(state.smartCollection(id)?.lastOpenedAt, later)
+        XCTAssertNoThrow(try state.validate())
+    }
 }

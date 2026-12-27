@@ -67,6 +67,9 @@ public extension ReviewNotesLibraryModel {
         }
         activeSmartCollectionID = createdID
         query = duplicated.query
+        showingNewOnlyForSmartCollection = false
+        selection.removeAll()
+        selectionAnchor = nil
         reportSmartCollection("Duplicated smart collection as \"\(duplicated.name)\"")
         return createdID
     }
