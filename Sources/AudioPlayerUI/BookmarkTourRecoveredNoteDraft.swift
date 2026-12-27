@@ -313,6 +313,7 @@ extension BookmarkTourModel {
             _ = try recaps.updateRecoveredDraftRecap(recovered.id) { recap in
                 recap.recoveredNoteDraft = nil
                 recap.recoveredDraftContext = nil
+                recap.retainedNoteDraft = draft
                 recap.unsavedNote = BookmarkTourUnsavedNote(
                     bookmarkID: draft.bookmarkID,
                     text: draft.text.trimmingCharacters(in: .whitespacesAndNewlines)

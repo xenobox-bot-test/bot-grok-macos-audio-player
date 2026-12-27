@@ -21,6 +21,7 @@ struct BookmarkTourSessionRecapView: View {
     @State private var followUpName = ""
     @State private var followUpIDs: Set<UUID> = []
     @State private var copyNotes = true
+    @StateObject private var noteEditor = BookmarkTourRecapNoteEditor()
 
     init(
         player: PlayerViewModel,
@@ -60,7 +61,11 @@ struct BookmarkTourSessionRecapView: View {
             HStack {
                 Text("Session Recap: \(tourName)").font(.title2)
                 Spacer()
-                Button("Close", action: onClose)
+                Button("Close") {
+                    if noteEditor.close() {
+                        onClose()
+                    }
+                }
                     .keyboardShortcut(.cancelAction)
             }
 
@@ -90,6 +95,14 @@ struct BookmarkTourSessionRecapView: View {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 16) {
                             overview(recap)
+                            BookmarkTourRecapNoteView(
+                                player: player,
+                                tours: tours,
+                                autoplay: tours.autoplay,
+                                editor: noteEditor,
+                                recap: recap
+                            )
+                            .id(recap.id)
                             BookmarkTourResumeRemainingView(
                                 player: player,
                                 tours: tours,
@@ -124,6 +137,9 @@ struct BookmarkTourSessionRecapView: View {
         .confirmationDialog("Delete this session recap?", isPresented: $confirmsDelete) {
             Button("Delete Recap", role: .destructive) {
                 if let deleteID, recaps.delete(deleteID) {
+                    if noteEditor.sessionID == deleteID {
+                        noteEditor.discardLocalEditsAndClose()
+                    }
                     selectedID = nil
                     showsFollowUp = false
                 }
@@ -133,6 +149,7 @@ struct BookmarkTourSessionRecapView: View {
         .confirmationDialog("Delete all session recaps for this tour?", isPresented: $confirmsClear) {
             Button("Delete All Recaps", role: .destructive) {
                 if recaps.clear(tourID: tourID) {
+                    noteEditor.discardLocalEditsAndClose()
                     selectedID = nil
                     showsFollowUp = false
                 }
@@ -155,6 +172,7 @@ struct BookmarkTourSessionRecapView: View {
                 Picker("Session", selection: Binding<UUID?>(
                     get: { selected?.id },
                     set: { value in
+                        guard value == selected?.id || noteEditor.close() else { return }
                         selectedID = value
                         showsFollowUp = false
                     }
@@ -194,7 +212,8 @@ struct BookmarkTourSessionRecapView: View {
     private func historyTitle(_ session: BookmarkTourSessionRecap) -> String {
         let date = session.endedAt.formatted(date: .abbreviated, time: .shortened)
         let unsaved = recaps.unsaved.contains(where: { $0.id == session.id }) ? ", not saved" : ""
-        return "\(date), \(session.outcome.title), \(AllBookmarksLog.clock(session.totalListeningSeconds))\(unsaved)"
+        let note = session.recapNoteDraft != nil ? ", unsaved note" : ""
+        return "\(date), \(session.outcome.title), \(AllBookmarksLog.clock(session.totalListeningSeconds))\(unsaved)\(note)"
     }
 
     private func overview(_ recap: BookmarkTourSessionRecap) -> some View {
@@ -246,16 +265,6 @@ struct BookmarkTourSessionRecapView: View {
                     }
                 }
                 Divider()
-            }
-            if let unsaved = recap.unsavedNote {
-                VStack(alignment: .leading, spacing: 4) {
-                    if let stop = recap.stops.first(where: { $0.id == unsaved.bookmarkID }) {
-                        stopHeader(stop, recap: recap)
-                    }
-                    Text("Unsaved note when the session ended").font(.caption).foregroundColor(.orange)
-                    Text(unsaved.text.isEmpty ? "The note was cleared." : unsaved.text)
-                        .textSelection(.enabled)
-                }
             }
         }
     }

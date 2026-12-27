@@ -35,12 +35,19 @@ public struct BookmarkTourNoteConflict: Equatable, Sendable {
 
 public extension BookmarkTourRecoveredSession {
     func noteConflict(with bookmark: Bookmark?) -> BookmarkTourNoteConflict? {
-        guard let draft = noteDraft, let bookmark, bookmark.id == draft.bookmarkID else { return nil }
+        guard let draft = noteDraft else { return nil }
+        return draft.conflict(in: recap, with: bookmark)
+    }
+}
+
+public extension BookmarkTourCheckpointNoteDraft {
+    func conflict(in recap: BookmarkTourSessionRecap, with bookmark: Bookmark?) -> BookmarkTourNoteConflict? {
+        guard let bookmark, bookmark.id == bookmarkID else { return nil }
         let original: String
-        if let saved = draft.originalBookmarkNote {
+        if let saved = originalBookmarkNote {
             original = saved
         } else if let stop = recap.stops.first(where: {
-            $0.id == draft.stopID && $0.bookmarkID == draft.bookmarkID
+            $0.id == stopID && $0.bookmarkID == bookmarkID
         }) {
             original = stop.bookmarkNote
         } else {
@@ -48,14 +55,14 @@ public extension BookmarkTourRecoveredSession {
         }
         let originalNote = Bookmark.normalizedNote(original) ?? ""
         let currentNote = Bookmark.normalizedNote(bookmark.note) ?? ""
-        let draftNote = Bookmark.normalizedNote(draft.text) ?? ""
+        let draftNote = Bookmark.normalizedNote(text) ?? ""
         guard currentNote != originalNote, currentNote != draftNote else { return nil }
         return BookmarkTourNoteConflict(
-            sessionID: id,
+            sessionID: recap.id,
             bookmarkID: bookmark.id,
             originalNote: originalNote,
             currentNote: currentNote,
-            draftNote: draft.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            draftNote: text.trimmingCharacters(in: .whitespacesAndNewlines)
         )
     }
 }

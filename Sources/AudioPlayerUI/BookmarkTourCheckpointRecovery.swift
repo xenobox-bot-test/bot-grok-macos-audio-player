@@ -221,6 +221,7 @@ extension BookmarkTourModel {
                 do {
                     _ = try recaps.updateRecoveredDraftRecap(recovered.id) { value in
                         value.recoveredNoteDraft = draft
+                        value.retainedNoteDraft = nil
                         value.recoveredDraftContext = recovered.recap.recoveredDraftContext
                             ?? BookmarkTourRecoveredDraftContext(session: recovered)
                         value.unsavedNote = BookmarkTourUnsavedNote(
