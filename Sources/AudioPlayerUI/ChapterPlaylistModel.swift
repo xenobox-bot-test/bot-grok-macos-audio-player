@@ -34,6 +34,7 @@ public final class ChapterPlaylistModel: ObservableObject {
     public private(set) lazy var archive = ChapterArchiveModel()
     public private(set) lazy var audioProfiles = ChapterAudioProfileModel()
     public private(set) lazy var smartChapters = SmartChapterPlaylistModel()
+    public private(set) lazy var listeningRoutines = ListeningRoutineModel()
     public private(set) lazy var timelineEditor = ChapterTimelineEditorModel()
     public private(set) lazy var loopPractice = LoopPracticeModel()
 
@@ -52,6 +53,7 @@ public final class ChapterPlaylistModel: ObservableObject {
     private var lastSavedPosition: TimeInterval = 0
     private var origin: ChapterPlaylistOrigin?
     private var changedRate = false
+    private var timedBreakTask: Task<Void, Never>?
 
     public init() {}
 
@@ -125,6 +127,10 @@ public final class ChapterPlaylistModel: ObservableObject {
             let timelineEditorName = store.fileURL.deletingPathExtension().lastPathComponent + "-chapter-timelines.json"
             timelineEditor.attach(StudyFileStore<ChapterTimelineEditorState>(
                 fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(timelineEditorName)
+            ))
+            let listeningRoutinesName = store.fileURL.deletingPathExtension().lastPathComponent + "-listening-routines.json"
+            listeningRoutines.attach(StudyFileStore<ListeningRoutineState>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(listeningRoutinesName)
             ))
             let smartChaptersName = store.fileURL.deletingPathExtension().lastPathComponent + "-smart-chapters.json"
             smartChapters.attach(StudyFileStore<SmartChapterPlaylistState>(
@@ -857,11 +863,35 @@ public final class ChapterPlaylistModel: ObservableObject {
             finish()
             return
         }
-        _ = load(
+        timedBreakTask?.cancel()
+        timedBreakTask = nil
+        let timed = playlist.timedBreakSeconds ?? 0
+        let hold = automatic && (playlist.pausesBetweenChapters || timed > 0)
+        let loaded = load(
             from: next,
-            hold: automatic && playlist.pausesBetweenChapters,
+            hold: hold,
             wrapping: playlist.repeats
         )
+        if loaded, automatic, timed > 0, !playlist.pausesBetweenChapters, let entryID = activeEntryID {
+            let playlistID = playlist.id
+            statusText = "Break for \(Int(timed.rounded())) seconds"
+            timedBreakTask = Task { @MainActor [weak self] in
+                do {
+                    try await Task.sleep(nanoseconds: UInt64(timed * 1_000_000_000))
+                } catch {
+                    return
+                }
+                guard let self, !Task.isCancelled,
+                      self.activePlaylistID == playlistID,
+                      self.activeEntryID == entryID,
+                      self.isWaiting else { return }
+                self.check()
+                guard self.activePlaylistID == playlistID,
+                      self.activeEntryID == entryID,
+                      self.isWaiting else { return }
+                self.togglePause()
+            }
+        }
     }
 
     public func next() {
@@ -1052,6 +1082,8 @@ public final class ChapterPlaylistModel: ObservableObject {
                 player.controller.setRate(origin.rate)
             }
         }
+        timedBreakTask?.cancel()
+        timedBreakTask = nil
         changedRate = false
         activePlaylistID = nil
         activeEntryID = nil
