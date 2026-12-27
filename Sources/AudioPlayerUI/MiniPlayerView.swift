@@ -25,6 +25,7 @@ public struct MiniPlayerView: View {
     @State private var showsTranscript = false
     @State private var showsFlashcards = false
     @State private var showsLibraryTranscriptSearch = false
+    @State private var showsPortableBundle = false
 
     public init(model: PlayerViewModel) {
         self.model = model
@@ -633,6 +634,22 @@ public struct MiniPlayerView: View {
             }
             .popover(isPresented: $showsLibraryTranscriptSearch, arrowEdge: .bottom) {
                 MiniPlayerLibraryTranscriptSearchView(model: model)
+            }
+            Menu {
+                Button("Portable Audio Bundle") {
+                    showsPortableBundle = true
+                }
+                .accessibilityIdentifier("miniPlayerPortableBundleViewButton")
+            } label: {
+                Image(systemName: "shippingbox")
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .help("Portable audio bundles and listening tools")
+            .accessibilityIdentifier("miniPlayerListeningToolsMenu")
+            .popover(isPresented: $showsPortableBundle, arrowEdge: .bottom) {
+                PortableBundleView(model: model) { showsPortableBundle = false }
             }
             Button {
                 showsSleepChoices.toggle()

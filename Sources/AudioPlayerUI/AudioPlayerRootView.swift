@@ -9,6 +9,7 @@ public struct AudioPlayerRootView: View {
     private let onRequestImportFolder: (() -> Void)?
     private let onRequestImportFiles: (() -> Void)?
     @State private var isShowingListeningStatistics = false
+    @State private var showsPortableBundle = false
 
     public init(
         model: PlayerViewModel,
@@ -261,6 +262,15 @@ public struct AudioPlayerRootView: View {
                 Button {
                     Task { await model.refreshLibrary() }
                 } label: { Label("Refresh Library", systemImage: "arrow.clockwise") }
+                Button {
+                    showsPortableBundle = true
+                } label: {
+                    Label("Portable Audio Bundle", systemImage: "shippingbox")
+                }
+                .accessibilityIdentifier("showsPortableBundleButton")
+                .sheet(isPresented: $showsPortableBundle) {
+                    PortableBundleView(model: model) { showsPortableBundle = false }
+                }
                 Button { isShowingListeningStatistics = true } label: { Label("Statistics", systemImage: "chart.bar.xaxis") }
                 Button { model.isDuplicateTracksPresented = true } label: { Label(model.duplicateTracksButtonTitle, systemImage: "doc.on.doc") }
                     .help("Find duplicate tracks")
