@@ -33,12 +33,15 @@ public final class SpeakerShadowingModel: ObservableObject {
     @Published public private(set) var transcriptRevealed = false
 
     public var now: () -> Date = { Date() }
-    private weak var player: PlayerViewModel?
+    public var reviewCalendar: Calendar = .autoupdatingCurrent
+    @Published public var showsDailyReview = false
+    @Published var dailyReviewActive = false
+    weak var player: PlayerViewModel?
     private var subscriptions = Set<AnyCancellable>()
-    private var sessionDeckID: UUID?
-    private var sessionSettings = ShadowingSettings()
+    var sessionDeckID: UUID?
+    var sessionSettings = ShadowingSettings()
     private var lastTick = Date()
-    private var loadedIndex: Int?
+    var loadedIndex: Int?
 
     public init() {
         storage.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &subscriptions)
@@ -102,6 +105,7 @@ public final class SpeakerShadowingModel: ObservableObject {
 
     public func close() {
         stop()
+        showsDailyReview = false
     }
 
     public func title(for id: UUID) -> String {
@@ -238,6 +242,7 @@ public final class SpeakerShadowingModel: ObservableObject {
                     updated.streak = 0
                     updated.dueAt = nil
                     updated.lastRating = nil
+                    updated.scheduledBeforePractice = nil
                 }
                 return updated
             }
@@ -290,6 +295,7 @@ public final class SpeakerShadowingModel: ObservableObject {
                 deck.cards[index].attempts = 0
                 deck.cards[index].streak = 0
                 deck.cards[index].lastRating = nil
+                deck.cards[index].scheduledBeforePractice = nil
                 deck.cards[index].dueAt = nil
             }
         }
@@ -412,6 +418,20 @@ public final class SpeakerShadowingModel: ObservableObject {
                 }
                 deck.cards[index].rate(rating, at: date)
             }
+            let key = ShadowingReviewKey(deckID: deckID, cardID: card.id)
+            state.review.append(ShadowingReviewRecord(
+                id: UUID(),
+                key: key,
+                deckName: state.decks.first(where: { $0.id == deckID })?.name ?? "Practice deck",
+                text: card.turn.text,
+                date: date,
+                rating: rating,
+                previousDue: card.dueAt,
+                nextDue: state.reviewCard(key)?.dueAt,
+                isNew: card.lastRating == nil && card.scheduledBeforePractice != true,
+                retry: false
+            ))
+            state.review.lastUndo = nil
         }
         if success {
             playback.next()
@@ -424,7 +444,7 @@ public final class SpeakerShadowingModel: ObservableObject {
         endSession()
     }
 
-    private func resetTurn() {
+    func resetTurn() {
         repetition = 1
         remainingSpeakingTime = 0
         speaking = false
@@ -433,7 +453,8 @@ public final class SpeakerShadowingModel: ObservableObject {
         transcriptRevealed = false
     }
 
-    private func endSession() {
+    func endSession() {
+        dailyReviewActive = false
         sessionDeckID = nil
         loadedIndex = nil
         resetTurn()
@@ -453,12 +474,14 @@ public final class SpeakerShadowingModel: ObservableObject {
                         previous.decks[deckIndex].cards[cardIndex].streak = progress.streak
                         previous.decks[deckIndex].cards[cardIndex].lastRating = progress.lastRating
                         previous.decks[deckIndex].cards[cardIndex].dueAt = progress.dueAt
+                        previous.decks[deckIndex].cards[cardIndex].scheduledBeforePractice = progress.scheduledBeforePractice
                     }
                 }
             }
             if let selected = current.selectedDeckID, previous.decks.contains(where: { $0.id == selected }) {
                 previous.selectedDeckID = selected
             }
+            previous.dailyReview = current.dailyReview
         }
     }
 

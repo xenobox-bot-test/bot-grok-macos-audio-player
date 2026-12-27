@@ -49,6 +49,7 @@ public struct ShadowingCard: Identifiable, Codable, Equatable, Sendable {
     public var lastRating: ShadowingRating?
     public var dueAt: Date?
     public var suspended = false
+    public var scheduledBeforePractice: Bool?
 
     public init(turn: SpeakerTurn) {
         self.turn = turn
@@ -119,6 +120,7 @@ public struct ShadowingDeck: Identifiable, Codable, Equatable, Sendable {
 public struct SpeakerShadowingState: StudyPersistedState {
     public var decks: [ShadowingDeck] = []
     public var selectedDeckID: UUID?
+    public var dailyReview: ShadowingDailyReviewState?
 
     public init() {}
 
@@ -133,6 +135,7 @@ public struct SpeakerShadowingState: StudyPersistedState {
                 throw SpeakerMapError.invalid("A practice deck already uses this name")
             }
         }
+        try dailyReview?.validate()
         if let selectedDeckID, !decks.contains(where: { $0.id == selectedDeckID }) {
             throw SpeakerMapError.invalid("The selected practice deck no longer exists")
         }
