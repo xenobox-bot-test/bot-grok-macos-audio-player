@@ -133,7 +133,6 @@ final class BookmarkTourRecoveredNoteConflictTests: XCTestCase {
         try XCTUnwrap(model.recaps.persistedSession(id))
     }
 
-    func testBreakDraftIsCheckpointedUpdatedAndClearedAfterSaving() throws {
     func testConflictBlocksSavingAndResumingUntilUserChooses() throws {
         XCTAssertNotNil(player.updateBookmarkNote(id: first.id, note: "Original"))
         let (id, model) = try recoverDraft("Recovered draft")
