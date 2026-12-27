@@ -21,6 +21,7 @@ public final class ReviewNotesLibraryModel: ObservableObject {
     @Published public private(set) var importName = ""
     @Published public internal(set) var smartCollectionsImportPreview: ReviewSmartCollectionImportPreview?
     @Published public internal(set) var smartCollectionsImportName = ""
+    var smartCollectionsImportSource: URL?
     @Published public var smartCollectionsImportMode: ReviewSmartCollectionImportMode = .keepExisting
     @Published public internal(set) var smartCollectionsBackupError: String?
     @Published public internal(set) var smartCollectionsBackupStatus: String?

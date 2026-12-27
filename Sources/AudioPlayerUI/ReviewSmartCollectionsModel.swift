@@ -228,6 +228,15 @@ public extension ReviewNotesLibraryModel {
         !replay.loadFailed && replay.annotationDraft == nil && replay.draft == nil
     }
 
+    var suggestedSmartCollectionsExportName: String {
+        let defaultName = "Smart Collections Backup.json"
+        guard smartCollectionsImportPreview != nil,
+              smartCollectionsImportName.compare(defaultName, options: [.caseInsensitive]) == .orderedSame else {
+            return defaultName
+        }
+        return "Smart Collections Backup Before Import.json"
+    }
+
     var smartCollectionsImportIsStale: Bool {
         guard let preview = smartCollectionsImportPreview else { return false }
         return (try? replay.saved.previewSmartCollectionsImport(preview.backup)) != preview
@@ -248,6 +257,10 @@ public extension ReviewNotesLibraryModel {
             }
             guard !replay.notesLibraryExportIsProtected(url) else {
                 throw ReviewReplayError.invalid("Choose another file to avoid overwriting audio or saved review data")
+            }
+            if smartCollectionsImportPreview != nil, let source = smartCollectionsImportSource,
+               ReviewSmartCollectionsBackup.filesOverlap(url, source) {
+                throw ReviewReplayError.invalid("Choose another file to keep the backup you are previewing. Finish or cancel the import before replacing this file.")
             }
             let backup = try replay.saved.smartCollectionsBackup(at: replay.now)
             try backup.write(to: url, protectedURLs: replay.notesLibraryProtectedExportURLs())
@@ -272,6 +285,7 @@ public extension ReviewNotesLibraryModel {
         }
         smartCollectionsImportPreview = nil
         smartCollectionsImportName = ""
+        smartCollectionsImportSource = nil
         smartCollectionsBackupStatus = nil
         do {
             guard !replay.loadFailed else {
@@ -280,6 +294,7 @@ public extension ReviewNotesLibraryModel {
             let backup = try ReviewSmartCollectionsBackup.read(from: url)
             smartCollectionsImportPreview = try replay.saved.previewSmartCollectionsImport(backup)
             smartCollectionsImportName = url.lastPathComponent
+            smartCollectionsImportSource = url
             smartCollectionsImportMode = .keepExisting
             smartCollectionsBackupError = nil
             return true
@@ -357,6 +372,7 @@ public extension ReviewNotesLibraryModel {
         let message = "Imported smart collections: " + parts.joined(separator: ", ") + ". Use Undo to restore the previous collections."
         smartCollectionsImportPreview = nil
         smartCollectionsImportName = ""
+        smartCollectionsImportSource = nil
         smartCollectionsBackupError = nil
         smartCollectionsBackupStatus = message
         reportSmartCollection(message)
@@ -366,6 +382,7 @@ public extension ReviewNotesLibraryModel {
     func cancelSmartCollectionsImport() {
         smartCollectionsImportPreview = nil
         smartCollectionsImportName = ""
+        smartCollectionsImportSource = nil
         smartCollectionsBackupError = nil
     }
 

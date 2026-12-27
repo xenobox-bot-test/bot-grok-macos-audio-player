@@ -288,6 +288,90 @@ final class ReviewSmartCollectionsBackupModelTests: XCTestCase {
         XCTAssertEqual(try store().load()?.savedSmartCollections, library.smartCollections)
     }
 
+    func testExportPreservesBackupWhileItsImportIsPending() throws {
+        _ = try XCTUnwrap(library.saveSmartCollection(name: "Current"))
+        let source = directory.appendingPathComponent("Smart Collections Backup.json")
+        let incoming = ReviewSmartCollectionsBackup(
+            collections: [collection("Restored", text: "recall")],
+            exportedAt: replay.now
+        )
+        try incoming.write(to: source, protectedURLs: [])
+        let original = try Data(contentsOf: source)
+        let hardlink = directory.appendingPathComponent("hardlink.json")
+        try FileManager.default.linkItem(at: source, to: hardlink)
+        let aliasDirectory = directory.appendingPathComponent("alias", isDirectory: true)
+        try FileManager.default.createSymbolicLink(at: aliasDirectory, withDestinationURL: directory)
+
+        XCTAssertEqual(library.suggestedSmartCollectionsExportName, "Smart Collections Backup.json")
+        XCTAssertTrue(library.loadSmartCollectionsImport(from: source))
+        let preview = try XCTUnwrap(library.smartCollectionsImportPreview)
+        XCTAssertEqual(library.suggestedSmartCollectionsExportName, "Smart Collections Backup Before Import.json")
+
+        let destinations = [
+            source,
+            hardlink,
+            aliasDirectory.appendingPathComponent(source.lastPathComponent),
+            directory.appendingPathComponent("alias/../Smart Collections Backup.json")
+        ]
+        for destination in destinations {
+            XCTAssertFalse(library.exportSmartCollections(to: destination))
+            XCTAssertEqual(
+                library.smartCollectionsBackupError,
+                "Choose another file to keep the backup you are previewing. Finish or cancel the import before replacing this file."
+            )
+            XCTAssertEqual(try Data(contentsOf: source), original)
+            XCTAssertEqual(library.smartCollectionsImportPreview, preview)
+        }
+
+        let separate = directory.appendingPathComponent(library.suggestedSmartCollectionsExportName)
+        XCTAssertTrue(library.exportSmartCollections(to: separate))
+        XCTAssertNil(library.smartCollectionsBackupError)
+        XCTAssertEqual(try ReviewSmartCollectionsBackup.read(from: separate).collections.map { $0.name }, ["Current"])
+        XCTAssertEqual(try Data(contentsOf: source), original)
+
+        XCTAssertTrue(library.refreshSmartCollectionsImport())
+        XCTAssertFalse(library.exportSmartCollections(to: source))
+        XCTAssertTrue(library.applySmartCollectionsImport())
+        XCTAssertEqual(library.smartCollections.map { $0.name }, ["Current", "Restored"])
+        XCTAssertNil(library.smartCollectionsImportSource)
+        XCTAssertTrue(library.exportSmartCollections(to: source))
+        XCTAssertEqual(
+            try ReviewSmartCollectionsBackup.read(from: source).collections.map { $0.name },
+            ["Current", "Restored"]
+        )
+    }
+
+    func testCancelingOrReplacingPreviewReleasesPreviousImportBackup() throws {
+        _ = try XCTUnwrap(library.saveSmartCollection(name: "Current"))
+        try writeBackup([collection("First")])
+        let firstBackup = backupURL
+        let secondBackup = directory.appendingPathComponent("second.json")
+        try ReviewSmartCollectionsBackup(collections: [collection("Second")], exportedAt: replay.now)
+            .write(to: secondBackup, protectedURLs: [])
+
+        XCTAssertTrue(library.loadSmartCollectionsImport(from: firstBackup))
+        XCTAssertEqual(library.suggestedSmartCollectionsExportName, "Smart Collections Backup.json")
+        XCTAssertTrue(library.loadSmartCollectionsImport(from: secondBackup))
+        XCTAssertFalse(library.exportSmartCollections(to: secondBackup))
+        XCTAssertTrue(library.exportSmartCollections(to: firstBackup))
+
+        library.cancelSmartCollectionsImport()
+        XCTAssertNil(library.smartCollectionsImportSource)
+        XCTAssertTrue(library.exportSmartCollections(to: secondBackup))
+
+        XCTAssertTrue(library.loadSmartCollectionsImport(from: secondBackup))
+        let invalid = directory.appendingPathComponent("invalid.json")
+        try Data("{broken".utf8).write(to: invalid)
+        XCTAssertFalse(library.loadSmartCollectionsImport(from: invalid))
+        XCTAssertNil(library.smartCollectionsImportSource)
+        XCTAssertTrue(library.exportSmartCollections(to: secondBackup))
+
+        XCTAssertTrue(library.loadSmartCollectionsImport(from: secondBackup))
+        library.resetSmartCollectionsBackup()
+        XCTAssertNil(library.smartCollectionsImportSource)
+        XCTAssertTrue(library.exportSmartCollections(to: secondBackup))
+    }
+
     private func render<Content: View>(_ content: Content) {
         let host = NSHostingView(rootView: content)
         host.frame = NSRect(x: 0, y: 0, width: 700, height: 600)
