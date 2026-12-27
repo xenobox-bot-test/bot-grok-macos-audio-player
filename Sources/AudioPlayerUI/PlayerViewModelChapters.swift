@@ -32,7 +32,7 @@ extension PlayerViewModel {
         if let edited = chapterTimelineOverrides[chapter.trackID] {
             return edited.contains(where: { $0.id == chapter.id })
         }
-        userChapters.contains { $0.id == chapter.id }
+        return userChapters.contains { $0.id == chapter.id }
     }
 
     public var canAddChapterAtCurrentTime: Bool {
