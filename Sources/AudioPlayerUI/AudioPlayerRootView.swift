@@ -51,6 +51,7 @@ public struct AudioPlayerRootView: View {
         }
         .safeAreaInset(edge: .top) {
             VStack(spacing: 0) {
+                ToolLauncherQuickAccessBar(player: model, launcher: model.toolLauncher, open: openLaunchedTool)
                 if let warning = model.libraryRecoveryWarningText, !model.isLibraryRecoveryWarningDismissed {
                     LibraryRecoveryWarningBanner(model: model, warning: warning)
                 }
@@ -262,8 +263,12 @@ public struct AudioPlayerRootView: View {
         .sheet(isPresented: $model.isFocusListeningPresented) {
             FocusListeningView(model: model) { model.closeFocusListening() }
         }
+        .modifier(ToolLauncherPresenter(player: model, launcher: model.toolLauncher, open: openLaunchedTool))
         .toolbar {
             ToolbarItemGroup {
+                Button { model.presentToolLauncher() } label: { Label("Find Tools", systemImage: "square.grid.2x2") }
+                    .help("Search, pin, and open tools")
+                    .accessibilityIdentifier("toolLauncherToolbarButton")
                 Button { onRequestImportFolder?() } label: { Label("Import Folder", systemImage: "folder.badge.plus") }
                     .disabled(onRequestImportFolder == nil)
                 Button { onRequestImportFiles?() } label: { Label("Import Files", systemImage: "doc.badge.plus") }
@@ -556,6 +561,26 @@ public struct AudioPlayerRootView: View {
                     .accessibilityIdentifier("keyboardShortcutsButton")
                     .help(model.listeningStatisticsButtonHelp)
             }
+        }
+    }
+
+    private func openLaunchedTool(_ tool: ToolLauncherTool) {
+        switch tool {
+        case .portableBundle: showsPortableBundle = true
+        case .contentIntegrity: showsContentIntegrity = true
+        case .dictationPractice: showsDictationPractice = true
+        case .dictationReview: showsDictationReview = true
+        case .weeklyStudyPlan: showsWeeklyStudyPlan = true
+        case .clipStitcher: showsClipStitcher = true
+        case .podcastGlossary: showsPodcastGlossary = true
+        case .podcastRecommendations: showsPodcastRecommendations = true
+        case .musicDiscoveries: showsPodcastMusicDiscoveries = true
+        case .podcastCookbook: showsPodcastCookbook = true
+        case .travelPlanner: showsPodcastTravelPlanner = true
+        case .predictions: showsPodcastPredictions = true
+        case .statistics: isShowingListeningStatistics = true
+        default:
+            _ = model.openPlayerTool(tool)
         }
     }
 
