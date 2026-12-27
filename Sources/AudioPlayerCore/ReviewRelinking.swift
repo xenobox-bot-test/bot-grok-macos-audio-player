@@ -346,6 +346,8 @@ public extension ReviewReplayState {
 
         var next = self
         var applied: [ReviewRelinkChange] = []
+        let stationary = stationaryRelinkKeys(fresh.changes)
+        var transferred = Set<ReviewRecallKey>()
         for change in fresh.changes {
             let oldKey = ReviewRecallKey(change.before)
             let newKey = ReviewRecallKey(change.after)
@@ -362,20 +364,8 @@ public extension ReviewReplayState {
             recall?.key = newKey
             try next.setRelinkClip(change.after, at: change.location, cue: cue, recall: recall)
             if case .active = change.location {
-                if let cue {
-                    var data = next.memoryCues ?? ReviewMemoryCueState()
-                    if !data.cues.contains(where: { $0.key == newKey }) {
-                        data.cues.append(cue)
-                        next.memoryCues = data
-                    }
-                }
-                if let recall {
-                    var records = next.recallRecords ?? []
-                    if !records.contains(where: { $0.key == newKey }) {
-                        records.append(recall)
-                        next.recallRecords = records
-                    }
-                }
+                next.transferRelinkAnnotations(to: newKey, cue: cue, recall: recall,
+                                               stationary: stationary, transferred: &transferred)
             }
             applied.append(change)
         }
@@ -423,6 +413,8 @@ public extension ReviewReplayState {
             throw ReviewReplayError.invalid("This relinking has already been reverted")
         }
         var next = self
+        let stationary = stationaryRelinkKeys(record.changes)
+        var transferred = Set<ReviewRecallKey>()
         for change in record.changes {
             guard let current = relinkClip(at: change.location) else {
                 throw ReviewReplayError.invalid("\"\(change.after.title)\" was moved or removed. Restore it to its previous playlist before reverting")
@@ -452,20 +444,8 @@ public extension ReviewReplayState {
             recall?.key = originalKey
             try next.setRelinkClip(restored, at: change.location, cue: cue, recall: recall)
             if case .active = change.location {
-                if let cue {
-                    var data = next.memoryCues ?? ReviewMemoryCueState()
-                    if !data.cues.contains(where: { $0.key == originalKey }) {
-                        data.cues.append(cue)
-                        next.memoryCues = data
-                    }
-                }
-                if let recall {
-                    var records = next.recallRecords ?? []
-                    if !records.contains(where: { $0.key == originalKey }) {
-                        records.append(recall)
-                        next.recallRecords = records
-                    }
-                }
+                next.transferRelinkAnnotations(to: originalKey, cue: cue, recall: recall,
+                                               stationary: stationary, transferred: &transferred)
             }
         }
         if var collections = next.smartCollections {
@@ -509,6 +489,25 @@ private extension ReviewReplayState {
         }
     }
 
+    func stationaryRelinkKeys(_ changes: [ReviewRelinkChange]) -> Set<ReviewRecallKey> {
+        var moved = Set<ReviewAnnotationLocation>()
+        for change in changes {
+            if case .active(let location) = change.location {
+                moved.insert(location)
+            }
+        }
+        var result = Set<ReviewRecallKey>()
+        for playlist in playlists {
+            for clip in playlist.clips {
+                let location = ReviewAnnotationLocation(playlistID: playlist.id, clipID: clip.id)
+                if !moved.contains(location) {
+                    result.insert(ReviewRecallKey(clip))
+                }
+            }
+        }
+        return result
+    }
+
     mutating func setRelinkClip(
         _ clip: ReviewReplayClip,
         at location: ReviewRelinkLocation,
@@ -529,6 +528,34 @@ private extension ReviewReplayState {
             clipArchive?.clips[index].clip = clip
             clipArchive?.clips[index].cue = cue
             clipArchive?.clips[index].recall = recall
+        }
+    }
+}
+
+extension ReviewReplayState {
+    mutating func transferRelinkAnnotations(
+        to key: ReviewRecallKey,
+        cue: ReviewMemoryCue?,
+        recall: ReviewRecallRecord?,
+        stationary: Set<ReviewRecallKey>,
+        transferred: inout Set<ReviewRecallKey>
+    ) {
+        guard transferred.insert(key).inserted else { return }
+        let shared = stationary.contains(key)
+        if !shared || memoryCues?.cues.contains(where: { $0.key == key }) != true {
+            if cue != nil || memoryCues != nil {
+                memoryCues = memoryCues ?? ReviewMemoryCueState()
+                memoryCues?.cues.removeAll { $0.key == key }
+                if let cue { memoryCues?.cues.append(cue) }
+            }
+        }
+        if !shared || recallRecords?.contains(where: { $0.key == key }) != true {
+            if recall != nil || recallRecords != nil {
+                var records = recallRecords ?? []
+                records.removeAll { $0.key == key }
+                if let recall { records.append(recall) }
+                recallRecords = records
+            }
         }
     }
 }

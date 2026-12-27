@@ -143,4 +143,78 @@ final class ReviewRelinkingTests: XCTestCase {
         XCTAssertNil(legacy.relinking)
         XCTAssertNoThrow(try legacy.validate())
     }
+
+    func testShiftingWithinEpisodeMovesEachClipsOwnAnnotationsAndRevertKeepsLaterEdits() throws {
+        let track = AudioTrack(url: URL(fileURLWithPath: "/tmp/episode.mp3"), title: "Episode", artist: "Show", duration: 300, kind: .podcast)
+        let source = PodcastGlossarySource(trackID: track.id, episodeTitle: track.title, show: "Show", timestamp: 10)
+        let first = ReviewReplayClip(title: "First", source: source, start: 10, end: 40)
+        let second = ReviewReplayClip(title: "Second", source: source, start: 40, end: 70)
+        let third = ReviewReplayClip(title: "Third", source: source, start: 70, end: 100)
+        let playlist = ReviewReplayPlaylist(title: "Review", clips: [first, second, third], createdAt: now)
+        var state = ReviewReplayState()
+        state.playlists = [playlist]
+        state.selectedID = playlist.id
+        var cues = ReviewMemoryCueState()
+        cues.cues = [
+            ReviewMemoryCue(key: ReviewRecallKey(first), text: "First cue", updatedAt: now),
+            ReviewMemoryCue(key: ReviewRecallKey(third), text: "Third cue", updatedAt: now)
+        ]
+        state.memoryCues = cues
+        let firstSchedule = try ReviewRecallSchedule().rated(.good, at: now)
+        let thirdSchedule = try ReviewRecallSchedule().rated(.easy, at: now)
+        state.recallRecords = [
+            ReviewRecallRecord(key: ReviewRecallKey(first), schedule: firstSchedule),
+            ReviewRecallRecord(key: ReviewRecallKey(third), schedule: thirdSchedule)
+        ]
+
+        let preview = try state.previewRelink(sourceID: track.id, targetID: track.id, offset: 30, policy: .stop, includeArchived: false, tracks: [track])
+        let id = try state.applyRelink(preview, tracks: [track], at: now)
+        var clips = state.playlists[0].clips
+        XCTAssertEqual(clips.map(\.start), [40, 70, 100])
+        XCTAssertEqual(state.memoryCue(for: ReviewRecallKey(clips[0]))?.text, "First cue")
+        XCTAssertNil(state.memoryCue(for: ReviewRecallKey(clips[1])))
+        XCTAssertEqual(state.memoryCue(for: ReviewRecallKey(clips[2]))?.text, "Third cue")
+        XCTAssertEqual(state.recallSchedule(for: clips[0]), firstSchedule)
+        XCTAssertNil(state.recallSchedule(for: clips[1]))
+        XCTAssertEqual(state.recallSchedule(for: clips[2]), thirdSchedule)
+
+        let firstKey = ReviewRecallKey(clips[0])
+        let cueIndex = try XCTUnwrap(state.memoryCues?.cues.firstIndex(where: { $0.key == firstKey }))
+        state.memoryCues?.cues[cueIndex].text = "Updated cue"
+        let thirdKey = ReviewRecallKey(clips[2])
+        state.recallRecords?.removeAll { $0.key == thirdKey }
+
+        state = try JSONDecoder().decode(ReviewReplayState.self, from: JSONEncoder().encode(state))
+        try state.revertRelink(id)
+        clips = state.playlists[0].clips
+        XCTAssertEqual(clips.map(\.start), [10, 40, 70])
+        XCTAssertEqual(state.memoryCue(for: ReviewRecallKey(clips[0]))?.text, "Updated cue")
+        XCTAssertNil(state.memoryCue(for: ReviewRecallKey(clips[1])))
+        XCTAssertEqual(state.memoryCue(for: ReviewRecallKey(clips[2]))?.text, "Third cue")
+        XCTAssertEqual(state.recallSchedule(for: clips[0]), firstSchedule)
+        XCTAssertNil(state.recallSchedule(for: clips[2]))
+        XCTAssertNoThrow(try state.validate())
+    }
+
+    func testRelinkingPreservesAnnotationsSharedWithStationaryClip() throws {
+        var (state, old, target) = fixture()
+        let existing = ReviewReplayClip(
+            title: "Existing",
+            source: PodcastGlossarySource(trackID: target.id, episodeTitle: target.title, show: "Show", timestamp: 10),
+            start: 10,
+            end: 40
+        )
+        state.playlists.append(ReviewReplayPlaylist(title: "Other Playlist", clips: [existing], createdAt: now))
+        state.memoryCues?.cues.append(ReviewMemoryCue(key: ReviewRecallKey(existing), text: "Existing cue", updatedAt: now))
+        let existingSchedule = try ReviewRecallSchedule().rated(.easy, at: now)
+        state.recallRecords?.append(ReviewRecallRecord(key: ReviewRecallKey(existing), schedule: existingSchedule))
+
+        let preview = try state.previewRelink(sourceID: old, targetID: target.id, offset: 0, policy: .skip, includeArchived: false, tracks: [target])
+        try state.applyRelink(preview, tracks: [target], at: now)
+        let moved = try XCTUnwrap(state.playlists[0].clips.first)
+        XCTAssertEqual(ReviewRecallKey(moved), ReviewRecallKey(existing))
+        XCTAssertEqual(state.memoryCue(for: ReviewRecallKey(moved))?.text, "Existing cue")
+        XCTAssertEqual(state.recallSchedule(for: moved), existingSchedule)
+        XCTAssertNoThrow(try state.validate())
+    }
 }

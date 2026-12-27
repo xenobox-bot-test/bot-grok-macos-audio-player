@@ -253,29 +253,41 @@ public extension ReviewReplayState {
                 next.playlists[p].currentClipID = (containing ?? segments[0]).id
             }
         }
+        let changedLocations = Set(preview.changes.map { $0.location })
+        var stationary = Set<ReviewRecallKey>()
+        for playlist in playlists {
+            for clip in playlist.clips {
+                let location = ReviewAnnotationLocation(playlistID: playlist.id, clipID: clip.id)
+                if !changedLocations.contains(location) {
+                    stationary.insert(ReviewRecallKey(clip))
+                }
+            }
+        }
+        for change in preview.changes {
+            let oldKey = ReviewRecallKey(change.original)
+            if change.segments.contains(where: { ReviewRecallKey($0) == oldKey }) {
+                stationary.insert(oldKey)
+            }
+        }
+        var transferred = Set<ReviewRecallKey>()
         for change in preview.changes {
             let oldKey = ReviewRecallKey(change.original)
             let cue = memoryCues?.cues.first(where: { $0.key == oldKey })
-            let recall = recallRecords?.first(where: { $0.key == oldKey })
+            let recall = change.preserveRecall ? recallRecords?.first(where: { $0.key == oldKey }) : nil
             for segment in change.segments {
                 let key = ReviewRecallKey(segment)
                 guard key != oldKey else { continue }
-                if var copied = cue {
-                    var data = next.memoryCues ?? ReviewMemoryCueState()
-                    if !data.cues.contains(where: { $0.key == key }) {
-                        copied.key = key
-                        data.cues.append(copied)
-                        next.memoryCues = data
-                    }
-                }
-                if change.preserveRecall, var copied = recall {
-                    var records = next.recallRecords ?? []
-                    if !records.contains(where: { $0.key == key }) {
-                        copied.key = key
-                        records.append(copied)
-                        next.recallRecords = records
-                    }
-                }
+                var copiedCue = cue
+                var copiedRecall = recall
+                copiedCue?.key = key
+                copiedRecall?.key = key
+                next.transferRelinkAnnotations(
+                    to: key,
+                    cue: copiedCue,
+                    recall: copiedRecall,
+                    stationary: stationary,
+                    transferred: &transferred
+                )
             }
         }
         try next.validate()

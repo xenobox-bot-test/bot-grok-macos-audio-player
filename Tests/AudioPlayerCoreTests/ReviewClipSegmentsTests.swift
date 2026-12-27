@@ -149,4 +149,49 @@ final class ReviewClipSegmentsTests: XCTestCase {
         ))
         XCTAssertEqual(state, before)
     }
+
+    func testSplittingReplacesOrphanedAnnotationsAndRespectsRecallReset() throws {
+        var (state, location, track) = fixture()
+        let original = state.playlists[0].clips[0]
+        let firstPart = ReviewReplayClip(title: "First", source: original.source, start: 20, end: 80)
+        let secondPart = ReviewReplayClip(title: "Second", source: original.source, start: 80, end: 140)
+        let stale = try ReviewRecallSchedule().rated(.easy, at: now)
+        state.memoryCues?.cues.append(ReviewMemoryCue(key: ReviewRecallKey(firstPart), text: "Stale cue", updatedAt: now))
+        state.recallRecords?.append(ReviewRecallRecord(key: ReviewRecallKey(firstPart), schedule: stale))
+        state.recallRecords?.append(ReviewRecallRecord(key: ReviewRecallKey(secondPart), schedule: stale))
+
+        var reset = state
+        let request = ReviewSegmentRequest(start: 20, end: 140, mode: .equal, parts: 2, preserveRecall: true)
+        try state.applySegments(state.previewSegments(location: location, request: request, tracks: [track]), tracks: [track])
+        for clip in state.playlists[0].clips {
+            XCTAssertEqual(state.memoryCue(for: ReviewRecallKey(clip))?.text, "Main idea")
+            XCTAssertEqual(state.recallSchedule(for: clip), ReviewRecallSchedule())
+        }
+
+        let resetRequest = ReviewSegmentRequest(start: 20, end: 140, mode: .equal, parts: 2, preserveRecall: false)
+        reset.memoryCues?.cues.removeAll { $0.key == ReviewRecallKey(original) }
+        try reset.applySegments(reset.previewSegments(location: location, request: resetRequest, tracks: [track]), tracks: [track])
+        for clip in reset.playlists[0].clips {
+            XCTAssertNil(reset.memoryCue(for: ReviewRecallKey(clip)))
+            XCTAssertNil(reset.recallSchedule(for: clip))
+        }
+        let restored = try JSONDecoder().decode(ReviewReplayState.self, from: JSONEncoder().encode(reset))
+        XCTAssertEqual(restored, reset)
+        XCTAssertNoThrow(try restored.validate())
+    }
+
+    func testTrimmingKeepsAnnotationsOfAnotherClipAtTheNewRange() throws {
+        var (state, location, track) = fixture()
+        let original = state.playlists[0].clips[0]
+        let other = ReviewReplayClip(title: "Other", source: original.source, start: 30, end: 120)
+        state.playlists.append(ReviewReplayPlaylist(title: "Other Playlist", clips: [other], createdAt: now))
+        state.memoryCues?.cues.append(ReviewMemoryCue(key: ReviewRecallKey(other), text: "Other cue", updatedAt: now))
+        let schedule = try ReviewRecallSchedule().rated(.good, at: now)
+        state.recallRecords?.append(ReviewRecallRecord(key: ReviewRecallKey(other), schedule: schedule))
+
+        let request = ReviewSegmentRequest(start: 30, end: 120, preserveRecall: false)
+        try state.applySegments(state.previewSegments(location: location, request: request, tracks: [track]), tracks: [track])
+        XCTAssertEqual(state.memoryCue(for: ReviewRecallKey(state.playlists[0].clips[0]))?.text, "Other cue")
+        XCTAssertEqual(state.recallSchedule(for: state.playlists[0].clips[0]), schedule)
+    }
 }
