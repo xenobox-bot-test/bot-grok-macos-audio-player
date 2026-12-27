@@ -467,6 +467,7 @@ public final class PlayerViewModel: ObservableObject {
     public private(set) lazy var monthlyActionReview = MonthlyActionReviewModel()
     public private(set) lazy var reviewReplay = ReviewReplayModel()
     public private(set) lazy var chapterPlaylists = ChapterPlaylistModel()
+    var chapterAudioProfileSyncEnabled = false
     public private(set) lazy var podcastTravelPlanner = PodcastTravelPlannerModel()
     public private(set) lazy var podcastCookbook = PodcastCookbookModel()
     public private(set) lazy var podcastRecommendations = PodcastRecommendationsModel()
@@ -4717,6 +4718,9 @@ public final class PlayerViewModel: ObservableObject {
         applyRememberedShowSkipIntervalsIfTrackChanged()
         applyRememberedShowVolumeIfTrackChanged()
         applyShowTrimForCurrentTrack()
+        if chapterAudioProfileSyncEnabled {
+            chapterPlaylists.audioProfiles.synchronize()
+        }
         recordListeningStartIfNeeded()
         recordFinishedTracksIfNeeded()
         continuePlaybackAfterFinishIfNeeded()
