@@ -111,6 +111,15 @@ struct AudioPlayerApp: App {
         viewModel.attachMiniPlayerLibraryTranscriptStore(
             MiniPlayerJSONFileStore(fileURL: directory.appendingPathComponent("mini-player-library-transcript-search.json"))
         )
+        viewModel.portableBundles.attach(
+            MiniPlayerJSONFileStore<PortableBundleSavedState>(fileURL: directory.appendingPathComponent("portable-audio-bundles.json"))
+        )
+        viewModel.contentIntegrity.attach(
+            MiniPlayerJSONFileStore<ContentIntegritySavedState>(fileURL: directory.appendingPathComponent("content-integrity.json"))
+        )
+        viewModel.dictationPractice.attach(
+            MiniPlayerJSONFileStore<DictationPracticeSavedState>(fileURL: directory.appendingPathComponent("dictation-practice.json"))
+        )
         _model = StateObject(wrappedValue: viewModel)
     }
 

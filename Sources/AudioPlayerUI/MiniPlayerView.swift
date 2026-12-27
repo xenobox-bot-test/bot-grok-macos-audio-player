@@ -25,6 +25,9 @@ public struct MiniPlayerView: View {
     @State private var showsTranscript = false
     @State private var showsFlashcards = false
     @State private var showsLibraryTranscriptSearch = false
+    @State private var showsDictationPractice = false
+    @State private var showsContentIntegrity = false
+    @State private var showsPortableBundle = false
 
     public init(model: PlayerViewModel) {
         self.model = model
@@ -633,6 +636,36 @@ public struct MiniPlayerView: View {
             }
             .popover(isPresented: $showsLibraryTranscriptSearch, arrowEdge: .bottom) {
                 MiniPlayerLibraryTranscriptSearchView(model: model)
+            }
+            Menu {
+                Button("Content Integrity") {
+                    showsContentIntegrity = true
+                }
+                .accessibilityIdentifier("miniPlayerContentIntegrityViewButton")
+                Button("Dictation Practice") {
+                    showsDictationPractice = true
+                }
+                .accessibilityIdentifier("miniPlayerDictationPracticeViewButton")
+                Button("Portable Audio Bundle") {
+                    showsPortableBundle = true
+                }
+                .accessibilityIdentifier("miniPlayerPortableBundleViewButton")
+            } label: {
+                Image(systemName: "shippingbox")
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .help("Portable audio bundles and listening tools")
+            .accessibilityIdentifier("miniPlayerListeningToolsMenu")
+            .popover(isPresented: $showsPortableBundle, arrowEdge: .bottom) {
+                PortableBundleView(model: model) { showsPortableBundle = false }
+            }
+            .popover(isPresented: $showsContentIntegrity, arrowEdge: .bottom) {
+                ContentIntegrityView(model: model) { showsContentIntegrity = false }
+            }
+            .popover(isPresented: $showsDictationPractice, arrowEdge: .bottom) {
+                DictationPracticeView(model: model) { showsDictationPractice = false }
             }
             Button {
                 showsSleepChoices.toggle()
