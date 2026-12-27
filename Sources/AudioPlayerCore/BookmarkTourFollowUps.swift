@@ -120,6 +120,7 @@ public extension BookmarkTourState {
             if options.copyNotes {
                 item.reflection = original.reflection
             }
+            item.autoplaySeconds = original.autoplaySeconds
             return item
         }
         var followUp = BookmarkTour(
@@ -133,6 +134,7 @@ public extension BookmarkTourState {
             updatedAt: date
         )
         followUp.followUpOf = current.id
+        followUp.autoplay = current.autoplay
         var next = self
         next.tours.append(followUp)
         next.selectedTourID = followUp.id

@@ -24,6 +24,7 @@ struct BookmarkToursView: View {
     @State private var includeNotes = true
     @State private var noteDraft: BookmarkTourNoteDraft?
     @State private var followUpSource: BookmarkTour?
+    @State private var autoplaySource: BookmarkTour?
     @State private var confirmsDelete = false
     @State private var confirmsRecover = false
 
@@ -95,6 +96,9 @@ struct BookmarkToursView: View {
         .onChange(of: tour?.id) { _ in rename = tour?.name ?? "" }
         .sheet(item: $noteDraft) { draft in
             BookmarkTourNoteEditor(tours: tours, draft: draft)
+        }
+        .sheet(item: $autoplaySource) { source in
+            BookmarkTourAutoplayView(player: player, tours: tours, tour: source)
         }
         .sheet(item: $followUpSource) { source in
             BookmarkTourFollowUpView(player: player, tours: tours, source: source) {
@@ -264,6 +268,11 @@ struct BookmarkToursView: View {
                     .fixedSize()
                 }
                 Spacer()
+                Button("Autoplay…") {
+                    tours.errorText = nil
+                    autoplaySource = tour
+                }
+                .disabled(tour.items.isEmpty)
                 Button("Create Follow-up Tour…") {
                     tours.errorText = nil
                     followUpSource = tour
