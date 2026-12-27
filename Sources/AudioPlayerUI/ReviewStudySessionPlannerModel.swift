@@ -85,13 +85,13 @@ public final class ReviewStudySessionPlannerModel: ObservableObject {
         if play {
             if replay.playNotesLibraryPlaylist(playlistID) {
                 errorText = nil
-                statusText = "Playing "(name)""
+                statusText = "Playing \"\(name)\""
             } else {
-                errorText = replay.errorText ?? "Could not play "(name)""
+                errorText = replay.errorText ?? "Could not play \"\(name)\""
             }
         } else {
             errorText = nil
-            statusText = "Created study session "(name)""
+            statusText = "Created study session \"\(name)\""
         }
         return playlistID
     }

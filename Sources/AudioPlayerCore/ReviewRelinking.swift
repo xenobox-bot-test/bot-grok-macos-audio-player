@@ -30,7 +30,7 @@ public struct ReviewRelinkCandidate: Identifiable, Equatable, Sendable {
 
 public struct ReviewRelinkChange: Codable, Equatable, Identifiable, Sendable {
     public var id: ReviewRelinkLocation { location }
-    public let location: ReviewAnnotationLocation
+    public let location: ReviewRelinkLocation
     public let before: ReviewReplayClip
     public let after: ReviewReplayClip
     public let trimmed: Bool
@@ -38,7 +38,7 @@ public struct ReviewRelinkChange: Codable, Equatable, Identifiable, Sendable {
 
 public struct ReviewRelinkIssue: Equatable, Identifiable, Sendable {
     public var id: ReviewRelinkLocation { location }
-    public let location: ReviewAnnotationLocation
+    public let location: ReviewRelinkLocation
     public let title: String
     public let message: String
 }

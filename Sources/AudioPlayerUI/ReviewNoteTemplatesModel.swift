@@ -125,7 +125,7 @@ public final class ReviewNoteTemplatesModel: ObservableObject {
         isEditing = false
         editingTemplateID = nil
         errorText = nil
-        statusText = existing == nil ? "Saved template "(template.name)"" : "Updated template "(template.name)""
+        statusText = existing == nil ? "Saved template \"\(template.name)\"" : "Updated template \"\(template.name)\""
         return true
     }
 
@@ -150,7 +150,7 @@ public final class ReviewNoteTemplatesModel: ObservableObject {
             editingTemplateID = nil
         }
         errorText = nil
-        statusText = "Deleted template "(template.name)""
+        statusText = "Deleted template \"\(template.name)\""
         return true
     }
 
@@ -189,7 +189,7 @@ public final class ReviewNoteTemplatesModel: ObservableObject {
         errorText = nil
         statusText = added == 0
             ? "All starter templates are already installed"
-            : "Added (added) starter (added == 1 ? "template" : "templates")"
+            : "Added \(added) starter \(added == 1 ? "template" : "templates")"
         return added
     }
 
@@ -210,7 +210,7 @@ public final class ReviewNoteTemplatesModel: ObservableObject {
         let includeTags = includeDefaultTags
         let now = replay.now
         var result: ReviewNoteTemplateApplyResult?
-        let success = replay.changeNotesLibrary("Applied note template "(template.name)"") { state in
+        let success = replay.changeNotesLibrary("Applied note template \"\(template.name)\"") { state in
             result = try state.applyNoteTemplate(
                 template.id,
                 entries: entries,
@@ -220,11 +220,11 @@ public final class ReviewNoteTemplatesModel: ObservableObject {
             )
         }
         guard success, let outcome = result else {
-            errorText = replay.errorText ?? "Could not apply template "(template.name)""
+            errorText = replay.errorText ?? "Could not apply template \"\(template.name)\""
             return false
         }
         errorText = nil
-        statusText = "Applied "(template.name)" ((outcome.updatedClips) clips, (outcome.updatedCues) cues, (outcome.taggedClips) tagged)"
+        statusText = "Applied \"\(template.name)\" (\(outcome.updatedClips) clips, \(outcome.updatedCues) cues, \(outcome.taggedClips) tagged)"
         return true
     }
 

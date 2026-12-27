@@ -87,7 +87,7 @@ public final class ReviewDuplicateClipsModel: ObservableObject {
         selectedPrimaryByCluster[cluster.id] = nil
         dismissedClusterIDs.remove(cluster.id)
         errorText = nil
-        statusText = "Merged (result.removedCount) duplicate (result.removedCount == 1 ? "clip" : "clips") into the primary clip"
+        statusText = "Merged \(result.removedCount) duplicate \(result.removedCount == 1 ? "clip" : "clips") into the primary clip"
         return true
     }
 
@@ -111,14 +111,14 @@ public final class ReviewDuplicateClipsModel: ObservableObject {
         selectedPrimaryByCluster[cluster.id] = nil
         dismissedClusterIDs.remove(cluster.id)
         errorText = nil
-        statusText = "Removed (result.removedCount) duplicate (result.removedCount == 1 ? "clip" : "clips")"
+        statusText = "Removed \(result.removedCount) duplicate \(result.removedCount == 1 ? "clip" : "clips")"
         return true
     }
 
     public func dismissCluster(_ cluster: ReviewDuplicateCluster) {
         dismissedClusterIDs.insert(cluster.id)
         errorText = nil
-        statusText = "Dismissed duplicate group for "(cluster.episodeTitle)""
+        statusText = "Dismissed duplicate group for \"\(cluster.episodeTitle)\""
     }
 
     public func restoreDismissed() {
@@ -132,7 +132,7 @@ public final class ReviewDuplicateClipsModel: ObservableObject {
         library.resetFilters()
         library.query.trackID = cluster.trackID
         errorText = nil
-        statusText = "Filtered review notes library to "(cluster.episodeTitle)""
+        statusText = "Filtered review notes library to \"\(cluster.episodeTitle)\""
     }
 
     public func dismissError() {

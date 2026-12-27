@@ -20,7 +20,7 @@ final class ReviewDuplicateClipsModelTests: XCTestCase {
     }
 
     override func setUp() async throws {
-        directory = FileManager.default.temporaryDirectory.appendingPathComponent("review-duplicates-(UUID().uuidString)", isDirectory: true)
+        directory = FileManager.default.temporaryDirectory.appendingPathComponent("review-duplicates-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         track = AudioTrack(url: directory.appendingPathComponent("episode.mp3"), title: "Habit Science", duration: 1_200, kind: .podcast)
         player = PlayerViewModel(

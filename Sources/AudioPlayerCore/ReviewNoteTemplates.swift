@@ -86,9 +86,7 @@ public struct ReviewNoteTemplate: Codable, Equatable, Identifiable, Sendable {
         [
             ReviewNoteTemplate(
                 name: "Key Takeaway",
-                notesBody: "Episode: {{episode}} ({{timestamp}})
-Key idea:
-Why it matters:",
+                notesBody: "Episode: {{episode}} ({{timestamp}})\nKey idea:\nWhy it matters:",
                 cueBody: "Main takeaway from {{title}}?",
                 defaultTags: ["takeaway"],
                 target: .notesAndCue,
@@ -97,9 +95,7 @@ Why it matters:",
             ),
             ReviewNoteTemplate(
                 name: "Action Item",
-                notesBody: "Action from {{episode}}:
-Next step:
-When to apply:",
+                notesBody: "Action from {{episode}}:\nNext step:\nWhen to apply:",
                 cueBody: "What action comes from {{title}}?",
                 defaultTags: ["action"],
                 target: .notesAndCue,
@@ -108,9 +104,7 @@ When to apply:",
             ),
             ReviewNoteTemplate(
                 name: "Vocabulary & Concept",
-                notesBody: "Term: {{title}}
-Definition:
-Example from {{show}}:",
+                notesBody: "Term: {{title}}\nDefinition:\nExample from {{show}}:",
                 cueBody: "Define {{title}}",
                 defaultTags: ["concept"],
                 target: .notesAndCue,
@@ -160,7 +154,7 @@ public extension ReviewReplayState {
         guard items.count <= ReviewNoteTemplate.maximumTemplates else {
             throw ReviewReplayError.invalid("You can save up to 50 note templates")
         }
-        guard Set(items.map(.id)).count == items.count else {
+        guard Set(items.map(\.id)).count == items.count else {
             throw ReviewReplayError.invalid("Saved note templates must have unique identifiers")
         }
         var seenNames = Set<String>()
@@ -187,7 +181,7 @@ public extension ReviewReplayState {
         var list = savedNoteTemplates
         let foldedName = ReviewNotesText.fold(cleaned.name)
         if list.contains(where: { $0.id != cleaned.id && ReviewNotesText.fold($0.name) == foldedName }) {
-            throw ReviewReplayError.invalid("A note template named "(cleaned.name)" already exists")
+            throw ReviewReplayError.invalid("A note template named \"\(cleaned.name)\" already exists")
         }
         if let index = list.firstIndex(where: { $0.id == cleaned.id }) {
             list[index] = cleaned
@@ -276,9 +270,7 @@ public extension ReviewReplayState {
 
             let notesAfter: String
             if template.target == .notesOnly || template.target == .notesAndCue {
-                notesAfter = Self.resolvedText(existing: notesBefore, incoming: renderedNotes, mode: mode, separator: "
-
-", maxLength: ReviewAnnotationText.maximumNotes)
+                notesAfter = Self.resolvedText(existing: notesBefore, incoming: renderedNotes, mode: mode, separator: "\n\n", maxLength: ReviewAnnotationText.maximumNotes)
             } else {
                 notesAfter = notesBefore
             }

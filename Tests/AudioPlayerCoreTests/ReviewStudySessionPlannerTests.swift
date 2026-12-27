@@ -64,7 +64,7 @@ final class ReviewStudySessionPlannerTests: XCTestCase {
             preferences: ReviewStudySessionPreferences(budgetMinutes: 10, strategy: .shortestFirst, skipCompleted: true),
             at: now
         )
-        XCTAssertEqual(shortest.selected.map(.clip.title), ["Short Low", "Medium Due", "Long High"])
+        XCTAssertEqual(shortest.selected.map(\.clip.title), ["Short Low", "Medium Due", "Long High"])
     }
 
     func testCreateStudySessionPlaylistPersistsPreferencesAndValidatesErrors() throws {

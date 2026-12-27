@@ -94,9 +94,7 @@ final class ReviewNoteTemplatesTests: XCTestCase {
 
         let refreshed = state.notesLibraryEntries()
         XCTAssertEqual(refreshed[0].clip.notes, "From Tech Talk / Episode 1 (1:15)")
-        XCTAssertEqual(refreshed[1].clip.notes, "Existing note
-
-From Tech Talk / Episode 1 (1:15)")
+        XCTAssertEqual(refreshed[1].clip.notes, "Existing note\n\nFrom Tech Talk / Episode 1 (1:15)")
         XCTAssertEqual(refreshed[0].cue, "Explain Spaced Practice")
         XCTAssertEqual(refreshed[1].clip.clipTags, ["study", "summary"])
 

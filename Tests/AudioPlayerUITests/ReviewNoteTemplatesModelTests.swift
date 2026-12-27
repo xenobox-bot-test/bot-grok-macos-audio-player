@@ -20,7 +20,7 @@ final class ReviewNoteTemplatesModelTests: XCTestCase {
     }
 
     override func setUp() async throws {
-        directory = FileManager.default.temporaryDirectory.appendingPathComponent("review-templates-(UUID().uuidString)", isDirectory: true)
+        directory = FileManager.default.temporaryDirectory.appendingPathComponent("review-templates-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         track = AudioTrack(url: directory.appendingPathComponent("pod.mp3"), title: "Deep Learning", duration: 1_200, kind: .podcast)
         player = PlayerViewModel(

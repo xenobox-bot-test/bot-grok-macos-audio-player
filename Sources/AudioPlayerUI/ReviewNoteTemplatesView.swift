@@ -88,7 +88,7 @@ struct ReviewNoteTemplatesView: View {
             } else {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 6) {
-                        ForEach(Array(model.templates.enumerated()), id: .element.id) { index, template in
+                        ForEach(Array(model.templates.enumerated()), id: \.element.id) { index, template in
                             let isSelected = model.selectedTemplate?.id == template.id && !model.isEditing
                             VStack(alignment: .leading, spacing: 4) {
                                 HStack {
@@ -195,9 +195,9 @@ struct ReviewNoteTemplatesView: View {
         return VStack(alignment: .leading, spacing: 10) {
             if let template = model.selectedTemplate {
                 HStack {
-                    Text("Apply "(template.name)"").font(.headline)
+                    Text("Apply \"\(template.name)\"").font(.headline)
                     Spacer()
-                    Text("(model.targetEntries.count) target (model.targetEntries.count == 1 ? "clip" : "clips")")
+                    Text("\(model.targetEntries.count) target \(model.targetEntries.count == 1 ? "clip" : "clips")")
                         .font(.caption)
                         .foregroundColor(.secondary)
                 }
@@ -216,10 +216,10 @@ struct ReviewNoteTemplatesView: View {
 
                 if let preview {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("(preview.changedCount) will update, (preview.unchangedCount) unchanged")
+                        Text("\(preview.changedCount) will update, \(preview.unchangedCount) unchanged")
                             .font(.subheadline.bold())
                         if preview.skippedTagLimitCount > 0 {
-                            Text("(preview.skippedTagLimitCount) tags skipped due to the 20-tag limit.")
+                            Text("\(preview.skippedTagLimitCount) tags skipped due to the 20-tag limit.")
                                 .font(.caption)
                                 .foregroundColor(.orange)
                         }
@@ -243,12 +243,12 @@ struct ReviewNoteTemplatesView: View {
                                             .lineLimit(2)
                                     }
                                     if item.cueAfter != item.cueBefore {
-                                        Text("Cue: (item.cueAfter)")
+                                        Text("Cue: \(item.cueAfter)")
                                             .font(.caption2)
                                             .foregroundColor(.secondary)
                                     }
                                     if !item.addedTags.isEmpty {
-                                        Text("Add tags: " + item.addedTags.map { "#($0)" }.joined(separator: " "))
+                                        Text("Add tags: " + item.addedTags.map { "#\($0)" }.joined(separator: " "))
                                             .font(.caption2)
                                             .foregroundColor(.secondary)
                                     }
@@ -263,7 +263,7 @@ struct ReviewNoteTemplatesView: View {
 
                     HStack {
                         Spacer()
-                        Button("Apply to (preview.changedCount) (preview.changedCount == 1 ? "Clip" : "Clips")") {
+                        Button("Apply to \(preview.changedCount) \(preview.changedCount == 1 ? "Clip" : "Clips")") {
                             _ = model.applySelectedTemplate()
                         }
                         .buttonStyle(.borderedProminent)

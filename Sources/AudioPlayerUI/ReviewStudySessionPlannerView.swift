@@ -56,16 +56,16 @@ struct ReviewStudySessionPlannerView: View {
                         Image(systemName: "clock.badge.exclamationmark")
                             .font(.title2)
                             .foregroundColor(.secondary)
-                        Text("No clips fit inside (model.preferences.budgetMinutes) minutes with these settings.")
+                        Text("No clips fit inside \(model.preferences.budgetMinutes) minutes with these settings.")
                             .foregroundColor(.secondary)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 6) {
-                            ForEach(Array(currentPlan.selected.enumerated()), id: .element.id) { index, entry in
+                            ForEach(Array(currentPlan.selected.enumerated()), id: \.element.id) { index, entry in
                                 HStack(alignment: .top, spacing: 8) {
-                                    Text("(index + 1).")
+                                    Text("\(index + 1).")
                                         .font(.caption.monospacedDigit())
                                         .foregroundColor(.secondary)
                                         .frame(width: 24, alignment: .trailing)
@@ -75,7 +75,7 @@ struct ReviewStudySessionPlannerView: View {
                                             Text(entry.clip.source.episodeTitle)
                                             Text(ReviewReplayTime.format(entry.clip.duration))
                                             if let impact = entry.clip.impact {
-                                                Text("Impact (impact)/5")
+                                                Text("Impact \(impact)/5")
                                             }
                                         }
                                         .font(.caption)
@@ -122,14 +122,14 @@ struct ReviewStudySessionPlannerView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 Text("Budget:").font(.caption.bold())
-                ForEach(ReviewStudySessionPlannerModel.presetMinutes, id: .self) { minutes in
-                    Button("(minutes)m") {
+                ForEach(ReviewStudySessionPlannerModel.presetMinutes, id: \.self) { minutes in
+                    Button("\(minutes)m") {
                         model.preferences.budgetMinutes = minutes
                     }
                     .buttonStyle(.bordered)
                     .tint(model.preferences.budgetMinutes == minutes ? .accentColor : .secondary)
                 }
-                Stepper("(model.preferences.budgetMinutes) min", value: $model.preferences.budgetMinutes, in: 1...240)
+                Stepper("\(model.preferences.budgetMinutes) min", value: $model.preferences.budgetMinutes, in: 1...240)
                     .frame(width: 130)
             }
 
@@ -148,20 +148,20 @@ struct ReviewStudySessionPlannerView: View {
 
             HStack(spacing: 12) {
                 Picker("Speed", selection: $model.preferences.playbackSpeed) {
-                    Text("Main Player ((ReviewReplayTime.speed(replay.defaultSpeed)))").tag(Double?.none)
-                    ForEach(ReviewStudySessionPlannerModel.speedOptions, id: .self) { speed in
+                    Text("Main Player (\(ReviewReplayTime.speed(replay.defaultSpeed)))").tag(Double?.none)
+                    ForEach(ReviewStudySessionPlannerModel.speedOptions, id: \.self) { speed in
                         Text(ReviewReplayTime.speed(speed)).tag(Optional(speed))
                     }
                 }
                 .frame(width: 220)
 
-                Stepper("Plays: (model.preferences.repetitions)x", value: $model.preferences.repetitions, in: 1...5)
+                Stepper("Plays: \(model.preferences.repetitions)x", value: $model.preferences.repetitions, in: 1...5)
                     .frame(width: 120)
 
                 Stepper(
                     model.preferences.maxClipsPerEpisode == 0
                         ? "Episode Cap: Off"
-                        : "Max (model.preferences.maxClipsPerEpisode)/ep",
+                        : "Max \(model.preferences.maxClipsPerEpisode)/ep",
                     value: $model.preferences.maxClipsPerEpisode,
                     in: 0...50
                 )
@@ -176,22 +176,22 @@ struct ReviewStudySessionPlannerView: View {
     private func summaryCard(_ plan: ReviewStudySessionPlan) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("(plan.selected.count) (plan.selected.count == 1 ? "clip" : "clips") planned")
+                Text("\(plan.selected.count) \(plan.selected.count == 1 ? "clip" : "clips") planned")
                     .font(.headline)
                 Spacer()
-                Text("(ReviewReplayTime.format(plan.listeningDuration)) of (model.preferences.budgetMinutes):00 at (ReviewReplayTime.speed(plan.effectiveSpeed))")
+                Text("\(ReviewReplayTime.format(plan.listeningDuration)) of \(model.preferences.budgetMinutes):00 at \(ReviewReplayTime.speed(plan.effectiveSpeed))")
                     .font(.subheadline.monospacedDigit())
             }
             ProgressView(value: plan.utilizationRatio)
             HStack(spacing: 12) {
-                Text("(plan.uniqueEpisodeCount) (plan.uniqueEpisodeCount == 1 ? "episode" : "episodes")")
-                Text("(plan.dueCount) due")
-                Text("(plan.missingAnnotationCount) unfinished")
+                Text("\(plan.uniqueEpisodeCount) \(plan.uniqueEpisodeCount == 1 ? "episode" : "episodes")")
+                Text("\(plan.dueCount) due")
+                Text("\(plan.missingAnnotationCount) unfinished")
                 if plan.excludedByBudget > 0 {
-                    Text("(plan.excludedByBudget) skipped by budget")
+                    Text("\(plan.excludedByBudget) skipped by budget")
                 }
                 if plan.excludedByEpisodeCap > 0 {
-                    Text("(plan.excludedByEpisodeCap) skipped by episode cap")
+                    Text("\(plan.excludedByEpisodeCap) skipped by episode cap")
                 }
             }
             .font(.caption)

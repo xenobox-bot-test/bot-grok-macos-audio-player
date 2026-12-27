@@ -61,7 +61,7 @@ final class ReviewDuplicateClipsTests: XCTestCase {
         let samePlaylistOnly = try state.scanDuplicateClips(
             options: ReviewDuplicateScanOptions(gapTolerance: 5, scope: .samePlaylist, includeExact: true, includeOverlapping: true, includeNearby: true)
         )
-        XCTAssertEqual(samePlaylistOnly.map(.trackID), [trackB])
+        XCTAssertEqual(samePlaylistOnly.map(\.trackID), [trackB])
 
         XCTAssertThrowsError(try state.scanDuplicateClips(
             options: ReviewDuplicateScanOptions(gapTolerance: -1)
@@ -106,9 +106,7 @@ final class ReviewDuplicateClipsTests: XCTestCase {
         let updatedPrimary = try XCTUnwrap(state.playlists[0].clips.first)
         XCTAssertEqual(updatedPrimary.start, 10)
         XCTAssertEqual(updatedPrimary.end, 50)
-        XCTAssertEqual(updatedPrimary.notes, "First insight
-
-Second insight")
+        XCTAssertEqual(updatedPrimary.notes, "First insight\n\nSecond insight")
         XCTAssertEqual(updatedPrimary.clipTags, ["study", "recall"])
         XCTAssertEqual(updatedPrimary.impact, 5)
         XCTAssertEqual(state.memoryCue(for: ReviewRecallKey(updatedPrimary))?.text, "Adopted cue")

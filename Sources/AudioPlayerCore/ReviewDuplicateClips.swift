@@ -246,7 +246,7 @@ public extension ReviewReplayState {
         return ReviewDuplicateMergePreview(
             clusterID: cluster.id,
             primaryLocation: primary.location,
-            removedLocations: duplicates.map(.location),
+            removedLocations: duplicates.map(\.location),
             mergedTitle: primary.clip.title,
             mergedStart: mergedStart,
             mergedEnd: mergedEnd,
@@ -333,7 +333,7 @@ public extension ReviewReplayState {
         guard liveEntries.contains(where: { $0.location == primaryLocation }) else {
             throw ReviewReplayError.invalid("The selected primary clip is no longer in this duplicate group")
         }
-        let removedLocations = liveEntries.map(.location).filter { $0 != primaryLocation }
+        let removedLocations = liveEntries.map(\.location).filter { $0 != primaryLocation }
         guard !removedLocations.isEmpty else {
             throw ReviewReplayError.invalid("There are no duplicate clips left to remove")
         }
@@ -460,9 +460,7 @@ public extension ReviewReplayState {
                 pieces.append(trimmed)
             }
         }
-        let joined = pieces.joined(separator: "
-
-")
+        let joined = pieces.joined(separator: "\n\n")
         if joined.count <= ReviewAnnotationText.maximumNotes {
             return (joined, false)
         }

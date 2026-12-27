@@ -59,7 +59,7 @@ struct ReviewDuplicateClipsView: View {
                     Text("No duplicate or overlapping clips match the current scan settings.")
                         .foregroundColor(.secondary)
                     if model.dismissedCount > 0 {
-                        Button("Restore (model.dismissedCount) Dismissed (model.dismissedCount == 1 ? "Group" : "Groups")") {
+                        Button("Restore \(model.dismissedCount) Dismissed \(model.dismissedCount == 1 ? "Group" : "Groups")") {
                             model.restoreDismissed()
                         }
                     }
@@ -96,7 +96,7 @@ struct ReviewDuplicateClipsView: View {
 
                 if model.options.includeNearby {
                     Stepper(
-                        "Gap: (Int(model.options.gapTolerance))s",
+                        "Gap: \(Int(model.options.gapTolerance))s",
                         value: $model.options.gapTolerance,
                         in: 0...300,
                         step: 5
@@ -106,7 +106,7 @@ struct ReviewDuplicateClipsView: View {
 
                 Spacer()
                 if model.dismissedCount > 0 {
-                    Button("Restore Dismissed ((model.dismissedCount))") {
+                    Button("Restore Dismissed (\(model.dismissedCount))") {
                         model.restoreDismissed()
                     }
                 }
@@ -136,10 +136,10 @@ struct ReviewDuplicateClipsView: View {
                             Text(cluster.show)
                         }
                         Text(cluster.kind.rawValue)
-                        Text("(cluster.clipCount) clips")
-                        Text("(ReviewReplayTime.format(cluster.combinedStart)) - (ReviewReplayTime.format(cluster.combinedEnd))")
+                        Text("\(cluster.clipCount) clips")
+                        Text("\(ReviewReplayTime.format(cluster.combinedStart)) - \(ReviewReplayTime.format(cluster.combinedEnd))")
                         if cluster.overlapSeconds > 0 {
-                            Text("Overlap (ReviewReplayTime.format(cluster.overlapSeconds))")
+                            Text("Overlap \(ReviewReplayTime.format(cluster.overlapSeconds))")
                         }
                     }
                     .font(.caption)
@@ -181,7 +181,7 @@ struct ReviewDuplicateClipsView: View {
                                 Text(entry.playlistTitle)
                                     .font(.caption)
                                     .foregroundColor(.secondary)
-                                Text("(ReviewReplayTime.format(entry.clip.start)) - (ReviewReplayTime.format(entry.clip.end))")
+                                Text("\(ReviewReplayTime.format(entry.clip.start)) - \(ReviewReplayTime.format(entry.clip.end))")
                                     .font(.caption)
                                     .foregroundColor(.secondary)
                             }
@@ -192,13 +192,13 @@ struct ReviewDuplicateClipsView: View {
                             }
                             HStack(spacing: 8) {
                                 if !entry.cue.isEmpty {
-                                    Text("Cue: (entry.cue)")
+                                    Text("Cue: \(entry.cue)")
                                         .font(.caption2)
                                         .foregroundColor(.secondary)
                                         .lineLimit(1)
                                 }
                                 if !entry.clip.clipTags.isEmpty {
-                                    Text(entry.clip.clipTags.map { "#($0)" }.joined(separator: " "))
+                                    Text(entry.clip.clipTags.map { "#\($0)" }.joined(separator: " "))
                                         .font(.caption2)
                                         .foregroundColor(.secondary)
                                 }
@@ -214,15 +214,15 @@ struct ReviewDuplicateClipsView: View {
 
             if let preview {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Merge Preview: (ReviewReplayTime.format(preview.mergedStart)) - (ReviewReplayTime.format(preview.mergedEnd)), removes (preview.removedLocations.count) duplicate (preview.removedLocations.count == 1 ? "clip" : "clips")")
+                    Text("Merge Preview: \(ReviewReplayTime.format(preview.mergedStart)) - \(ReviewReplayTime.format(preview.mergedEnd)), removes \(preview.removedLocations.count) duplicate \(preview.removedLocations.count == 1 ? "clip" : "clips")")
                         .font(.caption.bold())
                     if !preview.mergedTags.isEmpty {
-                        Text("Tags: " + preview.mergedTags.map { "#($0)" }.joined(separator: " "))
+                        Text("Tags: " + preview.mergedTags.map { "#\($0)" }.joined(separator: " "))
                             .font(.caption2)
                             .foregroundColor(.secondary)
                     }
                     if preview.truncatedTagCount > 0 {
-                        Text("(preview.truncatedTagCount) extra tags will be skipped to keep the 20-tag limit.")
+                        Text("\(preview.truncatedTagCount) extra tags will be skipped to keep the 20-tag limit.")
                             .font(.caption2)
                             .foregroundColor(.orange)
                     }

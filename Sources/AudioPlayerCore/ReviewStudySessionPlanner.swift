@@ -201,7 +201,7 @@ public extension ReviewReplayState {
 
         let cleaned = PodcastGlossaryText.clean(title ?? "")
         let resolvedTitle = cleaned.isEmpty
-            ? "Study Session ((preferences.budgetMinutes)m - (preferences.strategy.rawValue))"
+            ? "Study Session (\(preferences.budgetMinutes)m - \(preferences.strategy.rawValue))"
             : String(cleaned.prefix(200))
 
         let clips: [ReviewReplayClip] = plan.selected.map { entry in

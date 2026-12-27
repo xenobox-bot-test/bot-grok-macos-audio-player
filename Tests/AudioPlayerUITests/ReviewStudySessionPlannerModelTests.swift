@@ -21,7 +21,7 @@ final class ReviewStudySessionPlannerModelTests: XCTestCase {
     }
 
     override func setUp() async throws {
-        directory = FileManager.default.temporaryDirectory.appendingPathComponent("review-study-planner-(UUID().uuidString)", isDirectory: true)
+        directory = FileManager.default.temporaryDirectory.appendingPathComponent("review-study-planner-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         first = AudioTrack(url: directory.appendingPathComponent("first.mp3"), title: "Design Systems", duration: 1_200, kind: .podcast)
         second = AudioTrack(url: directory.appendingPathComponent("second.mp3"), title: "Audio Craft", duration: 900, kind: .podcast)
@@ -59,7 +59,7 @@ final class ReviewStudySessionPlannerModelTests: XCTestCase {
         XCTAssertEqual(try store().load()?.studySessionPreferences?.playbackSpeed, 1.5)
 
         let planned = try XCTUnwrap(model.plan)
-        XCTAssertEqual(planned.selected.map(.clip.title), ["Mix", "Grid"])
+        XCTAssertEqual(planned.selected.map(\.clip.title), ["Mix", "Grid"])
 
         model.customTitle = "Quick Walk"
         let playlistID = try XCTUnwrap(model.createSessionPlaylist(play: false))
