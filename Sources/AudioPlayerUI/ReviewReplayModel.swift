@@ -1516,6 +1516,14 @@ public final class ReviewReplayModel: ObservableObject {
         return success
     }
 
+    func changeNotesLibraryStructure(_ message: String, _ body: (inout ReviewReplayState) throws -> Void) -> Bool {
+        guard annotationDraft == nil else {
+            errorText = "Save or cancel the notes and memory cue you are editing first"
+            return false
+        }
+        return change(message, interrupt: true, body)
+    }
+
     func playNotesLibraryPlaylist(_ id: UUID) -> Bool {
         guard canEdit, annotationDraft == nil else {
             if !loadFailed { errorText = "Save or cancel your current edits before playing" }

@@ -557,6 +557,8 @@ public struct ReviewReplayState: StudyPersistedState {
     public var digestProfiles: [ReviewDigestProfile]?
     public var autoTagRules: [ReviewAutoTagRule]?
 
+    public var segmentPresets: [ReviewSegmentPreset]?
+
     public init() {}
 
     public var selectedIndex: Int? {
@@ -580,6 +582,7 @@ public struct ReviewReplayState: StudyPersistedState {
         try auditPreferences?.validate()
         try validateDigestProfiles()
         try validateAutoTagRules()
+        try validateSegmentPresets()
         guard playlists.count <= 100, Set(playlists.map(\.id)).count == playlists.count else {
             throw ReviewReplayError.invalid("You can save up to 100 different review playlists")
         }

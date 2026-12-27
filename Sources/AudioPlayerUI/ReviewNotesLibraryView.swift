@@ -18,6 +18,7 @@ struct ReviewNotesLibraryView: View {
     @State private var showingAudit = false
     @State private var showingDigest = false
     @State private var showingAutoTag = false
+    @State private var showingSegments = false
 
     init(replay: ReviewReplayModel, onClose: @escaping () -> Void) {
         self.replay = replay
@@ -84,6 +85,16 @@ struct ReviewNotesLibraryView: View {
                 }
                 .disabled(replay.loadFailed)
                 .accessibilityIdentifier("reviewNotesAutoTagButton")
+                Menu("More Tools") {
+                    Button {
+                        showingSegments = true
+                    } label: {
+                        Label("Edit and Split Clips", systemImage: "scissors")
+                    }
+                }
+                .fixedSize()
+                .disabled(replay.loadFailed)
+                .accessibilityIdentifier("reviewNotesMoreToolsMenu")
                 Button("Back to Playlist") {
                     replay.endRecallPlayback()
                     onClose()
@@ -183,6 +194,11 @@ struct ReviewNotesLibraryView: View {
         .sheet(isPresented: $showingAutoTag) {
             ReviewAutoTagRulesView(replay: replay, library: library) {
                 showingAutoTag = false
+            }
+        }
+        .sheet(isPresented: $showingSegments) {
+            ReviewClipSegmentsView(replay: replay, library: library) {
+                showingSegments = false
             }
         }
     }
