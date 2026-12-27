@@ -31,6 +31,7 @@ public final class ChapterPlaylistModel: ObservableObject {
 
     public private(set) lazy var notebook = ChapterNotebookModel()
     public private(set) lazy var insights = ChapterInsightsModel()
+    public private(set) lazy var smartChapters = SmartChapterPlaylistModel()
 
     public var automaticMonitoring = true
     private weak var player: PlayerViewModel?
@@ -104,6 +105,10 @@ public final class ChapterPlaylistModel: ObservableObject {
             let insightsName = store.fileURL.deletingPathExtension().lastPathComponent + "-insights.json"
             insights.attach(StudyFileStore<ChapterInsightsState>(
                 fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(insightsName)
+            ))
+            let smartChaptersName = store.fileURL.deletingPathExtension().lastPathComponent + "-smart-chapters.json"
+            smartChapters.attach(StudyFileStore<SmartChapterPlaylistState>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(smartChaptersName)
             ))
         }
         do {

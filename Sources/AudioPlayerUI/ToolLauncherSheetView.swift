@@ -330,6 +330,7 @@ struct ToolLauncherQuickAccessBar: View {
                 }
                 ChapterNotebookLauncherButton(player: player)
                 ChapterInsightsLauncherButton(player: player)
+                SmartChapterPlaylistLauncherButton(player: player)
             }
             .controlSize(.small)
             .padding(.horizontal, 12)
