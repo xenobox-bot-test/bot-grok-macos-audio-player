@@ -91,6 +91,7 @@ public struct DictationProgress: Codable, Equatable, Sendable {
     public var passed: Bool
     public var revealed: Bool
     public var updatedAt: Date
+    public var lastActionWasReveal: Bool? = nil
 
     public init(
         lineID: String,

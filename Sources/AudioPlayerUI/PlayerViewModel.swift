@@ -444,6 +444,7 @@ public final class PlayerViewModel: ObservableObject {
     public private(set) lazy var portableBundles = PortableBundleModel()
     public private(set) lazy var contentIntegrity = ContentIntegrityModel()
     public private(set) lazy var dictationPractice = DictationPracticeModel()
+    public private(set) lazy var dictationReview = DictationReviewModel()
     @Published public var isListeningCalendarPresented = false
     @Published public internal(set) var listeningCalendarPreferences = ListeningCalendarPreferences.standard
     @Published public internal(set) var listeningCalendarViewedMonth: ListeningCalendarMonth?

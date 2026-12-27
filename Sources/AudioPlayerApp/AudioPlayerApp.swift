@@ -120,6 +120,9 @@ struct AudioPlayerApp: App {
         viewModel.dictationPractice.attach(
             MiniPlayerJSONFileStore<DictationPracticeSavedState>(fileURL: directory.appendingPathComponent("dictation-practice.json"))
         )
+        viewModel.dictationReview.attach(
+            StudyFileStore<DictationReviewState>(fileURL: directory.appendingPathComponent("dictation-review.json"))
+        )
         _model = StateObject(wrappedValue: viewModel)
     }
 

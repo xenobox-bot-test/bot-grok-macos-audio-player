@@ -10,6 +10,7 @@ public struct AudioPlayerRootView: View {
     private let onRequestImportFiles: (() -> Void)?
     @State private var isShowingListeningStatistics = false
     @State private var showsDictationPractice = false
+    @State private var showsDictationReview = false
     @State private var showsContentIntegrity = false
     @State private var showsPortableBundle = false
 
@@ -290,6 +291,15 @@ public struct AudioPlayerRootView: View {
                 .accessibilityIdentifier("showsDictationPracticeButton")
                 .sheet(isPresented: $showsDictationPractice) {
                     DictationPracticeView(model: model) { showsDictationPractice = false }
+                }
+                Button {
+                    showsDictationReview = true
+                } label: {
+                    Label("Dictation Mistake Review", systemImage: "text.badge.checkmark")
+                }
+                .accessibilityIdentifier("showsDictationReviewButton")
+                .sheet(isPresented: $showsDictationReview) {
+                    DictationReviewView(model: model) { showsDictationReview = false }
                 }
                 Button { isShowingListeningStatistics = true } label: { Label("Statistics", systemImage: "chart.bar.xaxis") }
                 Button { model.isDuplicateTracksPresented = true } label: { Label(model.duplicateTracksButtonTitle, systemImage: "doc.on.doc") }
