@@ -11,6 +11,8 @@ public struct ReviewReplayView: View {
 
     @State private var showsBuilder = false
     @State private var showsRecall = false
+    @State private var showsReminders = false
+    @State private var recallFromReminder = false
     @State private var source: ReviewReplaySource = .month(ReviewMonth(Date()))
     @State private var options = ReviewReplayOptions()
     @State private var newTitle = ""
@@ -23,11 +25,20 @@ public struct ReviewReplayView: View {
 
     private let speeds: [Double] = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
 
-    public init(model: PlayerViewModel, initialSource: ReviewReplaySource? = nil, onClose: @escaping () -> Void) {
+    public init(
+        model: PlayerViewModel,
+        initialSource: ReviewReplaySource? = nil,
+        startsInRecall: Bool = false,
+        startsInReminders: Bool = false,
+        onClose: @escaping () -> Void
+    ) {
         self.model = model
         self.replay = model.reviewReplay
         self.initialSource = initialSource
         self.onClose = onClose
+        _showsRecall = State(initialValue: startsInRecall)
+        _showsReminders = State(initialValue: startsInReminders)
+        _recallFromReminder = State(initialValue: startsInRecall)
     }
 
     public var body: some View {
@@ -45,6 +56,17 @@ public struct ReviewReplayView: View {
                     }
                 }
             }
+            if !showsRecall && !showsReminders {
+                ReviewReminderBanner(
+                    replay: replay,
+                    onStart: { startReminderReview() },
+                    onSettings: {
+                        showsBuilder = false
+                        showsRecall = false
+                        showsReminders = true
+                    }
+                )
+            }
             Divider()
             if let draft = replay.draft {
                 ReviewReplayClipEditor(replay: replay, clip: draft)
@@ -53,8 +75,22 @@ public struct ReviewReplayView: View {
                     sidebar.frame(width: 225)
                     Divider()
                     VStack(alignment: .leading, spacing: 12) {
-                        if showsRecall {
-                            ReviewRecallView(replay: replay) { showsRecall = false }
+                        if showsReminders {
+                            ReviewReminderSettingsView(
+                                replay: replay,
+                                onClose: { showsReminders = false },
+                                onStart: { startReminderReview() }
+                            )
+                        } else if showsRecall {
+                            ReviewRecallView(
+                                replay: replay,
+                                initialMinutes: recallFromReminder ? replay.reminders.state.preferences.listeningMinutes : 0,
+                                initialPlaylistOnly: recallFromReminder && replay.reminders.state.preferences.playlistID != nil,
+                                excludeNewClips: recallFromReminder && !replay.reminders.state.preferences.includeNewClips
+                            ) {
+                                showsRecall = false
+                                recallFromReminder = false
+                            }
                         } else if showsBuilder {
                             builder
                         } else if let playlist = replay.playlist {
@@ -127,6 +163,7 @@ public struct ReviewReplayView: View {
                 _ = replay.captureCurrentPlayback(options: showsBuilder ? options : replay.saved.options)
                 showsBuilder = false
                 showsRecall = false
+                showsReminders = false
             } label: {
                 Label("Capture Current Moment", systemImage: "plus.circle")
             }
@@ -144,10 +181,19 @@ public struct ReviewReplayView: View {
         }
     }
 
+    private func startReminderReview() {
+        guard replay.reminders.openReview() else { return }
+        showsBuilder = false
+        showsReminders = false
+        recallFromReminder = true
+        showsRecall = true
+    }
+
     private var sidebar: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 Button {
+                    showsReminders = false
                     openBuilder()
                 } label: {
                     Label("Build from a Review", systemImage: "wand.and.stars")
@@ -157,12 +203,23 @@ public struct ReviewReplayView: View {
                 Button {
                     replay.pause()
                     showsBuilder = false
+                    showsReminders = false
+                    recallFromReminder = false
                     showsRecall = true
                 } label: {
                     Label("Spaced Repetition (\(dueRecallCount) due)", systemImage: "brain")
                 }
                 .disabled(!replay.canEdit || replay.saved.playlists.allSatisfy { $0.clips.isEmpty })
                 .accessibilityIdentifier("reviewRecallOpenButton")
+                Button {
+                    replay.endRecallPlayback()
+                    showsBuilder = false
+                    showsRecall = false
+                    showsReminders = true
+                } label: {
+                    Label("Review Reminders", systemImage: "bell")
+                }
+                .accessibilityIdentifier("reviewRemindersOpenButton")
                 Divider()
                 Text("New Playlist").font(.headline)
                 TextField("Playlist name", text: $newTitle)
@@ -180,6 +237,7 @@ public struct ReviewReplayView: View {
                         if replay.select(playlist.id) {
                             showsBuilder = false
                             showsRecall = false
+                            showsReminders = false
                         }
                     } label: {
                         VStack(alignment: .leading, spacing: 3) {
@@ -214,6 +272,7 @@ public struct ReviewReplayView: View {
             newTitle = ""
             showsBuilder = false
             showsRecall = false
+            showsReminders = false
         }
     }
 

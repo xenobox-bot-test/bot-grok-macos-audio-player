@@ -20,6 +20,22 @@ public final class ReviewReplayModel: ObservableObject {
     @Published public private(set) var playbackWarnings: [String] = []
     @Published public private(set) var recallPlaybackKey: ReviewRecallKey?
 
+    public private(set) lazy var reminders: ReviewReminderModel = {
+        let value = ReviewReminderModel()
+        value.replay = self
+        return value
+    }()
+
+    var isPlayingForReviewReminder: Bool {
+        isPlaying || (player?.isPlaying ?? false)
+    }
+
+    func connectReminderPlayer(_ player: PlayerViewModel) {
+        if self.player !== player {
+            self.player = player
+        }
+    }
+
     private var store: StudyFileStore<ReviewReplayState>?
     private weak var player: PlayerViewModel?
     private var engine: AudioEngine?
@@ -61,6 +77,7 @@ public final class ReviewReplayModel: ObservableObject {
 
     public var protectedStorageURLs: Set<URL> {
         var result = Set<URL>()
+        result.formUnion(reminders.protectedStorageURLs)
         for value in [store, previousBackup].compactMap({ $0 }) {
             result.insert(value.fileURL.standardizedFileURL.resolvingSymlinksInPath())
             result.insert(value.backupURL.standardizedFileURL.resolvingSymlinksInPath())
@@ -85,6 +102,7 @@ public final class ReviewReplayModel: ObservableObject {
         unload()
         self.store = store
         reload()
+        reminders.attach(StudyFileStore<ReviewReminderState>(fileURL: store.fileURL.appendingPathExtension("reminders")))
     }
 
     public func open(player: PlayerViewModel) {

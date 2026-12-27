@@ -19,6 +19,21 @@ struct ReviewRecallView: View {
     @State private var revealed = false
     @State private var deferred: [ReviewRecallKey] = []
     @State private var reviewedCount = 0
+    @State private var excludeNewClips = false
+
+    init(
+        replay: ReviewReplayModel,
+        initialMinutes: Int = 0,
+        initialPlaylistOnly: Bool = false,
+        excludeNewClips: Bool = false,
+        onClose: @escaping () -> Void
+    ) {
+        self.replay = replay
+        self.onClose = onClose
+        _minutes = State(initialValue: initialMinutes)
+        _selectedPlaylistOnly = State(initialValue: initialPlaylistOnly)
+        _excludeNewClips = State(initialValue: excludeNewClips)
+    }
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { _ in
@@ -27,7 +42,7 @@ struct ReviewRecallView: View {
     }
 
     private func scopedItems() -> [ReviewRecallItem] {
-        let all = replay.recallItems()
+        let all = replay.recallItems().filter { !excludeNewClips || !$0.isNew }
         guard selectedPlaylistOnly, let playlist = replay.playlist else { return all }
         let keys = Set(playlist.clips.map { ReviewRecallKey($0) })
         return all.filter { keys.contains($0.id) }
@@ -70,11 +85,25 @@ struct ReviewRecallView: View {
                         Text("10 minutes").tag(10)
                         Text("15 minutes").tag(15)
                         Text("30 minutes").tag(30)
+                        if ![0, 5, 10, 15, 30].contains(minutes) {
+                            Text("\(minutes) minutes").tag(minutes)
+                        }
                     }
                     .frame(width: 220)
                     Spacer()
                     Text("\(reviewedCount) reviewed this session")
                         .font(.caption).foregroundColor(.secondary)
+                }
+
+                if excludeNewClips {
+                    HStack {
+                        Text("Showing previously reviewed clips, as chosen in your reminder settings.")
+                            .font(.caption).foregroundColor(.secondary)
+                        Button("Include New Clips") {
+                            excludeNewClips = false
+                            resetSelection()
+                        }
+                    }
                 }
 
                 forecast(items, at: date)
