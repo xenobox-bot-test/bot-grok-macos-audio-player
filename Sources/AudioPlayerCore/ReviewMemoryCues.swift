@@ -387,6 +387,17 @@ public extension ReviewReplayState {
         self = next
     }
 
+    mutating func applyImportedAnnotation(_ change: ReviewAnnotationChange) throws {
+        try applyAnnotation(change)
+        var data = memoryCues ?? ReviewMemoryCueState()
+        data.undoHistory.append(change)
+        if data.undoHistory.count > ReviewMemoryCueState.maximumHistory {
+            data.undoHistory.removeFirst(data.undoHistory.count - ReviewMemoryCueState.maximumHistory)
+        }
+        data.redoHistory.removeAll { $0.key == change.key }
+        memoryCues = data
+    }
+
     private mutating func applyAnnotation(_ change: ReviewAnnotationChange) throws {
         let copies = annotationNotes(for: change.key)
         guard !copies.isEmpty else {
