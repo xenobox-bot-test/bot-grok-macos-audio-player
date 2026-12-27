@@ -14,6 +14,7 @@ public final class PlayerViewModel: ObservableObject {
     @Published public private(set) var chapters: [Chapter]
     @Published public internal(set) var userChapters: [Chapter] = []
     @Published public internal(set) var transcriptChapterUndo: TranscriptChapterUndo?
+    @Published public internal(set) var batchTranscriptChapterSaves: [BatchTranscriptChapterSave] = []
     @Published public internal(set) var chapterEditStatus: String?
     @Published public internal(set) var skippedChapters: [SkippedChapterMark] = []
     @Published public internal(set) var chapterSkipStatus: String?
