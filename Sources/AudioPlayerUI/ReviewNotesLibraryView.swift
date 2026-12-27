@@ -17,6 +17,7 @@ struct ReviewNotesLibraryView: View {
     @State private var showingTemplates = false
     @State private var showingAudit = false
     @State private var showingDigest = false
+    @State private var showingAutoTag = false
 
     init(replay: ReviewReplayModel, onClose: @escaping () -> Void) {
         self.replay = replay
@@ -76,6 +77,13 @@ struct ReviewNotesLibraryView: View {
                 }
                 .disabled(replay.loadFailed)
                 .accessibilityIdentifier("reviewNotesDigestButton")
+                Button {
+                    showingAutoTag = true
+                } label: {
+                    Label("Auto-Tag", systemImage: "wand.and.stars")
+                }
+                .disabled(replay.loadFailed)
+                .accessibilityIdentifier("reviewNotesAutoTagButton")
                 Button("Back to Playlist") {
                     replay.endRecallPlayback()
                     onClose()
@@ -170,6 +178,11 @@ struct ReviewNotesLibraryView: View {
         .sheet(isPresented: $showingDigest) {
             ReviewStudyDigestView(replay: replay, library: library) {
                 showingDigest = false
+            }
+        }
+        .sheet(isPresented: $showingAutoTag) {
+            ReviewAutoTagRulesView(replay: replay, library: library) {
+                showingAutoTag = false
             }
         }
     }
