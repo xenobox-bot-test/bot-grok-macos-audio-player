@@ -13,6 +13,7 @@ public struct ReviewReplayView: View {
     @State private var showsRecall = false
     @State private var showsReminders = false
     @State private var showsInsights = false
+    @State private var showsNotesLibrary = false
     @State private var recallFromReminder = false
     @State private var source: ReviewReplaySource = .month(ReviewMonth(Date()))
     @State private var options = ReviewReplayOptions()
@@ -57,7 +58,7 @@ public struct ReviewReplayView: View {
                     }
                 }
             }
-            if !showsRecall && !showsReminders && !showsInsights {
+            if !showsRecall && !showsReminders && !showsInsights && !showsNotesLibrary {
                 ReviewReminderBanner(
                     replay: replay,
                     onStart: { startReminderReview() },
@@ -66,6 +67,7 @@ public struct ReviewReplayView: View {
                         showsBuilder = false
                         showsRecall = false
                         showsReminders = true
+                        showsNotesLibrary = false
                     }
                 )
             }
@@ -77,7 +79,11 @@ public struct ReviewReplayView: View {
                     sidebar.frame(width: 225)
                     Divider()
                     VStack(alignment: .leading, spacing: 12) {
-                        if showsInsights {
+                        if showsNotesLibrary {
+                            ReviewNotesLibraryView(replay: replay) {
+                                showsNotesLibrary = false
+                            }
+                        } else if showsInsights {
                             ReviewInsightsView(replay: replay) {
                                 showsInsights = false
                             }
@@ -176,6 +182,7 @@ public struct ReviewReplayView: View {
                 showsRecall = false
                 showsReminders = false
                 showsInsights = false
+                showsNotesLibrary = false
             } label: {
                 Label("Capture Current Moment", systemImage: "plus.circle")
             }
@@ -198,6 +205,7 @@ public struct ReviewReplayView: View {
         showsBuilder = false
         showsReminders = false
         showsInsights = false
+        showsNotesLibrary = false
         recallFromReminder = true
         showsRecall = true
     }
@@ -208,6 +216,7 @@ public struct ReviewReplayView: View {
                 Button {
                     showsReminders = false
                     showsInsights = false
+                    showsNotesLibrary = false
                     openBuilder()
                 } label: {
                     Label("Build from a Review", systemImage: "wand.and.stars")
@@ -219,6 +228,7 @@ public struct ReviewReplayView: View {
                     showsBuilder = false
                     showsReminders = false
                     showsInsights = false
+                    showsNotesLibrary = false
                     recallFromReminder = false
                     showsRecall = true
                 } label: {
@@ -231,6 +241,7 @@ public struct ReviewReplayView: View {
                     showsBuilder = false
                     showsRecall = false
                     showsReminders = true
+                    showsNotesLibrary = false
                 } label: {
                     Label("Review Reminders", systemImage: "bell")
                 }
@@ -245,6 +256,17 @@ public struct ReviewReplayView: View {
                     Label("Weekly Review Insights", systemImage: "chart.bar.xaxis")
                 }
                 .accessibilityIdentifier("reviewInsightsOpenButton")
+                Button {
+                    replay.endRecallPlayback()
+                    showsBuilder = false
+                    showsRecall = false
+                    showsReminders = false
+                    showsInsights = false
+                    showsNotesLibrary = true
+                } label: {
+                    Label("Review Notes Library", systemImage: "note.text")
+                }
+                .accessibilityIdentifier("reviewNotesLibraryOpenButton")
                 Divider()
                 Text("New Playlist").font(.headline)
                 TextField("Playlist name", text: $newTitle)
@@ -264,6 +286,7 @@ public struct ReviewReplayView: View {
                             showsRecall = false
                             showsReminders = false
                             showsInsights = false
+                            showsNotesLibrary = false
                         }
                     } label: {
                         VStack(alignment: .leading, spacing: 3) {
@@ -300,10 +323,12 @@ public struct ReviewReplayView: View {
             showsRecall = false
             showsReminders = false
             showsInsights = false
+            showsNotesLibrary = false
         }
     }
 
     private func openBuilder() {
+        showsNotesLibrary = false
         replay.endRecallPlayback()
         showsRecall = false
         options = replay.saved.options

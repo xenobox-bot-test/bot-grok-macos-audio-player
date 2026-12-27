@@ -1431,4 +1431,72 @@ public final class ReviewReplayModel: ObservableObject {
         errorText = "Save or cancel the notes and memory cue you are editing before rating"
         return true
     }
+
+    @discardableResult
+    func changeNotesLibrary(_ message: String, _ body: (inout ReviewReplayState) throws -> Void) -> Bool {
+        guard annotationDraft == nil else {
+            errorText = "Save or cancel the notes and memory cue you are editing first"
+            return false
+        }
+        let before = saved.memoryCues?.cues ?? []
+        let success = change(message, interrupt: false, body)
+        if success {
+            let after = saved.memoryCues?.cues ?? []
+            let keys = Set(before.map(\.key)).union(after.map(\.key))
+            for key in keys {
+                let old = before.first(where: { $0.key == key })?.text
+                let new = after.first(where: { $0.key == key })?.text
+                if old != new { hintOverrides[key] = nil }
+            }
+        }
+        return success
+    }
+
+    func notesLibraryExportIsProtected(_ url: URL) -> Bool {
+        let destination = url.standardizedFileURL.resolvingSymlinksInPath()
+        var protected = Set(tracks.map { $0.url.standardizedFileURL.resolvingSymlinksInPath() })
+        protected.formUnion(player?.podcastActions.protectedStorageURLs ?? [])
+        protected.formUnion(player?.weeklyActionReview.protectedStorageURLs ?? [])
+        protected.formUnion(player?.monthlyActionReview.protectedStorageURLs ?? [])
+        protected.formUnion(protectedStorageURLs)
+        return protected.contains(destination)
+    }
+
+    @discardableResult
+    func toggleNotesLibraryPlayback(_ entry: ReviewNotesLibraryEntry) -> Bool {
+        guard canEdit else {
+            if !loadFailed { errorText = "Save or cancel your current clip edits first" }
+            return false
+        }
+        guard let playlist = saved.playlists.first(where: { $0.id == entry.location.playlistID }),
+              let clip = playlist.clips.first(where: { $0.id == entry.location.clipID }),
+              ReviewRecallKey(clip) == entry.key else {
+            errorText = "This clip is no longer in its review playlist"
+            return false
+        }
+        if isPlaying, recallPlaybackKey == entry.key,
+           saved.selectedID == playlist.id, currentClip?.id == clip.id {
+            pause()
+            return true
+        }
+        guard isAvailable(clip) else {
+            errorText = "The episode for this clip is not available in your library"
+            return false
+        }
+        if saved.selectedID != playlist.id {
+            guard select(playlist.id) else { return false }
+        }
+        guard let p = saved.selectedIndex,
+              let c = saved.playlists[p].clips.firstIndex(where: { $0.id == clip.id }) else { return false }
+        if isPlaying { pause() }
+        let current = saved.playlists[p].clips[c]
+        let resume = recallPlaybackKey == entry.key && loadedClipID == clip.id &&
+            current.status == .inProgress && current.position < current.end
+        recallPlaybackKey = entry.key
+        playbackWarnings = []
+        errorText = nil
+        repetition = 1
+        return start(at: c, position: resume ? current.position : current.start)
+    }
+
 }
