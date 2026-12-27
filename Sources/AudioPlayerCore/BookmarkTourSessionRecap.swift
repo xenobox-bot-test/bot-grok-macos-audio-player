@@ -79,6 +79,7 @@ public struct BookmarkTourSessionRecap: Codable, Equatable, Identifiable, Sendab
     public var unsavedNote: BookmarkTourUnsavedNote?
     public var leadIn: Int
     public var autoplay: BookmarkTourAutoplaySettings?
+    public var resumedFromSessionID: UUID? = nil
 
     public var listenedStops: [BookmarkTourRecapStop] {
         stops.filter { $0.listeningSeconds > 0 }
@@ -123,6 +124,9 @@ public struct BookmarkTourSessionRecap: Codable, Equatable, Identifiable, Sendab
             "## Listened stops",
             ""
         ]
+        if resumedFromSessionID != nil {
+            lines.insert("- Continued from an earlier session", at: 4)
+        }
         if listenedStops.isEmpty {
             lines.append("No audio was played in this session.")
         } else {
@@ -269,6 +273,10 @@ public struct BookmarkTourSessionRecorder: Sendable {
     }
 
     public var tourID: UUID { recap.tourID }
+
+    public mutating func markResumed(from sessionID: UUID) {
+        recap.resumedFromSessionID = sessionID
+    }
 
     public func playback(of id: UUID) -> BookmarkTourRecapPlayback? {
         recap.stops.first { $0.id == id }?.playback

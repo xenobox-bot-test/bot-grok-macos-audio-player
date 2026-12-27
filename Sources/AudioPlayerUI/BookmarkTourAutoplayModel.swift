@@ -53,6 +53,8 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
     private var stage = 0
     private var sessionRecorder: BookmarkTourSessionRecorder?
     @Published public private(set) var lastRecap: BookmarkTourSessionRecap?
+    @Published public private(set) var resumedFromSessionID: UUID?
+    @Published public private(set) var continuationError: String?
     private var retainedRecapID: UUID?
 
     private struct BreakReview: Equatable {
@@ -140,6 +142,110 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
 
     @discardableResult
     public func start(_ id: UUID, fromBeginning: Bool = false, player: PlayerViewModel) -> Bool {
+        startSession(id, fromBeginning: fromBeginning, player: player, remainingStopIDs: nil, sourceSessionID: nil)
+    }
+
+    @discardableResult
+    public func startRemaining(
+        _ id: UUID,
+        stopIDs: [UUID],
+        player: PlayerViewModel
+    ) -> Bool {
+        prepareRemaining(id, stopIDs: stopIDs, player: player, sourceSessionID: nil)
+    }
+
+    @discardableResult
+    public func resumeRemainingStops(
+        from recap: BookmarkTourSessionRecap,
+        startingAt startID: UUID? = nil,
+        player: PlayerViewModel
+    ) -> Bool {
+        guard let tours else { return false }
+        guard !tours.loadFailed else {
+            return rejectContinuation("Recover saved bookmark tours before starting autoplay")
+        }
+        let plan = recap.remainingStops(in: tours.saved.tour(recap.tourID))
+        guard plan.canResume else {
+            return rejectContinuation(plan.unavailableReason ?? "There are no remaining stops to resume from this session.")
+        }
+        var ids = plan.stopIDs
+        if let startID {
+            guard let position = ids.firstIndex(of: startID) else {
+                return rejectContinuation("Choose a remaining stop that is still in this bookmark tour")
+            }
+            ids = Array(ids.dropFirst(position))
+        }
+        return prepareRemaining(recap.tourID, stopIDs: ids, player: player, sourceSessionID: recap.id)
+    }
+
+    private func rejectContinuation(_ reason: String) -> Bool {
+        continuationError = reason
+        return false
+    }
+
+    private func prepareRemaining(
+        _ id: UUID,
+        stopIDs requested: [UUID],
+        player: PlayerViewModel,
+        sourceSessionID: UUID?
+    ) -> Bool {
+        guard let tours else { return false }
+        continuationError = nil
+        guard !isActive else {
+            return rejectContinuation("Stop the current autoplay before resuming remaining stops")
+        }
+        guard !hasRetainedBreakReview else {
+            return rejectContinuation("Save or discard the unsaved break note before starting autoplay")
+        }
+        guard !tours.loadFailed else {
+            return rejectContinuation("Recover saved bookmark tours before starting autoplay")
+        }
+        guard let tour = tours.saved.tour(id) else {
+            return rejectContinuation("This bookmark tour no longer exists")
+        }
+        guard !requested.isEmpty else {
+            return rejectContinuation("There are no remaining stops to resume from this session.")
+        }
+        guard Set(requested).count == requested.count else {
+            return rejectContinuation("The remaining stops contain duplicates")
+        }
+        let all = tours.stops(for: tour, player: player)
+        for stopID in requested {
+            guard let stop = all.first(where: { $0.id == stopID }) else {
+                return rejectContinuation("A remaining stop is no longer in this bookmark tour")
+            }
+            guard stop.isAvailable, stop.entry != nil else {
+                return rejectContinuation("Could not resume autoplay. \(stop.title): \(stop.problem ?? "This bookmark is unavailable")")
+            }
+            if let problem = tours.recapPlaybackProblem(stopID, player: player) {
+                return rejectContinuation("Could not resume autoplay. \(stop.title): \(problem)")
+            }
+        }
+        if tours.saved.selected?.id != id {
+            guard tours.selectRelatedTour(id) else {
+                return rejectContinuation(tours.errorText ?? "Could not select this bookmark tour")
+            }
+        }
+        let started = startSession(
+            id,
+            fromBeginning: false,
+            player: player,
+            remainingStopIDs: requested,
+            sourceSessionID: sourceSessionID
+        )
+        if !started {
+            continuationError = message ?? tours.errorText ?? "Could not resume autoplay"
+        }
+        return started
+    }
+
+    private func startSession(
+        _ id: UUID,
+        fromBeginning: Bool,
+        player: PlayerViewModel,
+        remainingStopIDs: [UUID]?,
+        sourceSessionID: UUID?
+    ) -> Bool {
         guard let tours else { return false }
         if isActive {
             stop()
@@ -162,8 +268,17 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
                 tour.items.firstIndex(where: { $0.bookmarkID == current })
             } ?? 0)
         let settings = tour.autoplaySettings
-        let selected = tour.items.dropFirst(startIndex).filter {
-            !settings.onlyUnreviewed || $0.status == .pending || $0.listenAgain == true
+        let selected: [BookmarkTourItem]
+        if let remainingStopIDs {
+            let items = Dictionary(tour.items.map { ($0.bookmarkID, $0) }, uniquingKeysWith: { first, _ in first })
+            guard remainingStopIDs.allSatisfy({ items[$0] != nil }) else {
+                return failStart("A stop is no longer in this bookmark tour")
+            }
+            selected = remainingStopIDs.compactMap { items[$0] }
+        } else {
+            selected = tour.items.dropFirst(startIndex).filter {
+                !settings.onlyUnreviewed || $0.status == .pending || $0.listenAgain == true
+            }
         }
         guard !selected.isEmpty else {
             return failStart("There are no stops to play from this position")
@@ -200,6 +315,11 @@ public final class BookmarkTourAutoplayModel: ObservableObject {
             stops: all,
             at: tours.now()
         )
+        if let sourceSessionID {
+            sessionRecorder?.markResumed(from: sourceSessionID)
+        }
+        resumedFromSessionID = sourceSessionID
+        continuationError = nil
         retainedRecapID = nil
         lastRecap = nil
         phase = .playing
