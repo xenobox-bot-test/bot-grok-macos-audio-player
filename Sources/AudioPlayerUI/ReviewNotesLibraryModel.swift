@@ -25,6 +25,10 @@ public final class ReviewNotesLibraryModel: ObservableObject {
     @Published public var smartCollectionsImportMode: ReviewSmartCollectionImportMode = .keepExisting
     @Published public internal(set) var smartCollectionsBackupError: String?
     @Published public internal(set) var smartCollectionsBackupStatus: String?
+    @Published public internal(set) var savedSmartCollectionsRepairPreview: ReviewSavedSmartCollectionsRepairPreview?
+    @Published public internal(set) var savedSmartCollectionsRepairError: String?
+    @Published public internal(set) var savedSmartCollectionsRepairStatus: String?
+    @Published var savedSmartCollectionsRepairHistory: ReviewSavedSmartCollectionsRepairHistory?
     @Published public private(set) var errorText: String?
     @Published public private(set) var statusText: String?
 
