@@ -259,6 +259,13 @@ struct BookmarkTourRecoveryBanner: View {
                     .foregroundColor(.red)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            BookmarkTourRestorationChainsView(
+                player: player,
+                tours: tours,
+                recap: recap
+            )
+            .id(recap.id)
+
             if let missing = plan.missingDescription {
                 Text(missing).font(.caption).foregroundColor(.secondary)
             }

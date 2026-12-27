@@ -103,12 +103,21 @@ struct BookmarkTourSessionRecapView: View {
                                 recap: recap
                             )
                             .id(recap.id)
-                            BookmarkTourRemainingLinksView(
-                                player: player,
-                                tours: tours,
-                                recap: recap
-                            )
-                            .id(recap.id)
+                            Group {
+                                BookmarkTourRemainingLinksView(
+                                    player: player,
+                                    tours: tours,
+                                    recap: recap
+                                )
+                                .id(recap.id)
+                                BookmarkTourRestorationChainsView(
+                                    player: player,
+                                    tours: tours,
+                                    recap: recap,
+                                    editingNote: noteEditor.sessionID != nil
+                                )
+                                .id(recap.id)
+                            }
                             BookmarkTourResumeRemainingView(
                                 player: player,
                                 tours: tours,
@@ -334,10 +343,11 @@ struct BookmarkTourSessionRecapView: View {
     }
 
     private func playbackBookmarkID(_ stop: BookmarkTourRecapStop, recap: BookmarkTourSessionRecap) -> UUID {
+        var bookmarkID = stop.id
         if let restored = recap.restoredBookmark, restored.originalBookmarkID == stop.id {
-            return restored.bookmarkID
+            bookmarkID = restored.bookmarkID
         }
-        return stop.id
+        return tours.latestRestoredBookmark(for: bookmarkID, player: player)?.id ?? bookmarkID
     }
 
     private func stopRow(

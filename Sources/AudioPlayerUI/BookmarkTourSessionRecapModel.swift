@@ -6,6 +6,7 @@ import AudioPlayerCore
 @MainActor
 public final class BookmarkTourRecapModel: ObservableObject {
     @Published public private(set) var sessions: [BookmarkTourSessionRecap] = []
+    @Published public private(set) var restorationHistory: [BookmarkTourRestorationEdge] = []
     @Published public private(set) var unsaved: [BookmarkTourSessionRecap] = []
     @Published public private(set) var loadFailed = false
     @Published public var errorText: String?
@@ -67,6 +68,12 @@ public final class BookmarkTourRecapModel: ObservableObject {
 
     private func write(_ history: BookmarkTourRecapHistory) throws {
         try history.validate()
+        var history = history
+        var previous = try? readDisk()
+        if fileURL == nil {
+            previous?.restorationHistory = restorationHistory.isEmpty ? nil : restorationHistory
+        }
+        history.retainRestorations(from: previous)
         if let fileURL {
             try FileManager.default.createDirectory(
                 at: fileURL.deletingLastPathComponent(),
@@ -77,11 +84,14 @@ public final class BookmarkTourRecapModel: ObservableObject {
             try encoder.encode(history).write(to: fileURL, options: .atomic)
         }
         sessions = history.sessions
+        restorationHistory = history.restorationHistory ?? []
     }
 
     public func reload() {
         do {
-            sessions = try readDisk().sessions
+            let history = try readDisk()
+            sessions = history.sessions
+            restorationHistory = history.restorationHistory ?? []
             loadFailed = false
             errorText = nil
             if !unsaved.isEmpty {
