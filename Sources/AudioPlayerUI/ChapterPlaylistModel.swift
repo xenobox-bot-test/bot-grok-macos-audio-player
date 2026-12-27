@@ -44,6 +44,7 @@ public final class ChapterPlaylistModel: ObservableObject {
     public private(set) lazy var plsPlaylists = PLSPlaylistModel()
     public private(set) lazy var recordingComparisons = RecordingComparisonModel()
     public private(set) lazy var listeningTournaments = ListeningTournamentModel()
+    public private(set) lazy var audioCourses = AudioCourseModel()
     public private(set) lazy var audiobooks = MultipartAudiobookModel()
     public private(set) lazy var soundboards = SoundboardModel()
     public private(set) lazy var branchingStories = BranchingAudioStoryModel()
@@ -168,6 +169,10 @@ public final class ChapterPlaylistModel: ObservableObject {
             let audiobooksName = store.fileURL.deletingPathExtension().lastPathComponent + "-audiobooks.json"
             audiobooks.attach(StudyFileStore<MultipartAudiobookState>(
                 fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(audiobooksName)
+            ))
+            let audioCoursesName = store.fileURL.deletingPathExtension().lastPathComponent + "-audio-courses.json"
+            audioCourses.attach(StudyFileStore<AudioCourseState>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(audioCoursesName)
             ))
             let soundboardsName = store.fileURL.deletingPathExtension().lastPathComponent + "-soundboards.json"
             soundboards.attach(StudyFileStore<SoundboardState>(
@@ -672,6 +677,7 @@ public final class ChapterPlaylistModel: ObservableObject {
         plsPlaylists.relinquish()
         recordingComparisons.relinquish()
         listeningTournaments.relinquish()
+        audioCourses.relinquish()
         audiobooks.relinquish()
         soundboards.relinquish()
         branchingStories.relinquish()
