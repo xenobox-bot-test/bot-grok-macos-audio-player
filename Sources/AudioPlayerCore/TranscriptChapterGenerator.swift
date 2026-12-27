@@ -186,6 +186,7 @@ public struct TranscriptChapterDraft: Equatable, Sendable {
               index + 1 < chapters.count else { return false }
         let next = chapters[index + 1]
         var current = chapters[index]
+        let combinedExcerpt = TranscriptChapterGenerator.excerpt([current.excerpt, next.excerpt])
         if conflict(for: current, retained: retained) != nil,
            next.isIncluded,
            next.startTime != nil,
@@ -198,7 +199,7 @@ public struct TranscriptChapterDraft: Equatable, Sendable {
             current.isIncluded = current.isIncluded || next.isIncluded
         }
         current.excludedForConflict = false
-        current.excerpt = TranscriptChapterGenerator.excerpt([current.excerpt, next.excerpt])
+        current.excerpt = combinedExcerpt
         chapters[index] = current
         chapters.remove(at: index + 1)
         return true
