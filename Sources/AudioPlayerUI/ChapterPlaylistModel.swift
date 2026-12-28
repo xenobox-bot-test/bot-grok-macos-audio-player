@@ -66,6 +66,7 @@ public final class ChapterPlaylistModel: ObservableObject {
     public private(set) lazy var podcastTutorials = PodcastTutorialModel()
     public private(set) lazy var audioQualityReports = AudioQualityReportModel()
     public private(set) lazy var podcastDubbingProjects = PodcastDubbingModel()
+    public private(set) lazy var podcastRightsClearances = PodcastRightsModel()
     public private(set) lazy var audioMysteryCases = AudioMysteryModel()
     public private(set) lazy var oralHistoryArchives = OralHistoryArchiveModel()
     public private(set) lazy var listeningScavengerHunts = ListeningScavengerHuntModel()
@@ -258,8 +259,10 @@ public final class ChapterPlaylistModel: ObservableObject {
             let audioQualityReportsName = store.fileURL.deletingPathExtension().lastPathComponent + "-audio-quality.json"
             audioQualityReports.attach(StudyFileStore<AudioProjectState<AudioQualityProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(audioQualityReportsName)))
             let podcastDubbingProjectsName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-dubbing.json"
+            let podcastRightsClearancesName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-rights.json"
             let audioMysteryCasesName = store.fileURL.deletingPathExtension().lastPathComponent + "-audio-mystery.json"
             podcastDubbingProjects.attach(StudyFileStore<AudioProjectState<PodcastDubbingProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastDubbingProjectsName)))
+            podcastRightsClearances.attach(StudyFileStore<AudioProjectState<PodcastRightsProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastRightsClearancesName)))
             audioMysteryCases.attach(StudyFileStore<AudioProjectState<AudioMysteryProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(audioMysteryCasesName)))
             let oralHistoryArchivesName = store.fileURL.deletingPathExtension().lastPathComponent + "-oral-history.json"
             oralHistoryArchives.attach(StudyFileStore<AudioProjectState<OralHistoryProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(oralHistoryArchivesName)))
@@ -812,6 +815,7 @@ public final class ChapterPlaylistModel: ObservableObject {
         podcastTutorials.relinquish()
         audioQualityReports.relinquish()
         podcastDubbingProjects.relinquish()
+        podcastRightsClearances.relinquish()
         audioMysteryCases.relinquish()
         oralHistoryArchives.relinquish()
         listeningScavengerHunts.relinquish()

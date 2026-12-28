@@ -64,6 +64,7 @@ final class AudioToolMutualExclusionTests: XCTestCase {
         c.podcastTutorials.connect(player: p)
         c.audioQualityReports.connect(player: p)
         c.podcastDubbingProjects.connect(player: p)
+        c.podcastRightsClearances.connect(player: p)
         c.audioMysteryCases.connect(player: p)
         c.oralHistoryArchives.connect(player: p)
         c.listeningScavengerHunts.connect(player: p)
@@ -209,6 +210,12 @@ final class AudioToolMutualExclusionTests: XCTestCase {
         let audioMysteryCasesID = try XCTUnwrap(c.audioMysteryCases.add(audioMysteryCasesProject))
         tools.append(Tool(name: "Audio Mystery Casebook", start: { c.audioMysteryCases.play(audioMysteryCasesID) },
                           active: { c.audioMysteryCases.isActive }, stop: { c.audioMysteryCases.stop() }))
+
+        var podcastRightsClearancesProject = try PodcastRightsProject(name: "Podcast Rights Clearance", track: a)
+        try podcastRightsClearancesProject.save(PodcastRightsAsset(title: "Theme", start: 10, end: 30))
+        let podcastRightsClearancesID = try XCTUnwrap(c.podcastRightsClearances.add(podcastRightsClearancesProject))
+        tools.append(Tool(name: "Podcast Rights Clearance", start: { c.podcastRightsClearances.play(podcastRightsClearancesID) },
+                          active: { c.podcastRightsClearances.isActive }, stop: { c.podcastRightsClearances.stop() }))
 
         var oralHistoryArchivesProject = try OralHistoryProject(name: "Oral History Archive", track: a)
         try oralHistoryArchivesProject.save(OralHistoryTestimony(title: "Childhood", narrator: "Anna", year: 1960, start: 10, end: 30))
