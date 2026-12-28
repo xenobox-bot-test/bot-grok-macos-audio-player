@@ -65,8 +65,8 @@ final class PodcastLiveShowTests: XCTestCase {
         XCTAssertEqual(value.nextCue?.id, opening.id)
         try value.complete(opening.id, actualDuration: 75)
         XCTAssertEqual(value.timingDrift, 15)
-        XCTAssertThrowsError(try value.resetCue(opening.id))
         try value.goLive(music.id)
+        XCTAssertThrowsError(try value.resetCue(opening.id))
         XCTAssertThrowsError(try value.remove(music.id))
         try value.complete(music.id, actualDuration: 90)
         try value.skip(extra.id, reason: "No time")
@@ -181,8 +181,8 @@ final class PodcastLiveShowTests: XCTestCase {
         let late = LiveShowCue(title: "Closing", start: 50, end: 60, owner: "Jun",
                                prerequisiteIDs: [early.id])
         XCTAssertTrue(model.edit(id) {
-            try $0.save(late)
             try $0.save(early)
+            try $0.save(late)
             try $0.configureEvent(venue: "Hall", timeLimit: 1800)
         })
         let data = try project().documentData()
@@ -197,6 +197,7 @@ final class PodcastLiveShowTests: XCTestCase {
         let imported = try project().cues
         XCTAssertEqual(imported.map { $0.start }, [5, 5, 50, 50])
         XCTAssertEqual(Set(imported.map { $0.id }).count, 4)
+        guard imported.count == 4 else { return XCTFail("Expected four cues after importing") }
         XCTAssertEqual(imported[3].prerequisiteIDs, [imported[1].id])
 
         let before = model.state
