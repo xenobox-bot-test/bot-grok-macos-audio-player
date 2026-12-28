@@ -69,6 +69,7 @@ public final class ChapterPlaylistModel: ObservableObject {
     public private(set) lazy var fieldRecordingJournals = FieldRecordingModel()
     public private(set) lazy var audioAuctions = AudioAuctionModel()
     public private(set) lazy var audioFamilyTrees = AudioFamilyTreeModel()
+    public private(set) lazy var podcastInterviewPreps = PodcastInterviewPrepModel()
     public private(set) lazy var podcastSponsorships = PodcastSponsorshipModel()
     public private(set) lazy var podcastLiveShows = PodcastLiveShowModel()
     public private(set) lazy var audioMuseumExhibitions = AudioMuseumModel()
@@ -271,6 +272,7 @@ public final class ChapterPlaylistModel: ObservableObject {
             let fieldRecordingJournalsName = store.fileURL.deletingPathExtension().lastPathComponent + "-field-recording.json"
             let audioAuctionsName = store.fileURL.deletingPathExtension().lastPathComponent + "-audio-auction.json"
             let audioFamilyTreesName = store.fileURL.deletingPathExtension().lastPathComponent + "-audio-family-tree.json"
+            let podcastInterviewPrepsName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-interview-prep.json"
             let podcastSponsorshipsName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-sponsorship.json"
             let podcastLiveShowsName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-live-show.json"
             let audioMuseumExhibitionsName = store.fileURL.deletingPathExtension().lastPathComponent + "-audio-museum.json"
@@ -283,6 +285,7 @@ public final class ChapterPlaylistModel: ObservableObject {
             fieldRecordingJournals.attach(StudyFileStore<AudioProjectState<FieldRecordingProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(fieldRecordingJournalsName)))
             audioAuctions.attach(StudyFileStore<AudioProjectState<AudioAuctionProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(audioAuctionsName)))
             audioFamilyTrees.attach(StudyFileStore<AudioProjectState<AudioFamilyTreeProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(audioFamilyTreesName)))
+            podcastInterviewPreps.attach(StudyFileStore<AudioProjectState<PodcastInterviewPrepProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastInterviewPrepsName)))
             podcastSponsorships.attach(StudyFileStore<AudioProjectState<PodcastSponsorshipProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastSponsorshipsName)))
             podcastLiveShows.attach(StudyFileStore<AudioProjectState<PodcastLiveShowProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastLiveShowsName)))
             audioMuseumExhibitions.attach(StudyFileStore<AudioProjectState<AudioMuseumProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(audioMuseumExhibitionsName)))
@@ -845,6 +848,7 @@ public final class ChapterPlaylistModel: ObservableObject {
         fieldRecordingJournals.relinquish()
         audioAuctions.relinquish()
         audioFamilyTrees.relinquish()
+        podcastInterviewPreps.relinquish()
         podcastSponsorships.relinquish()
         podcastLiveShows.relinquish()
         audioMuseumExhibitions.relinquish()

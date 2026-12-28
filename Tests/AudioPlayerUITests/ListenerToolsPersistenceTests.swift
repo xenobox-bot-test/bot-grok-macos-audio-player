@@ -131,6 +131,11 @@ final class ListenerToolsPersistenceTests: XCTestCase {
             return project
         }
         try check { name, track in
+            var project = try PodcastInterviewPrepProject(name: name, track: track)
+            try project.save(InterviewQuestion(text: "How did you start?", start: 10, end: 30))
+            return project
+        }
+        try check { name, track in
             var project = try AudioFamilyTreeProject(name: name, track: track)
             try project.save(FamilyTreePerson(name: "Henry", start: 10, end: 30, deathYear: 1970))
             return project
@@ -344,6 +349,10 @@ final class ListenerToolsPersistenceTests: XCTestCase {
         try podcastSponsorshipsProject.save(SponsorshipRead(sponsor: "Acme", start: 10, end: 30, fee: 5000))
         let podcastSponsorships = try XCTUnwrap(chapters.podcastSponsorships.add(podcastSponsorshipsProject))
 
+        var podcastInterviewPrepsProject = try PodcastInterviewPrepProject(name: "Podcast Interview Preparation", track: track)
+        try podcastInterviewPrepsProject.save(InterviewQuestion(text: "How did you start?", start: 10, end: 30))
+        let podcastInterviewPreps = try XCTUnwrap(chapters.podcastInterviewPreps.add(podcastInterviewPrepsProject))
+
         var audioFamilyTreesProject = try AudioFamilyTreeProject(name: "Audio Family Tree", track: track)
         try audioFamilyTreesProject.save(FamilyTreePerson(name: "Henry", start: 10, end: 30, deathYear: 1970))
         let audioFamilyTrees = try XCTUnwrap(chapters.audioFamilyTrees.add(audioFamilyTreesProject))
@@ -384,6 +393,7 @@ final class ListenerToolsPersistenceTests: XCTestCase {
                 player.sportsMatchLogs.state.selectedID,
                 player.audioAuctions.state.selectedID,
                 player.audioFamilyTrees.state.selectedID,
+                player.podcastInterviewPreps.state.selectedID,
                 player.podcastSponsorships.state.selectedID,
                 player.podcastLiveShows.state.selectedID,
                 player.audioMuseumExhibitions.state.selectedID,
@@ -393,7 +403,7 @@ final class ListenerToolsPersistenceTests: XCTestCase {
         }
 
         let expected: [UUID?] = [warnings, subtitles, moods, coverage, breathing, preview,
-                                 rhythm, products, drama, expiring, experiments, decisions, podcastDataNotebooks, audioQualityReports, audioPresentations, podcastTutorials, audioMeetingMinutes, podcastLectureOutlines, audioPrivacyReviews, podcastOpinionSurveys, listeningScavengerHunts, oralHistoryArchives, podcastDubbingProjects, audioMysteryCases, podcastRightsClearances, fieldRecordingJournals, foleyCueSheets, sportsMatchLogs, audioAuctions, audioFamilyTrees, podcastSponsorships, podcastLiveShows, audioMuseumExhibitions, audioEscapeRooms, episodeSittingPlans]
+                                 rhythm, products, drama, expiring, experiments, decisions, podcastDataNotebooks, audioQualityReports, audioPresentations, podcastTutorials, audioMeetingMinutes, podcastLectureOutlines, audioPrivacyReviews, podcastOpinionSurveys, listeningScavengerHunts, oralHistoryArchives, podcastDubbingProjects, audioMysteryCases, podcastRightsClearances, fieldRecordingJournals, foleyCueSheets, sportsMatchLogs, audioAuctions, audioFamilyTrees, podcastInterviewPreps, podcastSponsorships, podcastLiveShows, audioMuseumExhibitions, audioEscapeRooms, episodeSittingPlans]
         XCTAssertEqual(selections(), expected)
 
         chapters.contentWarnings.connect(player: player)
@@ -403,7 +413,7 @@ final class ListenerToolsPersistenceTests: XCTestCase {
 
         chapters.attach(StudyFileStore<ChapterPlaylistState>(fileURL: secondURL))
         XCTAssertFalse(chapters.contentWarnings.isActive)
-        XCTAssertEqual(selections(), Array<UUID?>(repeating: nil, count: 35))
+        XCTAssertEqual(selections(), Array<UUID?>(repeating: nil, count: 36))
 
         chapters.attach(StudyFileStore<ChapterPlaylistState>(fileURL: firstURL))
         XCTAssertEqual(selections(), expected)
