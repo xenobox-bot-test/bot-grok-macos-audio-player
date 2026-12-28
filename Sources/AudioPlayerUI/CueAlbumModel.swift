@@ -534,6 +534,7 @@ public final class CueAlbumModel: ObservableObject {
         player.chapterPlaylists.podcastListenerMailbags.relinquish()
         player.chapterPlaylists.podcastAdBreaks.relinquish()
         player.chapterPlaylists.podcastAudioJigsaws.relinquish()
+        player.chapterPlaylists.podcastRankedVotings.relinquish()
         player.chapterPlaylists.podcastVersionAlignments.relinquish()
         player.chapterPlaylists.podcastVideoShots.relinquish()
         player.chapterPlaylists.podcastListeningBingos.relinquish()
