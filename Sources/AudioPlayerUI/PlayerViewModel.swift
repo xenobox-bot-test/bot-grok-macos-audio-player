@@ -497,6 +497,7 @@ public final class PlayerViewModel: ObservableObject {
     public var fieldRecordingJournals: FieldRecordingModel { chapterPlaylists.fieldRecordingJournals }
     public var audioAuctions: AudioAuctionModel { chapterPlaylists.audioAuctions }
     public var audioFamilyTrees: AudioFamilyTreeModel { chapterPlaylists.audioFamilyTrees }
+    public var podcastLiveShows: PodcastLiveShowModel { chapterPlaylists.podcastLiveShows }
     public var audioMuseumExhibitions: AudioMuseumModel { chapterPlaylists.audioMuseumExhibitions }
     public var audioEscapeRooms: AudioEscapeRoomModel { chapterPlaylists.audioEscapeRooms }
     public var sportsMatchLogs: SportsMatchModel { chapterPlaylists.sportsMatchLogs }

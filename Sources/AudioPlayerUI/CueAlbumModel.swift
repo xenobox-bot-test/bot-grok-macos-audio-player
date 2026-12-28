@@ -530,6 +530,7 @@ public final class CueAlbumModel: ObservableObject {
         player.chapterPlaylists.fieldRecordingJournals.relinquish()
         player.chapterPlaylists.audioAuctions.relinquish()
         player.chapterPlaylists.audioFamilyTrees.relinquish()
+        player.chapterPlaylists.podcastLiveShows.relinquish()
         player.chapterPlaylists.audioMuseumExhibitions.relinquish()
         player.chapterPlaylists.audioEscapeRooms.relinquish()
         player.chapterPlaylists.sportsMatchLogs.relinquish()
