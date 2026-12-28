@@ -307,7 +307,16 @@ public struct PodcastTutorialProject: AudioProject {
                 } else if next.steps.allSatisfy(\.completed) {
                     next.position = step.end
                     next.finished = true
+                } else if let following = next.steps.dropFirst(index + 1).first(where: { !$0.completed })
+                    ?? next.steps.first(where: { !$0.completed }) {
+                    next.currentStepID = following.id
+                    next.position = following.start
+                    next.finished = false
                 }
+            } else if next.steps.allSatisfy(\.completed) {
+                next.currentStepID = stepID
+                next.position = step.end
+                next.finished = true
             }
         }
     }

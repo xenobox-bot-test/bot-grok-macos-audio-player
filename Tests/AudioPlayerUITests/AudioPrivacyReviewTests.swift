@@ -114,11 +114,16 @@ final class AudioPrivacyReviewTests: XCTestCase {
         XCTAssertEqual(try project().sharedSegments.last?.end, 89)
 
         XCTAssertTrue(model.edit(id) { try $0.setPadding(30) })
+        XCTAssertEqual(try project().sharedSegments.map(\.start), [45])
+        XCTAssertEqual(try project().sharedSegments.map(\.end), [60])
+        let middle = PrivacyDetail(title: "Middle detail", start: 50, end: 55, category: .other, decision: .exclude)
+        XCTAssertTrue(model.edit(id) { try $0.save(middle) })
         XCTAssertTrue(try project().sharedSegments.isEmpty)
         XCTAssertFalse(model.play(id))
         XCTAssertTrue(model.edit(id) {
             try $0.setPadding(0)
             try $0.remove(first.id)
+            try $0.remove(middle.id)
             try $0.decide(last.id, decision: .cleared)
         })
         XCTAssertEqual(try project().sharedDuration, 100, accuracy: 0.001)
@@ -131,7 +136,7 @@ final class AudioPrivacyReviewTests: XCTestCase {
         let transcript = """
         0:05-0:15 | Email alex@example.com or call +1 212 555 0198
         0:20-0:40 | José visited the studio
-        0:50-0:60 | Nothing personal here
+        0:50-1:00 | Nothing personal here
         """
         var count = 0
         XCTAssertTrue(model.edit(id) { count = try $0.scanTranscript(transcript, customTerms: "Jose, jose") })
@@ -163,7 +168,8 @@ final class AudioPrivacyReviewTests: XCTestCase {
         let shorter = tracks[1]
         XCTAssertFalse(model.edit(id) { try $0.replaceAudio(with: shorter, removeOutOfRange: false) })
         XCTAssertTrue(model.edit(id) { try $0.replaceAudio(with: shorter, removeOutOfRange: true) })
-        XCTAssertEqual(try project().details.count, 3)
+        XCTAssertEqual(try project().details.count, 2)
+        XCTAssertTrue(try project().details.allSatisfy { $0.category == .contact && $0.end == 15 })
         XCTAssertThrowsError(try AudioPrivacyProject(name: "", track: tracks[0]))
         XCTAssertThrowsError(try AudioPrivacyProject(name: "Empty", track: tracks[2]))
         XCTAssertThrowsError(try audioProjectTrack(player, nil))

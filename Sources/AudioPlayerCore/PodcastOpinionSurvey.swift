@@ -467,6 +467,10 @@ public struct PodcastOpinionSurveyProject: AudioProject {
         timeline.boundaryChanged(from: segment, segments: playbackSegments, audio: audio)
     }
 
+    public func resolvedSeekPosition(for requested: TimeInterval) throws -> TimeInterval {
+        try playbackCursor().position
+    }
+
     public func documentData() throws -> Data {
         try validate()
         return try ListenerEntryValidation.encode(PodcastSurveyDocument(
