@@ -97,7 +97,7 @@ struct AudioPrivacyReviewView: View {
                 pendingDelete = nil
             }
             Button("Cancel", role: .cancel) { pendingDelete = nil }
-        } message: {
+        } message: { _ in
             Text("Audio that is no longer covered by another privacy detail will play during shared listening.")
         }
         .confirmationDialog("Clear all pending details for sharing?", isPresented: $confirmClear) {
