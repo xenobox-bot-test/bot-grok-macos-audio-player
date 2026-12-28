@@ -157,7 +157,8 @@ final class BilingualSubtitlesTests: XCTestCase {
         XCTAssertFalse(model.edit(id) { try $0.split(first.id, at: 10.05) })
         XCTAssertTrue(model.edit(id) { try $0.split(first.id, at: 15) })
         XCTAssertEqual(try project().lines.count, 4)
-        XCTAssertEqual(try project().lines[0].original + " " + try project().lines[1].original, "Good morning everyone")
+        let splitLines = try project().lines
+        XCTAssertEqual(splitLines[0].original + " " + splitLines[1].original, "Good morning everyone")
         XCTAssertTrue(model.edit(id) { try $0.mergeWithNext(first.id) })
         XCTAssertEqual(try project().lines.count, 3)
 
