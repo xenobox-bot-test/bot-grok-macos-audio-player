@@ -335,8 +335,8 @@ public struct PodcastLectureOutlineProject: AudioProject {
         }
         try change { next in
             for i in 0..<count {
-                let start = audio.start + Double(i) * length
-                let end = i == count - 1 ? audio.end : audio.start + Double(i + 1) * length
+                let start = next.audio.start + Double(i) * length
+                let end = i == count - 1 ? next.audio.end : next.audio.start + Double(i + 1) * length
                 next.nodes.append(LectureOutlineNode(title: "Section \(i + 1)", start: start, end: end))
             }
         }
