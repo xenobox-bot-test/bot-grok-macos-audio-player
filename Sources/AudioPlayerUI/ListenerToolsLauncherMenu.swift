@@ -23,6 +23,7 @@ private enum ListenerToolSelection: String, Identifiable {
     case audioQuality
     case podcastDubbing
     case fieldRecordingJournals
+    case foleyCueSheets
     case podcastRightsClearances
     case audioMysteryCases
     case oralHistoryArchive
@@ -58,6 +59,7 @@ struct ListenerToolsLauncherMenu: View {
             Button("Audio Quality Report") { open(.audioQuality) }
             Button("Podcast Dubbing Studio") { open(.podcastDubbing) }
             Button("Field Recording Journal") { open(.fieldRecordingJournals) }
+            Button("Foley Cue Sheet") { open(.foleyCueSheets) }
             Button("Podcast Rights Clearance") { open(.podcastRightsClearances) }
             Button("Audio Mystery Casebook") { open(.audioMysteryCases) }
             Button("Oral History Archive") { open(.oralHistoryArchive) }
@@ -114,6 +116,8 @@ struct ListenerToolsLauncherMenu: View {
                 PodcastDubbingView(player: player, model: player.podcastDubbingProjects, close: { selection = nil })
             case .fieldRecordingJournals:
                 FieldRecordingJournalView(player: player, model: player.fieldRecordingJournals, close: { selection = nil })
+            case .foleyCueSheets:
+                FoleyCueSheetView(player: player, model: player.foleyCueSheets, close: { selection = nil })
             case .podcastRightsClearances:
                 PodcastRightsClearanceView(player: player, model: player.podcastRightsClearances, close: { selection = nil })
             case .audioMysteryCases:
@@ -174,6 +178,7 @@ struct ListenerToolsLauncherMenu: View {
         case .audioQuality: player.audioQualityReports.connect(player: player)
         case .podcastDubbing: player.podcastDubbingProjects.connect(player: player)
         case .fieldRecordingJournals: player.fieldRecordingJournals.connect(player: player)
+        case .foleyCueSheets: player.foleyCueSheets.connect(player: player)
         case .podcastRightsClearances: player.podcastRightsClearances.connect(player: player)
         case .audioMysteryCases: player.audioMysteryCases.connect(player: player)
         case .oralHistoryArchive: player.oralHistoryArchives.connect(player: player)
