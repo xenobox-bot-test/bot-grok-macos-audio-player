@@ -138,7 +138,7 @@ struct PodcastOpinionSurveyView: View {
                 deletion = nil
             }
             Button("Cancel", role: .cancel) { deletion = nil }
-        } message: {
+        } message: { _ in
             Text("The associated responses will also be deleted.")
         }
     }
