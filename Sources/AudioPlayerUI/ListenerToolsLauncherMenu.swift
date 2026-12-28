@@ -14,6 +14,7 @@ private enum ListenerToolSelection: String, Identifiable {
     case experiments
     case expiring
     case audioPresentation
+    case podcastLectureOutline
     case audioMeeting
     case podcastTutorial
     case audioQuality
@@ -39,6 +40,7 @@ struct ListenerToolsLauncherMenu: View {
             Button("Podcast Experiment Log") { open(.experiments) }
             Button("Time-Sensitive Audio") { open(.expiring) }
             Button("Audio Presentation Planner") { open(.audioPresentation) }
+            Button("Podcast Lecture Outline") { open(.podcastLectureOutline) }
             Button("Audio Meeting Minutes") { open(.audioMeeting) }
             Button("Podcast Tutorial Walkthrough") { open(.podcastTutorial) }
             Button("Audio Quality Report") { open(.audioQuality) }
@@ -73,6 +75,9 @@ struct ListenerToolsLauncherMenu: View {
                        close: { selection = nil })
             case .audioMeeting:
                 AudioMeetingMinutesView(player: player, model: player.audioMeetingMinutes,
+                       close: { selection = nil })
+            case .podcastLectureOutline:
+                PodcastLectureOutlineView(player: player, model: player.podcastLectureOutlines,
                        close: { selection = nil })
             case .audioQuality:
                 AudioQualityReportView(player: player, model: player.audioQualityReports,
@@ -121,6 +126,7 @@ struct ListenerToolsLauncherMenu: View {
         case .experiments: player.podcastExperiments.connect(player: player)
         case .expiring: player.expiringAudio.connect(player: player)
         case .audioPresentation: player.audioPresentations.connect(player: player)
+        case .podcastLectureOutline: player.podcastLectureOutlines.connect(player: player)
         case .audioMeeting: player.audioMeetingMinutes.connect(player: player)
         case .podcastTutorial: player.podcastTutorials.connect(player: player)
         case .audioQuality: player.audioQualityReports.connect(player: player)
