@@ -421,7 +421,7 @@ private struct SponsorshipEditor: View {
             Text("Notes").font(.caption)
             TextEditor(text: $editedRead.notes).frame(height: 70)
                 .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.secondary.opacity(0.3)))
-            Text("Changing the sponsor, timing, terms, or talking points returns this editedRead to draft.")
+            Text("Changing the sponsor, timing, terms, or talking points returns this read to draft.")
                 .font(.caption).foregroundColor(.secondary)
             if let error { Text(error).foregroundColor(.red) }
             HStack {
@@ -455,7 +455,7 @@ private struct SponsorshipEditor: View {
             if model.edit(draft.projectID, { try $0.save(saved) }) {
                 close()
             } else {
-                error = model.errorText ?? "Could not save the sponsor editedRead"
+                error = model.errorText ?? "Could not save the sponsor read"
             }
         } catch {
             self.error = error.localizedDescription
