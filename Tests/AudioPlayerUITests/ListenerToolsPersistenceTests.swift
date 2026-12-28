@@ -120,6 +120,11 @@ final class ListenerToolsPersistenceTests: XCTestCase {
         try check { try DramaGuideProject(name: $0, track: $1) }
         try check { try ExpiringAudioProject(name: $0, track: $1) }
         try check { name, track in
+            var project = try AudioQualityProject(name: name, track: track)
+            try project.save(AudioQualityIssue(kind: .clipping, severity: .severe, start: 10, end: 30))
+            return project
+        }
+        try check { name, track in
             var project = try PodcastDataProject(name: name, track: track)
             try project.save(PodcastDataPoint(topic: "Distance", start: 10, end: 30, value: 2, unit: .kilometers))
             return project
@@ -152,6 +157,9 @@ final class ListenerToolsPersistenceTests: XCTestCase {
         let products = try XCTUnwrap(chapters.productWishlists.add(try ProductWishlistProject(name: "Products", track: track)))
         let drama = try XCTUnwrap(chapters.dramaGuides.add(try DramaGuideProject(name: "Drama", track: track)))
         let expiring = try XCTUnwrap(chapters.expiringAudio.add(try ExpiringAudioProject(name: "Expiring", track: track)))
+        var audioQualityReportsProject = try AudioQualityProject(name: "Audio Quality Report", track: track)
+        try audioQualityReportsProject.save(AudioQualityIssue(kind: .clipping, severity: .severe, start: 10, end: 30))
+        let audioQualityReports = try XCTUnwrap(chapters.audioQualityReports.add(audioQualityReportsProject))
         var podcastDataNotebooksProject = try PodcastDataProject(name: "Podcast Data Notebook", track: track)
         try podcastDataNotebooksProject.save(PodcastDataPoint(topic: "Distance", start: 10, end: 30, value: 2, unit: .kilometers))
         let podcastDataNotebooks = try XCTUnwrap(chapters.podcastDataNotebooks.add(podcastDataNotebooksProject))
@@ -172,12 +180,13 @@ final class ListenerToolsPersistenceTests: XCTestCase {
                 player.expiringAudio.state.selectedID,
                 player.podcastExperiments.state.selectedID,
                 player.podcastDecisions.state.selectedID,
-                player.podcastDataNotebooks.state.selectedID
+                player.podcastDataNotebooks.state.selectedID,
+                player.audioQualityReports.state.selectedID
             ]
         }
 
         let expected: [UUID?] = [warnings, subtitles, moods, coverage, breathing, preview,
-                                 rhythm, products, drama, expiring, experiments, decisions, podcastDataNotebooks]
+                                 rhythm, products, drama, expiring, experiments, decisions, podcastDataNotebooks, audioQualityReports]
         XCTAssertEqual(selections(), expected)
 
         chapters.contentWarnings.connect(player: player)
@@ -187,7 +196,7 @@ final class ListenerToolsPersistenceTests: XCTestCase {
 
         chapters.attach(StudyFileStore<ChapterPlaylistState>(fileURL: secondURL))
         XCTAssertFalse(chapters.contentWarnings.isActive)
-        XCTAssertEqual(selections(), Array<UUID?>(repeating: nil, count: 13))
+        XCTAssertEqual(selections(), Array<UUID?>(repeating: nil, count: 14))
 
         chapters.attach(StudyFileStore<ChapterPlaylistState>(fileURL: firstURL))
         XCTAssertEqual(selections(), expected)

@@ -57,6 +57,7 @@ public final class ChapterPlaylistModel: ObservableObject {
     public private(set) lazy var podcastDecisions = PodcastDecisionModel()
     public private(set) lazy var podcastExperiments = PodcastExperimentModel()
     public private(set) lazy var expiringAudio = ExpiringAudioModel()
+    public private(set) lazy var audioQualityReports = AudioQualityReportModel()
     public private(set) lazy var podcastDataNotebooks = PodcastDataNotebookModel()
     public private(set) lazy var productWishlists = ProductWishlistModel()
     public private(set) lazy var rhythmMaps = RhythmMapModel()
@@ -229,6 +230,8 @@ public final class ChapterPlaylistModel: ObservableObject {
             ))
             let expiringAudioName = store.fileURL.deletingPathExtension().lastPathComponent + "-expiring-audio.json"
             expiringAudio.attach(StudyFileStore<AudioProjectState<ExpiringAudioProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(expiringAudioName)))
+            let audioQualityReportsName = store.fileURL.deletingPathExtension().lastPathComponent + "-audio-quality.json"
+            audioQualityReports.attach(StudyFileStore<AudioProjectState<AudioQualityProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(audioQualityReportsName)))
             let podcastDataNotebooksName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-data.json"
             podcastDataNotebooks.attach(StudyFileStore<AudioProjectState<PodcastDataProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastDataNotebooksName)))
             let podcastExperimentsName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-experiments.json"
@@ -767,6 +770,7 @@ public final class ChapterPlaylistModel: ObservableObject {
         podcastDecisions.relinquish()
         podcastExperiments.relinquish()
         expiringAudio.relinquish()
+        audioQualityReports.relinquish()
         podcastDataNotebooks.relinquish()
         productWishlists.relinquish()
         rhythmMaps.relinquish()
