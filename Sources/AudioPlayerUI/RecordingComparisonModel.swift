@@ -419,6 +419,7 @@ public final class RecordingComparisonModel: ObservableObject {
         tools.podcastExperiments.relinquish()
         tools.expiringAudio.relinquish()
         tools.audioPresentations.relinquish()
+        tools.podcastTutorials.relinquish()
         tools.audioQualityReports.relinquish()
         tools.podcastDataNotebooks.relinquish()
         tools.productWishlists.relinquish()

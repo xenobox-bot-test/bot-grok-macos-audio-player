@@ -58,6 +58,7 @@ public final class ChapterPlaylistModel: ObservableObject {
     public private(set) lazy var podcastExperiments = PodcastExperimentModel()
     public private(set) lazy var expiringAudio = ExpiringAudioModel()
     public private(set) lazy var audioPresentations = AudioPresentationModel()
+    public private(set) lazy var podcastTutorials = PodcastTutorialModel()
     public private(set) lazy var audioQualityReports = AudioQualityReportModel()
     public private(set) lazy var podcastDataNotebooks = PodcastDataNotebookModel()
     public private(set) lazy var productWishlists = ProductWishlistModel()
@@ -233,6 +234,8 @@ public final class ChapterPlaylistModel: ObservableObject {
             expiringAudio.attach(StudyFileStore<AudioProjectState<ExpiringAudioProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(expiringAudioName)))
             let audioPresentationsName = store.fileURL.deletingPathExtension().lastPathComponent + "-audio-presentation.json"
             audioPresentations.attach(StudyFileStore<AudioProjectState<AudioPresentationProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(audioPresentationsName)))
+            let podcastTutorialsName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-tutorial.json"
+            podcastTutorials.attach(StudyFileStore<AudioProjectState<PodcastTutorialProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastTutorialsName)))
             let audioQualityReportsName = store.fileURL.deletingPathExtension().lastPathComponent + "-audio-quality.json"
             audioQualityReports.attach(StudyFileStore<AudioProjectState<AudioQualityProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(audioQualityReportsName)))
             let podcastDataNotebooksName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-data.json"
@@ -774,6 +777,7 @@ public final class ChapterPlaylistModel: ObservableObject {
         podcastExperiments.relinquish()
         expiringAudio.relinquish()
         audioPresentations.relinquish()
+        podcastTutorials.relinquish()
         audioQualityReports.relinquish()
         podcastDataNotebooks.relinquish()
         productWishlists.relinquish()
