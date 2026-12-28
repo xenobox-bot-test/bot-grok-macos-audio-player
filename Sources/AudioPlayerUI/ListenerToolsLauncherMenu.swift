@@ -25,6 +25,12 @@ private enum ListenerToolSelection: String, Identifiable {
     case fieldRecordingJournals
     case audioAuctions
     case audioFamilyTrees
+    case podcastInterviewPreps
+    case podcastListenerMailbags
+    case podcastProductionBudgets
+    case podcastCutPlans
+    case podcastSponsorships
+    case podcastLiveShows
     case audioMuseumExhibitions
     case audioEscapeRooms
     case sportsMatchLogs
@@ -66,6 +72,12 @@ struct ListenerToolsLauncherMenu: View {
             Button("Field Recording Journal") { open(.fieldRecordingJournals) }
             Button("Audio Auction") { open(.audioAuctions) }
             Button("Audio Family Tree") { open(.audioFamilyTrees) }
+            Button("Podcast Interview Preparation") { open(.podcastInterviewPreps) }
+            Button("Podcast Listener Mailbag") { open(.podcastListenerMailbags) }
+            Button("Podcast Production Budget") { open(.podcastProductionBudgets) }
+            Button("Podcast Cut Planner") { open(.podcastCutPlans) }
+            Button("Podcast Sponsorship Ledger") { open(.podcastSponsorships) }
+            Button("Podcast Live Show") { open(.podcastLiveShows) }
             Button("Audio Museum Exhibition") { open(.audioMuseumExhibitions) }
             Button("Audio Escape Room") { open(.audioEscapeRooms) }
             Button("Sports Match Log") { open(.sportsMatchLogs) }
@@ -130,6 +142,18 @@ struct ListenerToolsLauncherMenu: View {
                 AudioAuctionView(player: player, model: player.audioAuctions, close: { selection = nil })
             case .audioFamilyTrees:
                 AudioFamilyTreeView(player: player, model: player.audioFamilyTrees, close: { selection = nil })
+            case .podcastInterviewPreps:
+                PodcastInterviewPrepView(player: player, model: player.podcastInterviewPreps, close: { selection = nil })
+            case .podcastListenerMailbags:
+                PodcastListenerMailbagView(player: player, model: player.podcastListenerMailbags, close: { selection = nil })
+            case .podcastProductionBudgets:
+                PodcastProductionBudgetView(player: player, model: player.podcastProductionBudgets, close: { selection = nil })
+            case .podcastCutPlans:
+                PodcastCutPlanView(player: player, model: player.podcastCutPlans, close: { selection = nil })
+            case .podcastSponsorships:
+                PodcastSponsorshipView(player: player, model: player.podcastSponsorships, close: { selection = nil })
+            case .podcastLiveShows:
+                PodcastLiveShowView(player: player, model: player.podcastLiveShows, close: { selection = nil })
             case .audioMuseumExhibitions:
                 AudioMuseumExhibitionView(player: player, model: player.audioMuseumExhibitions, close: { selection = nil })
             case .audioEscapeRooms:
@@ -200,6 +224,12 @@ struct ListenerToolsLauncherMenu: View {
         case .fieldRecordingJournals: player.fieldRecordingJournals.connect(player: player)
         case .audioAuctions: player.audioAuctions.connect(player: player)
         case .audioFamilyTrees: player.audioFamilyTrees.connect(player: player)
+        case .podcastInterviewPreps: player.podcastInterviewPreps.connect(player: player)
+        case .podcastListenerMailbags: player.podcastListenerMailbags.connect(player: player)
+        case .podcastProductionBudgets: player.podcastProductionBudgets.connect(player: player)
+        case .podcastCutPlans: player.podcastCutPlans.connect(player: player)
+        case .podcastSponsorships: player.podcastSponsorships.connect(player: player)
+        case .podcastLiveShows: player.podcastLiveShows.connect(player: player)
         case .audioMuseumExhibitions: player.audioMuseumExhibitions.connect(player: player)
         case .audioEscapeRooms: player.audioEscapeRooms.connect(player: player)
         case .sportsMatchLogs: player.sportsMatchLogs.connect(player: player)

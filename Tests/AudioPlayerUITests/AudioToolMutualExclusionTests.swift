@@ -67,6 +67,12 @@ final class AudioToolMutualExclusionTests: XCTestCase {
         c.fieldRecordingJournals.connect(player: p)
         c.audioAuctions.connect(player: p)
         c.audioFamilyTrees.connect(player: p)
+        c.podcastInterviewPreps.connect(player: p)
+        c.podcastListenerMailbags.connect(player: p)
+        c.podcastProductionBudgets.connect(player: p)
+        c.podcastCutPlans.connect(player: p)
+        c.podcastSponsorships.connect(player: p)
+        c.podcastLiveShows.connect(player: p)
         c.audioMuseumExhibitions.connect(player: p)
         c.audioEscapeRooms.connect(player: p)
         c.sportsMatchLogs.connect(player: p)
@@ -261,6 +267,42 @@ final class AudioToolMutualExclusionTests: XCTestCase {
         tools.append(Tool(name: "Audio Family Tree", start: { c.audioFamilyTrees.play(audioFamilyTreesID) },
                           active: { c.audioFamilyTrees.isActive }, stop: { c.audioFamilyTrees.stop() }))
 
+        var podcastLiveShowsProject = try PodcastLiveShowProject(name: "Podcast Live Show", track: a)
+        try podcastLiveShowsProject.save(LiveShowCue(title: "Opening", start: 10, end: 30, owner: "Mina"))
+        let podcastLiveShowsID = try XCTUnwrap(c.podcastLiveShows.add(podcastLiveShowsProject))
+        tools.append(Tool(name: "Podcast Live Show", start: { c.podcastLiveShows.play(podcastLiveShowsID) },
+                          active: { c.podcastLiveShows.isActive }, stop: { c.podcastLiveShows.stop() }))
+
+        var podcastSponsorshipsProject = try PodcastSponsorshipProject(name: "Podcast Sponsorship Ledger", track: a)
+        try podcastSponsorshipsProject.save(SponsorshipRead(sponsor: "Acme", start: 10, end: 30, fee: 5000))
+        let podcastSponsorshipsID = try XCTUnwrap(c.podcastSponsorships.add(podcastSponsorshipsProject))
+        tools.append(Tool(name: "Podcast Sponsorship Ledger", start: { c.podcastSponsorships.play(podcastSponsorshipsID) },
+                          active: { c.podcastSponsorships.isActive }, stop: { c.podcastSponsorships.stop() }))
+
+        var podcastInterviewPrepsProject = try PodcastInterviewPrepProject(name: "Podcast Interview Preparation", track: a)
+        try podcastInterviewPrepsProject.save(InterviewQuestion(text: "How did you start?", start: 10, end: 30))
+        let podcastInterviewPrepsID = try XCTUnwrap(c.podcastInterviewPreps.add(podcastInterviewPrepsProject))
+        tools.append(Tool(name: "Podcast Interview Preparation", start: { c.podcastInterviewPreps.play(podcastInterviewPrepsID) },
+                          active: { c.podcastInterviewPreps.isActive }, stop: { c.podcastInterviewPreps.stop() }))
+
+        var podcastListenerMailbagsProject = try PodcastListenerMailbagProject(name: "Podcast Listener Mailbag", track: a)
+        try podcastListenerMailbagsProject.save(ListenerLetter(sender: "Mina", subject: "Question", message: "Hello", start: 10, end: 30, permission: .allowed))
+        let podcastListenerMailbagsID = try XCTUnwrap(c.podcastListenerMailbags.add(podcastListenerMailbagsProject))
+        tools.append(Tool(name: "Podcast Listener Mailbag", start: { c.podcastListenerMailbags.play(podcastListenerMailbagsID) },
+                          active: { c.podcastListenerMailbags.isActive }, stop: { c.podcastListenerMailbags.stop() }))
+
+        var podcastProductionBudgetsProject = try PodcastProductionBudgetProject(name: "Podcast Production Budget", track: a)
+        try podcastProductionBudgetsProject.save(ProductionExpense(title: "Studio", vendor: "Room A", start: 10, end: 30, estimated: 5000))
+        let podcastProductionBudgetsID = try XCTUnwrap(c.podcastProductionBudgets.add(podcastProductionBudgetsProject))
+        tools.append(Tool(name: "Podcast Production Budget", start: { c.podcastProductionBudgets.play(podcastProductionBudgetsID) },
+                          active: { c.podcastProductionBudgets.isActive }, stop: { c.podcastProductionBudgets.stop() }))
+
+        var podcastCutPlansProject = try PodcastCutPlanProject(name: "Podcast Cut Planner", track: a)
+        try podcastCutPlansProject.save(PodcastCut(title: "Opening cut", start: 10, end: 30, status: .approved))
+        let podcastCutPlansID = try XCTUnwrap(c.podcastCutPlans.add(podcastCutPlansProject))
+        tools.append(Tool(name: "Podcast Cut Planner", start: { c.podcastCutPlans.play(podcastCutPlansID) },
+                          active: { c.podcastCutPlans.isActive }, stop: { c.podcastCutPlans.stop() }))
+
         var audioAuctionsProject = try AudioAuctionProject(name: "Audio Auction", track: a)
         try audioAuctionsProject.save(AuctionLot(title: "Opening clip", start: 10, end: 30))
         let audioAuctionsID = try XCTUnwrap(c.audioAuctions.add(audioAuctionsProject))
@@ -344,7 +386,7 @@ final class AudioToolMutualExclusionTests: XCTestCase {
     }
 
     func testEveryToolStopsEveryOtherTool() throws {
-        XCTAssertEqual(tools.count, 47)
+        XCTAssertEqual(tools.count, 53)
         for previous in tools.indices {
             for next in tools.indices where previous != next {
                 let from = tools[previous]
