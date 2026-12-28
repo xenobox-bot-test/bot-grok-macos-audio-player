@@ -169,6 +169,14 @@ final class BilingualSubtitlesTests: XCTestCase {
         XCTAssertTrue(model.edit(id) { try $0.save(changed) })
         XCTAssertFalse(try project().lines[0].reviewed)
 
+        XCTAssertTrue(model.edit(id) { try $0.setReviewed(first.id, reviewed: true) })
+        var cleared = try project().lines[0]
+        cleared.translation = ""
+        let untranslated = cleared
+        XCTAssertTrue(model.edit(id) { try $0.save(untranslated) })
+        XCTAssertEqual(try project().lines[0].translation, "")
+        XCTAssertFalse(try project().lines[0].reviewed)
+
         XCTAssertFalse(model.edit(id) { try $0.shift(by: 31) })
         XCTAssertTrue(model.edit(id) { try $0.shift(by: -10) })
         XCTAssertEqual(try project().lines[0].start, 0)

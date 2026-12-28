@@ -202,6 +202,8 @@ public struct BilingualSubtitleProject: AudioProject {
            old.original != value.original || old.translation != value.translation ||
             old.start != value.start || old.end != value.end {
             value.reviewed = false
+        } else if line.reviewed && value.translation.isEmpty {
+            throw AudioToolError.invalid("Add a translation before marking the subtitle as reviewed")
         }
         let saved = value
         try change { next in

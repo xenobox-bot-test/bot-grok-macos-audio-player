@@ -160,10 +160,16 @@ final class AudioToolMutualExclusionTests: XCTestCase {
                           active: { c.expiringAudio.isActive }, stop: { c.expiringAudio.stop() }))
 
         let podcastExperimentsID = try XCTUnwrap(c.podcastExperiments.add(try PodcastExperimentProject(name: "Podcast Experiment Log", track: a)))
+        XCTAssertTrue(c.podcastExperiments.edit(podcastExperimentsID) {
+            try $0.save(PodcastExperiment(title: "Morning walk", start: 10, end: 30, metric: "Minutes"))
+        })
         tools.append(Tool(name: "Podcast Experiment Log", start: { c.podcastExperiments.play(podcastExperimentsID) },
                           active: { c.podcastExperiments.isActive }, stop: { c.podcastExperiments.stop() }))
 
         let podcastDecisionsID = try XCTUnwrap(c.podcastDecisions.add(try PodcastDecisionProject(name: "Podcast Decision Matrix", track: a)))
+        XCTAssertTrue(c.podcastDecisions.edit(podcastDecisionsID) {
+            try $0.saveOption(PodcastDecisionOption(title: "First option", start: 10, end: 30))
+        })
         tools.append(Tool(name: "Podcast Decision Matrix", start: { c.podcastDecisions.play(podcastDecisionsID) },
                           active: { c.podcastDecisions.isActive }, stop: { c.podcastDecisions.stop() }))
 

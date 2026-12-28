@@ -412,7 +412,8 @@ public struct ContentWarningProject: AudioProject {
                 imported[index].id = UUID()
                 imported[index].detail = AudioToolText.clean(imported[index].detail)
             }
-            next.sections = (replacing ? [] : next.sections) + imported
+            let combined = try Self.combinedSections(next.sections, imported, replacing: replacing)
+            next.sections = combined
             if replacing {
                 next.policies = document.policies
                 next.acknowledged = []
@@ -466,9 +467,29 @@ public struct ContentWarningProject: AudioProject {
         }
         let parsed = try Self.parseSections(text)
         try change { next in
-            next.sections = (replacing ? [] : next.sections) + parsed
+            let combined = try Self.combinedSections(next.sections, parsed, replacing: replacing)
+            next.sections = combined
             if replacing { next.acknowledged = [] }
         }
+    }
+
+    private static func combinedSections(_ existing: [ContentWarningSection],
+                                         _ imported: [ContentWarningSection],
+                                         replacing: Bool) throws -> [ContentWarningSection] {
+        if replacing { return imported }
+        var result = existing
+        for section in imported {
+            let duplicate = result.contains {
+                $0.start == section.start && $0.end == section.end &&
+                $0.category == section.category && $0.detail == section.detail &&
+                $0.override == section.override
+            }
+            if !duplicate { result.append(section) }
+        }
+        guard result.count > existing.count else {
+            throw AudioToolError.invalid("All imported content warnings already exist")
+        }
+        return result
     }
 
     public func textData() -> Data {

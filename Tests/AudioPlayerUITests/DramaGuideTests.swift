@@ -88,13 +88,14 @@ final class DramaGuideTests: XCTestCase {
         XCTAssertTrue(model.seek(id, to: 15))
         XCTAssertEqual(try project().visibleCharacters.map(\.name), ["Alice", "Bob"])
         XCTAssertEqual(try project().latestRelationships.map(\.kind), [.friend])
-        XCTAssertEqual(try project().screenTime(for: cast.alice.id), 15, accuracy: 0.001)
+        XCTAssertEqual(try project().screenTime(for: cast.alice.id), 10, accuracy: 0.001)
 
         XCTAssertTrue(model.seek(id, to: 5))
         XCTAssertEqual(try project().furthestPosition, 15)
         XCTAssertEqual(try project().visibleCharacters.count, 2)
 
         XCTAssertTrue(model.edit(id) { try $0.setHideSpoilers(false) })
+        XCTAssertEqual(try project().screenTime(for: cast.alice.id), 15, accuracy: 0.001)
         XCTAssertEqual(try project().latestRelationships.count, 2)
         XCTAssertEqual(try project().connection(from: cast.alice.id, to: cast.carol.id),
                        [cast.alice.id, cast.bob.id, cast.carol.id])
@@ -201,7 +202,7 @@ final class DramaGuideTests: XCTestCase {
         XCTAssertTrue(model.edit(id) { try $0.replaceAudio(with: short, removeOutOfRange: true) })
         XCTAssertEqual(try project().characters.map(\.id), [cast.alice.id, cast.bob.id])
         XCTAssertEqual(try project().scenes.count, 2)
-        XCTAssertEqual(try project().relationships.count, 1)
+        XCTAssertEqual(try project().relationships.map(\.kind), [.friend, .rival])
 
         let lonely = DramaCharacter(name: "Daniel", introducedAt: 0)
         XCTAssertTrue(model.edit(id) {

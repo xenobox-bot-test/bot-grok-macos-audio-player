@@ -190,11 +190,22 @@ final class ContentWarningsTests: XCTestCase {
         XCTAssertTrue(model.edit(id) { try $0.importDocument(data, replacing: true) })
         XCTAssertTrue(ids.isDisjoint(with: Set(try project().sections.map(\.id))))
         XCTAssertEqual(try project().policy(for: .violence), .skip)
+        let imported = try project()
         XCTAssertFalse(model.edit(id) { try $0.importDocument(data, replacing: false) })
+        XCTAssertEqual(try project(), imported)
+        XCTAssertFalse(model.edit(id) { try $0.importText(imported.textData(), replacing: false) })
+        XCTAssertEqual(try project(), imported)
+
+        var partial = try JSONDecoder().decode(ContentWarningDocument.self, from: data)
+        partial.sections.append(ContentWarningSection(start: 60, end: 65, category: .other, detail: "Additional warning"))
+        let partialData = try JSONEncoder().encode(partial)
+        XCTAssertTrue(model.edit(id) { try $0.importDocument(partialData, replacing: false) })
+        XCTAssertEqual(try project().sections.map(\.start), [10, 15, 40, 60])
+        XCTAssertEqual(Array(try project().sections.prefix(3)), imported.sections)
 
         let text = try project().textData()
         XCTAssertTrue(model.edit(id) { try $0.importText(text, replacing: true) })
-        XCTAssertEqual(try project().sections.map(\.start), [10, 15, 40])
+        XCTAssertEqual(try project().sections.map(\.start), [10, 15, 40, 60])
 
         let parsed = try ContentWarningProject.parseSections("0:01 - 0:02 | Loud Sounds | Bang | crash\r\n")
         XCTAssertEqual(parsed.first?.category, .loudSound)
