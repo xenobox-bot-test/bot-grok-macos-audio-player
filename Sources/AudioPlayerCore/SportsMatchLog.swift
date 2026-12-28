@@ -90,6 +90,7 @@ public struct SportsMatchEvent: Codable, Equatable, Identifiable, Sendable {
         value.replacement = AudioToolText.clean(replacement)
         if value.kind != .score { value.points = 0 }
         if value.kind != .substitution { value.replacement = "" }
+        if value.kind == .commentary { value.overturned = false }
         return value
     }
 

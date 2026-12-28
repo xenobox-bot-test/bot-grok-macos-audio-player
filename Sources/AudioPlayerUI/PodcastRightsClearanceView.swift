@@ -171,9 +171,7 @@ struct PodcastRightsClearanceView: View {
                         _ = model.play(project.id)
                     }
                 }
-                .disabled(!project.playbackSegments.contains {
-                    asset.start >= $0.start && asset.start < $0.end
-                })
+                .disabled(project.playbackStart(for: asset) == nil)
                 Button("Edit…") { draft = PodcastRightsDraft(projectID: project.id, asset: asset) }
                 Menu("Permission") {
                     ForEach(PodcastRightsStatus.allCases) { status in

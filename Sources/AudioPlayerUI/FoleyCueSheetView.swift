@@ -242,8 +242,10 @@ struct FoleyCueSheetView: View {
                         _ = model.edit(project.id) { try $0.shift(from: cue.id, by: 1) }
                     }
                     Button("Duplicate at Current Position") {
-                        let time = project.position
-                        _ = model.edit(project.id) { try $0.duplicate(cue.id, at: time) }
+                        _ = model.edit(project.id) { value in
+                            let time = value.position
+                            try value.duplicate(cue.id, at: time)
+                        }
                     }
                     .disabled(project.cues.count >= 200)
                 }

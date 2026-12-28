@@ -78,9 +78,9 @@ struct AudioMysteryCasebookView: View {
                             isPresented: Binding<Bool>(
                                 get: { deletingSuspect != nil },
                                 set: { if !$0 { deletingSuspect = nil } }
-                            )) {
+                            ), presenting: deletingSuspect) { suspect in
             Button("Delete Suspect", role: .destructive) {
-                if let id = model.state.selectedID, let suspect = deletingSuspect {
+                if let id = model.state.selectedID {
                     _ = model.edit(id) { try $0.removeSuspect(suspect) }
                 }
                 deletingSuspect = nil

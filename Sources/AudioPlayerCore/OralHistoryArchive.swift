@@ -243,7 +243,7 @@ public struct OralHistoryProject: AudioProject {
             }
             ranges = next
         }
-        return ranges.filter { $0.end - $0.start >= 0.1 }
+        return ranges.filter { $0.end - $0.start >= 0.1 - 0.000001 }
     }
 
     public var playbackSegments: [AudioToolSegment] {
@@ -441,6 +441,12 @@ public struct OralHistoryProject: AudioProject {
                 exported.append(value)
             }
         }
+        guard exported.count <= 200 else {
+            throw AudioToolError.invalid("Excluding restricted audio splits this archive into more than 200 shared testimonies. Export CSV or reduce the number of testimonies")
+        }
+        exported = exported.enumerated().sorted {
+            $0.element.start == $1.element.start ? $0.offset < $1.offset : $0.element.start < $1.element.start
+        }.map { $0.element }
         return try ListenerEntryValidation.encode(OralHistoryDocument(
             format: "audio-player-oral-history", version: 1, testimonies: exported
         ))

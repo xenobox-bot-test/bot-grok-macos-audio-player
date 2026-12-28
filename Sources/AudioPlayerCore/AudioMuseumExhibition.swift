@@ -505,7 +505,9 @@ public struct AudioMuseumProject: AudioProject {
         }
         var imported = self
         imported.galleries = document.galleries.map { $0.cleaned() }
-        imported.exhibits = document.exhibits.map { $0.cleaned() }
+        imported.exhibits = document.exhibits.map { $0.cleaned() }.enumerated().sorted {
+            $0.element.start == $1.element.start ? $0.offset < $1.offset : $0.element.start < $1.element.start
+        }.map { $0.element }
         imported.visitor = document.visitor
         imported.tour = document.tour
         imported.visited = document.visited

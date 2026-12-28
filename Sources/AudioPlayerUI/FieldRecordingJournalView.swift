@@ -208,8 +208,10 @@ struct FieldRecordingJournalView: View {
                     identificationDraft = FieldObservationDraft(projectID: project.id, observation: observation)
                 }
                 Button("Split Here") {
-                    let time = project.position
-                    _ = model.edit(project.id) { try $0.split(observation.id, at: time) }
+                    _ = model.edit(project.id) { value in
+                        let time = value.position
+                        try value.split(observation.id, at: time)
+                    }
                 }
                 .disabled(project.position <= observation.start || project.position >= observation.end ||
                           project.observations.count >= 200)

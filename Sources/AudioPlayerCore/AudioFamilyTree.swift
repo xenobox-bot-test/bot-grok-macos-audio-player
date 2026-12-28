@@ -344,7 +344,14 @@ public struct AudioFamilyTreeProject: AudioProject {
         next.people = next.people.enumerated().sorted {
             $0.element.start == $1.element.start ? $0.offset < $1.offset : $0.element.start < $1.element.start
         }.map { $0.element }
+        if next.focusID == nil &&
+            (next.mode == .ancestors || next.mode == .descendants || next.mode == .immediate) {
+            next.mode = .all
+        }
         try next.validate()
+        if next.generationFilter > next.generationCount {
+            next.generationFilter = next.generationCount
+        }
         next.timeline.reconcile(next.playbackSegments, audio: next.audio)
         try next.validate()
         self = next

@@ -409,12 +409,19 @@ public struct PodcastRightsProject: AudioProject {
         }
     }
 
+    public func playbackStart(for asset: PodcastRightsAsset) -> TimeInterval? {
+        for segment in playbackSegments where segment.end > asset.start && segment.start < asset.end {
+            return max(asset.start, segment.start)
+        }
+        return nil
+    }
+
     public mutating func select(_ assetID: UUID) throws {
         let asset = assets[try index(of: assetID)]
-        guard playbackSegments.contains(where: { asset.start >= $0.start && asset.start < $0.end }) else {
+        guard let start = playbackStart(for: asset) else {
             throw AudioToolError.invalid("This asset is not included in the current playback mode")
         }
-        try seekPlayback(to: asset.start)
+        try seekPlayback(to: start)
     }
 
     public mutating func restart() {
