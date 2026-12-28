@@ -109,6 +109,67 @@ final class ListenerToolsPersistenceTests: XCTestCase {
     }
 
     func testEveryListenerToolPersistsDeletesAndRecovers() throws {
+        try check { name, track in
+            var project = try AudioEscapeRoomProject(name: name, track: track)
+            try project.save(EscapePuzzle(title: "Opening lock", start: 10, end: 30, question: "What opens the door?", answer: "Key"))
+            return project
+        }
+        try check { name, track in
+            var project = try AudioMuseumProject(name: name, track: track)
+            try project.save(MuseumExhibit(title: "Opening exhibit", start: 10, end: 30))
+            try project.planTour()
+            return project
+        }
+        try check { name, track in
+            var project = try AudioFamilyTreeProject(name: name, track: track)
+            try project.save(FamilyTreePerson(name: "Henry", start: 10, end: 30, deathYear: 1970))
+            return project
+        }
+        try check { name, track in
+            var project = try AudioAuctionProject(name: name, track: track)
+            try project.save(AuctionLot(title: "Opening clip", start: 10, end: 30))
+            return project
+        }
+        try check { name, track in
+            var project = try SportsMatchProject(name: name, track: track)
+            try project.save(SportsMatchEvent(title: "Opening goal", start: 10, end: 30))
+            return project
+        }
+        try check { name, track in
+            var project = try FoleyProject(name: name, track: track)
+            try project.save(FoleyCue(title: "Door slam", start: 10, end: 30))
+            return project
+        }
+        try check { name, track in
+            var project = try FieldRecordingProject(name: name, track: track)
+            try project.save(FieldObservation(description: "Bird call", start: 10, end: 30))
+            return project
+        }
+        try check { name, track in
+            var project = try PodcastRightsProject(name: name, track: track)
+            try project.save(PodcastRightsAsset(title: "Theme", start: 10, end: 30))
+            return project
+        }
+        try check { name, track in
+            var project = try AudioMysteryProject(name: name, track: track)
+            try project.save(MysteryClue(title: "Door", start: 10, end: 30))
+            return project
+        }
+        try check { name, track in
+            var project = try PodcastDubbingProject(name: name, track: track)
+            try project.save(PodcastDubbingLine(character: "Host", start: 10, end: 30, original: "Welcome"))
+            return project
+        }
+        try check { name, track in
+            var project = try OralHistoryProject(name: name, track: track)
+            try project.save(OralHistoryTestimony(title: "Childhood", narrator: "Anna", year: 1960, start: 10, end: 30))
+            return project
+        }
+        try check { name, track in
+            var project = try ListeningScavengerHuntProject(name: name, track: track)
+            try project.save(ListeningHuntTarget(title: "Laughter", category: .sound, hint: "Listen for a joke", points: 10))
+            return project
+        }
         try check { try ContentWarningProject(name: $0, track: $1) }
         try check { try BilingualSubtitleProject(name: $0, track: $1) }
         try check { try ListeningMoodProject(name: $0, track: $1) }
@@ -224,6 +285,55 @@ final class ListenerToolsPersistenceTests: XCTestCase {
         let experiments = try XCTUnwrap(chapters.podcastExperiments.add(try PodcastExperimentProject(name: "Experiments", track: track)))
         let decisions = try XCTUnwrap(chapters.podcastDecisions.add(try PodcastDecisionProject(name: "Decisions", track: track)))
 
+        var listeningScavengerHuntsProject = try ListeningScavengerHuntProject(name: "Listening Scavenger Hunt", track: track)
+        try listeningScavengerHuntsProject.save(ListeningHuntTarget(title: "Laughter", category: .sound, hint: "Listen for a joke", points: 10))
+        let listeningScavengerHunts = try XCTUnwrap(chapters.listeningScavengerHunts.add(listeningScavengerHuntsProject))
+
+        var oralHistoryArchivesProject = try OralHistoryProject(name: "Oral History Archive", track: track)
+        try oralHistoryArchivesProject.save(OralHistoryTestimony(title: "Childhood", narrator: "Anna", year: 1960, start: 10, end: 30))
+        let oralHistoryArchives = try XCTUnwrap(chapters.oralHistoryArchives.add(oralHistoryArchivesProject))
+
+        var podcastDubbingProjectsProject = try PodcastDubbingProject(name: "Podcast Dubbing Studio", track: track)
+        try podcastDubbingProjectsProject.save(PodcastDubbingLine(character: "Host", start: 10, end: 30, original: "Welcome"))
+        let podcastDubbingProjects = try XCTUnwrap(chapters.podcastDubbingProjects.add(podcastDubbingProjectsProject))
+
+        var audioMysteryCasesProject = try AudioMysteryProject(name: "Audio Mystery Casebook", track: track)
+        try audioMysteryCasesProject.save(MysteryClue(title: "Door", start: 10, end: 30))
+        let audioMysteryCases = try XCTUnwrap(chapters.audioMysteryCases.add(audioMysteryCasesProject))
+
+        var podcastRightsClearancesProject = try PodcastRightsProject(name: "Podcast Rights Clearance", track: track)
+        try podcastRightsClearancesProject.save(PodcastRightsAsset(title: "Theme", start: 10, end: 30))
+        let podcastRightsClearances = try XCTUnwrap(chapters.podcastRightsClearances.add(podcastRightsClearancesProject))
+
+        var fieldRecordingJournalsProject = try FieldRecordingProject(name: "Field Recording Journal", track: track)
+        try fieldRecordingJournalsProject.save(FieldObservation(description: "Bird call", start: 10, end: 30))
+        let fieldRecordingJournals = try XCTUnwrap(chapters.fieldRecordingJournals.add(fieldRecordingJournalsProject))
+
+        var foleyCueSheetsProject = try FoleyProject(name: "Foley Cue Sheet", track: track)
+        try foleyCueSheetsProject.save(FoleyCue(title: "Door slam", start: 10, end: 30))
+        let foleyCueSheets = try XCTUnwrap(chapters.foleyCueSheets.add(foleyCueSheetsProject))
+
+        var sportsMatchLogsProject = try SportsMatchProject(name: "Sports Match Log", track: track)
+        try sportsMatchLogsProject.save(SportsMatchEvent(title: "Opening goal", start: 10, end: 30))
+        let sportsMatchLogs = try XCTUnwrap(chapters.sportsMatchLogs.add(sportsMatchLogsProject))
+
+        var audioEscapeRoomsProject = try AudioEscapeRoomProject(name: "Audio Escape Room", track: track)
+        try audioEscapeRoomsProject.save(EscapePuzzle(title: "Opening lock", start: 10, end: 30, question: "What opens the door?", answer: "Key"))
+        let audioEscapeRooms = try XCTUnwrap(chapters.audioEscapeRooms.add(audioEscapeRoomsProject))
+
+        var audioMuseumExhibitionsProject = try AudioMuseumProject(name: "Audio Museum Exhibition", track: track)
+        try audioMuseumExhibitionsProject.save(MuseumExhibit(title: "Opening exhibit", start: 10, end: 30))
+        try audioMuseumExhibitionsProject.planTour()
+        let audioMuseumExhibitions = try XCTUnwrap(chapters.audioMuseumExhibitions.add(audioMuseumExhibitionsProject))
+
+        var audioFamilyTreesProject = try AudioFamilyTreeProject(name: "Audio Family Tree", track: track)
+        try audioFamilyTreesProject.save(FamilyTreePerson(name: "Henry", start: 10, end: 30, deathYear: 1970))
+        let audioFamilyTrees = try XCTUnwrap(chapters.audioFamilyTrees.add(audioFamilyTreesProject))
+
+        var audioAuctionsProject = try AudioAuctionProject(name: "Audio Auction", track: track)
+        try audioAuctionsProject.save(AuctionLot(title: "Opening clip", start: 10, end: 30))
+        let audioAuctions = try XCTUnwrap(chapters.audioAuctions.add(audioAuctionsProject))
+
         func selections() -> [UUID?] {
             [
                 player.contentWarnings.state.selectedID,
@@ -246,12 +356,24 @@ final class ListenerToolsPersistenceTests: XCTestCase {
                 player.podcastLectureOutlines.state.selectedID,
                 player.audioPrivacyReviews.state.selectedID,
                 player.podcastOpinionSurveys.state.selectedID,
+                player.listeningScavengerHunts.state.selectedID,
+                player.oralHistoryArchives.state.selectedID,
+                player.podcastDubbingProjects.state.selectedID,
+                player.audioMysteryCases.state.selectedID,
+                player.podcastRightsClearances.state.selectedID,
+                player.fieldRecordingJournals.state.selectedID,
+                player.foleyCueSheets.state.selectedID,
+                player.sportsMatchLogs.state.selectedID,
+                player.audioAuctions.state.selectedID,
+                player.audioFamilyTrees.state.selectedID,
+                player.audioMuseumExhibitions.state.selectedID,
+                player.audioEscapeRooms.state.selectedID,
                 player.episodeSittingPlans.state.selectedID
             ]
         }
 
         let expected: [UUID?] = [warnings, subtitles, moods, coverage, breathing, preview,
-                                 rhythm, products, drama, expiring, experiments, decisions, podcastDataNotebooks, audioQualityReports, audioPresentations, podcastTutorials, audioMeetingMinutes, podcastLectureOutlines, audioPrivacyReviews, podcastOpinionSurveys, episodeSittingPlans]
+                                 rhythm, products, drama, expiring, experiments, decisions, podcastDataNotebooks, audioQualityReports, audioPresentations, podcastTutorials, audioMeetingMinutes, podcastLectureOutlines, audioPrivacyReviews, podcastOpinionSurveys, listeningScavengerHunts, oralHistoryArchives, podcastDubbingProjects, audioMysteryCases, podcastRightsClearances, fieldRecordingJournals, foleyCueSheets, sportsMatchLogs, audioAuctions, audioFamilyTrees, audioMuseumExhibitions, audioEscapeRooms, episodeSittingPlans]
         XCTAssertEqual(selections(), expected)
 
         chapters.contentWarnings.connect(player: player)
@@ -261,7 +383,7 @@ final class ListenerToolsPersistenceTests: XCTestCase {
 
         chapters.attach(StudyFileStore<ChapterPlaylistState>(fileURL: secondURL))
         XCTAssertFalse(chapters.contentWarnings.isActive)
-        XCTAssertEqual(selections(), Array<UUID?>(repeating: nil, count: 21))
+        XCTAssertEqual(selections(), Array<UUID?>(repeating: nil, count: 33))
 
         chapters.attach(StudyFileStore<ChapterPlaylistState>(fileURL: firstURL))
         XCTAssertEqual(selections(), expected)

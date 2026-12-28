@@ -63,6 +63,18 @@ final class AudioToolMutualExclusionTests: XCTestCase {
         c.audioMeetingMinutes.connect(player: p)
         c.podcastTutorials.connect(player: p)
         c.audioQualityReports.connect(player: p)
+        c.podcastDubbingProjects.connect(player: p)
+        c.fieldRecordingJournals.connect(player: p)
+        c.audioAuctions.connect(player: p)
+        c.audioFamilyTrees.connect(player: p)
+        c.audioMuseumExhibitions.connect(player: p)
+        c.audioEscapeRooms.connect(player: p)
+        c.sportsMatchLogs.connect(player: p)
+        c.foleyCueSheets.connect(player: p)
+        c.podcastRightsClearances.connect(player: p)
+        c.audioMysteryCases.connect(player: p)
+        c.oralHistoryArchives.connect(player: p)
+        c.listeningScavengerHunts.connect(player: p)
         c.podcastDataNotebooks.connect(player: p)
         c.productWishlists.connect(player: p)
         c.rhythmMaps.connect(player: p)
@@ -194,6 +206,79 @@ final class AudioToolMutualExclusionTests: XCTestCase {
         tools.append(Tool(name: "Audio Quality Report", start: { c.audioQualityReports.play(audioQualityReportsID) },
                           active: { c.audioQualityReports.isActive }, stop: { c.audioQualityReports.stop() }))
 
+        var podcastDubbingProjectsProject = try PodcastDubbingProject(name: "Podcast Dubbing Studio", track: a)
+        try podcastDubbingProjectsProject.save(PodcastDubbingLine(character: "Host", start: 10, end: 30, original: "Welcome"))
+        let podcastDubbingProjectsID = try XCTUnwrap(c.podcastDubbingProjects.add(podcastDubbingProjectsProject))
+        tools.append(Tool(name: "Podcast Dubbing Studio", start: { c.podcastDubbingProjects.play(podcastDubbingProjectsID) },
+                          active: { c.podcastDubbingProjects.isActive }, stop: { c.podcastDubbingProjects.stop() }))
+
+        var audioMysteryCasesProject = try AudioMysteryProject(name: "Audio Mystery Casebook", track: a)
+        try audioMysteryCasesProject.save(MysteryClue(title: "Door", start: 10, end: 30))
+        let audioMysteryCasesID = try XCTUnwrap(c.audioMysteryCases.add(audioMysteryCasesProject))
+        tools.append(Tool(name: "Audio Mystery Casebook", start: { c.audioMysteryCases.play(audioMysteryCasesID) },
+                          active: { c.audioMysteryCases.isActive }, stop: { c.audioMysteryCases.stop() }))
+
+        var podcastRightsClearancesProject = try PodcastRightsProject(name: "Podcast Rights Clearance", track: a)
+        try podcastRightsClearancesProject.save(PodcastRightsAsset(title: "Theme", start: 10, end: 30))
+        let podcastRightsClearancesID = try XCTUnwrap(c.podcastRightsClearances.add(podcastRightsClearancesProject))
+        tools.append(Tool(name: "Podcast Rights Clearance", start: { c.podcastRightsClearances.play(podcastRightsClearancesID) },
+                          active: { c.podcastRightsClearances.isActive }, stop: { c.podcastRightsClearances.stop() }))
+
+        var fieldRecordingJournalsProject = try FieldRecordingProject(name: "Field Recording Journal", track: a)
+        try fieldRecordingJournalsProject.save(FieldObservation(description: "Bird call", start: 10, end: 30))
+        let fieldRecordingJournalsID = try XCTUnwrap(c.fieldRecordingJournals.add(fieldRecordingJournalsProject))
+        tools.append(Tool(name: "Field Recording Journal", start: { c.fieldRecordingJournals.play(fieldRecordingJournalsID) },
+                          active: { c.fieldRecordingJournals.isActive }, stop: { c.fieldRecordingJournals.stop() }))
+
+        var foleyCueSheetsProject = try FoleyProject(name: "Foley Cue Sheet", track: a)
+        try foleyCueSheetsProject.save(FoleyCue(title: "Door slam", start: 10, end: 30))
+        let foleyCueSheetsID = try XCTUnwrap(c.foleyCueSheets.add(foleyCueSheetsProject))
+        tools.append(Tool(name: "Foley Cue Sheet", start: { c.foleyCueSheets.play(foleyCueSheetsID) },
+                          active: { c.foleyCueSheets.isActive }, stop: { c.foleyCueSheets.stop() }))
+
+        var sportsMatchLogsProject = try SportsMatchProject(name: "Sports Match Log", track: a)
+        try sportsMatchLogsProject.save(SportsMatchEvent(title: "Opening goal", start: 10, end: 30))
+        let sportsMatchLogsID = try XCTUnwrap(c.sportsMatchLogs.add(sportsMatchLogsProject))
+        tools.append(Tool(name: "Sports Match Log", start: { c.sportsMatchLogs.play(sportsMatchLogsID) },
+                          active: { c.sportsMatchLogs.isActive }, stop: { c.sportsMatchLogs.stop() }))
+
+        var audioEscapeRoomsProject = try AudioEscapeRoomProject(name: "Audio Escape Room", track: a)
+        try audioEscapeRoomsProject.save(EscapePuzzle(title: "Opening lock", start: 10, end: 30, question: "What opens the door?", answer: "Key"))
+        let audioEscapeRoomsID = try XCTUnwrap(c.audioEscapeRooms.add(audioEscapeRoomsProject))
+        tools.append(Tool(name: "Audio Escape Room", start: { c.audioEscapeRooms.play(audioEscapeRoomsID) },
+                          active: { c.audioEscapeRooms.isActive }, stop: { c.audioEscapeRooms.stop() }))
+
+        var audioMuseumExhibitionsProject = try AudioMuseumProject(name: "Audio Museum Exhibition", track: a)
+        try audioMuseumExhibitionsProject.save(MuseumExhibit(title: "Opening exhibit", start: 10, end: 30))
+        try audioMuseumExhibitionsProject.planTour()
+        let audioMuseumExhibitionsID = try XCTUnwrap(c.audioMuseumExhibitions.add(audioMuseumExhibitionsProject))
+        tools.append(Tool(name: "Audio Museum Exhibition", start: { c.audioMuseumExhibitions.play(audioMuseumExhibitionsID) },
+                          active: { c.audioMuseumExhibitions.isActive }, stop: { c.audioMuseumExhibitions.stop() }))
+
+        var audioFamilyTreesProject = try AudioFamilyTreeProject(name: "Audio Family Tree", track: a)
+        try audioFamilyTreesProject.save(FamilyTreePerson(name: "Henry", start: 10, end: 30, deathYear: 1970))
+        let audioFamilyTreesID = try XCTUnwrap(c.audioFamilyTrees.add(audioFamilyTreesProject))
+        tools.append(Tool(name: "Audio Family Tree", start: { c.audioFamilyTrees.play(audioFamilyTreesID) },
+                          active: { c.audioFamilyTrees.isActive }, stop: { c.audioFamilyTrees.stop() }))
+
+        var audioAuctionsProject = try AudioAuctionProject(name: "Audio Auction", track: a)
+        try audioAuctionsProject.save(AuctionLot(title: "Opening clip", start: 10, end: 30))
+        let audioAuctionsID = try XCTUnwrap(c.audioAuctions.add(audioAuctionsProject))
+        tools.append(Tool(name: "Audio Auction", start: { c.audioAuctions.play(audioAuctionsID) },
+                          active: { c.audioAuctions.isActive }, stop: { c.audioAuctions.stop() }))
+
+        var oralHistoryArchivesProject = try OralHistoryProject(name: "Oral History Archive", track: a)
+        try oralHistoryArchivesProject.save(OralHistoryTestimony(title: "Childhood", narrator: "Anna", year: 1960, start: 10, end: 30))
+        let oralHistoryArchivesID = try XCTUnwrap(c.oralHistoryArchives.add(oralHistoryArchivesProject))
+        tools.append(Tool(name: "Oral History Archive", start: { c.oralHistoryArchives.play(oralHistoryArchivesID) },
+                          active: { c.oralHistoryArchives.isActive }, stop: { c.oralHistoryArchives.stop() }))
+
+        var listeningScavengerHuntsProject = try ListeningScavengerHuntProject(name: "Listening Scavenger Hunt", track: a)
+        try listeningScavengerHuntsProject.save(ListeningHuntTarget(title: "Laughter", category: .sound, hint: "Listen for a joke", points: 10))
+        let listeningScavengerHuntsID = try XCTUnwrap(c.listeningScavengerHunts.add(listeningScavengerHuntsProject))
+        tools.append(Tool(name: "Listening Scavenger Hunt", start: { c.listeningScavengerHunts.play(listeningScavengerHuntsID) },
+                          active: { c.listeningScavengerHunts.isActive }, stop: { c.listeningScavengerHunts.stop() }))
+
         var audioPresentationsProject = try AudioPresentationProject(name: "Audio Presentation Planner", track: a)
         try audioPresentationsProject.save(PresentationExcerpt(title: "Opening", audio: AudioToolSegment(track: a, start: 10, end: 30)))
         let audioPresentationsID = try XCTUnwrap(c.audioPresentations.add(audioPresentationsProject))
@@ -259,7 +344,7 @@ final class AudioToolMutualExclusionTests: XCTestCase {
     }
 
     func testEveryToolStopsEveryOtherTool() throws {
-        XCTAssertEqual(tools.count, 35)
+        XCTAssertEqual(tools.count, 47)
         for previous in tools.indices {
             for next in tools.indices where previous != next {
                 let from = tools[previous]

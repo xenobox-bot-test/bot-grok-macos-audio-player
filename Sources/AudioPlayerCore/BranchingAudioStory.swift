@@ -79,7 +79,7 @@ public struct AudioToolSegment: Codable, Equatable, Sendable {
     public var duration: TimeInterval { end - start }
 
     public func validate() throws {
-        guard AudioToolText.validTime(start), AudioToolText.validTime(end), end - start >= 0.1 else {
+        guard AudioToolText.validTime(start), AudioToolText.validTime(end), end - start >= 0.1 - 0.000001 else {
             throw AudioToolError.invalid("Choose an audio segment that lasts at least 0.1 seconds")
         }
     }

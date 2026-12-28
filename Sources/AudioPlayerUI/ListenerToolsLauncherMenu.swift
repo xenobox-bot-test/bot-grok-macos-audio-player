@@ -21,6 +21,18 @@ private enum ListenerToolSelection: String, Identifiable {
     case audioMeeting
     case podcastTutorial
     case audioQuality
+    case podcastDubbing
+    case fieldRecordingJournals
+    case audioAuctions
+    case audioFamilyTrees
+    case audioMuseumExhibitions
+    case audioEscapeRooms
+    case sportsMatchLogs
+    case foleyCueSheets
+    case podcastRightsClearances
+    case audioMysteryCases
+    case oralHistoryArchive
+    case listeningScavengerHunt
     case podcastData
 
     var id: String { rawValue }
@@ -50,6 +62,18 @@ struct ListenerToolsLauncherMenu: View {
             Button("Audio Meeting Minutes") { open(.audioMeeting) }
             Button("Podcast Tutorial Walkthrough") { open(.podcastTutorial) }
             Button("Audio Quality Report") { open(.audioQuality) }
+            Button("Podcast Dubbing Studio") { open(.podcastDubbing) }
+            Button("Field Recording Journal") { open(.fieldRecordingJournals) }
+            Button("Audio Auction") { open(.audioAuctions) }
+            Button("Audio Family Tree") { open(.audioFamilyTrees) }
+            Button("Audio Museum Exhibition") { open(.audioMuseumExhibitions) }
+            Button("Audio Escape Room") { open(.audioEscapeRooms) }
+            Button("Sports Match Log") { open(.sportsMatchLogs) }
+            Button("Foley Cue Sheet") { open(.foleyCueSheets) }
+            Button("Podcast Rights Clearance") { open(.podcastRightsClearances) }
+            Button("Audio Mystery Casebook") { open(.audioMysteryCases) }
+            Button("Oral History Archive") { open(.oralHistoryArchive) }
+            Button("Listening Scavenger Hunt") { open(.listeningScavengerHunt) }
             Button("Podcast Data Notebook") { open(.podcastData) }
             Button("Product Wishlist") { open(.products) }
             Button("Rhythm Map") { open(.rhythm) }
@@ -94,6 +118,30 @@ struct ListenerToolsLauncherMenu: View {
             case .audioPrivacyReview:
                 AudioPrivacyReviewView(player: player, model: player.audioPrivacyReviews,
                        close: { selection = nil })
+            case .listeningScavengerHunt:
+                ListeningScavengerHuntView(player: player, model: player.listeningScavengerHunts, close: { selection = nil })
+            case .oralHistoryArchive:
+                OralHistoryArchiveView(player: player, model: player.oralHistoryArchives, close: { selection = nil })
+            case .podcastDubbing:
+                PodcastDubbingView(player: player, model: player.podcastDubbingProjects, close: { selection = nil })
+            case .fieldRecordingJournals:
+                FieldRecordingJournalView(player: player, model: player.fieldRecordingJournals, close: { selection = nil })
+            case .audioAuctions:
+                AudioAuctionView(player: player, model: player.audioAuctions, close: { selection = nil })
+            case .audioFamilyTrees:
+                AudioFamilyTreeView(player: player, model: player.audioFamilyTrees, close: { selection = nil })
+            case .audioMuseumExhibitions:
+                AudioMuseumExhibitionView(player: player, model: player.audioMuseumExhibitions, close: { selection = nil })
+            case .audioEscapeRooms:
+                AudioEscapeRoomView(player: player, model: player.audioEscapeRooms, close: { selection = nil })
+            case .sportsMatchLogs:
+                SportsMatchLogView(player: player, model: player.sportsMatchLogs, close: { selection = nil })
+            case .foleyCueSheets:
+                FoleyCueSheetView(player: player, model: player.foleyCueSheets, close: { selection = nil })
+            case .podcastRightsClearances:
+                PodcastRightsClearanceView(player: player, model: player.podcastRightsClearances, close: { selection = nil })
+            case .audioMysteryCases:
+                AudioMysteryCasebookView(player: player, model: player.audioMysteryCases, close: { selection = nil })
             case .audioQuality:
                 AudioQualityReportView(player: player, model: player.audioQualityReports,
                        close: { selection = nil })
@@ -148,6 +196,18 @@ struct ListenerToolsLauncherMenu: View {
         case .audioMeeting: player.audioMeetingMinutes.connect(player: player)
         case .podcastTutorial: player.podcastTutorials.connect(player: player)
         case .audioQuality: player.audioQualityReports.connect(player: player)
+        case .podcastDubbing: player.podcastDubbingProjects.connect(player: player)
+        case .fieldRecordingJournals: player.fieldRecordingJournals.connect(player: player)
+        case .audioAuctions: player.audioAuctions.connect(player: player)
+        case .audioFamilyTrees: player.audioFamilyTrees.connect(player: player)
+        case .audioMuseumExhibitions: player.audioMuseumExhibitions.connect(player: player)
+        case .audioEscapeRooms: player.audioEscapeRooms.connect(player: player)
+        case .sportsMatchLogs: player.sportsMatchLogs.connect(player: player)
+        case .foleyCueSheets: player.foleyCueSheets.connect(player: player)
+        case .podcastRightsClearances: player.podcastRightsClearances.connect(player: player)
+        case .audioMysteryCases: player.audioMysteryCases.connect(player: player)
+        case .oralHistoryArchive: player.oralHistoryArchives.connect(player: player)
+        case .listeningScavengerHunt: player.listeningScavengerHunts.connect(player: player)
         case .podcastData: player.podcastDataNotebooks.connect(player: player)
         case .products: player.productWishlists.connect(player: player)
         case .rhythm: player.rhythmMaps.connect(player: player)

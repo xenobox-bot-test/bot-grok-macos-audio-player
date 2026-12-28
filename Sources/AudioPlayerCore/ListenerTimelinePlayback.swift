@@ -32,7 +32,7 @@ public struct ListenerTimelinePlayback: Codable, Equatable, Sendable {
                 result.append(range)
             }
         }
-        return result.filter { $0.end - $0.start >= 0.1 }.map {
+        return result.filter { $0.end - $0.start >= 0.1 - 0.000001 }.map {
             var segment = audio
             segment.start = $0.start
             segment.end = $0.end
