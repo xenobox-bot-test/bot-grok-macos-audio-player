@@ -45,6 +45,18 @@ final class AudioToolMutualExclusionTests: XCTestCase {
         c.listeningClubs.connect(player: p)
         c.audacityLabels.connect(player: p)
         c.podcastErrata.connect(player: p)
+        c.contentWarnings.connect(player: p)
+        c.bilingualSubtitles.connect(player: p)
+        c.listeningMoodMaps.connect(player: p)
+        c.listeningCoverage.connect(player: p)
+        c.guidedBreathing.connect(player: p)
+        c.episodePreviewSampler.connect(player: p)
+        c.dramaGuides.connect(player: p)
+        c.podcastDecisions.connect(player: p)
+        c.podcastExperiments.connect(player: p)
+        c.expiringAudio.connect(player: p)
+        c.productWishlists.connect(player: p)
+        c.rhythmMaps.connect(player: p)
         c.audioIntervals.connect(player: p)
         c.loopPractice.connect(player: p)
 
@@ -107,6 +119,60 @@ final class AudioToolMutualExclusionTests: XCTestCase {
         tools.append(Tool(name: "Intervals", start: { c.audioIntervals.play(interval) },
                           active: { c.audioIntervals.isActive }, stop: { c.audioIntervals.stop() }))
 
+        let warnings = try XCTUnwrap(c.contentWarnings.add(try ContentWarningProject(name: "Warnings", track: a)))
+        tools.append(Tool(name: "Content Warnings", start: { c.contentWarnings.play(warnings) },
+                          active: { c.contentWarnings.isActive }, stop: { c.contentWarnings.stop() }))
+
+        let bilingual = try XCTUnwrap(c.bilingualSubtitles.add(try BilingualSubtitleProject(name: "Subtitles", track: a)))
+        tools.append(Tool(name: "Bilingual Subtitles", start: { c.bilingualSubtitles.play(bilingual) },
+                          active: { c.bilingualSubtitles.isActive }, stop: { c.bilingualSubtitles.stop() }))
+
+        let moodMap = try XCTUnwrap(c.listeningMoodMaps.add(try ListeningMoodProject(name: "Moods", track: a)))
+        tools.append(Tool(name: "Mood Map", start: { c.listeningMoodMaps.play(moodMap) },
+                          active: { c.listeningMoodMaps.isActive }, stop: { c.listeningMoodMaps.stop() }))
+
+        let listeningCoverageID = try XCTUnwrap(c.listeningCoverage.add(try ListeningCoverageProject(name: "Listening Coverage", track: a)))
+        tools.append(Tool(name: "Listening Coverage", start: { c.listeningCoverage.play(listeningCoverageID) },
+                          active: { c.listeningCoverage.isActive }, stop: { c.listeningCoverage.stop() }))
+
+        let guidedBreathingID = try XCTUnwrap(c.guidedBreathing.add(try GuidedBreathingProject(name: "Guided Breathing", track: a)))
+        tools.append(Tool(name: "Guided Breathing", start: { c.guidedBreathing.play(guidedBreathingID) },
+                          active: { c.guidedBreathing.isActive }, stop: { c.guidedBreathing.stop() }))
+
+        let episodePreviewSamplerID = try XCTUnwrap(c.episodePreviewSampler.add(try EpisodePreviewProject(name: "Episode Preview Sampler", track: a)))
+        tools.append(Tool(name: "Episode Preview Sampler", start: { c.episodePreviewSampler.play(episodePreviewSamplerID) },
+                          active: { c.episodePreviewSampler.isActive }, stop: { c.episodePreviewSampler.stop() }))
+
+        let rhythmMapsID = try XCTUnwrap(c.rhythmMaps.add(try RhythmMapProject(name: "Rhythm Map", track: a)))
+        tools.append(Tool(name: "Rhythm Map", start: { c.rhythmMaps.play(rhythmMapsID) },
+                          active: { c.rhythmMaps.isActive }, stop: { c.rhythmMaps.stop() }))
+
+        let productWishlistsID = try XCTUnwrap(c.productWishlists.add(try ProductWishlistProject(name: "Product Wishlist", track: a)))
+        tools.append(Tool(name: "Product Wishlist", start: { c.productWishlists.play(productWishlistsID) },
+                          active: { c.productWishlists.isActive }, stop: { c.productWishlists.stop() }))
+
+        let dramaGuidesID = try XCTUnwrap(c.dramaGuides.add(try DramaGuideProject(name: "Audio Drama Guide", track: a)))
+        tools.append(Tool(name: "Audio Drama Guide", start: { c.dramaGuides.play(dramaGuidesID) },
+                          active: { c.dramaGuides.isActive }, stop: { c.dramaGuides.stop() }))
+
+        let expiringAudioID = try XCTUnwrap(c.expiringAudio.add(try ExpiringAudioProject(name: "Time-Sensitive Audio", track: a)))
+        tools.append(Tool(name: "Time-Sensitive Audio", start: { c.expiringAudio.play(expiringAudioID) },
+                          active: { c.expiringAudio.isActive }, stop: { c.expiringAudio.stop() }))
+
+        let podcastExperimentsID = try XCTUnwrap(c.podcastExperiments.add(try PodcastExperimentProject(name: "Podcast Experiment Log", track: a)))
+        XCTAssertTrue(c.podcastExperiments.edit(podcastExperimentsID) {
+            try $0.save(PodcastExperiment(title: "Morning walk", start: 10, end: 30, metric: "Minutes"))
+        })
+        tools.append(Tool(name: "Podcast Experiment Log", start: { c.podcastExperiments.play(podcastExperimentsID) },
+                          active: { c.podcastExperiments.isActive }, stop: { c.podcastExperiments.stop() }))
+
+        let podcastDecisionsID = try XCTUnwrap(c.podcastDecisions.add(try PodcastDecisionProject(name: "Podcast Decision Matrix", track: a)))
+        XCTAssertTrue(c.podcastDecisions.edit(podcastDecisionsID) {
+            try $0.saveOption(PodcastDecisionOption(title: "First option", start: 10, end: 30))
+        })
+        tools.append(Tool(name: "Podcast Decision Matrix", start: { c.podcastDecisions.play(podcastDecisionsID) },
+                          active: { c.podcastDecisions.isActive }, stop: { c.podcastDecisions.stop() }))
+
         let candidate = try XCTUnwrap(c.candidates(for: a.id, player: p).first)
         let chapters = try XCTUnwrap(c.create(name: "Chapters", candidates: [candidate]))
         tools.append(Tool(name: "Chapters", start: { c.start(player: p, playlistID: chapters) },
@@ -129,7 +195,7 @@ final class AudioToolMutualExclusionTests: XCTestCase {
     }
 
     func testEveryToolStopsEveryOtherTool() throws {
-        XCTAssertEqual(tools.count, 14)
+        XCTAssertEqual(tools.count, 26)
         for previous in tools.indices {
             for next in tools.indices where previous != next {
                 let from = tools[previous]

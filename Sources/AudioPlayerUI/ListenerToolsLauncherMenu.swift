@@ -1,0 +1,103 @@
+import SwiftUI
+
+private enum ListenerToolSelection: String, Identifiable {
+    case warnings
+    case subtitles
+    case moods
+    case coverage
+    case breathing
+    case preview
+    case rhythm
+    case products
+    case drama
+    case decisions
+    case experiments
+    case expiring
+
+    var id: String { rawValue }
+}
+
+struct ListenerToolsLauncherMenu: View {
+    @ObservedObject var player: PlayerViewModel
+    @State private var selection: ListenerToolSelection?
+
+    var body: some View {
+        Menu {
+            Button("Content Warnings") { open(.warnings) }
+            Button("Bilingual Subtitles") { open(.subtitles) }
+            Button("Listening Mood Map") { open(.moods) }
+            Button("Listening Coverage") { open(.coverage) }
+            Button("Guided Breathing") { open(.breathing) }
+            Button("Episode Preview Sampler") { open(.preview) }
+            Button("Audio Drama Guide") { open(.drama) }
+            Button("Podcast Decision Matrix") { open(.decisions) }
+            Button("Podcast Experiment Log") { open(.experiments) }
+            Button("Time-Sensitive Audio") { open(.expiring) }
+            Button("Product Wishlist") { open(.products) }
+            Button("Rhythm Map") { open(.rhythm) }
+        } label: {
+            Label("More Listening Tools", systemImage: "ellipsis.circle")
+        }
+        .fixedSize()
+        .help("More Listening Tools")
+        .accessibilityIdentifier("openMoreListeningTools")
+        .sheet(item: $selection) { selected in
+            switch selected {
+            case .warnings:
+                ContentWarningsView(player: player, model: player.contentWarnings,
+                                    close: { selection = nil })
+            case .subtitles:
+                BilingualSubtitlesView(player: player, model: player.bilingualSubtitles,
+                                       close: { selection = nil })
+            case .rhythm:
+                RhythmMapView(player: player, model: player.rhythmMaps,
+                       close: { selection = nil })
+            case .products:
+                ProductWishlistView(player: player, model: player.productWishlists,
+                       close: { selection = nil })
+            case .expiring:
+                ExpiringAudioView(player: player, model: player.expiringAudio,
+                       close: { selection = nil })
+            case .experiments:
+                PodcastExperimentView(player: player, model: player.podcastExperiments,
+                       close: { selection = nil })
+            case .decisions:
+                PodcastDecisionView(player: player, model: player.podcastDecisions,
+                       close: { selection = nil })
+            case .drama:
+                DramaGuideView(player: player, model: player.dramaGuides,
+                       close: { selection = nil })
+            case .preview:
+                EpisodePreviewSamplerView(player: player, model: player.episodePreviewSampler,
+                       close: { selection = nil })
+            case .breathing:
+                GuidedBreathingView(player: player, model: player.guidedBreathing,
+                       close: { selection = nil })
+            case .coverage:
+                ListeningCoverageView(player: player, model: player.listeningCoverage,
+                       close: { selection = nil })
+            case .moods:
+                ListeningMoodMapView(player: player, model: player.listeningMoodMaps,
+                                     close: { selection = nil })
+            }
+        }
+    }
+
+    private func open(_ tool: ListenerToolSelection) {
+        switch tool {
+        case .warnings: player.contentWarnings.connect(player: player)
+        case .subtitles: player.bilingualSubtitles.connect(player: player)
+        case .moods: player.listeningMoodMaps.connect(player: player)
+        case .coverage: player.listeningCoverage.connect(player: player)
+        case .breathing: player.guidedBreathing.connect(player: player)
+        case .preview: player.episodePreviewSampler.connect(player: player)
+        case .drama: player.dramaGuides.connect(player: player)
+        case .decisions: player.podcastDecisions.connect(player: player)
+        case .experiments: player.podcastExperiments.connect(player: player)
+        case .expiring: player.expiringAudio.connect(player: player)
+        case .products: player.productWishlists.connect(player: player)
+        case .rhythm: player.rhythmMaps.connect(player: player)
+        }
+        selection = tool
+    }
+}

@@ -284,9 +284,17 @@ public final class AudioProjectModel<Project: AudioProject>: ObservableObject {
             var action = AudioProjectSeekAction.keep
             if activeID == id, let segment = driver.segment {
                 action = next.projects[index].playbackBoundaryChanged(from: segment)
+                if action == .keep, let coverage = next.projects[index] as? ListeningCoverageProject,
+                   abs(coverage.position - time) > 0.000001 {
+                    action = .restart
+                }
             }
             if activeID == id && action == .keep {
-                try driver.seek(to: time)
+                if let expiring = next.projects[index] as? ExpiringAudioProject {
+                    try driver.seek(to: expiring.position)
+                } else {
+                    try driver.seek(to: time)
+                }
             }
             if activeID == id && action != .keep {
                 let wasPlaying = driver.isPlaying
@@ -356,7 +364,12 @@ public final class AudioProjectModel<Project: AudioProject>: ObservableObject {
 
     private func record(_ time: TimeInterval) {
         guard let activeID, let index = state.projects.firstIndex(where: { $0.id == activeID }) else { return }
-        state.projects[index].recordPlayback(time)
+        if driver.pendingDiscontinuity {
+            driver.pendingDiscontinuity = false
+            state.projects[index].recordPlaybackDiscontinuity(time)
+        } else {
+            state.projects[index].recordPlayback(time)
+        }
     }
 
     @discardableResult
@@ -434,3 +447,46 @@ public final class AudioProjectModel<Project: AudioProject>: ObservableObject {
 }
 
 public typealias AudacityLabelsModel = AudioProjectModel<AudacityLabelProject>
+
+extension AudioProjectModel {
+    @discardableResult
+    public func salvageUnreadableData() -> Bool {
+        guard loadFailed, let store else { return false }
+        do {
+            let data = try Data(contentsOf: store.fileURL)
+            let result = try ListenerProjectRecovery.salvage(data, as: Project.self)
+            try store.save(result.state)
+            state = result.state
+            loadFailed = false
+            errorText = nil
+            undoHistory = []
+            statusText = "Recovered \(result.state.projects.count) projects and set aside \(result.discarded). The original file was backed up"
+            return true
+        } catch {
+            errorText = "Could not recover individual projects: \(error.localizedDescription)"
+            return false
+        }
+    }
+}
+
+extension AudioProjectModel {
+    @discardableResult
+    public func updateDisplayPreference(_ body: (inout Project) throws -> Void) -> Bool {
+        capture()
+        guard let index = state.projects.firstIndex(where: { $0.id == state.selectedID }) else {
+            errorText = "Select a project first"
+            return false
+        }
+        do {
+            var next = state
+            try body(&next.projects[index])
+            guard next.projects[index].id == state.projects[index].id else {
+                throw AudioToolError.invalid("The project identifier cannot be changed")
+            }
+            return commit(next)
+        } catch {
+            errorText = error.localizedDescription
+            return false
+        }
+    }
+}

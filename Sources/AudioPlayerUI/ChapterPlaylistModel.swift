@@ -47,6 +47,18 @@ public final class ChapterPlaylistModel: ObservableObject {
     public private(set) lazy var listeningClubs = ListeningClubModel()
     public private(set) lazy var audioIntervals = AudioIntervalModel()
     public private(set) lazy var podcastErrata = PodcastErrataModel()
+    public private(set) lazy var contentWarnings = ContentWarningsModel()
+    public private(set) lazy var bilingualSubtitles = BilingualSubtitlesModel()
+    public private(set) lazy var listeningMoodMaps = ListeningMoodMapModel()
+    public private(set) lazy var listeningCoverage = ListeningCoverageModel()
+    public private(set) lazy var guidedBreathing = GuidedBreathingModel()
+    public private(set) lazy var episodePreviewSampler = EpisodePreviewSamplerModel()
+    public private(set) lazy var dramaGuides = DramaGuideModel()
+    public private(set) lazy var podcastDecisions = PodcastDecisionModel()
+    public private(set) lazy var podcastExperiments = PodcastExperimentModel()
+    public private(set) lazy var expiringAudio = ExpiringAudioModel()
+    public private(set) lazy var productWishlists = ProductWishlistModel()
+    public private(set) lazy var rhythmMaps = RhythmMapModel()
     public private(set) lazy var audacityLabels = AudacityLabelsModel()
     public private(set) lazy var audioCourses = AudioCourseModel()
     public private(set) lazy var audiobooks = MultipartAudiobookModel()
@@ -189,6 +201,48 @@ public final class ChapterPlaylistModel: ObservableObject {
             let podcastErrataName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-errata.json"
             podcastErrata.attach(StudyFileStore<AudioProjectState<PodcastErrataProject>>(
                 fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastErrataName)
+            ))
+            let contentWarningsName = store.fileURL.deletingPathExtension().lastPathComponent + "-content-warnings.json"
+            contentWarnings.attach(StudyFileStore<AudioProjectState<ContentWarningProject>>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(contentWarningsName)
+            ))
+            let bilingualSubtitlesName = store.fileURL.deletingPathExtension().lastPathComponent + "-bilingual-subtitles.json"
+            bilingualSubtitles.attach(StudyFileStore<AudioProjectState<BilingualSubtitleProject>>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(bilingualSubtitlesName)
+            ))
+            let listeningMoodMapsName = store.fileURL.deletingPathExtension().lastPathComponent + "-listening-mood-maps.json"
+            listeningMoodMaps.attach(StudyFileStore<AudioProjectState<ListeningMoodProject>>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(listeningMoodMapsName)
+            ))
+            let listeningCoverageName = store.fileURL.deletingPathExtension().lastPathComponent + "-listening-coverage.json"
+            listeningCoverage.attach(StudyFileStore<AudioProjectState<ListeningCoverageProject>>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(listeningCoverageName)
+            ))
+            let guidedBreathingName = store.fileURL.deletingPathExtension().lastPathComponent + "-guided-breathing.json"
+            guidedBreathing.attach(StudyFileStore<AudioProjectState<GuidedBreathingProject>>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(guidedBreathingName)
+            ))
+            let episodePreviewSamplerName = store.fileURL.deletingPathExtension().lastPathComponent + "-episode-preview-sampler.json"
+            episodePreviewSampler.attach(StudyFileStore<AudioProjectState<EpisodePreviewProject>>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(episodePreviewSamplerName)
+            ))
+            let expiringAudioName = store.fileURL.deletingPathExtension().lastPathComponent + "-expiring-audio.json"
+            expiringAudio.attach(StudyFileStore<AudioProjectState<ExpiringAudioProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(expiringAudioName)))
+            let podcastExperimentsName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-experiments.json"
+            podcastExperiments.attach(StudyFileStore<AudioProjectState<PodcastExperimentProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastExperimentsName)))
+            let podcastDecisionsName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-decisions.json"
+            podcastDecisions.attach(StudyFileStore<AudioProjectState<PodcastDecisionProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastDecisionsName)))
+            let dramaGuidesName = store.fileURL.deletingPathExtension().lastPathComponent + "-drama-guide.json"
+            dramaGuides.attach(StudyFileStore<AudioProjectState<DramaGuideProject>>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(dramaGuidesName)
+            ))
+            let productWishlistsName = store.fileURL.deletingPathExtension().lastPathComponent + "-product-wishlist.json"
+            productWishlists.attach(StudyFileStore<AudioProjectState<ProductWishlistProject>>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(productWishlistsName)
+            ))
+            let rhythmMapsName = store.fileURL.deletingPathExtension().lastPathComponent + "-rhythm-map.json"
+            rhythmMaps.attach(StudyFileStore<AudioProjectState<RhythmMapProject>>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(rhythmMapsName)
             ))
             let audacityLabelsName = store.fileURL.deletingPathExtension().lastPathComponent + "-audacity-labels.json"
             audacityLabels.attach(StudyFileStore<AudioProjectState<AudacityLabelProject>>(
@@ -700,6 +754,18 @@ public final class ChapterPlaylistModel: ObservableObject {
         listeningClubs.relinquish()
         audioIntervals.relinquish()
         podcastErrata.relinquish()
+        contentWarnings.relinquish()
+        bilingualSubtitles.relinquish()
+        listeningMoodMaps.relinquish()
+        listeningCoverage.relinquish()
+        guidedBreathing.relinquish()
+        episodePreviewSampler.relinquish()
+        dramaGuides.relinquish()
+        podcastDecisions.relinquish()
+        podcastExperiments.relinquish()
+        expiringAudio.relinquish()
+        productWishlists.relinquish()
+        rhythmMaps.relinquish()
         audacityLabels.relinquish()
         audioCourses.relinquish()
         audiobooks.relinquish()
