@@ -392,8 +392,8 @@ public struct PodcastAdBreaksProject: AudioProject {
         var addedCount = 0
         try change { next in
             for index in 0..<count {
-                let start = audio.start + interval * Double(index) + (interval - length) / 2
-                let end = min(audio.end, start + length)
+                let start = next.audio.start + interval * Double(index) + (interval - length) / 2
+                let end = min(next.audio.end, start + length)
                 let conflict = next.breaks.contains { existing in
                     if end <= existing.start {
                         return existing.start - end + 0.000001 < next.minimumSeparation

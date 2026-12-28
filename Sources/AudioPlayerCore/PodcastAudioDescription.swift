@@ -253,7 +253,7 @@ public struct PodcastAudioDescriptionProject: AudioProject {
     }
 
     public mutating func save(_ cue: PodcastDescriptionCue) throws {
-        var value = cue.cleaned()
+        let value = cue.cleaned()
         try value.validate(audio: audio)
         let cleaned = value
         try change { next in
