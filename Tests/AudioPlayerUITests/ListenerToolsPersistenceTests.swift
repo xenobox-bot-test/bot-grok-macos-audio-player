@@ -1,0 +1,187 @@
+import XCTest
+@testable import AudioPlayerCore
+@testable import AudioPlayerUI
+
+@MainActor
+final class ListenerToolsPersistenceTests: XCTestCase {
+    private var directory: URL!
+    private var player: PlayerViewModel!
+    private var engine: StubAudioEngine!
+    private var track: AudioTrack!
+
+    override func setUp() async throws {
+        directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("listener-tools-persistence-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        track = AudioTrack(url: directory.appendingPathComponent("episode.mp3"),
+                           title: "Episode", duration: 100, kind: .podcast)
+        try Data([1, 2, 3]).write(to: track.url)
+        engine = StubAudioEngine()
+        player = PlayerViewModel(
+            library: [track],
+            controller: PlaybackController(playlist: Playlist(tracks: [], currentTrackID: nil), engine: engine)
+        )
+        player.chapterPlaylists.automaticMonitoring = false
+    }
+
+    override func tearDown() async throws {
+        player.chapterPlaylists.stop()
+        player = nil
+        engine = nil
+        try? FileManager.default.removeItem(at: directory)
+    }
+
+    private func verify<Project: AudioProject>(_ first: Project, _ second: Project,
+                                               file: StaticString = #filePath, line: UInt = #line) throws {
+        let label = Project.kindName
+        let url = directory.appendingPathComponent("\(UUID().uuidString).json")
+        let store = StudyFileStore<AudioProjectState<Project>>(fileURL: url)
+        let model = AudioProjectModel<Project>()
+        model.attach(store)
+        model.connect(player: player)
+        defer { model.stop() }
+
+        let firstID = try XCTUnwrap(model.add(first), label, file: file, line: line)
+        let secondID = try XCTUnwrap(model.add(second), label, file: file, line: line)
+        XCTAssertEqual(model.state.selectedID, secondID, label, file: file, line: line)
+
+        let before = model.state
+        for invalid in [-1.0, 100.0, 101.0, Double.nan, Double.infinity, -Double.infinity] {
+            XCTAssertFalse(model.seek(firstID, to: invalid), label, file: file, line: line)
+        }
+        XCTAssertFalse(model.rename(firstID, to: "   "), label, file: file, line: line)
+        XCTAssertFalse(model.rename(UUID(), to: "Missing"), label, file: file, line: line)
+        XCTAssertFalse(model.delete(UUID()), label, file: file, line: line)
+        XCTAssertEqual(model.state, before, label, file: file, line: line)
+
+        model.select(firstID)
+        XCTAssertTrue(model.rename(firstID, to: "  Renamed  "), label, file: file, line: line)
+        XCTAssertEqual(model.project(firstID)?.name, "Renamed", label, file: file, line: line)
+
+        let reloaded = AudioProjectModel<Project>()
+        reloaded.attach(StudyFileStore<AudioProjectState<Project>>(fileURL: url))
+        XCTAssertFalse(reloaded.loadFailed, label, file: file, line: line)
+        XCTAssertEqual(reloaded.state, model.state, label, file: file, line: line)
+
+        XCTAssertTrue(model.play(firstID), label + ": " + (model.errorText ?? ""), file: file, line: line)
+        XCTAssertTrue(model.delete(firstID), label, file: file, line: line)
+        XCTAssertFalse(model.isActive, label, file: file, line: line)
+        XCTAssertEqual(model.state.projects.map(\.id), [secondID], label, file: file, line: line)
+        XCTAssertEqual(model.state.selectedID, secondID, label, file: file, line: line)
+
+        model.undo()
+        XCTAssertEqual(Set(model.state.projects.map(\.id)), Set([firstID, secondID]), label, file: file, line: line)
+
+        var object = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any],
+            file: file, line: line
+        )
+        var entries = try XCTUnwrap(object["projects"] as? [Any], file: file, line: line)
+        entries.append(["damaged": true])
+        entries.append(entries[0])
+        object["projects"] = entries
+        object["selectedID"] = "invalid"
+        let damaged = try JSONSerialization.data(withJSONObject: object)
+        try damaged.write(to: url)
+
+        model.reload()
+        XCTAssertTrue(model.loadFailed, label, file: file, line: line)
+        XCTAssertFalse(model.play(secondID), label, file: file, line: line)
+        XCTAssertFalse(model.delete(secondID), label, file: file, line: line)
+        XCTAssertEqual(try Data(contentsOf: url), damaged, label, file: file, line: line)
+
+        XCTAssertTrue(model.salvageUnreadableData(), label, file: file, line: line)
+        XCTAssertFalse(model.loadFailed, label, file: file, line: line)
+        XCTAssertEqual(Set(model.state.projects.map(\.id)), Set([firstID, secondID]), label, file: file, line: line)
+        XCTAssertEqual(model.state.selectedID, model.state.projects.first?.id, label, file: file, line: line)
+        XCTAssertEqual(try Data(contentsOf: url.appendingPathExtension("corrupt")), damaged, label, file: file, line: line)
+        XCTAssertFalse(model.canUndo, label, file: file, line: line)
+
+        XCTAssertTrue(model.delete(firstID), label, file: file, line: line)
+        XCTAssertTrue(model.delete(secondID), label, file: file, line: line)
+        XCTAssertNil(model.state.selectedID, label, file: file, line: line)
+        XCTAssertEqual(try store.load()?.projects.count, 0, label, file: file, line: line)
+    }
+
+    private func check<Project: AudioProject>(_ make: (String, AudioTrack) throws -> Project,
+                                              file: StaticString = #filePath, line: UInt = #line) throws {
+        try verify(try make("First", track), try make("Second", track), file: file, line: line)
+    }
+
+    func testEveryListenerToolPersistsDeletesAndRecovers() throws {
+        try check { try ContentWarningProject(name: $0, track: $1) }
+        try check { try BilingualSubtitleProject(name: $0, track: $1) }
+        try check { try ListeningMoodProject(name: $0, track: $1) }
+        try check { try ListeningCoverageProject(name: $0, track: $1) }
+        try check { try GuidedBreathingProject(name: $0, track: $1) }
+        try check { try EpisodePreviewProject(name: $0, track: $1) }
+        try check { try RhythmMapProject(name: $0, track: $1) }
+        try check { try ProductWishlistProject(name: $0, track: $1) }
+        try check { try DramaGuideProject(name: $0, track: $1) }
+        try check { try ExpiringAudioProject(name: $0, track: $1) }
+        try check { name, track in
+            var project = try PodcastExperimentProject(name: name, track: track)
+            try project.setMode(.fullEpisode)
+            return project
+        }
+        try check { name, track in
+            var project = try PodcastDecisionProject(name: name, track: track)
+            try project.setMode(.fullEpisode)
+            return project
+        }
+    }
+
+    func testAttachedListenerToolsKeepSeparateFilesAcrossStores() throws {
+        let chapters = player.chapterPlaylists
+        let firstURL = directory.appendingPathComponent("first.json")
+        let secondURL = directory.appendingPathComponent("second.json")
+        chapters.attach(StudyFileStore<ChapterPlaylistState>(fileURL: firstURL))
+
+        let warnings = try XCTUnwrap(chapters.contentWarnings.add(try ContentWarningProject(name: "Warnings", track: track)))
+        let subtitles = try XCTUnwrap(chapters.bilingualSubtitles.add(try BilingualSubtitleProject(name: "Subtitles", track: track)))
+        let moods = try XCTUnwrap(chapters.listeningMoodMaps.add(try ListeningMoodProject(name: "Moods", track: track)))
+        let coverage = try XCTUnwrap(chapters.listeningCoverage.add(try ListeningCoverageProject(name: "Coverage", track: track)))
+        let breathing = try XCTUnwrap(chapters.guidedBreathing.add(try GuidedBreathingProject(name: "Breathing", track: track)))
+        let preview = try XCTUnwrap(chapters.episodePreviewSampler.add(try EpisodePreviewProject(name: "Preview", track: track)))
+        let rhythm = try XCTUnwrap(chapters.rhythmMaps.add(try RhythmMapProject(name: "Rhythm", track: track)))
+        let products = try XCTUnwrap(chapters.productWishlists.add(try ProductWishlistProject(name: "Products", track: track)))
+        let drama = try XCTUnwrap(chapters.dramaGuides.add(try DramaGuideProject(name: "Drama", track: track)))
+        let expiring = try XCTUnwrap(chapters.expiringAudio.add(try ExpiringAudioProject(name: "Expiring", track: track)))
+        let experiments = try XCTUnwrap(chapters.podcastExperiments.add(try PodcastExperimentProject(name: "Experiments", track: track)))
+        let decisions = try XCTUnwrap(chapters.podcastDecisions.add(try PodcastDecisionProject(name: "Decisions", track: track)))
+
+        func selections() -> [UUID?] {
+            [
+                player.contentWarnings.state.selectedID,
+                player.bilingualSubtitles.state.selectedID,
+                player.listeningMoodMaps.state.selectedID,
+                player.listeningCoverage.state.selectedID,
+                player.guidedBreathing.state.selectedID,
+                player.episodePreviewSampler.state.selectedID,
+                player.rhythmMaps.state.selectedID,
+                player.productWishlists.state.selectedID,
+                player.dramaGuides.state.selectedID,
+                player.expiringAudio.state.selectedID,
+                player.podcastExperiments.state.selectedID,
+                player.podcastDecisions.state.selectedID
+            ]
+        }
+
+        let expected: [UUID?] = [warnings, subtitles, moods, coverage, breathing, preview,
+                                 rhythm, products, drama, expiring, experiments, decisions]
+        XCTAssertEqual(selections(), expected)
+
+        chapters.contentWarnings.connect(player: player)
+        XCTAssertTrue(chapters.contentWarnings.play(warnings))
+        engine.currentTime = 12
+        chapters.contentWarnings.check()
+
+        chapters.attach(StudyFileStore<ChapterPlaylistState>(fileURL: secondURL))
+        XCTAssertFalse(chapters.contentWarnings.isActive)
+        XCTAssertEqual(selections(), Array<UUID?>(repeating: nil, count: 12))
+
+        chapters.attach(StudyFileStore<ChapterPlaylistState>(fileURL: firstURL))
+        XCTAssertEqual(selections(), expected)
+        XCTAssertEqual(chapters.contentWarnings.project(warnings)?.position ?? -1, 12, accuracy: 0.001)
+    }
+}
