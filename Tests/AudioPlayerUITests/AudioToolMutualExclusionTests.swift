@@ -65,6 +65,7 @@ final class AudioToolMutualExclusionTests: XCTestCase {
         c.audioQualityReports.connect(player: p)
         c.podcastDubbingProjects.connect(player: p)
         c.fieldRecordingJournals.connect(player: p)
+        c.audioAuctions.connect(player: p)
         c.sportsMatchLogs.connect(player: p)
         c.foleyCueSheets.connect(player: p)
         c.podcastRightsClearances.connect(player: p)
@@ -237,6 +238,12 @@ final class AudioToolMutualExclusionTests: XCTestCase {
         let sportsMatchLogsID = try XCTUnwrap(c.sportsMatchLogs.add(sportsMatchLogsProject))
         tools.append(Tool(name: "Sports Match Log", start: { c.sportsMatchLogs.play(sportsMatchLogsID) },
                           active: { c.sportsMatchLogs.isActive }, stop: { c.sportsMatchLogs.stop() }))
+
+        var audioAuctionsProject = try AudioAuctionProject(name: "Audio Auction", track: a)
+        try audioAuctionsProject.save(AuctionLot(title: "Opening clip", start: 10, end: 30))
+        let audioAuctionsID = try XCTUnwrap(c.audioAuctions.add(audioAuctionsProject))
+        tools.append(Tool(name: "Audio Auction", start: { c.audioAuctions.play(audioAuctionsID) },
+                          active: { c.audioAuctions.isActive }, stop: { c.audioAuctions.stop() }))
 
         var oralHistoryArchivesProject = try OralHistoryProject(name: "Oral History Archive", track: a)
         try oralHistoryArchivesProject.save(OralHistoryTestimony(title: "Childhood", narrator: "Anna", year: 1960, start: 10, end: 30))

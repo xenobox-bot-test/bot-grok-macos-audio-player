@@ -23,6 +23,7 @@ private enum ListenerToolSelection: String, Identifiable {
     case audioQuality
     case podcastDubbing
     case fieldRecordingJournals
+    case audioAuctions
     case sportsMatchLogs
     case foleyCueSheets
     case podcastRightsClearances
@@ -60,6 +61,7 @@ struct ListenerToolsLauncherMenu: View {
             Button("Audio Quality Report") { open(.audioQuality) }
             Button("Podcast Dubbing Studio") { open(.podcastDubbing) }
             Button("Field Recording Journal") { open(.fieldRecordingJournals) }
+            Button("Audio Auction") { open(.audioAuctions) }
             Button("Sports Match Log") { open(.sportsMatchLogs) }
             Button("Foley Cue Sheet") { open(.foleyCueSheets) }
             Button("Podcast Rights Clearance") { open(.podcastRightsClearances) }
@@ -118,6 +120,8 @@ struct ListenerToolsLauncherMenu: View {
                 PodcastDubbingView(player: player, model: player.podcastDubbingProjects, close: { selection = nil })
             case .fieldRecordingJournals:
                 FieldRecordingJournalView(player: player, model: player.fieldRecordingJournals, close: { selection = nil })
+            case .audioAuctions:
+                AudioAuctionView(player: player, model: player.audioAuctions, close: { selection = nil })
             case .sportsMatchLogs:
                 SportsMatchLogView(player: player, model: player.sportsMatchLogs, close: { selection = nil })
             case .foleyCueSheets:
@@ -182,6 +186,7 @@ struct ListenerToolsLauncherMenu: View {
         case .audioQuality: player.audioQualityReports.connect(player: player)
         case .podcastDubbing: player.podcastDubbingProjects.connect(player: player)
         case .fieldRecordingJournals: player.fieldRecordingJournals.connect(player: player)
+        case .audioAuctions: player.audioAuctions.connect(player: player)
         case .sportsMatchLogs: player.sportsMatchLogs.connect(player: player)
         case .foleyCueSheets: player.foleyCueSheets.connect(player: player)
         case .podcastRightsClearances: player.podcastRightsClearances.connect(player: player)
