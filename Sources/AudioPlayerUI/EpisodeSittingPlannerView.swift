@@ -86,7 +86,7 @@ struct EpisodeSittingPlannerView: View {
                 }
             }
             Button("Cancel", role: .cancel) {}
-        } message: { _ in
+        } message: {
             Text("The plan and your notes will be kept.")
         }
     }
