@@ -57,6 +57,7 @@ final class AudioToolMutualExclusionTests: XCTestCase {
         c.expiringAudio.connect(player: p)
         c.audioPresentations.connect(player: p)
         c.podcastLectureOutlines.connect(player: p)
+        c.podcastOpinionSurveys.connect(player: p)
         c.audioPrivacyReviews.connect(player: p)
         c.audioMeetingMinutes.connect(player: p)
         c.podcastTutorials.connect(player: p)
@@ -222,6 +223,12 @@ final class AudioToolMutualExclusionTests: XCTestCase {
         tools.append(Tool(name: "Audio Privacy Review", start: { c.audioPrivacyReviews.play(audioPrivacyReviewsID) },
                           active: { c.audioPrivacyReviews.isActive }, stop: { c.audioPrivacyReviews.stop() }))
 
+        var podcastOpinionSurveysProject = try PodcastOpinionSurveyProject(name: "Podcast Opinion Survey", track: a)
+        try podcastOpinionSurveysProject.save(SurveyQuestion(prompt: "Opening", start: 10, end: 30))
+        let podcastOpinionSurveysID = try XCTUnwrap(c.podcastOpinionSurveys.add(podcastOpinionSurveysProject))
+        tools.append(Tool(name: "Podcast Opinion Survey", start: { c.podcastOpinionSurveys.play(podcastOpinionSurveysID) },
+                          active: { c.podcastOpinionSurveys.isActive }, stop: { c.podcastOpinionSurveys.stop() }))
+
         let candidate = try XCTUnwrap(c.candidates(for: a.id, player: p).first)
         let chapters = try XCTUnwrap(c.create(name: "Chapters", candidates: [candidate]))
         tools.append(Tool(name: "Chapters", start: { c.start(player: p, playlistID: chapters) },
@@ -244,7 +251,7 @@ final class AudioToolMutualExclusionTests: XCTestCase {
     }
 
     func testEveryToolStopsEveryOtherTool() throws {
-        XCTAssertEqual(tools.count, 33)
+        XCTAssertEqual(tools.count, 34)
         for previous in tools.indices {
             for next in tools.indices where previous != next {
                 let from = tools[previous]

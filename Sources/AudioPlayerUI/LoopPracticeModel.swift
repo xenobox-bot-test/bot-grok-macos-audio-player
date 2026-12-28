@@ -467,6 +467,7 @@ extension LoopPracticeModel {
         player.chapterPlaylists.expiringAudio.relinquish()
         player.chapterPlaylists.audioPresentations.relinquish()
         player.chapterPlaylists.podcastLectureOutlines.relinquish()
+        player.chapterPlaylists.podcastOpinionSurveys.relinquish()
         player.chapterPlaylists.audioPrivacyReviews.relinquish()
         player.chapterPlaylists.audioMeetingMinutes.relinquish()
         player.chapterPlaylists.podcastTutorials.relinquish()

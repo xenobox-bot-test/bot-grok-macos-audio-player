@@ -15,6 +15,7 @@ private enum ListenerToolSelection: String, Identifiable {
     case expiring
     case audioPresentation
     case podcastLectureOutline
+    case podcastOpinionSurvey
     case audioPrivacyReview
     case audioMeeting
     case podcastTutorial
@@ -42,6 +43,7 @@ struct ListenerToolsLauncherMenu: View {
             Button("Time-Sensitive Audio") { open(.expiring) }
             Button("Audio Presentation Planner") { open(.audioPresentation) }
             Button("Podcast Lecture Outline") { open(.podcastLectureOutline) }
+            Button("Podcast Opinion Survey") { open(.podcastOpinionSurvey) }
             Button("Audio Privacy Review") { open(.audioPrivacyReview) }
             Button("Audio Meeting Minutes") { open(.audioMeeting) }
             Button("Podcast Tutorial Walkthrough") { open(.podcastTutorial) }
@@ -80,6 +82,9 @@ struct ListenerToolsLauncherMenu: View {
                        close: { selection = nil })
             case .podcastLectureOutline:
                 PodcastLectureOutlineView(player: player, model: player.podcastLectureOutlines,
+                       close: { selection = nil })
+            case .podcastOpinionSurvey:
+                PodcastOpinionSurveyView(player: player, model: player.podcastOpinionSurveys,
                        close: { selection = nil })
             case .audioPrivacyReview:
                 AudioPrivacyReviewView(player: player, model: player.audioPrivacyReviews,
@@ -132,6 +137,7 @@ struct ListenerToolsLauncherMenu: View {
         case .expiring: player.expiringAudio.connect(player: player)
         case .audioPresentation: player.audioPresentations.connect(player: player)
         case .podcastLectureOutline: player.podcastLectureOutlines.connect(player: player)
+        case .podcastOpinionSurvey: player.podcastOpinionSurveys.connect(player: player)
         case .audioPrivacyReview: player.audioPrivacyReviews.connect(player: player)
         case .audioMeeting: player.audioMeetingMinutes.connect(player: player)
         case .podcastTutorial: player.podcastTutorials.connect(player: player)
