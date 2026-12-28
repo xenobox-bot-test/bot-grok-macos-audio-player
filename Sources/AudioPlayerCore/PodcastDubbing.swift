@@ -260,6 +260,10 @@ public struct PodcastDubbingProject: AudioProject {
 
     public mutating func save(_ line: PodcastDubbingLine) throws {
         let value = line.cleaned()
+        let isNew = !lines.contains(where: { $0.id == value.id })
+        let previousStart = playbackSegments.first?.start
+        let atBeginning = !timeline.finished &&
+            (previousStart == nil || timeline.position == previousStart)
         try change { next in
             if let index = next.lines.firstIndex(where: { $0.id == value.id }) {
                 let previous = next.lines[index]
@@ -285,6 +289,13 @@ public struct PodcastDubbingProject: AudioProject {
                     added.actor = existing.actor
                 }
                 next.lines.append(added)
+            }
+        }
+        if isNew && atBeginning, let first = playbackSegments.first {
+            if let previousStart {
+                if first.start < previousStart { restart() }
+            } else {
+                restart()
             }
         }
     }

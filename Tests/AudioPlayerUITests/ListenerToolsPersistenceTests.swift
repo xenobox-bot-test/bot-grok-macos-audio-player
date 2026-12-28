@@ -117,6 +117,7 @@ final class ListenerToolsPersistenceTests: XCTestCase {
         try check { name, track in
             var project = try AudioMuseumProject(name: name, track: track)
             try project.save(MuseumExhibit(title: "Opening exhibit", start: 10, end: 30))
+            try project.planTour()
             return project
         }
         try check { name, track in
@@ -322,6 +323,7 @@ final class ListenerToolsPersistenceTests: XCTestCase {
 
         var audioMuseumExhibitionsProject = try AudioMuseumProject(name: "Audio Museum Exhibition", track: track)
         try audioMuseumExhibitionsProject.save(MuseumExhibit(title: "Opening exhibit", start: 10, end: 30))
+        try audioMuseumExhibitionsProject.planTour()
         let audioMuseumExhibitions = try XCTUnwrap(chapters.audioMuseumExhibitions.add(audioMuseumExhibitionsProject))
 
         var audioFamilyTreesProject = try AudioFamilyTreeProject(name: "Audio Family Tree", track: track)

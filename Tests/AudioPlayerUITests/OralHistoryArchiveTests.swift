@@ -210,6 +210,10 @@ final class OralHistoryArchiveTests: XCTestCase {
         XCTAssertEqual(try project().testimonies.count, 2)
         XCTAssertTrue(try project().testimonies.allSatisfy { $0.consent == .pending })
 
+        let shortened = model.state
+        XCTAssertFalse(model.edit(id) { try $0.importDocument(data, replacing: true) })
+        XCTAssertEqual(model.state, shortened)
+        XCTAssertTrue(model.edit(id) { try $0.replaceAudio(with: tracks[0], removeOutOfRange: false) })
         XCTAssertTrue(model.edit(id) { try $0.importDocument(data, replacing: true) })
         XCTAssertEqual(try project().testimonies.count, 2)
         XCTAssertTrue(try project().testimonies.allSatisfy { $0.consent == .pending })

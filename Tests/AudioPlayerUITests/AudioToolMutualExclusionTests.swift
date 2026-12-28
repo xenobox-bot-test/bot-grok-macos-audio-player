@@ -250,6 +250,7 @@ final class AudioToolMutualExclusionTests: XCTestCase {
 
         var audioMuseumExhibitionsProject = try AudioMuseumProject(name: "Audio Museum Exhibition", track: a)
         try audioMuseumExhibitionsProject.save(MuseumExhibit(title: "Opening exhibit", start: 10, end: 30))
+        try audioMuseumExhibitionsProject.planTour()
         let audioMuseumExhibitionsID = try XCTUnwrap(c.audioMuseumExhibitions.add(audioMuseumExhibitionsProject))
         tools.append(Tool(name: "Audio Museum Exhibition", start: { c.audioMuseumExhibitions.play(audioMuseumExhibitionsID) },
                           active: { c.audioMuseumExhibitions.isActive }, stop: { c.audioMuseumExhibitions.stop() }))
@@ -343,7 +344,7 @@ final class AudioToolMutualExclusionTests: XCTestCase {
     }
 
     func testEveryToolStopsEveryOtherTool() throws {
-        XCTAssertEqual(tools.count, 35)
+        XCTAssertEqual(tools.count, 47)
         for previous in tools.indices {
             for next in tools.indices where previous != next {
                 let from = tools[previous]

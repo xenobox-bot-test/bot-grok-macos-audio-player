@@ -221,11 +221,15 @@ final class AudioMysteryCasebookTests: XCTestCase {
         XCTAssertEqual(try project().clues.count, 2)
         XCTAssertTrue(try project().clues.allSatisfy { !$0.verified })
 
+        let shortened = model.state
+        XCTAssertFalse(model.edit(id) { try $0.importDocument(data, replacing: true) })
+        XCTAssertEqual(model.state, shortened)
+        XCTAssertTrue(model.edit(id) { try $0.replaceAudio(with: tracks[0], removeOutOfRange: false) })
         XCTAssertTrue(model.edit(id) { try $0.importDocument(data, replacing: true) })
         XCTAssertEqual(try project().clues.count, 2)
         XCTAssertTrue(try project().accusations.isEmpty)
 
-        try FileManager.default.removeItem(at: tracks[1].url)
+        try FileManager.default.removeItem(at: tracks[0].url)
         XCTAssertFalse(model.play(id))
 
         let broken = Data("[]".utf8)

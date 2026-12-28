@@ -65,7 +65,17 @@ final class AudioEscapeRoomTests: XCTestCase {
         let third = EscapePuzzle(title: "Exit", room: "Garden", start: 40, end: 45,
                                  question: "Which animal?", answer: "Owl",
                                  prerequisites: [second.id])
-        for puzzle in [third, second, first] { try value.save(puzzle) }
+        let empty = value
+        XCTAssertThrowsError(try value.save(third))
+        XCTAssertEqual(value, empty)
+        for puzzle in [third, second, first] {
+            var independent = puzzle
+            independent.prerequisites = []
+            independent.requiredKey = ""
+            independent.grantsKey = ""
+            try value.save(independent)
+        }
+        for puzzle in [first, second, third] { try value.save(puzzle) }
         XCTAssertEqual(value.puzzles.map { $0.id }, [first.id, second.id, third.id])
 
         try value.startGame()

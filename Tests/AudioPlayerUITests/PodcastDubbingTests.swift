@@ -213,6 +213,10 @@ final class PodcastDubbingTests: XCTestCase {
         XCTAssertEqual(try project().lines.count, 1)
         XCTAssertEqual(try project().approvedCount, 0)
 
+        let shortened = model.state
+        XCTAssertFalse(model.edit(id) { try $0.importDocument(data, replacing: true) })
+        XCTAssertEqual(model.state, shortened)
+        XCTAssertTrue(model.edit(id) { try $0.replaceAudio(with: tracks[0], removeOutOfRange: false) })
         XCTAssertTrue(model.edit(id) { try $0.importDocument(data, replacing: true) })
         XCTAssertEqual(try project().lines.count, 2)
         XCTAssertTrue(try project().lines.allSatisfy { $0.takes.isEmpty })
@@ -220,7 +224,7 @@ final class PodcastDubbingTests: XCTestCase {
         XCTAssertTrue(model.edit(id) { try $0.importDocument(french, replacing: true) })
         XCTAssertEqual(try project().language, "French")
 
-        try FileManager.default.removeItem(at: shorter.url)
+        try FileManager.default.removeItem(at: tracks[0].url)
         XCTAssertFalse(model.play(id))
 
         let broken = Data("[]".utf8)
