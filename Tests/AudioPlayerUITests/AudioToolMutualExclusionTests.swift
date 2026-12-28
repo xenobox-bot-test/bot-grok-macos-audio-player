@@ -67,6 +67,7 @@ final class AudioToolMutualExclusionTests: XCTestCase {
         c.fieldRecordingJournals.connect(player: p)
         c.audioAuctions.connect(player: p)
         c.audioFamilyTrees.connect(player: p)
+        c.podcastSponsorships.connect(player: p)
         c.podcastLiveShows.connect(player: p)
         c.audioMuseumExhibitions.connect(player: p)
         c.audioEscapeRooms.connect(player: p)
@@ -268,6 +269,12 @@ final class AudioToolMutualExclusionTests: XCTestCase {
         tools.append(Tool(name: "Podcast Live Show", start: { c.podcastLiveShows.play(podcastLiveShowsID) },
                           active: { c.podcastLiveShows.isActive }, stop: { c.podcastLiveShows.stop() }))
 
+        var podcastSponsorshipsProject = try PodcastSponsorshipProject(name: "Podcast Sponsorship Ledger", track: a)
+        try podcastSponsorshipsProject.save(SponsorshipRead(sponsor: "Acme", start: 10, end: 30, fee: 5000))
+        let podcastSponsorshipsID = try XCTUnwrap(c.podcastSponsorships.add(podcastSponsorshipsProject))
+        tools.append(Tool(name: "Podcast Sponsorship Ledger", start: { c.podcastSponsorships.play(podcastSponsorshipsID) },
+                          active: { c.podcastSponsorships.isActive }, stop: { c.podcastSponsorships.stop() }))
+
         var audioAuctionsProject = try AudioAuctionProject(name: "Audio Auction", track: a)
         try audioAuctionsProject.save(AuctionLot(title: "Opening clip", start: 10, end: 30))
         let audioAuctionsID = try XCTUnwrap(c.audioAuctions.add(audioAuctionsProject))
@@ -351,7 +358,7 @@ final class AudioToolMutualExclusionTests: XCTestCase {
     }
 
     func testEveryToolStopsEveryOtherTool() throws {
-        XCTAssertEqual(tools.count, 48)
+        XCTAssertEqual(tools.count, 49)
         for previous in tools.indices {
             for next in tools.indices where previous != next {
                 let from = tools[previous]

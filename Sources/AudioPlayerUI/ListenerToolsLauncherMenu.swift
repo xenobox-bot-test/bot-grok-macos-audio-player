@@ -25,6 +25,7 @@ private enum ListenerToolSelection: String, Identifiable {
     case fieldRecordingJournals
     case audioAuctions
     case audioFamilyTrees
+    case podcastSponsorships
     case podcastLiveShows
     case audioMuseumExhibitions
     case audioEscapeRooms
@@ -67,6 +68,7 @@ struct ListenerToolsLauncherMenu: View {
             Button("Field Recording Journal") { open(.fieldRecordingJournals) }
             Button("Audio Auction") { open(.audioAuctions) }
             Button("Audio Family Tree") { open(.audioFamilyTrees) }
+            Button("Podcast Sponsorship Ledger") { open(.podcastSponsorships) }
             Button("Podcast Live Show") { open(.podcastLiveShows) }
             Button("Audio Museum Exhibition") { open(.audioMuseumExhibitions) }
             Button("Audio Escape Room") { open(.audioEscapeRooms) }
@@ -132,6 +134,8 @@ struct ListenerToolsLauncherMenu: View {
                 AudioAuctionView(player: player, model: player.audioAuctions, close: { selection = nil })
             case .audioFamilyTrees:
                 AudioFamilyTreeView(player: player, model: player.audioFamilyTrees, close: { selection = nil })
+            case .podcastSponsorships:
+                PodcastSponsorshipView(player: player, model: player.podcastSponsorships, close: { selection = nil })
             case .podcastLiveShows:
                 PodcastLiveShowView(player: player, model: player.podcastLiveShows, close: { selection = nil })
             case .audioMuseumExhibitions:
@@ -204,6 +208,7 @@ struct ListenerToolsLauncherMenu: View {
         case .fieldRecordingJournals: player.fieldRecordingJournals.connect(player: player)
         case .audioAuctions: player.audioAuctions.connect(player: player)
         case .audioFamilyTrees: player.audioFamilyTrees.connect(player: player)
+        case .podcastSponsorships: player.podcastSponsorships.connect(player: player)
         case .podcastLiveShows: player.podcastLiveShows.connect(player: player)
         case .audioMuseumExhibitions: player.audioMuseumExhibitions.connect(player: player)
         case .audioEscapeRooms: player.audioEscapeRooms.connect(player: player)
