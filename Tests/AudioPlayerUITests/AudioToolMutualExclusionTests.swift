@@ -66,6 +66,7 @@ final class AudioToolMutualExclusionTests: XCTestCase {
         c.podcastDubbingProjects.connect(player: p)
         c.fieldRecordingJournals.connect(player: p)
         c.audioAuctions.connect(player: p)
+        c.audioEscapeRooms.connect(player: p)
         c.sportsMatchLogs.connect(player: p)
         c.foleyCueSheets.connect(player: p)
         c.podcastRightsClearances.connect(player: p)
@@ -238,6 +239,12 @@ final class AudioToolMutualExclusionTests: XCTestCase {
         let sportsMatchLogsID = try XCTUnwrap(c.sportsMatchLogs.add(sportsMatchLogsProject))
         tools.append(Tool(name: "Sports Match Log", start: { c.sportsMatchLogs.play(sportsMatchLogsID) },
                           active: { c.sportsMatchLogs.isActive }, stop: { c.sportsMatchLogs.stop() }))
+
+        var audioEscapeRoomsProject = try AudioEscapeRoomProject(name: "Audio Escape Room", track: a)
+        try audioEscapeRoomsProject.save(EscapePuzzle(title: "Opening lock", start: 10, end: 30, question: "What opens the door?", answer: "Key"))
+        let audioEscapeRoomsID = try XCTUnwrap(c.audioEscapeRooms.add(audioEscapeRoomsProject))
+        tools.append(Tool(name: "Audio Escape Room", start: { c.audioEscapeRooms.play(audioEscapeRoomsID) },
+                          active: { c.audioEscapeRooms.isActive }, stop: { c.audioEscapeRooms.stop() }))
 
         var audioAuctionsProject = try AudioAuctionProject(name: "Audio Auction", track: a)
         try audioAuctionsProject.save(AuctionLot(title: "Opening clip", start: 10, end: 30))
