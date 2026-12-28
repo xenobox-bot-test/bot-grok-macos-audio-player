@@ -475,6 +475,7 @@ extension LoopPracticeModel {
         player.chapterPlaylists.audioQualityReports.relinquish()
         player.chapterPlaylists.podcastDubbingProjects.relinquish()
         player.chapterPlaylists.fieldRecordingJournals.relinquish()
+        player.chapterPlaylists.sportsMatchLogs.relinquish()
         player.chapterPlaylists.foleyCueSheets.relinquish()
         player.chapterPlaylists.podcastRightsClearances.relinquish()
         player.chapterPlaylists.audioMysteryCases.relinquish()
