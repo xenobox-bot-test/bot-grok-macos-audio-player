@@ -21,6 +21,7 @@ private enum ListenerToolSelection: String, Identifiable {
     case audioMeeting
     case podcastTutorial
     case audioQuality
+    case podcastDubbing
     case oralHistoryArchive
     case listeningScavengerHunt
     case podcastData
@@ -52,6 +53,7 @@ struct ListenerToolsLauncherMenu: View {
             Button("Audio Meeting Minutes") { open(.audioMeeting) }
             Button("Podcast Tutorial Walkthrough") { open(.podcastTutorial) }
             Button("Audio Quality Report") { open(.audioQuality) }
+            Button("Podcast Dubbing Studio") { open(.podcastDubbing) }
             Button("Oral History Archive") { open(.oralHistoryArchive) }
             Button("Listening Scavenger Hunt") { open(.listeningScavengerHunt) }
             Button("Podcast Data Notebook") { open(.podcastData) }
@@ -102,6 +104,8 @@ struct ListenerToolsLauncherMenu: View {
                 ListeningScavengerHuntView(player: player, model: player.listeningScavengerHunts, close: { selection = nil })
             case .oralHistoryArchive:
                 OralHistoryArchiveView(player: player, model: player.oralHistoryArchives, close: { selection = nil })
+            case .podcastDubbing:
+                PodcastDubbingView(player: player, model: player.podcastDubbingProjects, close: { selection = nil })
             case .audioQuality:
                 AudioQualityReportView(player: player, model: player.audioQualityReports,
                        close: { selection = nil })
@@ -156,6 +160,7 @@ struct ListenerToolsLauncherMenu: View {
         case .audioMeeting: player.audioMeetingMinutes.connect(player: player)
         case .podcastTutorial: player.podcastTutorials.connect(player: player)
         case .audioQuality: player.audioQualityReports.connect(player: player)
+        case .podcastDubbing: player.podcastDubbingProjects.connect(player: player)
         case .oralHistoryArchive: player.oralHistoryArchives.connect(player: player)
         case .listeningScavengerHunt: player.listeningScavengerHunts.connect(player: player)
         case .podcastData: player.podcastDataNotebooks.connect(player: player)

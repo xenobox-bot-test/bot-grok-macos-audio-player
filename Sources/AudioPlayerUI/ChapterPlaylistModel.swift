@@ -65,6 +65,7 @@ public final class ChapterPlaylistModel: ObservableObject {
     public private(set) lazy var audioMeetingMinutes = AudioMeetingMinutesModel()
     public private(set) lazy var podcastTutorials = PodcastTutorialModel()
     public private(set) lazy var audioQualityReports = AudioQualityReportModel()
+    public private(set) lazy var podcastDubbingProjects = PodcastDubbingModel()
     public private(set) lazy var oralHistoryArchives = OralHistoryArchiveModel()
     public private(set) lazy var listeningScavengerHunts = ListeningScavengerHuntModel()
     public private(set) lazy var podcastDataNotebooks = PodcastDataNotebookModel()
@@ -255,6 +256,8 @@ public final class ChapterPlaylistModel: ObservableObject {
             podcastTutorials.attach(StudyFileStore<AudioProjectState<PodcastTutorialProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastTutorialsName)))
             let audioQualityReportsName = store.fileURL.deletingPathExtension().lastPathComponent + "-audio-quality.json"
             audioQualityReports.attach(StudyFileStore<AudioProjectState<AudioQualityProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(audioQualityReportsName)))
+            let podcastDubbingProjectsName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-dubbing.json"
+            podcastDubbingProjects.attach(StudyFileStore<AudioProjectState<PodcastDubbingProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastDubbingProjectsName)))
             let oralHistoryArchivesName = store.fileURL.deletingPathExtension().lastPathComponent + "-oral-history.json"
             oralHistoryArchives.attach(StudyFileStore<AudioProjectState<OralHistoryProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(oralHistoryArchivesName)))
             let listeningScavengerHuntsName = store.fileURL.deletingPathExtension().lastPathComponent + "-listening-scavenger-hunt.json"
@@ -805,6 +808,7 @@ public final class ChapterPlaylistModel: ObservableObject {
         audioMeetingMinutes.relinquish()
         podcastTutorials.relinquish()
         audioQualityReports.relinquish()
+        podcastDubbingProjects.relinquish()
         oralHistoryArchives.relinquish()
         listeningScavengerHunts.relinquish()
         podcastDataNotebooks.relinquish()
