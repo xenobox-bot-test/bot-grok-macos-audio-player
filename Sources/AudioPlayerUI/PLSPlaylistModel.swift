@@ -568,6 +568,7 @@ public final class PLSPlaylistModel: ObservableObject {
         tools.guidedBreathing.relinquish()
         tools.episodePreviewSampler.relinquish()
         tools.dramaGuides.relinquish()
+        tools.podcastDecisions.relinquish()
         tools.podcastExperiments.relinquish()
         tools.expiringAudio.relinquish()
         tools.productWishlists.relinquish()

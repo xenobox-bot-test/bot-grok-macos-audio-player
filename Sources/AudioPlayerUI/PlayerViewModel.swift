@@ -482,6 +482,7 @@ public final class PlayerViewModel: ObservableObject {
     public var guidedBreathing: GuidedBreathingModel { chapterPlaylists.guidedBreathing }
     public var episodePreviewSampler: EpisodePreviewSamplerModel { chapterPlaylists.episodePreviewSampler }
     public var dramaGuides: DramaGuideModel { chapterPlaylists.dramaGuides }
+    public var podcastDecisions: PodcastDecisionModel { chapterPlaylists.podcastDecisions }
     public var podcastExperiments: PodcastExperimentModel { chapterPlaylists.podcastExperiments }
     public var expiringAudio: ExpiringAudioModel { chapterPlaylists.expiringAudio }
     public var productWishlists: ProductWishlistModel { chapterPlaylists.productWishlists }
