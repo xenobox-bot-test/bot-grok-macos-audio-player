@@ -29,6 +29,7 @@ private enum ListenerToolSelection: String, Identifiable {
     case podcastListenerMailbags
     case podcastAdBreaks
     case podcastAudioJigsaws
+    case podcastWordSearches
     case podcastRankedVotings
     case podcastVersionAlignments
     case podcastVideoShots
@@ -84,6 +85,7 @@ struct ListenerToolsLauncherMenu: View {
             Button("Podcast Listener Mailbag") { open(.podcastListenerMailbags) }
             Button("Podcast Ad Breaks") { open(.podcastAdBreaks) }
             Button("Podcast Audio Jigsaw") { open(.podcastAudioJigsaws) }
+            Button("Podcast Word Search") { open(.podcastWordSearches) }
             Button("Podcast Ranked Voting") { open(.podcastRankedVotings) }
             Button("Podcast Version Alignment") { open(.podcastVersionAlignments) }
             Button("Podcast Video Shots") { open(.podcastVideoShots) }
@@ -166,6 +168,8 @@ struct ListenerToolsLauncherMenu: View {
                 PodcastAdBreaksView(player: player, model: player.podcastAdBreaks, close: { selection = nil })
             case .podcastAudioJigsaws:
                 PodcastAudioJigsawView(player: player, model: player.podcastAudioJigsaws, close: { selection = nil })
+            case .podcastWordSearches:
+                PodcastWordSearchView(player: player, model: player.podcastWordSearches, close: { selection = nil })
             case .podcastRankedVotings:
                 PodcastRankedVotingView(player: player, model: player.podcastRankedVotings, close: { selection = nil })
             case .podcastVersionAlignments:
@@ -260,6 +264,7 @@ struct ListenerToolsLauncherMenu: View {
         case .podcastListenerMailbags: player.podcastListenerMailbags.connect(player: player)
         case .podcastAdBreaks: player.podcastAdBreaks.connect(player: player)
         case .podcastAudioJigsaws: player.podcastAudioJigsaws.connect(player: player)
+        case .podcastWordSearches: player.podcastWordSearches.connect(player: player)
         case .podcastRankedVotings: player.podcastRankedVotings.connect(player: player)
         case .podcastVersionAlignments: player.podcastVersionAlignments.connect(player: player)
         case .podcastVideoShots: player.podcastVideoShots.connect(player: player)

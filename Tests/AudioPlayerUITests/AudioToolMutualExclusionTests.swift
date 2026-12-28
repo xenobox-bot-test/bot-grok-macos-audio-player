@@ -71,6 +71,7 @@ final class AudioToolMutualExclusionTests: XCTestCase {
         c.podcastListenerMailbags.connect(player: p)
         c.podcastAdBreaks.connect(player: p)
         c.podcastAudioJigsaws.connect(player: p)
+        c.podcastWordSearches.connect(player: p)
         c.podcastRankedVotings.connect(player: p)
         c.podcastVersionAlignments.connect(player: p)
         c.podcastVideoShots.connect(player: p)
@@ -308,6 +309,11 @@ final class AudioToolMutualExclusionTests: XCTestCase {
         let podcastAudioJigsawsID = try XCTUnwrap(c.podcastAudioJigsaws.add(podcastAudioJigsawsProject))
         tools.append(Tool(name: "Podcast Audio Jigsaw", start: { c.podcastAudioJigsaws.play(podcastAudioJigsawsID) },
                           active: { c.podcastAudioJigsaws.isActive }, stop: { c.podcastAudioJigsaws.stop() }))
+        var podcastWordSearchesProject = try PodcastWordSearchProject(name: "Podcast Word Search", track: a)
+        try podcastWordSearchesProject.save(PodcastWordSearchEntry(word: "OPENING", start: 10, end: 30))
+        let podcastWordSearchesID = try XCTUnwrap(c.podcastWordSearches.add(podcastWordSearchesProject))
+        tools.append(Tool(name: "Podcast Word Search", start: { c.podcastWordSearches.play(podcastWordSearchesID) },
+                          active: { c.podcastWordSearches.isActive }, stop: { c.podcastWordSearches.stop() }))
         var podcastRankedVotingsProject = try PodcastRankedVotingProject(name: "Podcast Ranked Voting", track: a)
         try podcastRankedVotingsProject.saveCandidate(PodcastRankedCandidate(title: "Opening candidate", start: 10, end: 30))
         let podcastRankedVotingsID = try XCTUnwrap(c.podcastRankedVotings.add(podcastRankedVotingsProject))
@@ -434,7 +440,7 @@ final class AudioToolMutualExclusionTests: XCTestCase {
     }
 
     func testEveryToolStopsEveryOtherTool() throws {
-        XCTAssertEqual(tools.count, 61)
+        XCTAssertEqual(tools.count, 62)
         for previous in tools.indices {
             for next in tools.indices where previous != next {
                 let from = tools[previous]
