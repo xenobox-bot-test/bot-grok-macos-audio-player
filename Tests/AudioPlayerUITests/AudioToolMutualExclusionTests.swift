@@ -68,6 +68,7 @@ final class AudioToolMutualExclusionTests: XCTestCase {
         c.audioAuctions.connect(player: p)
         c.audioFamilyTrees.connect(player: p)
         c.podcastInterviewPreps.connect(player: p)
+        c.podcastProductionBudgets.connect(player: p)
         c.podcastCutPlans.connect(player: p)
         c.podcastSponsorships.connect(player: p)
         c.podcastLiveShows.connect(player: p)
@@ -283,6 +284,12 @@ final class AudioToolMutualExclusionTests: XCTestCase {
         tools.append(Tool(name: "Podcast Interview Preparation", start: { c.podcastInterviewPreps.play(podcastInterviewPrepsID) },
                           active: { c.podcastInterviewPreps.isActive }, stop: { c.podcastInterviewPreps.stop() }))
 
+        var podcastProductionBudgetsProject = try PodcastProductionBudgetProject(name: "Podcast Production Budget", track: a)
+        try podcastProductionBudgetsProject.save(ProductionExpense(title: "Studio", vendor: "Room A", start: 10, end: 30, estimated: 5000))
+        let podcastProductionBudgetsID = try XCTUnwrap(c.podcastProductionBudgets.add(podcastProductionBudgetsProject))
+        tools.append(Tool(name: "Podcast Production Budget", start: { c.podcastProductionBudgets.play(podcastProductionBudgetsID) },
+                          active: { c.podcastProductionBudgets.isActive }, stop: { c.podcastProductionBudgets.stop() }))
+
         var podcastCutPlansProject = try PodcastCutPlanProject(name: "Podcast Cut Planner", track: a)
         try podcastCutPlansProject.save(PodcastCut(title: "Opening cut", start: 10, end: 30, status: .approved))
         let podcastCutPlansID = try XCTUnwrap(c.podcastCutPlans.add(podcastCutPlansProject))
@@ -372,7 +379,7 @@ final class AudioToolMutualExclusionTests: XCTestCase {
     }
 
     func testEveryToolStopsEveryOtherTool() throws {
-        XCTAssertEqual(tools.count, 51)
+        XCTAssertEqual(tools.count, 52)
         for previous in tools.indices {
             for next in tools.indices where previous != next {
                 let from = tools[previous]
