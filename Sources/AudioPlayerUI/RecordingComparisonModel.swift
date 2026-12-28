@@ -415,6 +415,7 @@ public final class RecordingComparisonModel: ObservableObject {
         tools.guidedBreathing.relinquish()
         tools.episodePreviewSampler.relinquish()
         tools.dramaGuides.relinquish()
+        tools.expiringAudio.relinquish()
         tools.productWishlists.relinquish()
         tools.rhythmMaps.relinquish()
         tools.audacityLabels.relinquish()
