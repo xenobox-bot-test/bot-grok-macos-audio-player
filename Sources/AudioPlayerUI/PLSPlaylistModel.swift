@@ -588,6 +588,7 @@ public final class PLSPlaylistModel: ObservableObject {
         tools.podcastAdBreaks.relinquish()
         tools.podcastAudioJigsaws.relinquish()
         tools.podcastWordSearches.relinquish()
+        tools.podcastCrowdfundings.relinquish()
         tools.podcastTeleprompters.relinquish()
         tools.podcastRankedVotings.relinquish()
         tools.podcastVersionAlignments.relinquish()

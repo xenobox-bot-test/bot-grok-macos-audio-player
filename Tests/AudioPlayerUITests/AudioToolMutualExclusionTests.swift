@@ -72,6 +72,7 @@ final class AudioToolMutualExclusionTests: XCTestCase {
         c.podcastAdBreaks.connect(player: p)
         c.podcastAudioJigsaws.connect(player: p)
         c.podcastWordSearches.connect(player: p)
+        c.podcastCrowdfundings.connect(player: p)
         c.podcastTeleprompters.connect(player: p)
         c.podcastRankedVotings.connect(player: p)
         c.podcastVersionAlignments.connect(player: p)
@@ -315,6 +316,13 @@ final class AudioToolMutualExclusionTests: XCTestCase {
         let podcastWordSearchesID = try XCTUnwrap(c.podcastWordSearches.add(podcastWordSearchesProject))
         tools.append(Tool(name: "Podcast Word Search", start: { c.podcastWordSearches.play(podcastWordSearchesID) },
                           active: { c.podcastWordSearches.isActive }, stop: { c.podcastWordSearches.stop() }))
+        var podcastCrowdfundingsProject = try PodcastCrowdfundingProject(name: "Podcast Crowdfunding", track: a)
+        try podcastCrowdfundingsProject.saveGoal(PodcastCrowdfundingGoal(title: "Bonus", threshold: 100, start: 10, end: 30))
+        try podcastCrowdfundingsProject.savePledge(PodcastCrowdfundingPledge(supporter: "Mina", amount: 100))
+        try podcastCrowdfundingsProject.setStatus(podcastCrowdfundingsProject.pledges[0].id, to: .received)
+        let podcastCrowdfundingsID = try XCTUnwrap(c.podcastCrowdfundings.add(podcastCrowdfundingsProject))
+        tools.append(Tool(name: "Podcast Crowdfunding", start: { c.podcastCrowdfundings.play(podcastCrowdfundingsID) },
+                          active: { c.podcastCrowdfundings.isActive }, stop: { c.podcastCrowdfundings.stop() }))
         var podcastTelepromptersProject = try PodcastTeleprompterProject(name: "Podcast Teleprompter", track: a)
         try podcastTelepromptersProject.save(PodcastTeleprompterPage(text: "Welcome to the podcast", start: 10, end: 30))
         let podcastTelepromptersID = try XCTUnwrap(c.podcastTeleprompters.add(podcastTelepromptersProject))
@@ -446,7 +454,7 @@ final class AudioToolMutualExclusionTests: XCTestCase {
     }
 
     func testEveryToolStopsEveryOtherTool() throws {
-        XCTAssertEqual(tools.count, 63)
+        XCTAssertEqual(tools.count, 64)
         for previous in tools.indices {
             for next in tools.indices where previous != next {
                 let from = tools[previous]
