@@ -337,4 +337,42 @@ final class ProductWishlistTests: XCTestCase {
         ).load()
         XCTAssertEqual(saved?.projects.first?.id, attachedID)
     }
+
+    func testImportedAndRepeatedPricesPreservePriceHistory() throws {
+        let id = try create()
+        XCTAssertTrue(model.edit(id) {
+            try $0.importText(Data("10 | 12.50 | USD | 1 | 0 | wanted | Lamp".utf8), replacing: true)
+        })
+        let imported = try XCTUnwrap(try project().items.first)
+        XCTAssertEqual(imported.priceHistory.map(\.cents), [1250])
+
+        XCTAssertTrue(model.edit(id) {
+            try $0.recordPrice(imported.id, cents: 1250, date: Date(timeIntervalSince1970: 100))
+            try $0.recordPrice(imported.id, cents: 900, date: Date(timeIntervalSince1970: 200))
+        })
+        XCTAssertEqual(try project().items[0].priceHistory.map(\.cents), [1250, 1250, 900])
+        XCTAssertEqual(try project().items[0].priceHistory[1].date, Date(timeIntervalSince1970: 100))
+
+        let before = try project()
+        for invalid in [-1, ProductMoney.maximum + 1] {
+            XCTAssertFalse(model.edit(id) { try $0.recordPrice(imported.id, cents: invalid) })
+        }
+        XCTAssertFalse(model.edit(id) { try $0.recordPrice(UUID(), cents: 100) })
+        XCTAssertEqual(try project(), before)
+
+        XCTAssertTrue(model.edit(id) { value in
+            for index in 0..<55 {
+                try value.recordPrice(imported.id, cents: 900, date: Date(timeIntervalSince1970: Double(300 + index)))
+            }
+        })
+        XCTAssertEqual(try project().items[0].priceHistory.count, 50)
+        XCTAssertEqual(try project().items[0].priceHistory.last?.date, Date(timeIntervalSince1970: 354))
+
+        let history = try project().items[0].priceHistory
+        let document = try project().documentData()
+        XCTAssertTrue(model.edit(id) { try $0.importDocument(document, replacing: true) })
+        XCTAssertEqual(try project().items[0].priceHistory, history)
+        model.reload()
+        XCTAssertEqual(try project().items[0].priceHistory, history)
+    }
 }

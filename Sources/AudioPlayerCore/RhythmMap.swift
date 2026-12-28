@@ -109,7 +109,12 @@ public struct RhythmSection: Codable, Equatable, Identifiable, Sendable {
         guard time.isFinite, (try? validate()) != nil, time >= downbeat - 0.000001, time <= end else {
             return nil
         }
-        return max(0, Int(floor((time - downbeat) / beatDuration + 0.000001)))
+        let index = max(0, Int(floor((time - downbeat) / beatDuration + 0.000001)))
+        if time == end {
+            let last = max(0, Int(ceil((end - downbeat) / beatDuration - 0.000001)) - 1)
+            return min(index, last)
+        }
+        return index
     }
 
     public func bar(at time: TimeInterval) -> Int? {

@@ -271,6 +271,9 @@ public struct BilingualSubtitleProject: AudioProject {
                                                original: words.dropFirst(count).joined(separator: " "),
                                                translation: secondTranslation)
             next.lines.replaceSubrange(index...index, with: [first, second])
+            if next.pausedAfterID == id {
+                next.pausedAfterID = nil
+            }
             if next.focusedID == id {
                 next.clearFocus()
                 next.finished = false
@@ -604,6 +607,23 @@ public struct BilingualSubtitleProject: AudioProject {
             value = value.replacingOccurrences(of: "&", with: "&amp;")
                 .replacingOccurrences(of: "<", with: "&lt;")
                 .replacingOccurrences(of: ">", with: "&gt;")
+        } else if format == .srt {
+            var result = ""
+            var index = value.startIndex
+            while index < value.endIndex {
+                let character = value[index]
+                if character == "<" {
+                    result += "&lt;"
+                } else if character == "&",
+                          let semicolon = value[index...].firstIndex(of: ";"),
+                          value.distance(from: index, to: semicolon) <= 10 {
+                    result += "&amp;"
+                } else {
+                    result.append(character)
+                }
+                index = value.index(after: index)
+            }
+            value = result
         }
         return value
     }

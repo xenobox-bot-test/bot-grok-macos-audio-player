@@ -146,11 +146,17 @@ struct DramaGuideView: View {
             replace: { try $0.replaceAudio(with: $1, removeOutOfRange: $2) }
         )
 
-        if project.mode == .characterScenes, let selected = project.character(project.selectedCharacterID) {
+        if project.mode == .characterScenes, let selected = project.character(project.selectedCharacterID),
+           project.isRevealed(selected.introducedAt) {
             HStack {
                 Text("Following \(selected.name)").bold()
                 Picker("With", selection: Binding<UUID?>(
-                    get: { model.project(project.id)?.companionID },
+                    get: {
+                        guard let current = model.project(project.id),
+                              let companion = current.character(current.companionID),
+                              current.isRevealed(companion.introducedAt) else { return nil }
+                        return companion.id
+                    },
                     set: { value in
                         _ = model.edit(project.id) { try $0.followCharacter(selected.id, companion: value) }
                     }

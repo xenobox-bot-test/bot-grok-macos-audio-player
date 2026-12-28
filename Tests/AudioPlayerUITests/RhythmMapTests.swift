@@ -321,4 +321,35 @@ final class RhythmMapTests: XCTestCase {
         ).load()
         XCTAssertEqual(saved?.projects.first?.id, attachedID)
     }
+
+    func testSectionEndReportsLastBeatWithinTheSection() throws {
+        let id = try create()
+        let sections = try populate(id)
+        XCTAssertEqual(sections[0].barCount, 4)
+        XCTAssertEqual(sections[0].bar(at: 17.9), 4)
+        XCTAssertEqual(sections[0].bar(at: 18), 4)
+        XCTAssertEqual(sections[0].beatInBar(at: 18), 4)
+        XCTAssertNil(sections[0].bar(at: 18.1))
+        XCTAssertNil(sections[0].bar(at: .nan))
+
+        let partial = RhythmSection(title: "Partial", start: 0, end: 3.2, bpm: 120, beatsPerBar: 4)
+        XCTAssertEqual(partial.barCount, 2)
+        XCTAssertEqual(partial.bar(at: 3.2), 2)
+        XCTAssertEqual(partial.beatInBar(at: 3.2), 3)
+
+        XCTAssertTrue(model.edit(id) {
+            try $0.selectSection(sections[0].id)
+            $0.recordPlayback(18)
+        })
+        XCTAssertEqual(try project().currentSection?.bar(at: try project().position), 4)
+        XCTAssertTrue(model.edit(id) { try $0.moveBar(by: -1) })
+        XCTAssertEqual(try project().position, 16, accuracy: 0.001)
+        XCTAssertTrue(model.edit(id) {
+            $0.recordPlayback(18)
+        })
+        XCTAssertFalse(model.edit(id) { try $0.moveBar(by: 1) })
+        XCTAssertTrue(model.edit(id) { try $0.remove(sections[0].id) })
+        XCTAssertEqual(try project().mode, .fullEpisode)
+        XCTAssertNil(try project().currentSectionID)
+    }
 }

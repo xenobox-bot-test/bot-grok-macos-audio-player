@@ -338,6 +338,13 @@ private struct RhythmTapPanel: View {
         .onChange(of: project.currentSection?.id) { id in
             if targetID == nil { targetID = id }
         }
+        .onChange(of: project.sections.map(\.id)) { ids in
+            if let current = targetID, !ids.contains(current) {
+                targetID = project.currentSection?.id ?? project.sections.first?.id
+                counter.reset()
+                error = nil
+            }
+        }
         .onChange(of: project.audio) { _ in
             counter.reset()
             targetID = nil

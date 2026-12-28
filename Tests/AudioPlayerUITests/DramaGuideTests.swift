@@ -325,4 +325,55 @@ final class DramaGuideTests: XCTestCase {
         ).load()
         XCTAssertEqual(saved?.projects.first?.id, attachedID)
     }
+
+    func testHidingSpoilersClearsHiddenCharacterAndCompanion() throws {
+        let id = try create()
+        let cast = try populate(id)
+        let hiddenCharacter = DramaCharacter(name: "Hidden", introducedAt: 80)
+        XCTAssertTrue(model.edit(id) { try $0.saveCharacter(hiddenCharacter) })
+        XCTAssertTrue(model.seek(id, to: 15))
+        XCTAssertTrue(model.edit(id) {
+            try $0.setHideSpoilers(false)
+            try $0.followCharacter(hiddenCharacter.id)
+        })
+        XCTAssertEqual(try project().selectedCharacterID, hiddenCharacter.id)
+        XCTAssertTrue(model.edit(id) { try $0.setHideSpoilers(true) })
+        XCTAssertEqual(try project().mode, .fullEpisode)
+        XCTAssertNil(try project().selectedCharacterID)
+        XCTAssertNil(try project().companionID)
+        XCTAssertNil(try project().currentSceneID)
+
+        XCTAssertTrue(model.edit(id) {
+            try $0.setHideSpoilers(false)
+            try $0.followCharacter(cast.bob.id, companion: hiddenCharacter.id)
+        })
+        XCTAssertEqual(try project().companionID, hiddenCharacter.id)
+        XCTAssertTrue(model.edit(id) { try $0.setHideSpoilers(true) })
+        XCTAssertEqual(try project().mode, .characterScenes)
+        XCTAssertEqual(try project().selectedCharacterID, cast.bob.id)
+        XCTAssertNil(try project().companionID)
+        XCTAssertEqual(try project().currentSceneID, cast.scenes[0].id)
+        XCTAssertNoThrow(try project().validate())
+
+        model.reload()
+        XCTAssertEqual(try project().selectedCharacterID, cast.bob.id)
+        XCTAssertNil(try project().companionID)
+
+        var later = cast.bob
+        later.introducedAt = 30
+        let changed = later
+        XCTAssertFalse(model.edit(id) { try $0.saveCharacter(changed) })
+
+        let solo = DramaCharacter(name: "Solo", introducedAt: 0)
+        XCTAssertTrue(model.edit(id) {
+            try $0.saveCharacter(solo)
+            try $0.followCharacter(solo.id)
+        })
+        var moved = solo
+        moved.introducedAt = 50
+        let hidden = moved
+        XCTAssertTrue(model.edit(id) { try $0.saveCharacter(hidden) })
+        XCTAssertEqual(try project().mode, .fullEpisode)
+        XCTAssertNil(try project().selectedCharacterID)
+    }
 }

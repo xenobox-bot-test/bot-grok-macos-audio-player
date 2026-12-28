@@ -282,4 +282,42 @@ final class BilingualSubtitlesTests: XCTestCase {
         ).load()
         XCTAssertEqual(saved?.projects.first?.id, attachedID)
     }
+
+    func testSpecialCharactersSurviveBothSubtitleExports() throws {
+        let id = try create()
+        let original = "Use <tag> & keep &amp; literal &#65; and a < b"
+        let line = BilingualSubtitleLine(start: 80, end: 85, original: original,
+                                         translation: "&lt;texto&gt; & más")
+        XCTAssertTrue(model.edit(id) { try $0.save(line) })
+
+        for (format, parser) in [(BilingualExportFormat.srt, TranscriptFormat.subRip),
+                                 (BilingualExportFormat.vtt, TranscriptFormat.webVTT)] {
+            let data = try project().exportData(format, display: .original)
+            let cues = try BilingualSubtitleProject.parseSubtitles(data, format: parser)
+            XCTAssertEqual(cues.last?.text, original)
+            let translated = try project().exportData(format, display: .translation)
+            let translatedCues = try BilingualSubtitleProject.parseSubtitles(translated, format: parser)
+            XCTAssertEqual(translatedCues.last?.text, line.translation)
+        }
+
+        let exported = try project().exportData(.srt, display: .original)
+        XCTAssertTrue(model.edit(id) { try $0.importOriginal(exported, format: .subRip) })
+        XCTAssertEqual(try project().lines.last?.original, original)
+        model.reload()
+        XCTAssertEqual(try project().lines.last?.original, original)
+    }
+
+    func testSplittingClearsStalePausedSubtitle() throws {
+        let id = try create()
+        let first = try project().lines[0]
+        XCTAssertTrue(model.edit(id) { $0.setMode(.pauseAfterLine) })
+        XCTAssertTrue(model.play(id))
+        engine.currentTime = 20
+        model.check()
+        XCTAssertEqual(try project().pausedAfterID, first.id)
+        XCTAssertTrue(model.edit(id) { try $0.split(first.id, at: 15) })
+        XCTAssertNil(try project().pausedAfterID)
+        XCTAssertEqual(try project().lines.count, 4)
+        XCTAssertNoThrow(try project().validate())
+    }
 }

@@ -411,12 +411,16 @@ public struct DramaGuideProject: AudioProject {
     private mutating func reconcile() {
         sortScenes()
         guard mode == .characterScenes else { return }
-        guard character(selectedCharacterID) != nil else {
+        guard let selected = character(selectedCharacterID), isRevealed(selected.introducedAt) else {
             useFullEpisode()
             return
         }
-        if let companionID, character(companionID) == nil || companionID == selectedCharacterID {
-            self.companionID = nil
+        if let companionID {
+            let companion = character(companionID)
+            if companion == nil || companionID == selectedCharacterID ||
+                !isRevealed(companion?.introducedAt ?? audio.end) {
+                self.companionID = nil
+            }
         }
         let list = queue
         if let currentSceneID, let scene = list.first(where: { $0.id == currentSceneID }) {

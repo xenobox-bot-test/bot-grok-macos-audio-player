@@ -442,7 +442,13 @@ private struct EpisodePreviewEditor: View {
             sample.rating = rating == 0 ? nil : rating
             sample.note = note
             let value = sample
-            if model.edit(draft.projectID, { try $0.save(value) }) {
+            if model.edit(draft.projectID, { project in
+                var saved = value
+                if let current = project.samples.first(where: { $0.id == saved.id }) {
+                    saved.heard = current.heard
+                }
+                try project.save(saved)
+            }) {
                 close()
             } else {
                 error = model.errorText ?? "Could not save the sample"

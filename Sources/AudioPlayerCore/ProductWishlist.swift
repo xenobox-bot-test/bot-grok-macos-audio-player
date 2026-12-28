@@ -482,6 +482,19 @@ public struct ProductWishlistProject: AudioProject {
         guard (0...ProductMoney.maximum).contains(cents) else {
             throw AudioToolError.invalid("Enter a valid product price")
         }
+        if item.unitPrice == cents {
+            try change { next in
+                guard let index = next.items.firstIndex(where: { $0.id == itemID }) else {
+                    throw AudioToolError.invalid("This product no longer exists")
+                }
+                next.items[index].priceHistory.append(ProductPriceRecord(date: date, cents: cents))
+                let count = next.items[index].priceHistory.count
+                if count > 50 {
+                    next.items[index].priceHistory.removeFirst(count - 50)
+                }
+            }
+            return
+        }
         item.unitPrice = cents
         try save(item, date: date)
     }
@@ -734,6 +747,9 @@ public struct ProductWishlistProject: AudioProject {
         for item in imported {
             var value = try Self.normalized(item)
             value.id = UUID()
+            if value.priceHistory.isEmpty {
+                value.priceHistory = [ProductPriceRecord(cents: value.unitPrice)]
+            }
             values.append(value)
         }
         items = Self.ordered((replacing ? [] : items) + values)

@@ -264,4 +264,44 @@ final class EpisodePreviewSamplerTests: XCTestCase {
         ).load()
         XCTAssertEqual(saved?.projects.first?.id, attachedID)
     }
+
+    func testEditingSampleTimingResetsHeardStateAndDeletionSelectsNext() throws {
+        let id = try create()
+        let initial = try project().samples
+        XCTAssertEqual(initial.count, 5)
+        XCTAssertTrue(model.edit(id) { $0.setPauseAfterSample(true) })
+        XCTAssertTrue(model.play(id))
+        engine.currentTime = initial[0].end
+        model.check()
+        XCTAssertTrue(try project().samples[0].heard)
+
+        var noted = try project().samples[0]
+        noted.note = "Keep this sample"
+        let noteValue = noted
+        XCTAssertTrue(model.edit(id) { try $0.save(noteValue) })
+        XCTAssertTrue(try project().samples[0].heard)
+
+        var moved = try project().samples[0]
+        moved.end -= 1
+        let movedValue = moved
+        XCTAssertTrue(model.edit(id) { try $0.save(movedValue) })
+        XCTAssertFalse(try project().samples[0].heard)
+
+        XCTAssertTrue(model.edit(id) {
+            try $0.selectSample(initial[1].id)
+            try $0.remove(initial[1].id)
+        })
+        XCTAssertEqual(try project().currentSampleID, initial[2].id)
+        XCTAssertEqual(try project().position, initial[2].start)
+
+        let remaining = try project().samples.map(\.id)
+        XCTAssertTrue(model.edit(id) { value in
+            for sampleID in remaining { try value.remove(sampleID) }
+        })
+        XCTAssertNil(try project().currentSampleID)
+        XCTAssertFalse(model.play(id))
+        XCTAssertNotNil(model.errorText)
+        model.reload()
+        XCTAssertTrue(try project().samples.isEmpty)
+    }
 }
