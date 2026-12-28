@@ -69,6 +69,7 @@ final class AudioToolMutualExclusionTests: XCTestCase {
         c.audioFamilyTrees.connect(player: p)
         c.podcastInterviewPreps.connect(player: p)
         c.podcastListenerMailbags.connect(player: p)
+        c.podcastStudioEquipment.connect(player: p)
         c.podcastAudioDescriptions.connect(player: p)
         c.podcastProductionBudgets.connect(player: p)
         c.podcastCutPlans.connect(player: p)
@@ -291,6 +292,11 @@ final class AudioToolMutualExclusionTests: XCTestCase {
         let podcastListenerMailbagsID = try XCTUnwrap(c.podcastListenerMailbags.add(podcastListenerMailbagsProject))
         tools.append(Tool(name: "Podcast Listener Mailbag", start: { c.podcastListenerMailbags.play(podcastListenerMailbagsID) },
                           active: { c.podcastListenerMailbags.isActive }, stop: { c.podcastListenerMailbags.stop() }))
+        var podcastStudioEquipmentProject = try PodcastStudioEquipmentProject(name: "Podcast Studio Equipment", track: a)
+        try podcastStudioEquipmentProject.save(StudioEquipmentReservation(title: "Opening", borrower: "Mina", start: 10, end: 30))
+        let podcastStudioEquipmentID = try XCTUnwrap(c.podcastStudioEquipment.add(podcastStudioEquipmentProject))
+        tools.append(Tool(name: "Podcast Studio Equipment", start: { c.podcastStudioEquipment.play(podcastStudioEquipmentID) },
+                          active: { c.podcastStudioEquipment.isActive }, stop: { c.podcastStudioEquipment.stop() }))
         var podcastAudioDescriptionsProject = try PodcastAudioDescriptionProject(name: "Podcast Audio Descriptions", track: a)
         try podcastAudioDescriptionsProject.save(PodcastDescriptionCue(title: "Opening scene", narration: "Two hosts wave.", start: 10, end: 30))
         let podcastAudioDescriptionsID = try XCTUnwrap(c.podcastAudioDescriptions.add(podcastAudioDescriptionsProject))
@@ -392,7 +398,7 @@ final class AudioToolMutualExclusionTests: XCTestCase {
     }
 
     func testEveryToolStopsEveryOtherTool() throws {
-        XCTAssertEqual(tools.count, 54)
+        XCTAssertEqual(tools.count, 55)
         for previous in tools.indices {
             for next in tools.indices where previous != next {
                 let from = tools[previous]

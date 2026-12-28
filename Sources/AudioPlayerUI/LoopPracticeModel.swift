@@ -479,6 +479,7 @@ extension LoopPracticeModel {
         player.chapterPlaylists.audioFamilyTrees.relinquish()
         player.chapterPlaylists.podcastInterviewPreps.relinquish()
         player.chapterPlaylists.podcastListenerMailbags.relinquish()
+        player.chapterPlaylists.podcastStudioEquipment.relinquish()
         player.chapterPlaylists.podcastAudioDescriptions.relinquish()
         player.chapterPlaylists.podcastProductionBudgets.relinquish()
         player.chapterPlaylists.podcastCutPlans.relinquish()
