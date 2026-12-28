@@ -73,6 +73,7 @@ public final class ChapterPlaylistModel: ObservableObject {
     public private(set) lazy var podcastListenerMailbags = PodcastListenerMailbagModel()
     public private(set) lazy var podcastAdBreaks = PodcastAdBreaksModel()
     public private(set) lazy var podcastAudioJigsaws = PodcastAudioJigsawModel()
+    public private(set) lazy var podcastVersionAlignments = PodcastVersionAlignmentModel()
     public private(set) lazy var podcastVideoShots = PodcastVideoShotsModel()
     public private(set) lazy var podcastListeningBingos = PodcastListeningBingoModel()
     public private(set) lazy var podcastStudioEquipment = PodcastStudioEquipmentModel()
@@ -285,6 +286,7 @@ public final class ChapterPlaylistModel: ObservableObject {
             let podcastListenerMailbagsName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-listener-mailbag.json"
             let podcastAdBreaksName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-ad-breaks.json"
             let podcastAudioJigsawsName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-audio-jigsaw.json"
+            let podcastVersionAlignmentsName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-version-alignment.json"
             let podcastVideoShotsName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-video-shots.json"
             let podcastListeningBingosName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-listening-bingo.json"
             let podcastStudioEquipmentName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-studio-equipment.json"
@@ -307,6 +309,7 @@ public final class ChapterPlaylistModel: ObservableObject {
             podcastListenerMailbags.attach(StudyFileStore<AudioProjectState<PodcastListenerMailbagProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastListenerMailbagsName)))
             podcastAdBreaks.attach(StudyFileStore<AudioProjectState<PodcastAdBreaksProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastAdBreaksName)))
             podcastAudioJigsaws.attach(StudyFileStore<AudioProjectState<PodcastAudioJigsawProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastAudioJigsawsName)))
+            podcastVersionAlignments.attach(StudyFileStore<AudioProjectState<PodcastVersionAlignmentProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastVersionAlignmentsName)))
             podcastVideoShots.attach(StudyFileStore<AudioProjectState<PodcastVideoShotsProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastVideoShotsName)))
             podcastListeningBingos.attach(StudyFileStore<AudioProjectState<PodcastListeningBingoProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastListeningBingosName)))
             podcastStudioEquipment.attach(StudyFileStore<AudioProjectState<PodcastStudioEquipmentProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastStudioEquipmentName)))
@@ -879,6 +882,7 @@ public final class ChapterPlaylistModel: ObservableObject {
         podcastListenerMailbags.relinquish()
         podcastAdBreaks.relinquish()
         podcastAudioJigsaws.relinquish()
+        podcastVersionAlignments.relinquish()
         podcastVideoShots.relinquish()
         podcastListeningBingos.relinquish()
         podcastStudioEquipment.relinquish()
