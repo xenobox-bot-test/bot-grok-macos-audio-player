@@ -24,6 +24,7 @@ private enum ListenerToolSelection: String, Identifiable {
     case podcastDubbing
     case fieldRecordingJournals
     case audioAuctions
+    case audioMuseumExhibitions
     case audioEscapeRooms
     case sportsMatchLogs
     case foleyCueSheets
@@ -63,6 +64,7 @@ struct ListenerToolsLauncherMenu: View {
             Button("Podcast Dubbing Studio") { open(.podcastDubbing) }
             Button("Field Recording Journal") { open(.fieldRecordingJournals) }
             Button("Audio Auction") { open(.audioAuctions) }
+            Button("Audio Museum Exhibition") { open(.audioMuseumExhibitions) }
             Button("Audio Escape Room") { open(.audioEscapeRooms) }
             Button("Sports Match Log") { open(.sportsMatchLogs) }
             Button("Foley Cue Sheet") { open(.foleyCueSheets) }
@@ -124,6 +126,8 @@ struct ListenerToolsLauncherMenu: View {
                 FieldRecordingJournalView(player: player, model: player.fieldRecordingJournals, close: { selection = nil })
             case .audioAuctions:
                 AudioAuctionView(player: player, model: player.audioAuctions, close: { selection = nil })
+            case .audioMuseumExhibitions:
+                AudioMuseumExhibitionView(player: player, model: player.audioMuseumExhibitions, close: { selection = nil })
             case .audioEscapeRooms:
                 AudioEscapeRoomView(player: player, model: player.audioEscapeRooms, close: { selection = nil })
             case .sportsMatchLogs:
@@ -191,6 +195,7 @@ struct ListenerToolsLauncherMenu: View {
         case .podcastDubbing: player.podcastDubbingProjects.connect(player: player)
         case .fieldRecordingJournals: player.fieldRecordingJournals.connect(player: player)
         case .audioAuctions: player.audioAuctions.connect(player: player)
+        case .audioMuseumExhibitions: player.audioMuseumExhibitions.connect(player: player)
         case .audioEscapeRooms: player.audioEscapeRooms.connect(player: player)
         case .sportsMatchLogs: player.sportsMatchLogs.connect(player: player)
         case .foleyCueSheets: player.foleyCueSheets.connect(player: player)

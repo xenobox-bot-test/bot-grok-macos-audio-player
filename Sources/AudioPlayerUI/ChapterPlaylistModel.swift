@@ -68,6 +68,7 @@ public final class ChapterPlaylistModel: ObservableObject {
     public private(set) lazy var podcastDubbingProjects = PodcastDubbingModel()
     public private(set) lazy var fieldRecordingJournals = FieldRecordingModel()
     public private(set) lazy var audioAuctions = AudioAuctionModel()
+    public private(set) lazy var audioMuseumExhibitions = AudioMuseumModel()
     public private(set) lazy var audioEscapeRooms = AudioEscapeRoomModel()
     public private(set) lazy var sportsMatchLogs = SportsMatchModel()
     public private(set) lazy var foleyCueSheets = FoleyModel()
@@ -266,6 +267,7 @@ public final class ChapterPlaylistModel: ObservableObject {
             let podcastDubbingProjectsName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-dubbing.json"
             let fieldRecordingJournalsName = store.fileURL.deletingPathExtension().lastPathComponent + "-field-recording.json"
             let audioAuctionsName = store.fileURL.deletingPathExtension().lastPathComponent + "-audio-auction.json"
+            let audioMuseumExhibitionsName = store.fileURL.deletingPathExtension().lastPathComponent + "-audio-museum.json"
             let audioEscapeRoomsName = store.fileURL.deletingPathExtension().lastPathComponent + "-audio-escape-room.json"
             let sportsMatchLogsName = store.fileURL.deletingPathExtension().lastPathComponent + "-sports-match-log.json"
             let foleyCueSheetsName = store.fileURL.deletingPathExtension().lastPathComponent + "-foley-cue-sheet.json"
@@ -274,6 +276,7 @@ public final class ChapterPlaylistModel: ObservableObject {
             podcastDubbingProjects.attach(StudyFileStore<AudioProjectState<PodcastDubbingProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastDubbingProjectsName)))
             fieldRecordingJournals.attach(StudyFileStore<AudioProjectState<FieldRecordingProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(fieldRecordingJournalsName)))
             audioAuctions.attach(StudyFileStore<AudioProjectState<AudioAuctionProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(audioAuctionsName)))
+            audioMuseumExhibitions.attach(StudyFileStore<AudioProjectState<AudioMuseumProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(audioMuseumExhibitionsName)))
             audioEscapeRooms.attach(StudyFileStore<AudioProjectState<AudioEscapeRoomProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(audioEscapeRoomsName)))
             sportsMatchLogs.attach(StudyFileStore<AudioProjectState<SportsMatchProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(sportsMatchLogsName)))
             foleyCueSheets.attach(StudyFileStore<AudioProjectState<FoleyProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(foleyCueSheetsName)))
@@ -832,6 +835,7 @@ public final class ChapterPlaylistModel: ObservableObject {
         podcastDubbingProjects.relinquish()
         fieldRecordingJournals.relinquish()
         audioAuctions.relinquish()
+        audioMuseumExhibitions.relinquish()
         audioEscapeRooms.relinquish()
         sportsMatchLogs.relinquish()
         foleyCueSheets.relinquish()

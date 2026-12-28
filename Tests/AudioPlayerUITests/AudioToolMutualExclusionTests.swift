@@ -66,6 +66,7 @@ final class AudioToolMutualExclusionTests: XCTestCase {
         c.podcastDubbingProjects.connect(player: p)
         c.fieldRecordingJournals.connect(player: p)
         c.audioAuctions.connect(player: p)
+        c.audioMuseumExhibitions.connect(player: p)
         c.audioEscapeRooms.connect(player: p)
         c.sportsMatchLogs.connect(player: p)
         c.foleyCueSheets.connect(player: p)
@@ -245,6 +246,12 @@ final class AudioToolMutualExclusionTests: XCTestCase {
         let audioEscapeRoomsID = try XCTUnwrap(c.audioEscapeRooms.add(audioEscapeRoomsProject))
         tools.append(Tool(name: "Audio Escape Room", start: { c.audioEscapeRooms.play(audioEscapeRoomsID) },
                           active: { c.audioEscapeRooms.isActive }, stop: { c.audioEscapeRooms.stop() }))
+
+        var audioMuseumExhibitionsProject = try AudioMuseumProject(name: "Audio Museum Exhibition", track: a)
+        try audioMuseumExhibitionsProject.save(MuseumExhibit(title: "Opening exhibit", start: 10, end: 30))
+        let audioMuseumExhibitionsID = try XCTUnwrap(c.audioMuseumExhibitions.add(audioMuseumExhibitionsProject))
+        tools.append(Tool(name: "Audio Museum Exhibition", start: { c.audioMuseumExhibitions.play(audioMuseumExhibitionsID) },
+                          active: { c.audioMuseumExhibitions.isActive }, stop: { c.audioMuseumExhibitions.stop() }))
 
         var audioAuctionsProject = try AudioAuctionProject(name: "Audio Auction", track: a)
         try audioAuctionsProject.save(AuctionLot(title: "Opening clip", start: 10, end: 30))
