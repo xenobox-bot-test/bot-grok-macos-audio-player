@@ -500,6 +500,7 @@ public final class PlayerViewModel: ObservableObject {
     public var podcastInterviewPreps: PodcastInterviewPrepModel { chapterPlaylists.podcastInterviewPreps }
     public var podcastListenerMailbags: PodcastListenerMailbagModel { chapterPlaylists.podcastListenerMailbags }
     public var podcastAdBreaks: PodcastAdBreaksModel { chapterPlaylists.podcastAdBreaks }
+    public var podcastListeningBingos: PodcastListeningBingoModel { chapterPlaylists.podcastListeningBingos }
     public var podcastStudioEquipment: PodcastStudioEquipmentModel { chapterPlaylists.podcastStudioEquipment }
     public var podcastAudioDescriptions: PodcastAudioDescriptionModel { chapterPlaylists.podcastAudioDescriptions }
     public var podcastProductionBudgets: PodcastProductionBudgetModel { chapterPlaylists.podcastProductionBudgets }

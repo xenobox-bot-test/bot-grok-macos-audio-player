@@ -28,6 +28,7 @@ private enum ListenerToolSelection: String, Identifiable {
     case podcastInterviewPreps
     case podcastListenerMailbags
     case podcastAdBreaks
+    case podcastListeningBingos
     case podcastStudioEquipment
     case podcastAudioDescriptions
     case podcastProductionBudgets
@@ -78,6 +79,7 @@ struct ListenerToolsLauncherMenu: View {
             Button("Podcast Interview Preparation") { open(.podcastInterviewPreps) }
             Button("Podcast Listener Mailbag") { open(.podcastListenerMailbags) }
             Button("Podcast Ad Breaks") { open(.podcastAdBreaks) }
+            Button("Podcast Listening Bingo") { open(.podcastListeningBingos) }
             Button("Podcast Studio Equipment") { open(.podcastStudioEquipment) }
             Button("Podcast Audio Descriptions") { open(.podcastAudioDescriptions) }
             Button("Podcast Production Budget") { open(.podcastProductionBudgets) }
@@ -154,6 +156,8 @@ struct ListenerToolsLauncherMenu: View {
                 PodcastListenerMailbagView(player: player, model: player.podcastListenerMailbags, close: { selection = nil })
             case .podcastAdBreaks:
                 PodcastAdBreaksView(player: player, model: player.podcastAdBreaks, close: { selection = nil })
+            case .podcastListeningBingos:
+                PodcastListeningBingoView(player: player, model: player.podcastListeningBingos, close: { selection = nil })
             case .podcastStudioEquipment:
                 PodcastStudioEquipmentView(player: player, model: player.podcastStudioEquipment, close: { selection = nil })
             case .podcastAudioDescriptions:
@@ -239,6 +243,7 @@ struct ListenerToolsLauncherMenu: View {
         case .podcastInterviewPreps: player.podcastInterviewPreps.connect(player: player)
         case .podcastListenerMailbags: player.podcastListenerMailbags.connect(player: player)
         case .podcastAdBreaks: player.podcastAdBreaks.connect(player: player)
+        case .podcastListeningBingos: player.podcastListeningBingos.connect(player: player)
         case .podcastStudioEquipment: player.podcastStudioEquipment.connect(player: player)
         case .podcastAudioDescriptions: player.podcastAudioDescriptions.connect(player: player)
         case .podcastProductionBudgets: player.podcastProductionBudgets.connect(player: player)
