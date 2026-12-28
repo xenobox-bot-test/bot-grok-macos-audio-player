@@ -70,6 +70,7 @@ final class AudioToolMutualExclusionTests: XCTestCase {
         c.podcastInterviewPreps.connect(player: p)
         c.podcastListenerMailbags.connect(player: p)
         c.podcastAdBreaks.connect(player: p)
+        c.podcastAudioJigsaws.connect(player: p)
         c.podcastVideoShots.connect(player: p)
         c.podcastListeningBingos.connect(player: p)
         c.podcastStudioEquipment.connect(player: p)
@@ -300,6 +301,11 @@ final class AudioToolMutualExclusionTests: XCTestCase {
         let podcastAdBreaksID = try XCTUnwrap(c.podcastAdBreaks.add(podcastAdBreaksProject))
         tools.append(Tool(name: "Podcast Ad Breaks", start: { c.podcastAdBreaks.play(podcastAdBreaksID) },
                           active: { c.podcastAdBreaks.isActive }, stop: { c.podcastAdBreaks.stop() }))
+        var podcastAudioJigsawsProject = try PodcastAudioJigsawProject(name: "Podcast Audio Jigsaw", track: a)
+        try podcastAudioJigsawsProject.save(PodcastJigsawPiece(title: "Opening piece", start: 10, end: 30))
+        let podcastAudioJigsawsID = try XCTUnwrap(c.podcastAudioJigsaws.add(podcastAudioJigsawsProject))
+        tools.append(Tool(name: "Podcast Audio Jigsaw", start: { c.podcastAudioJigsaws.play(podcastAudioJigsawsID) },
+                          active: { c.podcastAudioJigsaws.isActive }, stop: { c.podcastAudioJigsaws.stop() }))
         var podcastVideoShotsProject = try PodcastVideoShotsProject(name: "Podcast Video Shots", track: a)
         try podcastVideoShotsProject.save(PodcastVideoShot(title: "Opening shot", start: 10, end: 30))
         let podcastVideoShotsID = try XCTUnwrap(c.podcastVideoShots.add(podcastVideoShotsProject))
@@ -416,7 +422,7 @@ final class AudioToolMutualExclusionTests: XCTestCase {
     }
 
     func testEveryToolStopsEveryOtherTool() throws {
-        XCTAssertEqual(tools.count, 58)
+        XCTAssertEqual(tools.count, 59)
         for previous in tools.indices {
             for next in tools.indices where previous != next {
                 let from = tools[previous]
