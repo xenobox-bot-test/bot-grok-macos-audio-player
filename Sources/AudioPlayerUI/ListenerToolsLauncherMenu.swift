@@ -26,6 +26,7 @@ private enum ListenerToolSelection: String, Identifiable {
     case audioAuctions
     case audioFamilyTrees
     case podcastInterviewPreps
+    case podcastListenerMailbags
     case podcastProductionBudgets
     case podcastCutPlans
     case podcastSponsorships
@@ -72,6 +73,7 @@ struct ListenerToolsLauncherMenu: View {
             Button("Audio Auction") { open(.audioAuctions) }
             Button("Audio Family Tree") { open(.audioFamilyTrees) }
             Button("Podcast Interview Preparation") { open(.podcastInterviewPreps) }
+            Button("Podcast Listener Mailbag") { open(.podcastListenerMailbags) }
             Button("Podcast Production Budget") { open(.podcastProductionBudgets) }
             Button("Podcast Cut Planner") { open(.podcastCutPlans) }
             Button("Podcast Sponsorship Ledger") { open(.podcastSponsorships) }
@@ -142,6 +144,8 @@ struct ListenerToolsLauncherMenu: View {
                 AudioFamilyTreeView(player: player, model: player.audioFamilyTrees, close: { selection = nil })
             case .podcastInterviewPreps:
                 PodcastInterviewPrepView(player: player, model: player.podcastInterviewPreps, close: { selection = nil })
+            case .podcastListenerMailbags:
+                PodcastListenerMailbagView(player: player, model: player.podcastListenerMailbags, close: { selection = nil })
             case .podcastProductionBudgets:
                 PodcastProductionBudgetView(player: player, model: player.podcastProductionBudgets, close: { selection = nil })
             case .podcastCutPlans:
@@ -221,6 +225,7 @@ struct ListenerToolsLauncherMenu: View {
         case .audioAuctions: player.audioAuctions.connect(player: player)
         case .audioFamilyTrees: player.audioFamilyTrees.connect(player: player)
         case .podcastInterviewPreps: player.podcastInterviewPreps.connect(player: player)
+        case .podcastListenerMailbags: player.podcastListenerMailbags.connect(player: player)
         case .podcastProductionBudgets: player.podcastProductionBudgets.connect(player: player)
         case .podcastCutPlans: player.podcastCutPlans.connect(player: player)
         case .podcastSponsorships: player.podcastSponsorships.connect(player: player)
