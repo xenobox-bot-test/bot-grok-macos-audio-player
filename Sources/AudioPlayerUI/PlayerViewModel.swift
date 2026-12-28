@@ -485,6 +485,7 @@ public final class PlayerViewModel: ObservableObject {
     public var podcastDecisions: PodcastDecisionModel { chapterPlaylists.podcastDecisions }
     public var podcastExperiments: PodcastExperimentModel { chapterPlaylists.podcastExperiments }
     public var expiringAudio: ExpiringAudioModel { chapterPlaylists.expiringAudio }
+    public var podcastDataNotebooks: PodcastDataNotebookModel { chapterPlaylists.podcastDataNotebooks }
     public var productWishlists: ProductWishlistModel { chapterPlaylists.productWishlists }
     public var rhythmMaps: RhythmMapModel { chapterPlaylists.rhythmMaps }
     public var audioIntervals: AudioIntervalModel { chapterPlaylists.audioIntervals }

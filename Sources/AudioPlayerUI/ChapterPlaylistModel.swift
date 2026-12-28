@@ -57,6 +57,7 @@ public final class ChapterPlaylistModel: ObservableObject {
     public private(set) lazy var podcastDecisions = PodcastDecisionModel()
     public private(set) lazy var podcastExperiments = PodcastExperimentModel()
     public private(set) lazy var expiringAudio = ExpiringAudioModel()
+    public private(set) lazy var podcastDataNotebooks = PodcastDataNotebookModel()
     public private(set) lazy var productWishlists = ProductWishlistModel()
     public private(set) lazy var rhythmMaps = RhythmMapModel()
     public private(set) lazy var audacityLabels = AudacityLabelsModel()
@@ -228,6 +229,8 @@ public final class ChapterPlaylistModel: ObservableObject {
             ))
             let expiringAudioName = store.fileURL.deletingPathExtension().lastPathComponent + "-expiring-audio.json"
             expiringAudio.attach(StudyFileStore<AudioProjectState<ExpiringAudioProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(expiringAudioName)))
+            let podcastDataNotebooksName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-data.json"
+            podcastDataNotebooks.attach(StudyFileStore<AudioProjectState<PodcastDataProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastDataNotebooksName)))
             let podcastExperimentsName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-experiments.json"
             podcastExperiments.attach(StudyFileStore<AudioProjectState<PodcastExperimentProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastExperimentsName)))
             let podcastDecisionsName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-decisions.json"
@@ -764,6 +767,7 @@ public final class ChapterPlaylistModel: ObservableObject {
         podcastDecisions.relinquish()
         podcastExperiments.relinquish()
         expiringAudio.relinquish()
+        podcastDataNotebooks.relinquish()
         productWishlists.relinquish()
         rhythmMaps.relinquish()
         audacityLabels.relinquish()
