@@ -378,7 +378,7 @@ private struct SponsorshipEditor: View {
     @ObservedObject var model: PodcastSponsorshipModel
     let close: () -> Void
 
-    @State private var read: SponsorshipRead
+    @State private var editedRead: SponsorshipRead
     @State private var start: String
     @State private var end: String
     @State private var fee: String
@@ -389,7 +389,7 @@ private struct SponsorshipEditor: View {
         self.draft = draft
         self.model = model
         self.close = close
-        _read = State(initialValue: draft.read)
+        _editedRead = State(initialValue: draft.read)
         _start = State(initialValue: String(draft.read.start))
         _end = State(initialValue: String(draft.read.end))
         _fee = State(initialValue: SponsorshipMoney.format(draft.read.fee))
@@ -399,29 +399,29 @@ private struct SponsorshipEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Sponsor Read").font(.title2).bold()
-            TextField("Sponsor", text: $read.sponsor)
+            TextField("Sponsor", text: $editedRead.sponsor)
             HStack {
                 TextField("Start", text: $start)
                 Text("to")
                 TextField("End", text: $end)
             }
-            Picker("Placement", selection: $read.placement) {
+            Picker("Placement", selection: $editedRead.placement) {
                 ForEach(SponsorshipPlacement.allCases) { placement in
                     Text(placement.title).tag(placement)
                 }
             }
             HStack {
-                TextField("Product category", text: $read.category)
-                TextField("Promo code", text: $read.promoCode)
+                TextField("Product category", text: $editedRead.category)
+                TextField("Promo code", text: $editedRead.promoCode)
             }
             TextField("Fee in \(draft.currency)", text: $fee)
             Text("Talking points, one per line").font(.caption)
             TextEditor(text: $points).frame(height: 100)
                 .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.secondary.opacity(0.3)))
             Text("Notes").font(.caption)
-            TextEditor(text: $read.notes).frame(height: 70)
+            TextEditor(text: $editedRead.notes).frame(height: 70)
                 .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.secondary.opacity(0.3)))
-            Text("Changing the sponsor, timing, terms, or talking points returns this read to draft.")
+            Text("Changing the sponsor, timing, terms, or talking points returns this editedRead to draft.")
                 .font(.caption).foregroundColor(.secondary)
             if let error { Text(error).foregroundColor(.red) }
             HStack {
@@ -437,11 +437,11 @@ private struct SponsorshipEditor: View {
 
     private func save() {
         do {
-            var value = read
+            var value = editedRead
             value.start = try AudioToolText.parse(start)
             value.end = try AudioToolText.parse(end)
             value.fee = try SponsorshipMoney.parse(fee)
-            var remaining = read.talkingPoints
+            var remaining = editedRead.talkingPoints
             value.talkingPoints = points.components(separatedBy: .newlines)
                 .map { AudioToolText.clean($0) }
                 .filter { !$0.isEmpty }
@@ -455,7 +455,7 @@ private struct SponsorshipEditor: View {
             if model.edit(draft.projectID, { try $0.save(saved) }) {
                 close()
             } else {
-                error = model.errorText ?? "Could not save the sponsor read"
+                error = model.errorText ?? "Could not save the sponsor editedRead"
             }
         } catch {
             self.error = error.localizedDescription
