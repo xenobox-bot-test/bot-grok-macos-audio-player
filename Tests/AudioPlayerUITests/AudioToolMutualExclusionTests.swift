@@ -70,6 +70,7 @@ final class AudioToolMutualExclusionTests: XCTestCase {
         c.podcastInterviewPreps.connect(player: p)
         c.podcastListenerMailbags.connect(player: p)
         c.podcastAdBreaks.connect(player: p)
+        c.podcastVideoShots.connect(player: p)
         c.podcastListeningBingos.connect(player: p)
         c.podcastStudioEquipment.connect(player: p)
         c.podcastAudioDescriptions.connect(player: p)
@@ -299,6 +300,11 @@ final class AudioToolMutualExclusionTests: XCTestCase {
         let podcastAdBreaksID = try XCTUnwrap(c.podcastAdBreaks.add(podcastAdBreaksProject))
         tools.append(Tool(name: "Podcast Ad Breaks", start: { c.podcastAdBreaks.play(podcastAdBreaksID) },
                           active: { c.podcastAdBreaks.isActive }, stop: { c.podcastAdBreaks.stop() }))
+        var podcastVideoShotsProject = try PodcastVideoShotsProject(name: "Podcast Video Shots", track: a)
+        try podcastVideoShotsProject.save(PodcastVideoShot(title: "Opening shot", start: 10, end: 30))
+        let podcastVideoShotsID = try XCTUnwrap(c.podcastVideoShots.add(podcastVideoShotsProject))
+        tools.append(Tool(name: "Podcast Video Shots", start: { c.podcastVideoShots.play(podcastVideoShotsID) },
+                          active: { c.podcastVideoShots.isActive }, stop: { c.podcastVideoShots.stop() }))
         var podcastListeningBingosProject = try PodcastListeningBingoProject(name: "Podcast Listening Bingo", track: a)
         try podcastListeningBingosProject.save(PodcastBingoClue(title: "Opening clue", start: 10, end: 30))
         let podcastListeningBingosID = try XCTUnwrap(c.podcastListeningBingos.add(podcastListeningBingosProject))
@@ -410,7 +416,7 @@ final class AudioToolMutualExclusionTests: XCTestCase {
     }
 
     func testEveryToolStopsEveryOtherTool() throws {
-        XCTAssertEqual(tools.count, 57)
+        XCTAssertEqual(tools.count, 58)
         for previous in tools.indices {
             for next in tools.indices where previous != next {
                 let from = tools[previous]
