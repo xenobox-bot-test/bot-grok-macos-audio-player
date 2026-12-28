@@ -499,6 +499,7 @@ public final class PlayerViewModel: ObservableObject {
     public var audioFamilyTrees: AudioFamilyTreeModel { chapterPlaylists.audioFamilyTrees }
     public var podcastInterviewPreps: PodcastInterviewPrepModel { chapterPlaylists.podcastInterviewPreps }
     public var podcastListenerMailbags: PodcastListenerMailbagModel { chapterPlaylists.podcastListenerMailbags }
+    public var podcastAudioDescriptions: PodcastAudioDescriptionModel { chapterPlaylists.podcastAudioDescriptions }
     public var podcastProductionBudgets: PodcastProductionBudgetModel { chapterPlaylists.podcastProductionBudgets }
     public var podcastCutPlans: PodcastCutPlanModel { chapterPlaylists.podcastCutPlans }
     public var podcastSponsorships: PodcastSponsorshipModel { chapterPlaylists.podcastSponsorships }
