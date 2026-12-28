@@ -74,6 +74,7 @@ public final class ChapterPlaylistModel: ObservableObject {
     public private(set) lazy var podcastAdBreaks = PodcastAdBreaksModel()
     public private(set) lazy var podcastAudioJigsaws = PodcastAudioJigsawModel()
     public private(set) lazy var podcastWordSearches = PodcastWordSearchModel()
+    public private(set) lazy var podcastRecordingSchedules = PodcastRecordingScheduleModel()
     public private(set) lazy var podcastCrowdfundings = PodcastCrowdfundingModel()
     public private(set) lazy var podcastTeleprompters = PodcastTeleprompterModel()
     public private(set) lazy var podcastRankedVotings = PodcastRankedVotingModel()
@@ -291,6 +292,7 @@ public final class ChapterPlaylistModel: ObservableObject {
             let podcastAdBreaksName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-ad-breaks.json"
             let podcastAudioJigsawsName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-audio-jigsaw.json"
             let podcastWordSearchesName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-word-search.json"
+            let podcastRecordingSchedulesName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-recording-schedule.json"
             let podcastCrowdfundingsName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-crowdfunding.json"
             let podcastTelepromptersName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-teleprompter.json"
             let podcastRankedVotingsName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-ranked-voting.json"
@@ -318,6 +320,7 @@ public final class ChapterPlaylistModel: ObservableObject {
             podcastAdBreaks.attach(StudyFileStore<AudioProjectState<PodcastAdBreaksProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastAdBreaksName)))
             podcastAudioJigsaws.attach(StudyFileStore<AudioProjectState<PodcastAudioJigsawProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastAudioJigsawsName)))
             podcastWordSearches.attach(StudyFileStore<AudioProjectState<PodcastWordSearchProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastWordSearchesName)))
+            podcastRecordingSchedules.attach(StudyFileStore<AudioProjectState<PodcastRecordingScheduleProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastRecordingSchedulesName)))
             podcastCrowdfundings.attach(StudyFileStore<AudioProjectState<PodcastCrowdfundingProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastCrowdfundingsName)))
             podcastTeleprompters.attach(StudyFileStore<AudioProjectState<PodcastTeleprompterProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastTelepromptersName)))
             podcastRankedVotings.attach(StudyFileStore<AudioProjectState<PodcastRankedVotingProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastRankedVotingsName)))
@@ -895,6 +898,7 @@ public final class ChapterPlaylistModel: ObservableObject {
         podcastAdBreaks.relinquish()
         podcastAudioJigsaws.relinquish()
         podcastWordSearches.relinquish()
+        podcastRecordingSchedules.relinquish()
         podcastCrowdfundings.relinquish()
         podcastTeleprompters.relinquish()
         podcastRankedVotings.relinquish()

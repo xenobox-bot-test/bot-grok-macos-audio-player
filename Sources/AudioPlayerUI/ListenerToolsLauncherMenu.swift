@@ -30,6 +30,7 @@ private enum ListenerToolSelection: String, Identifiable {
     case podcastAdBreaks
     case podcastAudioJigsaws
     case podcastWordSearches
+    case podcastRecordingSchedules
     case podcastCrowdfundings
     case podcastTeleprompters
     case podcastRankedVotings
@@ -88,6 +89,7 @@ struct ListenerToolsLauncherMenu: View {
             Button("Podcast Ad Breaks") { open(.podcastAdBreaks) }
             Button("Podcast Audio Jigsaw") { open(.podcastAudioJigsaws) }
             Button("Podcast Word Search") { open(.podcastWordSearches) }
+            Button("Podcast Recording Schedule") { open(.podcastRecordingSchedules) }
             Button("Podcast Crowdfunding") { open(.podcastCrowdfundings) }
             Button("Podcast Teleprompter") { open(.podcastTeleprompters) }
             Button("Podcast Ranked Voting") { open(.podcastRankedVotings) }
@@ -174,6 +176,8 @@ struct ListenerToolsLauncherMenu: View {
                 PodcastAudioJigsawView(player: player, model: player.podcastAudioJigsaws, close: { selection = nil })
             case .podcastWordSearches:
                 PodcastWordSearchView(player: player, model: player.podcastWordSearches, close: { selection = nil })
+            case .podcastRecordingSchedules:
+                PodcastRecordingScheduleView(player: player, model: player.podcastRecordingSchedules, close: { selection = nil })
             case .podcastCrowdfundings:
                 PodcastCrowdfundingView(player: player, model: player.podcastCrowdfundings, close: { selection = nil })
             case .podcastTeleprompters:
@@ -274,6 +278,7 @@ struct ListenerToolsLauncherMenu: View {
         case .podcastAudioJigsaws: player.podcastAudioJigsaws.connect(player: player)
         case .podcastWordSearches: player.podcastWordSearches.connect(player: player)
         case .podcastRankedVotings: player.podcastRankedVotings.connect(player: player)
+        case .podcastRecordingSchedules: player.podcastRecordingSchedules.connect(player: player)
         case .podcastCrowdfundings: player.podcastCrowdfundings.connect(player: player)
         case .podcastTeleprompters: player.podcastTeleprompters.connect(player: player)
         case .podcastVersionAlignments: player.podcastVersionAlignments.connect(player: player)

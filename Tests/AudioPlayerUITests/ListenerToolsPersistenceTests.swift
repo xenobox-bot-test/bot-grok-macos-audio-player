@@ -156,6 +156,12 @@ final class ListenerToolsPersistenceTests: XCTestCase {
             return project
         }
         try check { name, track in
+            var project = try PodcastRecordingScheduleProject(name: name, track: track)
+            try project.saveParticipant(PodcastRecordingParticipant(name: "Host", timeZoneID: "UTC", availability: [PodcastAvailabilityWindow(start: Date(timeIntervalSince1970: 1800000000), end: Date(timeIntervalSince1970: 1800003600))]))
+            try project.saveSession(PodcastRecordingSession(title: "Interview", start: Date(timeIntervalSince1970: 1800000000), end: Date(timeIntervalSince1970: 1800003600), audioStart: 10, audioEnd: 30))
+            return project
+        }
+        try check { name, track in
             var project = try PodcastCrowdfundingProject(name: name, track: track)
             try project.saveGoal(PodcastCrowdfundingGoal(title: "Bonus", threshold: 100, start: 10, end: 30))
             try project.savePledge(PodcastCrowdfundingPledge(supporter: "Mina", amount: 100))
@@ -437,6 +443,10 @@ final class ListenerToolsPersistenceTests: XCTestCase {
         var podcastWordSearchesProject = try PodcastWordSearchProject(name: "Podcast Word Search", track: track)
         try podcastWordSearchesProject.save(PodcastWordSearchEntry(word: "OPENING", start: 10, end: 30))
         let podcastWordSearches = try XCTUnwrap(chapters.podcastWordSearches.add(podcastWordSearchesProject))
+        var podcastRecordingSchedulesProject = try PodcastRecordingScheduleProject(name: "Podcast Recording Schedule", track: track)
+        try podcastRecordingSchedulesProject.saveParticipant(PodcastRecordingParticipant(name: "Host", timeZoneID: "UTC", availability: [PodcastAvailabilityWindow(start: Date(timeIntervalSince1970: 1800000000), end: Date(timeIntervalSince1970: 1800003600))]))
+        try podcastRecordingSchedulesProject.saveSession(PodcastRecordingSession(title: "Interview", start: Date(timeIntervalSince1970: 1800000000), end: Date(timeIntervalSince1970: 1800003600), audioStart: 10, audioEnd: 30))
+        let podcastRecordingSchedules = try XCTUnwrap(chapters.podcastRecordingSchedules.add(podcastRecordingSchedulesProject))
         var podcastCrowdfundingsProject = try PodcastCrowdfundingProject(name: "Podcast Crowdfunding", track: track)
         try podcastCrowdfundingsProject.saveGoal(PodcastCrowdfundingGoal(title: "Bonus", threshold: 100, start: 10, end: 30))
         try podcastCrowdfundingsProject.savePledge(PodcastCrowdfundingPledge(supporter: "Mina", amount: 100))
@@ -514,6 +524,7 @@ final class ListenerToolsPersistenceTests: XCTestCase {
                 player.podcastAdBreaks.state.selectedID,
                 player.podcastAudioJigsaws.state.selectedID,
                 player.podcastWordSearches.state.selectedID,
+                player.podcastRecordingSchedules.state.selectedID,
                 player.podcastCrowdfundings.state.selectedID,
                 player.podcastTeleprompters.state.selectedID,
                 player.podcastRankedVotings.state.selectedID,
@@ -533,7 +544,7 @@ final class ListenerToolsPersistenceTests: XCTestCase {
         }
 
         let expected: [UUID?] = [warnings, subtitles, moods, coverage, breathing, preview,
-                                 rhythm, products, drama, expiring, experiments, decisions, podcastDataNotebooks, audioQualityReports, audioPresentations, podcastTutorials, audioMeetingMinutes, podcastLectureOutlines, audioPrivacyReviews, podcastOpinionSurveys, listeningScavengerHunts, oralHistoryArchives, podcastDubbingProjects, audioMysteryCases, podcastRightsClearances, fieldRecordingJournals, foleyCueSheets, sportsMatchLogs, audioAuctions, audioFamilyTrees, podcastInterviewPreps, podcastListenerMailbags, podcastAdBreaks, podcastAudioJigsaws, podcastWordSearches, podcastCrowdfundings, podcastTeleprompters, podcastRankedVotings, podcastVersionAlignments,  podcastVideoShots, podcastListeningBingos, podcastStudioEquipment, podcastAudioDescriptions, podcastProductionBudgets, podcastCutPlans, podcastSponsorships, podcastLiveShows, audioMuseumExhibitions, audioEscapeRooms, episodeSittingPlans]
+                                 rhythm, products, drama, expiring, experiments, decisions, podcastDataNotebooks, audioQualityReports, audioPresentations, podcastTutorials, audioMeetingMinutes, podcastLectureOutlines, audioPrivacyReviews, podcastOpinionSurveys, listeningScavengerHunts, oralHistoryArchives, podcastDubbingProjects, audioMysteryCases, podcastRightsClearances, fieldRecordingJournals, foleyCueSheets, sportsMatchLogs, audioAuctions, audioFamilyTrees, podcastInterviewPreps, podcastListenerMailbags, podcastAdBreaks, podcastAudioJigsaws, podcastWordSearches, podcastRecordingSchedules, podcastCrowdfundings, podcastTeleprompters, podcastRankedVotings, podcastVersionAlignments,  podcastVideoShots, podcastListeningBingos, podcastStudioEquipment, podcastAudioDescriptions, podcastProductionBudgets, podcastCutPlans, podcastSponsorships, podcastLiveShows, audioMuseumExhibitions, audioEscapeRooms, episodeSittingPlans]
         XCTAssertEqual(selections(), expected)
 
         chapters.contentWarnings.connect(player: player)
@@ -543,7 +554,7 @@ final class ListenerToolsPersistenceTests: XCTestCase {
 
         chapters.attach(StudyFileStore<ChapterPlaylistState>(fileURL: secondURL))
         XCTAssertFalse(chapters.contentWarnings.isActive)
-        XCTAssertEqual(selections(), Array<UUID?>(repeating: nil, count: 50))
+        XCTAssertEqual(selections(), Array<UUID?>(repeating: nil, count: 51))
 
         chapters.attach(StudyFileStore<ChapterPlaylistState>(fileURL: firstURL))
         XCTAssertEqual(selections(), expected)

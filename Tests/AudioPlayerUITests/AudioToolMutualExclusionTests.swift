@@ -72,6 +72,7 @@ final class AudioToolMutualExclusionTests: XCTestCase {
         c.podcastAdBreaks.connect(player: p)
         c.podcastAudioJigsaws.connect(player: p)
         c.podcastWordSearches.connect(player: p)
+        c.podcastRecordingSchedules.connect(player: p)
         c.podcastCrowdfundings.connect(player: p)
         c.podcastTeleprompters.connect(player: p)
         c.podcastRankedVotings.connect(player: p)
@@ -316,6 +317,12 @@ final class AudioToolMutualExclusionTests: XCTestCase {
         let podcastWordSearchesID = try XCTUnwrap(c.podcastWordSearches.add(podcastWordSearchesProject))
         tools.append(Tool(name: "Podcast Word Search", start: { c.podcastWordSearches.play(podcastWordSearchesID) },
                           active: { c.podcastWordSearches.isActive }, stop: { c.podcastWordSearches.stop() }))
+        var podcastRecordingSchedulesProject = try PodcastRecordingScheduleProject(name: "Podcast Recording Schedule", track: a)
+        try podcastRecordingSchedulesProject.saveParticipant(PodcastRecordingParticipant(name: "Host", timeZoneID: "UTC", availability: [PodcastAvailabilityWindow(start: Date(timeIntervalSince1970: 1800000000), end: Date(timeIntervalSince1970: 1800003600))]))
+        try podcastRecordingSchedulesProject.saveSession(PodcastRecordingSession(title: "Interview", start: Date(timeIntervalSince1970: 1800000000), end: Date(timeIntervalSince1970: 1800003600), audioStart: 10, audioEnd: 30))
+        let podcastRecordingSchedulesID = try XCTUnwrap(c.podcastRecordingSchedules.add(podcastRecordingSchedulesProject))
+        tools.append(Tool(name: "Podcast Recording Schedule", start: { c.podcastRecordingSchedules.play(podcastRecordingSchedulesID) },
+                          active: { c.podcastRecordingSchedules.isActive }, stop: { c.podcastRecordingSchedules.stop() }))
         var podcastCrowdfundingsProject = try PodcastCrowdfundingProject(name: "Podcast Crowdfunding", track: a)
         try podcastCrowdfundingsProject.saveGoal(PodcastCrowdfundingGoal(title: "Bonus", threshold: 100, start: 10, end: 30))
         try podcastCrowdfundingsProject.savePledge(PodcastCrowdfundingPledge(supporter: "Mina", amount: 100))
@@ -454,7 +461,7 @@ final class AudioToolMutualExclusionTests: XCTestCase {
     }
 
     func testEveryToolStopsEveryOtherTool() throws {
-        XCTAssertEqual(tools.count, 64)
+        XCTAssertEqual(tools.count, 65)
         for previous in tools.indices {
             for next in tools.indices where previous != next {
                 let from = tools[previous]
