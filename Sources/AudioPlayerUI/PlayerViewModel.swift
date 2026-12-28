@@ -493,6 +493,7 @@ public final class PlayerViewModel: ObservableObject {
     public var audioMeetingMinutes: AudioMeetingMinutesModel { chapterPlaylists.audioMeetingMinutes }
     public var podcastTutorials: PodcastTutorialModel { chapterPlaylists.podcastTutorials }
     public var audioQualityReports: AudioQualityReportModel { chapterPlaylists.audioQualityReports }
+    public var oralHistoryArchives: OralHistoryArchiveModel { chapterPlaylists.oralHistoryArchives }
     public var listeningScavengerHunts: ListeningScavengerHuntModel { chapterPlaylists.listeningScavengerHunts }
     public var podcastDataNotebooks: PodcastDataNotebookModel { chapterPlaylists.podcastDataNotebooks }
     public var productWishlists: ProductWishlistModel { chapterPlaylists.productWishlists }

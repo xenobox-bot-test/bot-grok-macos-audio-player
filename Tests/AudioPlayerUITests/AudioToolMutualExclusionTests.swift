@@ -63,6 +63,7 @@ final class AudioToolMutualExclusionTests: XCTestCase {
         c.audioMeetingMinutes.connect(player: p)
         c.podcastTutorials.connect(player: p)
         c.audioQualityReports.connect(player: p)
+        c.oralHistoryArchives.connect(player: p)
         c.listeningScavengerHunts.connect(player: p)
         c.podcastDataNotebooks.connect(player: p)
         c.productWishlists.connect(player: p)
@@ -194,6 +195,12 @@ final class AudioToolMutualExclusionTests: XCTestCase {
         let audioQualityReportsID = try XCTUnwrap(c.audioQualityReports.add(audioQualityReportsProject))
         tools.append(Tool(name: "Audio Quality Report", start: { c.audioQualityReports.play(audioQualityReportsID) },
                           active: { c.audioQualityReports.isActive }, stop: { c.audioQualityReports.stop() }))
+
+        var oralHistoryArchivesProject = try OralHistoryProject(name: "Oral History Archive", track: a)
+        try oralHistoryArchivesProject.save(OralHistoryTestimony(title: "Childhood", narrator: "Anna", year: 1960, start: 10, end: 30))
+        let oralHistoryArchivesID = try XCTUnwrap(c.oralHistoryArchives.add(oralHistoryArchivesProject))
+        tools.append(Tool(name: "Oral History Archive", start: { c.oralHistoryArchives.play(oralHistoryArchivesID) },
+                          active: { c.oralHistoryArchives.isActive }, stop: { c.oralHistoryArchives.stop() }))
 
         var listeningScavengerHuntsProject = try ListeningScavengerHuntProject(name: "Listening Scavenger Hunt", track: a)
         try listeningScavengerHuntsProject.save(ListeningHuntTarget(title: "Laughter", category: .sound, hint: "Listen for a joke", points: 10))
