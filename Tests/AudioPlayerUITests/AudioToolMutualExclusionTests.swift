@@ -63,6 +63,7 @@ final class AudioToolMutualExclusionTests: XCTestCase {
         c.audioMeetingMinutes.connect(player: p)
         c.podcastTutorials.connect(player: p)
         c.audioQualityReports.connect(player: p)
+        c.listeningScavengerHunts.connect(player: p)
         c.podcastDataNotebooks.connect(player: p)
         c.productWishlists.connect(player: p)
         c.rhythmMaps.connect(player: p)
@@ -193,6 +194,12 @@ final class AudioToolMutualExclusionTests: XCTestCase {
         let audioQualityReportsID = try XCTUnwrap(c.audioQualityReports.add(audioQualityReportsProject))
         tools.append(Tool(name: "Audio Quality Report", start: { c.audioQualityReports.play(audioQualityReportsID) },
                           active: { c.audioQualityReports.isActive }, stop: { c.audioQualityReports.stop() }))
+
+        var listeningScavengerHuntsProject = try ListeningScavengerHuntProject(name: "Listening Scavenger Hunt", track: a)
+        try listeningScavengerHuntsProject.save(ListeningHuntTarget(title: "Laughter", category: .sound, hint: "Listen for a joke", points: 10))
+        let listeningScavengerHuntsID = try XCTUnwrap(c.listeningScavengerHunts.add(listeningScavengerHuntsProject))
+        tools.append(Tool(name: "Listening Scavenger Hunt", start: { c.listeningScavengerHunts.play(listeningScavengerHuntsID) },
+                          active: { c.listeningScavengerHunts.isActive }, stop: { c.listeningScavengerHunts.stop() }))
 
         var audioPresentationsProject = try AudioPresentationProject(name: "Audio Presentation Planner", track: a)
         try audioPresentationsProject.save(PresentationExcerpt(title: "Opening", audio: AudioToolSegment(track: a, start: 10, end: 30)))
