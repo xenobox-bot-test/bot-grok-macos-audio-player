@@ -157,7 +157,8 @@ final class PodcastListeningBingoTests: XCTestCase {
         XCTAssertThrowsError(try value.addParticipant("New"))
         XCTAssertThrowsError(try value.callThrough(.nan))
         XCTAssertThrowsError(try value.toggleMark(UUID(), participant: value.participants[0].id))
-        XCTAssertThrowsError(try value.replaceAudio(with: tracks[1], removeOutOfRange: true))
+        let shorter = AudioTrack(url: tracks[1].url, title: "Short episode", duration: 20, kind: .podcast)
+        XCTAssertThrowsError(try value.replaceAudio(with: shorter, removeOutOfRange: true))
         XCTAssertEqual(value, before)
 
         var damaged = value

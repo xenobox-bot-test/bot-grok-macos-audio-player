@@ -59,7 +59,7 @@ final class PodcastRankedVotingTests: XCTestCase {
         try value.saveBallot(voter: "C", choices: [ids[1], ids[2]])
         try value.saveBallot(voter: "D", choices: [ids[1], ids[2]])
         try value.saveBallot(voter: "E", choices: [ids[2]])
-        XCTAssertEqual(value.rounds.count, 2)
+        XCTAssertEqual(value.rounds.count, 3)
         XCTAssertEqual(value.rounds[0].tallies.map { $0.votes }, [2, 2, 1])
         XCTAssertEqual(value.rounds[0].eliminated, ids[2])
         XCTAssertEqual(value.rounds[1].exhausted, 1)

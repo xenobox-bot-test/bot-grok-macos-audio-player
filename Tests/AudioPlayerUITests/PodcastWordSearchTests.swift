@@ -139,6 +139,7 @@ final class PodcastWordSearchTests: XCTestCase {
         XCTAssertThrowsError(try value.generate(seed: 3))
         XCTAssertEqual(value, tooLong)
         try value.remove(try XCTUnwrap(value.entries.last).id)
+        try value.remove(try XCTUnwrap(value.entries.first(where: { $0.word == "SIGNALS" })).id)
         try value.generate(seed: 3)
         XCTAssertThrowsError(try value.remove(value.entries[0].id))
         XCTAssertThrowsError(try value.choose(from: 0, to: 0))

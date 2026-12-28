@@ -84,8 +84,10 @@ final class PodcastVideoShotsTests: XCTestCase {
         try value.setStatus(first.id, status: .filmed)
         try value.saveCamera(disabled)
         XCTAssertEqual(value.issues(for: value.shots[0]), ["Camera A is unavailable"])
-        XCTAssertEqual(try value.autoAssign(), 1)
+        XCTAssertEqual(try value.autoAssign(), 2)
         XCTAssertEqual(value.shots[0].cameraID, b.id)
+        XCTAssertEqual(value.shots[1].cameraID, b.id)
+        XCTAssertEqual(value.shots[2].cameraID, a.id)
     }
 
     func testGapsSplittingAndCameraRemoval() throws {

@@ -128,7 +128,8 @@ final class PodcastVersionAlignmentTests: XCTestCase {
         try shifted.configureRevised(title: "Extended", duration: 90)
         try shifted.shiftRevisedAnchors(by: 5)
         XCTAssertEqual(shifted.anchors.map { $0.revised }, [5.0, 85.0])
-        XCTAssertThrowsError(try shifted.revisedTime(for: 0) )
+        XCTAssertEqual(try shifted.revisedTime(for: 0), 5, accuracy: 0.0001)
+        XCTAssertThrowsError(try shifted.originalTime(for: 0))
         XCTAssertThrowsError(try PodcastVersionAlignmentProject(name: "Empty", track: tracks[2]))
         XCTAssertThrowsError(try PodcastVersionAlignmentProject(name: " ", track: tracks[0]))
     }

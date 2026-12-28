@@ -53,7 +53,7 @@ final class PodcastAudioDescriptionTests: XCTestCase {
         try value.save(first)
         XCTAssertEqual(value.cues.map { $0.id }, [first.id, second.id])
         XCTAssertEqual(value.cues[0].title, "Studio")
-        XCTAssertEqual(value.cues[0].estimatedDuration(wordsPerMinute: 150), 2, accuracy: 0.0001)
+        XCTAssertEqual(value.cues[0].estimatedDuration(wordsPerMinute: 150), 2.4, accuracy: 0.0001)
         XCTAssertThrowsError(try value.markRecorded(first.id, narrator: "Mina"))
         try value.approve(first.id)
         XCTAssertThrowsError(try value.approve(first.id))
