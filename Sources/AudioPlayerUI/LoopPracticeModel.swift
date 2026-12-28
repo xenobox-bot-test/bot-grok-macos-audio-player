@@ -461,6 +461,7 @@ extension LoopPracticeModel {
         player.chapterPlaylists.listeningCoverage.relinquish()
         player.chapterPlaylists.guidedBreathing.relinquish()
         player.chapterPlaylists.episodePreviewSampler.relinquish()
+        player.chapterPlaylists.dramaGuides.relinquish()
         player.chapterPlaylists.productWishlists.relinquish()
         player.chapterPlaylists.rhythmMaps.relinquish()
         player.chapterPlaylists.audacityLabels.relinquish()

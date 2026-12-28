@@ -9,6 +9,7 @@ private enum ListenerToolSelection: String, Identifiable {
     case preview
     case rhythm
     case products
+    case drama
 
     var id: String { rawValue }
 }
@@ -25,6 +26,7 @@ struct ListenerToolsLauncherMenu: View {
             Button("Listening Coverage") { open(.coverage) }
             Button("Guided Breathing") { open(.breathing) }
             Button("Episode Preview Sampler") { open(.preview) }
+            Button("Audio Drama Guide") { open(.drama) }
             Button("Product Wishlist") { open(.products) }
             Button("Rhythm Map") { open(.rhythm) }
         } label: {
@@ -46,6 +48,9 @@ struct ListenerToolsLauncherMenu: View {
                        close: { selection = nil })
             case .products:
                 ProductWishlistView(player: player, model: player.productWishlists,
+                       close: { selection = nil })
+            case .drama:
+                DramaGuideView(player: player, model: player.dramaGuides,
                        close: { selection = nil })
             case .preview:
                 EpisodePreviewSamplerView(player: player, model: player.episodePreviewSampler,
@@ -71,6 +76,7 @@ struct ListenerToolsLauncherMenu: View {
         case .coverage: player.listeningCoverage.connect(player: player)
         case .breathing: player.guidedBreathing.connect(player: player)
         case .preview: player.episodePreviewSampler.connect(player: player)
+        case .drama: player.dramaGuides.connect(player: player)
         case .products: player.productWishlists.connect(player: player)
         case .rhythm: player.rhythmMaps.connect(player: player)
         }
