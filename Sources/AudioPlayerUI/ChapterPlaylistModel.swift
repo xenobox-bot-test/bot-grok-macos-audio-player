@@ -53,6 +53,7 @@ public final class ChapterPlaylistModel: ObservableObject {
     public private(set) lazy var listeningCoverage = ListeningCoverageModel()
     public private(set) lazy var guidedBreathing = GuidedBreathingModel()
     public private(set) lazy var episodePreviewSampler = EpisodePreviewSamplerModel()
+    public private(set) lazy var productWishlists = ProductWishlistModel()
     public private(set) lazy var rhythmMaps = RhythmMapModel()
     public private(set) lazy var audacityLabels = AudacityLabelsModel()
     public private(set) lazy var audioCourses = AudioCourseModel()
@@ -220,6 +221,10 @@ public final class ChapterPlaylistModel: ObservableObject {
             let episodePreviewSamplerName = store.fileURL.deletingPathExtension().lastPathComponent + "-episode-preview-sampler.json"
             episodePreviewSampler.attach(StudyFileStore<AudioProjectState<EpisodePreviewProject>>(
                 fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(episodePreviewSamplerName)
+            ))
+            let productWishlistsName = store.fileURL.deletingPathExtension().lastPathComponent + "-product-wishlist.json"
+            productWishlists.attach(StudyFileStore<AudioProjectState<ProductWishlistProject>>(
+                fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(productWishlistsName)
             ))
             let rhythmMapsName = store.fileURL.deletingPathExtension().lastPathComponent + "-rhythm-map.json"
             rhythmMaps.attach(StudyFileStore<AudioProjectState<RhythmMapProject>>(
@@ -741,6 +746,7 @@ public final class ChapterPlaylistModel: ObservableObject {
         listeningCoverage.relinquish()
         guidedBreathing.relinquish()
         episodePreviewSampler.relinquish()
+        productWishlists.relinquish()
         rhythmMaps.relinquish()
         audacityLabels.relinquish()
         audioCourses.relinquish()

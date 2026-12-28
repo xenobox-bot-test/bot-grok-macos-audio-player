@@ -51,6 +51,7 @@ final class AudioToolMutualExclusionTests: XCTestCase {
         c.listeningCoverage.connect(player: p)
         c.guidedBreathing.connect(player: p)
         c.episodePreviewSampler.connect(player: p)
+        c.productWishlists.connect(player: p)
         c.rhythmMaps.connect(player: p)
         c.audioIntervals.connect(player: p)
         c.loopPractice.connect(player: p)
@@ -142,6 +143,10 @@ final class AudioToolMutualExclusionTests: XCTestCase {
         tools.append(Tool(name: "Rhythm Map", start: { c.rhythmMaps.play(rhythmMapsID) },
                           active: { c.rhythmMaps.isActive }, stop: { c.rhythmMaps.stop() }))
 
+        let productWishlistsID = try XCTUnwrap(c.productWishlists.add(try ProductWishlistProject(name: "Product Wishlist", track: a)))
+        tools.append(Tool(name: "Product Wishlist", start: { c.productWishlists.play(productWishlistsID) },
+                          active: { c.productWishlists.isActive }, stop: { c.productWishlists.stop() }))
+
         let candidate = try XCTUnwrap(c.candidates(for: a.id, player: p).first)
         let chapters = try XCTUnwrap(c.create(name: "Chapters", candidates: [candidate]))
         tools.append(Tool(name: "Chapters", start: { c.start(player: p, playlistID: chapters) },
@@ -164,7 +169,7 @@ final class AudioToolMutualExclusionTests: XCTestCase {
     }
 
     func testEveryToolStopsEveryOtherTool() throws {
-        XCTAssertEqual(tools.count, 21)
+        XCTAssertEqual(tools.count, 22)
         for previous in tools.indices {
             for next in tools.indices where previous != next {
                 let from = tools[previous]
