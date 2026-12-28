@@ -87,7 +87,7 @@ public struct PodcastVersionAlignmentProject: AudioProject {
 
     public var playbackSegments: [AudioToolSegment] {
         let retained = ListenerTimelinePlayback.complement(
-            audio: audio, ranges: cuts.map { ListenerTimeRange($0.start, $0.end) }
+            audio: audio, excluding: cuts.map { ListenerTimeRange($0.start, $0.end) }
         )
         if markers.isEmpty { return retained }
         var ranges: [ListenerTimeRange] = []
