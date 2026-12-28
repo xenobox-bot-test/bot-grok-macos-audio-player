@@ -494,6 +494,7 @@ public final class PlayerViewModel: ObservableObject {
     public var podcastTutorials: PodcastTutorialModel { chapterPlaylists.podcastTutorials }
     public var audioQualityReports: AudioQualityReportModel { chapterPlaylists.audioQualityReports }
     public var podcastDubbingProjects: PodcastDubbingModel { chapterPlaylists.podcastDubbingProjects }
+    public var audioMysteryCases: AudioMysteryModel { chapterPlaylists.audioMysteryCases }
     public var oralHistoryArchives: OralHistoryArchiveModel { chapterPlaylists.oralHistoryArchives }
     public var listeningScavengerHunts: ListeningScavengerHuntModel { chapterPlaylists.listeningScavengerHunts }
     public var podcastDataNotebooks: PodcastDataNotebookModel { chapterPlaylists.podcastDataNotebooks }

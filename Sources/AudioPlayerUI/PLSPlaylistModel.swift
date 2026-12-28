@@ -580,6 +580,7 @@ public final class PLSPlaylistModel: ObservableObject {
         tools.podcastTutorials.relinquish()
         tools.audioQualityReports.relinquish()
         tools.podcastDubbingProjects.relinquish()
+        tools.audioMysteryCases.relinquish()
         tools.oralHistoryArchives.relinquish()
         tools.listeningScavengerHunts.relinquish()
         tools.podcastDataNotebooks.relinquish()
