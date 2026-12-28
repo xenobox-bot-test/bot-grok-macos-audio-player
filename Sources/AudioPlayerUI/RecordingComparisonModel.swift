@@ -420,6 +420,7 @@ public final class RecordingComparisonModel: ObservableObject {
         tools.expiringAudio.relinquish()
         tools.audioPresentations.relinquish()
         tools.podcastLectureOutlines.relinquish()
+        tools.episodeSittingPlans.relinquish()
         tools.podcastOpinionSurveys.relinquish()
         tools.audioPrivacyReviews.relinquish()
         tools.audioMeetingMinutes.relinquish()

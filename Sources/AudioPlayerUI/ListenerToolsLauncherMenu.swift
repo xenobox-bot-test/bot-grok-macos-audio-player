@@ -15,6 +15,7 @@ private enum ListenerToolSelection: String, Identifiable {
     case expiring
     case audioPresentation
     case podcastLectureOutline
+    case episodeSittingPlanner
     case podcastOpinionSurvey
     case audioPrivacyReview
     case audioMeeting
@@ -43,6 +44,7 @@ struct ListenerToolsLauncherMenu: View {
             Button("Time-Sensitive Audio") { open(.expiring) }
             Button("Audio Presentation Planner") { open(.audioPresentation) }
             Button("Podcast Lecture Outline") { open(.podcastLectureOutline) }
+            Button("Episode Sitting Planner") { open(.episodeSittingPlanner) }
             Button("Podcast Opinion Survey") { open(.podcastOpinionSurvey) }
             Button("Audio Privacy Review") { open(.audioPrivacyReview) }
             Button("Audio Meeting Minutes") { open(.audioMeeting) }
@@ -82,6 +84,9 @@ struct ListenerToolsLauncherMenu: View {
                        close: { selection = nil })
             case .podcastLectureOutline:
                 PodcastLectureOutlineView(player: player, model: player.podcastLectureOutlines,
+                       close: { selection = nil })
+            case .episodeSittingPlanner:
+                EpisodeSittingPlannerView(player: player, model: player.episodeSittingPlans,
                        close: { selection = nil })
             case .podcastOpinionSurvey:
                 PodcastOpinionSurveyView(player: player, model: player.podcastOpinionSurveys,
@@ -137,6 +142,7 @@ struct ListenerToolsLauncherMenu: View {
         case .expiring: player.expiringAudio.connect(player: player)
         case .audioPresentation: player.audioPresentations.connect(player: player)
         case .podcastLectureOutline: player.podcastLectureOutlines.connect(player: player)
+        case .episodeSittingPlanner: player.episodeSittingPlans.connect(player: player)
         case .podcastOpinionSurvey: player.podcastOpinionSurveys.connect(player: player)
         case .audioPrivacyReview: player.audioPrivacyReviews.connect(player: player)
         case .audioMeeting: player.audioMeetingMinutes.connect(player: player)

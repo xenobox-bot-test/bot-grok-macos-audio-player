@@ -487,6 +487,7 @@ public final class PlayerViewModel: ObservableObject {
     public var expiringAudio: ExpiringAudioModel { chapterPlaylists.expiringAudio }
     public var audioPresentations: AudioPresentationModel { chapterPlaylists.audioPresentations }
     public var podcastLectureOutlines: PodcastLectureOutlineModel { chapterPlaylists.podcastLectureOutlines }
+    public var episodeSittingPlans: EpisodeSittingPlannerModel { chapterPlaylists.episodeSittingPlans }
     public var podcastOpinionSurveys: PodcastOpinionSurveyModel { chapterPlaylists.podcastOpinionSurveys }
     public var audioPrivacyReviews: AudioPrivacyReviewModel { chapterPlaylists.audioPrivacyReviews }
     public var audioMeetingMinutes: AudioMeetingMinutesModel { chapterPlaylists.audioMeetingMinutes }

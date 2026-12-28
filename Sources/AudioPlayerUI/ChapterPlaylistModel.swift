@@ -59,6 +59,7 @@ public final class ChapterPlaylistModel: ObservableObject {
     public private(set) lazy var expiringAudio = ExpiringAudioModel()
     public private(set) lazy var audioPresentations = AudioPresentationModel()
     public private(set) lazy var podcastLectureOutlines = PodcastLectureOutlineModel()
+    public private(set) lazy var episodeSittingPlans = EpisodeSittingPlannerModel()
     public private(set) lazy var podcastOpinionSurveys = PodcastOpinionSurveyModel()
     public private(set) lazy var audioPrivacyReviews = AudioPrivacyReviewModel()
     public private(set) lazy var audioMeetingMinutes = AudioMeetingMinutesModel()
@@ -240,6 +241,8 @@ public final class ChapterPlaylistModel: ObservableObject {
             audioPresentations.attach(StudyFileStore<AudioProjectState<AudioPresentationProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(audioPresentationsName)))
             let podcastLectureOutlinesName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-lecture-outline.json"
             podcastLectureOutlines.attach(StudyFileStore<AudioProjectState<PodcastLectureOutlineProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastLectureOutlinesName)))
+            let episodeSittingPlansName = store.fileURL.deletingPathExtension().lastPathComponent + "-episode-sitting-planner.json"
+            episodeSittingPlans.attach(StudyFileStore<AudioProjectState<EpisodeSittingProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(episodeSittingPlansName)))
             let podcastOpinionSurveysName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-opinion-survey.json"
             podcastOpinionSurveys.attach(StudyFileStore<AudioProjectState<PodcastOpinionSurveyProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastOpinionSurveysName)))
             let audioPrivacyReviewsName = store.fileURL.deletingPathExtension().lastPathComponent + "-audio-privacy-review.json"
@@ -790,6 +793,7 @@ public final class ChapterPlaylistModel: ObservableObject {
         expiringAudio.relinquish()
         audioPresentations.relinquish()
         podcastLectureOutlines.relinquish()
+        episodeSittingPlans.relinquish()
         podcastOpinionSurveys.relinquish()
         audioPrivacyReviews.relinquish()
         audioMeetingMinutes.relinquish()
