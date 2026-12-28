@@ -502,6 +502,7 @@ public final class PlayerViewModel: ObservableObject {
     public var podcastAdBreaks: PodcastAdBreaksModel { chapterPlaylists.podcastAdBreaks }
     public var podcastAudioJigsaws: PodcastAudioJigsawModel { chapterPlaylists.podcastAudioJigsaws }
     public var podcastWordSearches: PodcastWordSearchModel { chapterPlaylists.podcastWordSearches }
+    public var podcastTeleprompters: PodcastTeleprompterModel { chapterPlaylists.podcastTeleprompters }
     public var podcastRankedVotings: PodcastRankedVotingModel { chapterPlaylists.podcastRankedVotings }
     public var podcastVersionAlignments: PodcastVersionAlignmentModel { chapterPlaylists.podcastVersionAlignments }
     public var podcastVideoShots: PodcastVideoShotsModel { chapterPlaylists.podcastVideoShots }
