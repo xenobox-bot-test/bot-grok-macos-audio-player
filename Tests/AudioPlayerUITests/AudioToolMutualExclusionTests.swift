@@ -69,6 +69,18 @@ final class AudioToolMutualExclusionTests: XCTestCase {
         c.audioFamilyTrees.connect(player: p)
         c.podcastInterviewPreps.connect(player: p)
         c.podcastListenerMailbags.connect(player: p)
+        c.podcastAdBreaks.connect(player: p)
+        c.podcastAudioJigsaws.connect(player: p)
+        c.podcastWordSearches.connect(player: p)
+        c.podcastRecordingSchedules.connect(player: p)
+        c.podcastCrowdfundings.connect(player: p)
+        c.podcastTeleprompters.connect(player: p)
+        c.podcastRankedVotings.connect(player: p)
+        c.podcastVersionAlignments.connect(player: p)
+        c.podcastVideoShots.connect(player: p)
+        c.podcastListeningBingos.connect(player: p)
+        c.podcastStudioEquipment.connect(player: p)
+        c.podcastAudioDescriptions.connect(player: p)
         c.podcastProductionBudgets.connect(player: p)
         c.podcastCutPlans.connect(player: p)
         c.podcastSponsorships.connect(player: p)
@@ -290,6 +302,69 @@ final class AudioToolMutualExclusionTests: XCTestCase {
         let podcastListenerMailbagsID = try XCTUnwrap(c.podcastListenerMailbags.add(podcastListenerMailbagsProject))
         tools.append(Tool(name: "Podcast Listener Mailbag", start: { c.podcastListenerMailbags.play(podcastListenerMailbagsID) },
                           active: { c.podcastListenerMailbags.isActive }, stop: { c.podcastListenerMailbags.stop() }))
+        var podcastAdBreaksProject = try PodcastAdBreaksProject(name: "Podcast Ad Breaks", track: a)
+        try podcastAdBreaksProject.save(PodcastAdBreak(title: "Opening break", start: 10, end: 30))
+        let podcastAdBreaksID = try XCTUnwrap(c.podcastAdBreaks.add(podcastAdBreaksProject))
+        tools.append(Tool(name: "Podcast Ad Breaks", start: { c.podcastAdBreaks.play(podcastAdBreaksID) },
+                          active: { c.podcastAdBreaks.isActive }, stop: { c.podcastAdBreaks.stop() }))
+        var podcastAudioJigsawsProject = try PodcastAudioJigsawProject(name: "Podcast Audio Jigsaw", track: a)
+        try podcastAudioJigsawsProject.save(PodcastJigsawPiece(title: "Opening piece", start: 10, end: 30))
+        let podcastAudioJigsawsID = try XCTUnwrap(c.podcastAudioJigsaws.add(podcastAudioJigsawsProject))
+        tools.append(Tool(name: "Podcast Audio Jigsaw", start: { c.podcastAudioJigsaws.play(podcastAudioJigsawsID) },
+                          active: { c.podcastAudioJigsaws.isActive }, stop: { c.podcastAudioJigsaws.stop() }))
+        var podcastWordSearchesProject = try PodcastWordSearchProject(name: "Podcast Word Search", track: a)
+        try podcastWordSearchesProject.save(PodcastWordSearchEntry(word: "OPENING", start: 10, end: 30))
+        let podcastWordSearchesID = try XCTUnwrap(c.podcastWordSearches.add(podcastWordSearchesProject))
+        tools.append(Tool(name: "Podcast Word Search", start: { c.podcastWordSearches.play(podcastWordSearchesID) },
+                          active: { c.podcastWordSearches.isActive }, stop: { c.podcastWordSearches.stop() }))
+        var podcastRecordingSchedulesProject = try PodcastRecordingScheduleProject(name: "Podcast Recording Schedule", track: a)
+        try podcastRecordingSchedulesProject.saveParticipant(PodcastRecordingParticipant(name: "Host", timeZoneID: "UTC", availability: [PodcastAvailabilityWindow(start: Date(timeIntervalSince1970: 1800000000), end: Date(timeIntervalSince1970: 1800003600))]))
+        try podcastRecordingSchedulesProject.saveSession(PodcastRecordingSession(title: "Interview", start: Date(timeIntervalSince1970: 1800000000), end: Date(timeIntervalSince1970: 1800003600), audioStart: 10, audioEnd: 30))
+        let podcastRecordingSchedulesID = try XCTUnwrap(c.podcastRecordingSchedules.add(podcastRecordingSchedulesProject))
+        tools.append(Tool(name: "Podcast Recording Schedule", start: { c.podcastRecordingSchedules.play(podcastRecordingSchedulesID) },
+                          active: { c.podcastRecordingSchedules.isActive }, stop: { c.podcastRecordingSchedules.stop() }))
+        var podcastCrowdfundingsProject = try PodcastCrowdfundingProject(name: "Podcast Crowdfunding", track: a)
+        try podcastCrowdfundingsProject.saveGoal(PodcastCrowdfundingGoal(title: "Bonus", threshold: 100, start: 10, end: 30))
+        try podcastCrowdfundingsProject.savePledge(PodcastCrowdfundingPledge(supporter: "Mina", amount: 100))
+        try podcastCrowdfundingsProject.setStatus(podcastCrowdfundingsProject.pledges[0].id, to: .received)
+        let podcastCrowdfundingsID = try XCTUnwrap(c.podcastCrowdfundings.add(podcastCrowdfundingsProject))
+        tools.append(Tool(name: "Podcast Crowdfunding", start: { c.podcastCrowdfundings.play(podcastCrowdfundingsID) },
+                          active: { c.podcastCrowdfundings.isActive }, stop: { c.podcastCrowdfundings.stop() }))
+        var podcastTelepromptersProject = try PodcastTeleprompterProject(name: "Podcast Teleprompter", track: a)
+        try podcastTelepromptersProject.save(PodcastTeleprompterPage(text: "Welcome to the podcast", start: 10, end: 30))
+        let podcastTelepromptersID = try XCTUnwrap(c.podcastTeleprompters.add(podcastTelepromptersProject))
+        tools.append(Tool(name: "Podcast Teleprompter", start: { c.podcastTeleprompters.play(podcastTelepromptersID) },
+                          active: { c.podcastTeleprompters.isActive }, stop: { c.podcastTeleprompters.stop() }))
+        var podcastRankedVotingsProject = try PodcastRankedVotingProject(name: "Podcast Ranked Voting", track: a)
+        try podcastRankedVotingsProject.saveCandidate(PodcastRankedCandidate(title: "Opening candidate", start: 10, end: 30))
+        let podcastRankedVotingsID = try XCTUnwrap(c.podcastRankedVotings.add(podcastRankedVotingsProject))
+        tools.append(Tool(name: "Podcast Ranked Voting", start: { c.podcastRankedVotings.play(podcastRankedVotingsID) },
+                          active: { c.podcastRankedVotings.isActive }, stop: { c.podcastRankedVotings.stop() }))
+        var podcastVersionAlignmentsProject = try PodcastVersionAlignmentProject(name: "Podcast Version Alignment", track: a)
+        try podcastVersionAlignmentsProject.saveMarker(PodcastVersionMarker(title: "Opening marker", position: 10))
+        let podcastVersionAlignmentsID = try XCTUnwrap(c.podcastVersionAlignments.add(podcastVersionAlignmentsProject))
+        tools.append(Tool(name: "Podcast Version Alignment", start: { c.podcastVersionAlignments.play(podcastVersionAlignmentsID) },
+                          active: { c.podcastVersionAlignments.isActive }, stop: { c.podcastVersionAlignments.stop() }))
+        var podcastVideoShotsProject = try PodcastVideoShotsProject(name: "Podcast Video Shots", track: a)
+        try podcastVideoShotsProject.save(PodcastVideoShot(title: "Opening shot", start: 10, end: 30))
+        let podcastVideoShotsID = try XCTUnwrap(c.podcastVideoShots.add(podcastVideoShotsProject))
+        tools.append(Tool(name: "Podcast Video Shots", start: { c.podcastVideoShots.play(podcastVideoShotsID) },
+                          active: { c.podcastVideoShots.isActive }, stop: { c.podcastVideoShots.stop() }))
+        var podcastListeningBingosProject = try PodcastListeningBingoProject(name: "Podcast Listening Bingo", track: a)
+        try podcastListeningBingosProject.save(PodcastBingoClue(title: "Opening clue", start: 10, end: 30))
+        let podcastListeningBingosID = try XCTUnwrap(c.podcastListeningBingos.add(podcastListeningBingosProject))
+        tools.append(Tool(name: "Podcast Listening Bingo", start: { c.podcastListeningBingos.play(podcastListeningBingosID) },
+                          active: { c.podcastListeningBingos.isActive }, stop: { c.podcastListeningBingos.stop() }))
+        var podcastStudioEquipmentProject = try PodcastStudioEquipmentProject(name: "Podcast Studio Equipment", track: a)
+        try podcastStudioEquipmentProject.save(StudioEquipmentReservation(title: "Opening", borrower: "Mina", start: 10, end: 30))
+        let podcastStudioEquipmentID = try XCTUnwrap(c.podcastStudioEquipment.add(podcastStudioEquipmentProject))
+        tools.append(Tool(name: "Podcast Studio Equipment", start: { c.podcastStudioEquipment.play(podcastStudioEquipmentID) },
+                          active: { c.podcastStudioEquipment.isActive }, stop: { c.podcastStudioEquipment.stop() }))
+        var podcastAudioDescriptionsProject = try PodcastAudioDescriptionProject(name: "Podcast Audio Descriptions", track: a)
+        try podcastAudioDescriptionsProject.save(PodcastDescriptionCue(title: "Opening scene", narration: "Two hosts wave.", start: 10, end: 30))
+        let podcastAudioDescriptionsID = try XCTUnwrap(c.podcastAudioDescriptions.add(podcastAudioDescriptionsProject))
+        tools.append(Tool(name: "Podcast Audio Descriptions", start: { c.podcastAudioDescriptions.play(podcastAudioDescriptionsID) },
+                          active: { c.podcastAudioDescriptions.isActive }, stop: { c.podcastAudioDescriptions.stop() }))
 
         var podcastProductionBudgetsProject = try PodcastProductionBudgetProject(name: "Podcast Production Budget", track: a)
         try podcastProductionBudgetsProject.save(ProductionExpense(title: "Studio", vendor: "Room A", start: 10, end: 30, estimated: 5000))
@@ -386,7 +461,7 @@ final class AudioToolMutualExclusionTests: XCTestCase {
     }
 
     func testEveryToolStopsEveryOtherTool() throws {
-        XCTAssertEqual(tools.count, 53)
+        XCTAssertEqual(tools.count, 65)
         for previous in tools.indices {
             for next in tools.indices where previous != next {
                 let from = tools[previous]

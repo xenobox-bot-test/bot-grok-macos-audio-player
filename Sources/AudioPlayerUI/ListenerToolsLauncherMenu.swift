@@ -27,6 +27,18 @@ private enum ListenerToolSelection: String, Identifiable {
     case audioFamilyTrees
     case podcastInterviewPreps
     case podcastListenerMailbags
+    case podcastAdBreaks
+    case podcastAudioJigsaws
+    case podcastWordSearches
+    case podcastRecordingSchedules
+    case podcastCrowdfundings
+    case podcastTeleprompters
+    case podcastRankedVotings
+    case podcastVersionAlignments
+    case podcastVideoShots
+    case podcastListeningBingos
+    case podcastStudioEquipment
+    case podcastAudioDescriptions
     case podcastProductionBudgets
     case podcastCutPlans
     case podcastSponsorships
@@ -74,6 +86,18 @@ struct ListenerToolsLauncherMenu: View {
             Button("Audio Family Tree") { open(.audioFamilyTrees) }
             Button("Podcast Interview Preparation") { open(.podcastInterviewPreps) }
             Button("Podcast Listener Mailbag") { open(.podcastListenerMailbags) }
+            Button("Podcast Ad Breaks") { open(.podcastAdBreaks) }
+            Button("Podcast Audio Jigsaw") { open(.podcastAudioJigsaws) }
+            Button("Podcast Word Search") { open(.podcastWordSearches) }
+            Button("Podcast Recording Schedule") { open(.podcastRecordingSchedules) }
+            Button("Podcast Crowdfunding") { open(.podcastCrowdfundings) }
+            Button("Podcast Teleprompter") { open(.podcastTeleprompters) }
+            Button("Podcast Ranked Voting") { open(.podcastRankedVotings) }
+            Button("Podcast Version Alignment") { open(.podcastVersionAlignments) }
+            Button("Podcast Video Shots") { open(.podcastVideoShots) }
+            Button("Podcast Listening Bingo") { open(.podcastListeningBingos) }
+            Button("Podcast Studio Equipment") { open(.podcastStudioEquipment) }
+            Button("Podcast Audio Descriptions") { open(.podcastAudioDescriptions) }
             Button("Podcast Production Budget") { open(.podcastProductionBudgets) }
             Button("Podcast Cut Planner") { open(.podcastCutPlans) }
             Button("Podcast Sponsorship Ledger") { open(.podcastSponsorships) }
@@ -146,6 +170,30 @@ struct ListenerToolsLauncherMenu: View {
                 PodcastInterviewPrepView(player: player, model: player.podcastInterviewPreps, close: { selection = nil })
             case .podcastListenerMailbags:
                 PodcastListenerMailbagView(player: player, model: player.podcastListenerMailbags, close: { selection = nil })
+            case .podcastAdBreaks:
+                PodcastAdBreaksView(player: player, model: player.podcastAdBreaks, close: { selection = nil })
+            case .podcastAudioJigsaws:
+                PodcastAudioJigsawView(player: player, model: player.podcastAudioJigsaws, close: { selection = nil })
+            case .podcastWordSearches:
+                PodcastWordSearchView(player: player, model: player.podcastWordSearches, close: { selection = nil })
+            case .podcastRecordingSchedules:
+                PodcastRecordingScheduleView(player: player, model: player.podcastRecordingSchedules, close: { selection = nil })
+            case .podcastCrowdfundings:
+                PodcastCrowdfundingView(player: player, model: player.podcastCrowdfundings, close: { selection = nil })
+            case .podcastTeleprompters:
+                PodcastTeleprompterView(player: player, model: player.podcastTeleprompters, close: { selection = nil })
+            case .podcastRankedVotings:
+                PodcastRankedVotingView(player: player, model: player.podcastRankedVotings, close: { selection = nil })
+            case .podcastVersionAlignments:
+                PodcastVersionAlignmentView(player: player, model: player.podcastVersionAlignments, close: { selection = nil })
+            case .podcastVideoShots:
+                PodcastVideoShotsView(player: player, model: player.podcastVideoShots, close: { selection = nil })
+            case .podcastListeningBingos:
+                PodcastListeningBingoView(player: player, model: player.podcastListeningBingos, close: { selection = nil })
+            case .podcastStudioEquipment:
+                PodcastStudioEquipmentView(player: player, model: player.podcastStudioEquipment, close: { selection = nil })
+            case .podcastAudioDescriptions:
+                PodcastAudioDescriptionView(player: player, model: player.podcastAudioDescriptions, close: { selection = nil })
             case .podcastProductionBudgets:
                 PodcastProductionBudgetView(player: player, model: player.podcastProductionBudgets, close: { selection = nil })
             case .podcastCutPlans:
@@ -226,6 +274,18 @@ struct ListenerToolsLauncherMenu: View {
         case .audioFamilyTrees: player.audioFamilyTrees.connect(player: player)
         case .podcastInterviewPreps: player.podcastInterviewPreps.connect(player: player)
         case .podcastListenerMailbags: player.podcastListenerMailbags.connect(player: player)
+        case .podcastAdBreaks: player.podcastAdBreaks.connect(player: player)
+        case .podcastAudioJigsaws: player.podcastAudioJigsaws.connect(player: player)
+        case .podcastWordSearches: player.podcastWordSearches.connect(player: player)
+        case .podcastRankedVotings: player.podcastRankedVotings.connect(player: player)
+        case .podcastRecordingSchedules: player.podcastRecordingSchedules.connect(player: player)
+        case .podcastCrowdfundings: player.podcastCrowdfundings.connect(player: player)
+        case .podcastTeleprompters: player.podcastTeleprompters.connect(player: player)
+        case .podcastVersionAlignments: player.podcastVersionAlignments.connect(player: player)
+        case .podcastVideoShots: player.podcastVideoShots.connect(player: player)
+        case .podcastListeningBingos: player.podcastListeningBingos.connect(player: player)
+        case .podcastStudioEquipment: player.podcastStudioEquipment.connect(player: player)
+        case .podcastAudioDescriptions: player.podcastAudioDescriptions.connect(player: player)
         case .podcastProductionBudgets: player.podcastProductionBudgets.connect(player: player)
         case .podcastCutPlans: player.podcastCutPlans.connect(player: player)
         case .podcastSponsorships: player.podcastSponsorships.connect(player: player)

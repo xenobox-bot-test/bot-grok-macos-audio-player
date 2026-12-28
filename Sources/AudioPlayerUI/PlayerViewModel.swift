@@ -499,6 +499,18 @@ public final class PlayerViewModel: ObservableObject {
     public var audioFamilyTrees: AudioFamilyTreeModel { chapterPlaylists.audioFamilyTrees }
     public var podcastInterviewPreps: PodcastInterviewPrepModel { chapterPlaylists.podcastInterviewPreps }
     public var podcastListenerMailbags: PodcastListenerMailbagModel { chapterPlaylists.podcastListenerMailbags }
+    public var podcastAdBreaks: PodcastAdBreaksModel { chapterPlaylists.podcastAdBreaks }
+    public var podcastAudioJigsaws: PodcastAudioJigsawModel { chapterPlaylists.podcastAudioJigsaws }
+    public var podcastWordSearches: PodcastWordSearchModel { chapterPlaylists.podcastWordSearches }
+    public var podcastRecordingSchedules: PodcastRecordingScheduleModel { chapterPlaylists.podcastRecordingSchedules }
+    public var podcastCrowdfundings: PodcastCrowdfundingModel { chapterPlaylists.podcastCrowdfundings }
+    public var podcastTeleprompters: PodcastTeleprompterModel { chapterPlaylists.podcastTeleprompters }
+    public var podcastRankedVotings: PodcastRankedVotingModel { chapterPlaylists.podcastRankedVotings }
+    public var podcastVersionAlignments: PodcastVersionAlignmentModel { chapterPlaylists.podcastVersionAlignments }
+    public var podcastVideoShots: PodcastVideoShotsModel { chapterPlaylists.podcastVideoShots }
+    public var podcastListeningBingos: PodcastListeningBingoModel { chapterPlaylists.podcastListeningBingos }
+    public var podcastStudioEquipment: PodcastStudioEquipmentModel { chapterPlaylists.podcastStudioEquipment }
+    public var podcastAudioDescriptions: PodcastAudioDescriptionModel { chapterPlaylists.podcastAudioDescriptions }
     public var podcastProductionBudgets: PodcastProductionBudgetModel { chapterPlaylists.podcastProductionBudgets }
     public var podcastCutPlans: PodcastCutPlanModel { chapterPlaylists.podcastCutPlans }
     public var podcastSponsorships: PodcastSponsorshipModel { chapterPlaylists.podcastSponsorships }

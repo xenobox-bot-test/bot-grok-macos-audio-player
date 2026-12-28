@@ -71,6 +71,18 @@ public final class ChapterPlaylistModel: ObservableObject {
     public private(set) lazy var audioFamilyTrees = AudioFamilyTreeModel()
     public private(set) lazy var podcastInterviewPreps = PodcastInterviewPrepModel()
     public private(set) lazy var podcastListenerMailbags = PodcastListenerMailbagModel()
+    public private(set) lazy var podcastAdBreaks = PodcastAdBreaksModel()
+    public private(set) lazy var podcastAudioJigsaws = PodcastAudioJigsawModel()
+    public private(set) lazy var podcastWordSearches = PodcastWordSearchModel()
+    public private(set) lazy var podcastRecordingSchedules = PodcastRecordingScheduleModel()
+    public private(set) lazy var podcastCrowdfundings = PodcastCrowdfundingModel()
+    public private(set) lazy var podcastTeleprompters = PodcastTeleprompterModel()
+    public private(set) lazy var podcastRankedVotings = PodcastRankedVotingModel()
+    public private(set) lazy var podcastVersionAlignments = PodcastVersionAlignmentModel()
+    public private(set) lazy var podcastVideoShots = PodcastVideoShotsModel()
+    public private(set) lazy var podcastListeningBingos = PodcastListeningBingoModel()
+    public private(set) lazy var podcastStudioEquipment = PodcastStudioEquipmentModel()
+    public private(set) lazy var podcastAudioDescriptions = PodcastAudioDescriptionModel()
     public private(set) lazy var podcastProductionBudgets = PodcastProductionBudgetModel()
     public private(set) lazy var podcastCutPlans = PodcastCutPlanModel()
     public private(set) lazy var podcastSponsorships = PodcastSponsorshipModel()
@@ -277,6 +289,18 @@ public final class ChapterPlaylistModel: ObservableObject {
             let audioFamilyTreesName = store.fileURL.deletingPathExtension().lastPathComponent + "-audio-family-tree.json"
             let podcastInterviewPrepsName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-interview-prep.json"
             let podcastListenerMailbagsName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-listener-mailbag.json"
+            let podcastAdBreaksName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-ad-breaks.json"
+            let podcastAudioJigsawsName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-audio-jigsaw.json"
+            let podcastWordSearchesName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-word-search.json"
+            let podcastRecordingSchedulesName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-recording-schedule.json"
+            let podcastCrowdfundingsName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-crowdfunding.json"
+            let podcastTelepromptersName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-teleprompter.json"
+            let podcastRankedVotingsName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-ranked-voting.json"
+            let podcastVersionAlignmentsName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-version-alignment.json"
+            let podcastVideoShotsName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-video-shots.json"
+            let podcastListeningBingosName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-listening-bingo.json"
+            let podcastStudioEquipmentName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-studio-equipment.json"
+            let podcastAudioDescriptionsName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-audio-description.json"
             let podcastProductionBudgetsName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-production-budget.json"
             let podcastCutPlansName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-cut-plan.json"
             let podcastSponsorshipsName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-sponsorship.json"
@@ -293,6 +317,18 @@ public final class ChapterPlaylistModel: ObservableObject {
             audioFamilyTrees.attach(StudyFileStore<AudioProjectState<AudioFamilyTreeProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(audioFamilyTreesName)))
             podcastInterviewPreps.attach(StudyFileStore<AudioProjectState<PodcastInterviewPrepProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastInterviewPrepsName)))
             podcastListenerMailbags.attach(StudyFileStore<AudioProjectState<PodcastListenerMailbagProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastListenerMailbagsName)))
+            podcastAdBreaks.attach(StudyFileStore<AudioProjectState<PodcastAdBreaksProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastAdBreaksName)))
+            podcastAudioJigsaws.attach(StudyFileStore<AudioProjectState<PodcastAudioJigsawProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastAudioJigsawsName)))
+            podcastWordSearches.attach(StudyFileStore<AudioProjectState<PodcastWordSearchProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastWordSearchesName)))
+            podcastRecordingSchedules.attach(StudyFileStore<AudioProjectState<PodcastRecordingScheduleProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastRecordingSchedulesName)))
+            podcastCrowdfundings.attach(StudyFileStore<AudioProjectState<PodcastCrowdfundingProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastCrowdfundingsName)))
+            podcastTeleprompters.attach(StudyFileStore<AudioProjectState<PodcastTeleprompterProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastTelepromptersName)))
+            podcastRankedVotings.attach(StudyFileStore<AudioProjectState<PodcastRankedVotingProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastRankedVotingsName)))
+            podcastVersionAlignments.attach(StudyFileStore<AudioProjectState<PodcastVersionAlignmentProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastVersionAlignmentsName)))
+            podcastVideoShots.attach(StudyFileStore<AudioProjectState<PodcastVideoShotsProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastVideoShotsName)))
+            podcastListeningBingos.attach(StudyFileStore<AudioProjectState<PodcastListeningBingoProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastListeningBingosName)))
+            podcastStudioEquipment.attach(StudyFileStore<AudioProjectState<PodcastStudioEquipmentProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastStudioEquipmentName)))
+            podcastAudioDescriptions.attach(StudyFileStore<AudioProjectState<PodcastAudioDescriptionProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastAudioDescriptionsName)))
             podcastProductionBudgets.attach(StudyFileStore<AudioProjectState<PodcastProductionBudgetProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastProductionBudgetsName)))
             podcastCutPlans.attach(StudyFileStore<AudioProjectState<PodcastCutPlanProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastCutPlansName)))
             podcastSponsorships.attach(StudyFileStore<AudioProjectState<PodcastSponsorshipProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastSponsorshipsName)))
@@ -859,6 +895,18 @@ public final class ChapterPlaylistModel: ObservableObject {
         audioFamilyTrees.relinquish()
         podcastInterviewPreps.relinquish()
         podcastListenerMailbags.relinquish()
+        podcastAdBreaks.relinquish()
+        podcastAudioJigsaws.relinquish()
+        podcastWordSearches.relinquish()
+        podcastRecordingSchedules.relinquish()
+        podcastCrowdfundings.relinquish()
+        podcastTeleprompters.relinquish()
+        podcastRankedVotings.relinquish()
+        podcastVersionAlignments.relinquish()
+        podcastVideoShots.relinquish()
+        podcastListeningBingos.relinquish()
+        podcastStudioEquipment.relinquish()
+        podcastAudioDescriptions.relinquish()
         podcastProductionBudgets.relinquish()
         podcastCutPlans.relinquish()
         podcastSponsorships.relinquish()
