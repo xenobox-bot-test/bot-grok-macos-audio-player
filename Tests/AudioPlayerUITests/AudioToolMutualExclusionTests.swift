@@ -64,6 +64,7 @@ final class AudioToolMutualExclusionTests: XCTestCase {
         c.podcastTutorials.connect(player: p)
         c.audioQualityReports.connect(player: p)
         c.podcastDubbingProjects.connect(player: p)
+        c.fieldRecordingJournals.connect(player: p)
         c.podcastRightsClearances.connect(player: p)
         c.audioMysteryCases.connect(player: p)
         c.oralHistoryArchives.connect(player: p)
@@ -216,6 +217,12 @@ final class AudioToolMutualExclusionTests: XCTestCase {
         let podcastRightsClearancesID = try XCTUnwrap(c.podcastRightsClearances.add(podcastRightsClearancesProject))
         tools.append(Tool(name: "Podcast Rights Clearance", start: { c.podcastRightsClearances.play(podcastRightsClearancesID) },
                           active: { c.podcastRightsClearances.isActive }, stop: { c.podcastRightsClearances.stop() }))
+
+        var fieldRecordingJournalsProject = try FieldRecordingProject(name: "Field Recording Journal", track: a)
+        try fieldRecordingJournalsProject.save(FieldObservation(description: "Bird call", start: 10, end: 30))
+        let fieldRecordingJournalsID = try XCTUnwrap(c.fieldRecordingJournals.add(fieldRecordingJournalsProject))
+        tools.append(Tool(name: "Field Recording Journal", start: { c.fieldRecordingJournals.play(fieldRecordingJournalsID) },
+                          active: { c.fieldRecordingJournals.isActive }, stop: { c.fieldRecordingJournals.stop() }))
 
         var oralHistoryArchivesProject = try OralHistoryProject(name: "Oral History Archive", track: a)
         try oralHistoryArchivesProject.save(OralHistoryTestimony(title: "Childhood", narrator: "Anna", year: 1960, start: 10, end: 30))
