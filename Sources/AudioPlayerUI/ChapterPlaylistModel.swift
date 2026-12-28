@@ -58,6 +58,7 @@ public final class ChapterPlaylistModel: ObservableObject {
     public private(set) lazy var podcastExperiments = PodcastExperimentModel()
     public private(set) lazy var expiringAudio = ExpiringAudioModel()
     public private(set) lazy var audioPresentations = AudioPresentationModel()
+    public private(set) lazy var audioMeetingMinutes = AudioMeetingMinutesModel()
     public private(set) lazy var podcastTutorials = PodcastTutorialModel()
     public private(set) lazy var audioQualityReports = AudioQualityReportModel()
     public private(set) lazy var podcastDataNotebooks = PodcastDataNotebookModel()
@@ -234,6 +235,8 @@ public final class ChapterPlaylistModel: ObservableObject {
             expiringAudio.attach(StudyFileStore<AudioProjectState<ExpiringAudioProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(expiringAudioName)))
             let audioPresentationsName = store.fileURL.deletingPathExtension().lastPathComponent + "-audio-presentation.json"
             audioPresentations.attach(StudyFileStore<AudioProjectState<AudioPresentationProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(audioPresentationsName)))
+            let audioMeetingMinutesName = store.fileURL.deletingPathExtension().lastPathComponent + "-audio-meeting.json"
+            audioMeetingMinutes.attach(StudyFileStore<AudioProjectState<AudioMeetingProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(audioMeetingMinutesName)))
             let podcastTutorialsName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-tutorial.json"
             podcastTutorials.attach(StudyFileStore<AudioProjectState<PodcastTutorialProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastTutorialsName)))
             let audioQualityReportsName = store.fileURL.deletingPathExtension().lastPathComponent + "-audio-quality.json"
@@ -777,6 +780,7 @@ public final class ChapterPlaylistModel: ObservableObject {
         podcastExperiments.relinquish()
         expiringAudio.relinquish()
         audioPresentations.relinquish()
+        audioMeetingMinutes.relinquish()
         podcastTutorials.relinquish()
         audioQualityReports.relinquish()
         podcastDataNotebooks.relinquish()
