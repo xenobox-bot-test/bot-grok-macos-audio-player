@@ -293,7 +293,7 @@ public final class AudioProjectModel<Project: AudioProject>: ObservableObject {
                 if let expiring = next.projects[index] as? ExpiringAudioProject {
                     try driver.seek(to: expiring.position)
                 } else {
-                    try driver.seek(to: time)
+                    try driver.seek(to: next.projects[index].resolvedSeekPosition(for: time))
                 }
             }
             if activeID == id && action != .keep {

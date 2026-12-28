@@ -57,6 +57,15 @@ public final class ChapterPlaylistModel: ObservableObject {
     public private(set) lazy var podcastDecisions = PodcastDecisionModel()
     public private(set) lazy var podcastExperiments = PodcastExperimentModel()
     public private(set) lazy var expiringAudio = ExpiringAudioModel()
+    public private(set) lazy var audioPresentations = AudioPresentationModel()
+    public private(set) lazy var podcastLectureOutlines = PodcastLectureOutlineModel()
+    public private(set) lazy var episodeSittingPlans = EpisodeSittingPlannerModel()
+    public private(set) lazy var podcastOpinionSurveys = PodcastOpinionSurveyModel()
+    public private(set) lazy var audioPrivacyReviews = AudioPrivacyReviewModel()
+    public private(set) lazy var audioMeetingMinutes = AudioMeetingMinutesModel()
+    public private(set) lazy var podcastTutorials = PodcastTutorialModel()
+    public private(set) lazy var audioQualityReports = AudioQualityReportModel()
+    public private(set) lazy var podcastDataNotebooks = PodcastDataNotebookModel()
     public private(set) lazy var productWishlists = ProductWishlistModel()
     public private(set) lazy var rhythmMaps = RhythmMapModel()
     public private(set) lazy var audacityLabels = AudacityLabelsModel()
@@ -228,6 +237,24 @@ public final class ChapterPlaylistModel: ObservableObject {
             ))
             let expiringAudioName = store.fileURL.deletingPathExtension().lastPathComponent + "-expiring-audio.json"
             expiringAudio.attach(StudyFileStore<AudioProjectState<ExpiringAudioProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(expiringAudioName)))
+            let audioPresentationsName = store.fileURL.deletingPathExtension().lastPathComponent + "-audio-presentation.json"
+            audioPresentations.attach(StudyFileStore<AudioProjectState<AudioPresentationProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(audioPresentationsName)))
+            let podcastLectureOutlinesName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-lecture-outline.json"
+            podcastLectureOutlines.attach(StudyFileStore<AudioProjectState<PodcastLectureOutlineProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastLectureOutlinesName)))
+            let episodeSittingPlansName = store.fileURL.deletingPathExtension().lastPathComponent + "-episode-sitting-planner.json"
+            episodeSittingPlans.attach(StudyFileStore<AudioProjectState<EpisodeSittingProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(episodeSittingPlansName)))
+            let podcastOpinionSurveysName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-opinion-survey.json"
+            podcastOpinionSurveys.attach(StudyFileStore<AudioProjectState<PodcastOpinionSurveyProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastOpinionSurveysName)))
+            let audioPrivacyReviewsName = store.fileURL.deletingPathExtension().lastPathComponent + "-audio-privacy-review.json"
+            audioPrivacyReviews.attach(StudyFileStore<AudioProjectState<AudioPrivacyProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(audioPrivacyReviewsName)))
+            let audioMeetingMinutesName = store.fileURL.deletingPathExtension().lastPathComponent + "-audio-meeting.json"
+            audioMeetingMinutes.attach(StudyFileStore<AudioProjectState<AudioMeetingProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(audioMeetingMinutesName)))
+            let podcastTutorialsName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-tutorial.json"
+            podcastTutorials.attach(StudyFileStore<AudioProjectState<PodcastTutorialProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastTutorialsName)))
+            let audioQualityReportsName = store.fileURL.deletingPathExtension().lastPathComponent + "-audio-quality.json"
+            audioQualityReports.attach(StudyFileStore<AudioProjectState<AudioQualityProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(audioQualityReportsName)))
+            let podcastDataNotebooksName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-data.json"
+            podcastDataNotebooks.attach(StudyFileStore<AudioProjectState<PodcastDataProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastDataNotebooksName)))
             let podcastExperimentsName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-experiments.json"
             podcastExperiments.attach(StudyFileStore<AudioProjectState<PodcastExperimentProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastExperimentsName)))
             let podcastDecisionsName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-decisions.json"
@@ -764,6 +791,15 @@ public final class ChapterPlaylistModel: ObservableObject {
         podcastDecisions.relinquish()
         podcastExperiments.relinquish()
         expiringAudio.relinquish()
+        audioPresentations.relinquish()
+        podcastLectureOutlines.relinquish()
+        episodeSittingPlans.relinquish()
+        podcastOpinionSurveys.relinquish()
+        audioPrivacyReviews.relinquish()
+        audioMeetingMinutes.relinquish()
+        podcastTutorials.relinquish()
+        audioQualityReports.relinquish()
+        podcastDataNotebooks.relinquish()
         productWishlists.relinquish()
         rhythmMaps.relinquish()
         audacityLabels.relinquish()

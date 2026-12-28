@@ -28,6 +28,7 @@ public protocol AudioProject: Codable, Equatable, Identifiable, Sendable where I
     mutating func seekPlayback(to position: TimeInterval) throws
     func playbackBoundaryChanged(from segment: AudioToolSegment) -> AudioProjectSeekAction
     func blockedPlaybackState() -> Self?
+    func resolvedSeekPosition(for requested: TimeInterval) throws -> TimeInterval
 }
 
 public enum AudioProjectSeekAction: Equatable, Sendable {
@@ -42,6 +43,8 @@ public extension AudioProject {
     }
 
     func blockedPlaybackState() -> Self? { nil }
+
+    func resolvedSeekPosition(for requested: TimeInterval) throws -> TimeInterval { requested }
 
     func playbackBoundaryChanged(from segment: AudioToolSegment) -> AudioProjectSeekAction {
         .keep

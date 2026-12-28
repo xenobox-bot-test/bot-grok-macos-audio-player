@@ -13,6 +13,15 @@ private enum ListenerToolSelection: String, Identifiable {
     case decisions
     case experiments
     case expiring
+    case audioPresentation
+    case podcastLectureOutline
+    case episodeSittingPlanner
+    case podcastOpinionSurvey
+    case audioPrivacyReview
+    case audioMeeting
+    case podcastTutorial
+    case audioQuality
+    case podcastData
 
     var id: String { rawValue }
 }
@@ -33,6 +42,15 @@ struct ListenerToolsLauncherMenu: View {
             Button("Podcast Decision Matrix") { open(.decisions) }
             Button("Podcast Experiment Log") { open(.experiments) }
             Button("Time-Sensitive Audio") { open(.expiring) }
+            Button("Audio Presentation Planner") { open(.audioPresentation) }
+            Button("Podcast Lecture Outline") { open(.podcastLectureOutline) }
+            Button("Episode Sitting Planner") { open(.episodeSittingPlanner) }
+            Button("Podcast Opinion Survey") { open(.podcastOpinionSurvey) }
+            Button("Audio Privacy Review") { open(.audioPrivacyReview) }
+            Button("Audio Meeting Minutes") { open(.audioMeeting) }
+            Button("Podcast Tutorial Walkthrough") { open(.podcastTutorial) }
+            Button("Audio Quality Report") { open(.audioQuality) }
+            Button("Podcast Data Notebook") { open(.podcastData) }
             Button("Product Wishlist") { open(.products) }
             Button("Rhythm Map") { open(.rhythm) }
         } label: {
@@ -54,6 +72,33 @@ struct ListenerToolsLauncherMenu: View {
                        close: { selection = nil })
             case .products:
                 ProductWishlistView(player: player, model: player.productWishlists,
+                       close: { selection = nil })
+            case .podcastData:
+                PodcastDataNotebookView(player: player, model: player.podcastDataNotebooks,
+                       close: { selection = nil })
+            case .podcastTutorial:
+                PodcastTutorialView(player: player, model: player.podcastTutorials,
+                       close: { selection = nil })
+            case .audioMeeting:
+                AudioMeetingMinutesView(player: player, model: player.audioMeetingMinutes,
+                       close: { selection = nil })
+            case .podcastLectureOutline:
+                PodcastLectureOutlineView(player: player, model: player.podcastLectureOutlines,
+                       close: { selection = nil })
+            case .episodeSittingPlanner:
+                EpisodeSittingPlannerView(player: player, model: player.episodeSittingPlans,
+                       close: { selection = nil })
+            case .podcastOpinionSurvey:
+                PodcastOpinionSurveyView(player: player, model: player.podcastOpinionSurveys,
+                       close: { selection = nil })
+            case .audioPrivacyReview:
+                AudioPrivacyReviewView(player: player, model: player.audioPrivacyReviews,
+                       close: { selection = nil })
+            case .audioQuality:
+                AudioQualityReportView(player: player, model: player.audioQualityReports,
+                       close: { selection = nil })
+            case .audioPresentation:
+                AudioPresentationView(player: player, model: player.audioPresentations,
                        close: { selection = nil })
             case .expiring:
                 ExpiringAudioView(player: player, model: player.expiringAudio,
@@ -95,6 +140,15 @@ struct ListenerToolsLauncherMenu: View {
         case .decisions: player.podcastDecisions.connect(player: player)
         case .experiments: player.podcastExperiments.connect(player: player)
         case .expiring: player.expiringAudio.connect(player: player)
+        case .audioPresentation: player.audioPresentations.connect(player: player)
+        case .podcastLectureOutline: player.podcastLectureOutlines.connect(player: player)
+        case .episodeSittingPlanner: player.episodeSittingPlans.connect(player: player)
+        case .podcastOpinionSurvey: player.podcastOpinionSurveys.connect(player: player)
+        case .audioPrivacyReview: player.audioPrivacyReviews.connect(player: player)
+        case .audioMeeting: player.audioMeetingMinutes.connect(player: player)
+        case .podcastTutorial: player.podcastTutorials.connect(player: player)
+        case .audioQuality: player.audioQualityReports.connect(player: player)
+        case .podcastData: player.podcastDataNotebooks.connect(player: player)
         case .products: player.productWishlists.connect(player: player)
         case .rhythm: player.rhythmMaps.connect(player: player)
         }

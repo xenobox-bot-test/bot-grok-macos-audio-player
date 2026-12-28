@@ -55,6 +55,15 @@ final class AudioToolMutualExclusionTests: XCTestCase {
         c.podcastDecisions.connect(player: p)
         c.podcastExperiments.connect(player: p)
         c.expiringAudio.connect(player: p)
+        c.audioPresentations.connect(player: p)
+        c.podcastLectureOutlines.connect(player: p)
+        c.episodeSittingPlans.connect(player: p)
+        c.podcastOpinionSurveys.connect(player: p)
+        c.audioPrivacyReviews.connect(player: p)
+        c.audioMeetingMinutes.connect(player: p)
+        c.podcastTutorials.connect(player: p)
+        c.audioQualityReports.connect(player: p)
+        c.podcastDataNotebooks.connect(player: p)
         c.productWishlists.connect(player: p)
         c.rhythmMaps.connect(player: p)
         c.audioIntervals.connect(player: p)
@@ -173,6 +182,61 @@ final class AudioToolMutualExclusionTests: XCTestCase {
         tools.append(Tool(name: "Podcast Decision Matrix", start: { c.podcastDecisions.play(podcastDecisionsID) },
                           active: { c.podcastDecisions.isActive }, stop: { c.podcastDecisions.stop() }))
 
+        var podcastDataNotebooksProject = try PodcastDataProject(name: "Podcast Data Notebook", track: a)
+        try podcastDataNotebooksProject.save(PodcastDataPoint(topic: "Distance", start: 10, end: 30, value: 2, unit: .kilometers))
+        let podcastDataNotebooksID = try XCTUnwrap(c.podcastDataNotebooks.add(podcastDataNotebooksProject))
+        tools.append(Tool(name: "Podcast Data Notebook", start: { c.podcastDataNotebooks.play(podcastDataNotebooksID) },
+                          active: { c.podcastDataNotebooks.isActive }, stop: { c.podcastDataNotebooks.stop() }))
+
+        var audioQualityReportsProject = try AudioQualityProject(name: "Audio Quality Report", track: a)
+        try audioQualityReportsProject.save(AudioQualityIssue(kind: .clipping, severity: .severe, start: 10, end: 30))
+        let audioQualityReportsID = try XCTUnwrap(c.audioQualityReports.add(audioQualityReportsProject))
+        tools.append(Tool(name: "Audio Quality Report", start: { c.audioQualityReports.play(audioQualityReportsID) },
+                          active: { c.audioQualityReports.isActive }, stop: { c.audioQualityReports.stop() }))
+
+        var audioPresentationsProject = try AudioPresentationProject(name: "Audio Presentation Planner", track: a)
+        try audioPresentationsProject.save(PresentationExcerpt(title: "Opening", audio: AudioToolSegment(track: a, start: 10, end: 30)))
+        let audioPresentationsID = try XCTUnwrap(c.audioPresentations.add(audioPresentationsProject))
+        tools.append(Tool(name: "Audio Presentation Planner", start: { c.audioPresentations.play(audioPresentationsID) },
+                          active: { c.audioPresentations.isActive }, stop: { c.audioPresentations.stop() }))
+
+        var podcastTutorialsProject = try PodcastTutorialProject(name: "Podcast Tutorial Walkthrough", track: a)
+        try podcastTutorialsProject.save(TutorialStep(title: "First Step", start: 10, end: 30))
+        let podcastTutorialsID = try XCTUnwrap(c.podcastTutorials.add(podcastTutorialsProject))
+        tools.append(Tool(name: "Podcast Tutorial Walkthrough", start: { c.podcastTutorials.play(podcastTutorialsID) },
+                          active: { c.podcastTutorials.isActive }, stop: { c.podcastTutorials.stop() }))
+
+        var audioMeetingMinutesProject = try AudioMeetingProject(name: "Audio Meeting Minutes", track: a)
+        try audioMeetingMinutesProject.save(MeetingAgendaItem(title: "Opening", start: 10, end: 30))
+        let audioMeetingMinutesID = try XCTUnwrap(c.audioMeetingMinutes.add(audioMeetingMinutesProject))
+        tools.append(Tool(name: "Audio Meeting Minutes", start: { c.audioMeetingMinutes.play(audioMeetingMinutesID) },
+                          active: { c.audioMeetingMinutes.isActive }, stop: { c.audioMeetingMinutes.stop() }))
+
+        var podcastLectureOutlinesProject = try PodcastLectureOutlineProject(name: "Podcast Lecture Outline", track: a)
+        try podcastLectureOutlinesProject.save(LectureOutlineNode(title: "Opening", start: 10, end: 30))
+        let podcastLectureOutlinesID = try XCTUnwrap(c.podcastLectureOutlines.add(podcastLectureOutlinesProject))
+        tools.append(Tool(name: "Podcast Lecture Outline", start: { c.podcastLectureOutlines.play(podcastLectureOutlinesID) },
+                          active: { c.podcastLectureOutlines.isActive }, stop: { c.podcastLectureOutlines.stop() }))
+
+        var audioPrivacyReviewsProject = try AudioPrivacyProject(name: "Audio Privacy Review", track: a)
+        try audioPrivacyReviewsProject.save(PrivacyDetail(title: "Opening", start: 10, end: 30))
+        let audioPrivacyReviewsID = try XCTUnwrap(c.audioPrivacyReviews.add(audioPrivacyReviewsProject))
+        tools.append(Tool(name: "Audio Privacy Review", start: { c.audioPrivacyReviews.play(audioPrivacyReviewsID) },
+                          active: { c.audioPrivacyReviews.isActive }, stop: { c.audioPrivacyReviews.stop() }))
+
+        var podcastOpinionSurveysProject = try PodcastOpinionSurveyProject(name: "Podcast Opinion Survey", track: a)
+        try podcastOpinionSurveysProject.save(SurveyQuestion(prompt: "Opening", start: 10, end: 30))
+        let podcastOpinionSurveysID = try XCTUnwrap(c.podcastOpinionSurveys.add(podcastOpinionSurveysProject))
+        tools.append(Tool(name: "Podcast Opinion Survey", start: { c.podcastOpinionSurveys.play(podcastOpinionSurveysID) },
+                          active: { c.podcastOpinionSurveys.isActive }, stop: { c.podcastOpinionSurveys.stop() }))
+
+        var episodeSittingPlansProject = try EpisodeSittingProject(name: "Episode Sitting Planner", track: a)
+        try episodeSittingPlansProject.save(SittingBreakPoint(title: "Opening", time: 30))
+        try episodeSittingPlansProject.generatePlan()
+        let episodeSittingPlansID = try XCTUnwrap(c.episodeSittingPlans.add(episodeSittingPlansProject))
+        tools.append(Tool(name: "Episode Sitting Planner", start: { c.episodeSittingPlans.play(episodeSittingPlansID) },
+                          active: { c.episodeSittingPlans.isActive }, stop: { c.episodeSittingPlans.stop() }))
+
         let candidate = try XCTUnwrap(c.candidates(for: a.id, player: p).first)
         let chapters = try XCTUnwrap(c.create(name: "Chapters", candidates: [candidate]))
         tools.append(Tool(name: "Chapters", start: { c.start(player: p, playlistID: chapters) },
@@ -195,7 +259,7 @@ final class AudioToolMutualExclusionTests: XCTestCase {
     }
 
     func testEveryToolStopsEveryOtherTool() throws {
-        XCTAssertEqual(tools.count, 26)
+        XCTAssertEqual(tools.count, 35)
         for previous in tools.indices {
             for next in tools.indices where previous != next {
                 let from = tools[previous]
