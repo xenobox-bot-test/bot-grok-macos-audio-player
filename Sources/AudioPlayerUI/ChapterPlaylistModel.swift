@@ -54,6 +54,7 @@ public final class ChapterPlaylistModel: ObservableObject {
     public private(set) lazy var guidedBreathing = GuidedBreathingModel()
     public private(set) lazy var episodePreviewSampler = EpisodePreviewSamplerModel()
     public private(set) lazy var dramaGuides = DramaGuideModel()
+    public private(set) lazy var podcastExperiments = PodcastExperimentModel()
     public private(set) lazy var expiringAudio = ExpiringAudioModel()
     public private(set) lazy var productWishlists = ProductWishlistModel()
     public private(set) lazy var rhythmMaps = RhythmMapModel()
@@ -226,6 +227,8 @@ public final class ChapterPlaylistModel: ObservableObject {
             ))
             let expiringAudioName = store.fileURL.deletingPathExtension().lastPathComponent + "-expiring-audio.json"
             expiringAudio.attach(StudyFileStore<AudioProjectState<ExpiringAudioProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(expiringAudioName)))
+            let podcastExperimentsName = store.fileURL.deletingPathExtension().lastPathComponent + "-podcast-experiments.json"
+            podcastExperiments.attach(StudyFileStore<AudioProjectState<PodcastExperimentProject>>(fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(podcastExperimentsName)))
             let dramaGuidesName = store.fileURL.deletingPathExtension().lastPathComponent + "-drama-guide.json"
             dramaGuides.attach(StudyFileStore<AudioProjectState<DramaGuideProject>>(
                 fileURL: store.fileURL.deletingLastPathComponent().appendingPathComponent(dramaGuidesName)
@@ -755,6 +758,7 @@ public final class ChapterPlaylistModel: ObservableObject {
         guidedBreathing.relinquish()
         episodePreviewSampler.relinquish()
         dramaGuides.relinquish()
+        podcastExperiments.relinquish()
         expiringAudio.relinquish()
         productWishlists.relinquish()
         rhythmMaps.relinquish()

@@ -515,6 +515,7 @@ public final class CueAlbumModel: ObservableObject {
         player.chapterPlaylists.guidedBreathing.relinquish()
         player.chapterPlaylists.episodePreviewSampler.relinquish()
         player.chapterPlaylists.dramaGuides.relinquish()
+        player.chapterPlaylists.podcastExperiments.relinquish()
         player.chapterPlaylists.expiringAudio.relinquish()
         player.chapterPlaylists.productWishlists.relinquish()
         player.chapterPlaylists.rhythmMaps.relinquish()
